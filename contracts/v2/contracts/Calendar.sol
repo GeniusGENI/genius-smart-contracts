@@ -391,12 +391,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // must be at least uint88
         uint128 revenue;
 // NOTE: this *was* the 'penalty counter'
-        uint32 premium;
 
-        // The number of days that have been summarized.  The index of the last
-        // Summarized day / period is this stored value minus 1.
-
-// TODO: create test cases on the expectations outlined in the below comment(s)
         // NOTE: when all available periods have been summarized, the "Current
         // Genius Day" is at least the summary count.  For the most recent
         // Genius Day, regardless of the number of summaries built, use
@@ -514,6 +509,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     PerformanceStorage[CALENDAR_MAX_PERIODS] public for10day;
     PerformanceStorage[CALENDAR_MAX_PERIODS] public for100day;
     PerformanceStorage[CALENDAR_MAX_PERIODS] public for1000day;
+// ^-- make groups of 9, 67, and 9*67 ???
 
     /***************************************************************************
      *
@@ -647,6 +643,35 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: gas optimization -- is there any way to write this value without the warm
 // update?  I don't think there is, but good for another dev to review :|
         today.revenue += uint128(dist.revenue);
+    }
+
+    /**
+     * @dev CCC for Rewards contract's Force Shutdown functionality
+     * @param caller is the msg.sender that called Rewards {forceShutdown}
+     * @param start day to earn rewards
+     * @param last day to earn rewards
+     * @param mintNft
+     */
+    function forceShutdown(
+        address caller,
+        uint256 start,
+        uint256 last,
+        uint256 policy,
+        bool mintNft
+    ) external returns (uint256 rewards) {
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+        // STEP 1: calculate the Mining rewards
+        TodayStorage memory t = today;
+        _summarizeAllPeriods(t, PackedCalendarEndMining({
+            msgSender: caller,
+            lastDayServed: uint24(last),
+            cgd: uint24(currentGeniusDay()),
+            mintNft: mintNft,
+            unused: 0
+        }));
     }
 
     /**
@@ -1305,9 +1330,10 @@ contract Calendar is GeniusCore, WeightedByShares {
                 }
             }
 
-            // If we do not have the Reserved Supply amounts, under the
+            // If we do not have the Reserve Supply amounts, under the
             // circumstance where the Genius contract was not the caller of this
             // function, then grab them from the Genius contract directly, here.
+// TODO: rename to 'entire supply' since that's what we are calling it now...!
             if (packed.reserveSupply == 0) {
                 IERC1618.SupplyAccounting memory s = _v2genius.supply();
                 packed.miningSupply = uint88(s.mining);
@@ -1942,6 +1968,22 @@ contract Calendar is GeniusCore, WeightedByShares {
             // We do not need to store the new cached 1000-day summaries total
             _summarize1000days(t, sumPacked);
         }
+    }
+
+    function summarizeAllPeriods(address _beneficiary, bool _mintNft) external {
+// TODO: do we need to gate this? ;x  This is currently only used by Rewards; however,
+// we may want to gate it... OR we may want to save the gas by not involving msg.sender
+// TODO: reentrancy guard?  (Are any external NON-GENIUS contracts even being called?)
+        TodayStorage memory t = today;
+        _summarizeAllPeriods(t, PackedCalendarEndMining({
+            msgSender: _beneficiary,
+            // Unused
+            lastDayServed: 0,
+            // Also unused
+            cgd: 0, // uint24(currentGeniusDay()),
+            mintNft: mintNft,
+            unused: 0
+        }));
     }
 
     /**

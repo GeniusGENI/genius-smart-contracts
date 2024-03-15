@@ -148,16 +148,19 @@ contract Rewards is GeniusCore {
         uint64 netGenius
     );
 
-    event MiningReleaseShares(
-        address indexed powner,
-        uint24 minerKey,
-        address indexed beneficiary,
-        uint24 releaseDay,
-        uint16 premiumDays,
-// TODO: consider renaming the 'prize' property to 'premium'.  Then the language
-// used within Genius will be more uniform.
-        uint64 prize
-    );
+// TODO: consider removing.  This has been changed to a new Event that logs a
+// Miner's Active Rewards earnings.
+//
+//    event MiningReleaseShares(
+//        address indexed powner,
+//        uint24 minerKey,
+//        address indexed beneficiary,
+//        uint24 releaseDay,
+//        uint16 premiumDays,
+//// TODO: consider renaming the 'prize' property to 'premium'.  Then the language
+//// used within Genius will be more uniform.
+//        uint64 prize
+//    );
 
 // TODO: gas optimization
 // IF THE GAS COSTS ARE LESS, then pack this into a topic / data format.  For
@@ -401,6 +404,10 @@ contract Rewards is GeniusCore {
         uint256 genftId,
         uint256 mintNft
     ) external {
+// TODO: implementation
+// If the Miner has hit the forced shutdown date, do now allow them to scrape rewards!
+// (A forced shutdown must be performed!)
+
 // TODO: security
 // {nonReentrant} is not used because the ONLY external accounts that are being
 // called are Genius contracts, and there is no possibility of the native token
@@ -464,6 +471,10 @@ contract Rewards is GeniusCore {
 // and therefore, we should check "> currentGeniusDay()" and not ">=", right?
                     : miner.data.eraStart) >= currentGeniusDay()
                 || miner.data.eraStart == miner.data.startDay + miner.data.promiseDays
+// TODO: check if there are any shares for the Miner <3
+// OR (gas optimization) when doing the calculation, multiply by share amount FIRST ...
+// ...this should tell the solidity compiler to just assume the multiplication is 0.
+// Right?  Don't assume... this may not be the case...!
                 || miner.data.share & MINER_SHARE_MASK_AMOUNT == 0
             ) {
                 revert ENoRewards();
@@ -506,6 +517,9 @@ contract Rewards is GeniusCore {
         RewardsDist memory dist;
         unchecked {
             dist = _v2calendar.eraMiningRewards(
+// TODO: the 'beneficiary' may be an account other than the owner/caller.  So
+// to avoid ambiguity, call this 'activeRewardBeneficiary' or something that is
+// known to not be set to the (Interest) Rewards Beneficiary.
                 msg.sender,
                 // The day to start collecting rewards
                 miner.data.eraStart == 0
@@ -514,12 +528,24 @@ contract Rewards is GeniusCore {
 // TODO: is it safe to always assume that the last Day served is ....?
 // TODO: verify calculation below...
                 // The final day where rewards are collected
-                _max(
-                    miner.data.startDay + miner.data.promiseDays - 1,
-                    miner.data.eraStart == 0
-                        ? miner.data.startDay
-                        : miner.data.eraStart
-                ),
+// WAIT!!!  This will always be startDay + promiseDays - 1 ...
+// BUT WAIT!!!  If a day has not been summarized, then no rewards will be
+// collected... so therefore, let's make sure there are days to collect :)
+// BUT WAIT AGAIN!!!  The function ensures that all periods are scraped to avoid any issues...
+// ok that's good... then we don't have to worry about rewards being missed!
+// TODO: ^-- make sure all reward collection is correct <3
+                miner.data.startDay + miner.data.promiseDays - 1
+// TODO: consider renaming _max to max, _min to min, _ceiling to ceil(ing), etc.
+// These are not 'internal' functions, but on a global level.
+//                _max(
+//                    miner.data.startDay + miner.data.promiseDays - 1,
+//// TODO: but what if eraStart is startDay + promiseDays?
+//// Start Day + Promise Days - 1 MUST BE THE VERY LAST DAY TO SERVE
+//// NOTE: this condition is prevented by revert ENoRewards(); (above)
+//                    miner.data.eraStart == 0
+//                        ? miner.data.startDay
+//                        : miner.data.eraStart
+//                ),
                 mintNft
             );
         }
@@ -1484,12 +1510,20 @@ contract Rewards is GeniusCore {
     }
 
 // TODO: pack these parameters
-    function canReleaseShares(address owner, uint96 minerKey)
+    function canReleaseShares(address owner, uint256 key)
         external view returns(bool)
     {
         LibGenius.MinerStorage memory miner
             = _v2miners.minerStorage(owner, minerKey);
         return _canReleaseShares(miner);
+    }
+
+    function canForceShutdown(address owner, uint256 key)
+        external view returns (bool)
+    {
+        LibGenius.MinerStorage memory miner
+            = _v2miners.minerStorage(owner, key);
+        return _canForceShutdown(owner, miner);
     }
 
     /**
@@ -1518,6 +1552,148 @@ contract Rewards is GeniusCore {
         }
 
         return true;
+    }
+
+    function _canForceShutdown(address owner, LibGenius.MinerStorage memory miner)
+        internal view returns (bool)
+    {
+        // The Miner must exist
+        if (miner.promiseDays == 0) {
+            revert EInvalidGeniusMiner();
+        }
+
+        // Today must be the day that a Forced Shutdown can be executed.  Note:
+        // For the first day, only the owner can perform a Forced Shutdown.
+        // This is a game theory "forgiving" approach.
+
+        // STEP 1: calculated the Forced Shutdown Day
+        uint256 fsd;
+        unchecked {
+            fsd = miner.startDay + miner.promiseDays;
+// TODO: gas optimization
+// Is it more optimal to do != 0 ?  or bitwise operation with miner.state?  Probably the former!
+            if (miner.eraStart != 0) {
+                fsd += 15;
+            }
+            else if (miner.share & MINER_SHARE_POLICY != 0) {
+                fsd += 274;
+            }
+            else {
+                fsd += 439;
+            }
+        }
+
+        uint256 cgd = currentGeniusDay();
+        if (cgd > fsd) {
+            // Only the owner of the Miner can force the shutdown on the first
+            // day that Forced Shutdown comes.  Afterwards, any account can call
+            // to force the shutdown.
+            if (msg.sender == owner) {
+                return true;
+            }
+            else {
+                unchecked {
+                    if (cgd > fsd + 1) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @notice Forces the Shutdown of a Genius Miner
+     */
+    function forceShutdown(address _owner, uint256 _key, bool _mintNft)
+        external
+    {
+        // STEP 1: can the miner be forced to shut down?
+        //  - Does the Miner exist?
+        //  - Has the Forced Shutdown Day come?
+        //
+        // STEP 2: were the shares released?  The Mining contract manages steps
+        // 1 and 2.
+        LibGenius.MinerStorage memory miner;
+        uint256 netGenius;
+
+        {
+            (miner, uint256 rsFee, uint256 csr)
+    // TODO: do not receive the Current Share Rate -- the Mining contract's CCC function
+    // itself should use this variable to set the new share rate (if necessary).
+                = _v2miners.forceShutdownData(owner, key);
+            if (!_canForceShutdown(owner, miner)) {
+                revert ECannotForceShutdown();
+            }
+
+            // The Miner's Genius amount will now become the Miner's NET Genius.
+            // Overflow is not possible, as rsFee is calculated as a percentage
+            // of the Miner's Genius *and* it takes priority
+            unchecked {
+                netGenius = miner.genius - rsFee;
+            }
+// TODO: ^-- turning the Genius into.
+        }
+
+        // STEP 3: If there are rewards to pay out, then calculate the Miner's
+        // gross rewards.
+        //  - The start day is either miner.startDay or miner.eraStart :)
+        //  - The last day served is either miner.startDay+miner.promiseDays-1
+        //      or miner.eraStart.
+        //  - If miner.eraStart is equal to startDay+promiseDays, then the
+        //      rewards for all days served have already been collected.
+        uint256 rewards;
+
+        // If there are rewards to pay out, then calculate the Mining rewards
+        // Pseudo-code:
+        //  if (
+        //      Miner Has Shares AND
+        //      (Not Era Mining OR Haven't Scraped Last Day)
+        //  )...
+        if (
+            miner.share & MINER_SHARE_MASK_AMOUNT != 0 &&
+            (miner.eraStart == 0 ||
+                miner.eraStart < miner.startDay + miner.promiseDays)
+        ) {
+            unchecked {
+                rewards = (miner.share & MINER_SHARE_MASK_AMOUNT)
+                    * _v2calendar.forceShutdown(
+                        msg.sender,
+                        miner.eraStart == 0 ? miner.startDay : miner.eraStart,
+                        miner.startDay + miner.promiseDays - 1,
+                        miner.share & MINER_SHARE_POLICY,
+                        _mintNft
+                    );
+            }
+        }
+
+        // Else there are no rewards to pay out -- enforce that the end user
+        // summarizes all available periods.
+        else {
+            _v2calendar.summarizeAllPeriods(msg.sender, _mintNft);
+        }
+
+        // STEP 4: calculate distributions
+        miner.genius -= rsFee;
+
+    }
+
+    /**
+     * @notice Forces the Shutdown of a Non-Credit Miner
+     */
+    function _forceShutdownGenius(LibGenius.MinerStorage memory miner) internal {
+    }
+
+    /**
+     * @notice Forces the Shutdown of a Credit Miner
+     * @dev Must use a mutex to prevent other contracts from re-entrancy or
+     * malicious contracts that receive ETH.
+     */
+    function _forceShutdownCredit(LibGenius.MinerStorage memory miner)
+        internal nonReentrant
+    {
+// TODO: will the nonReentrant mutex still be effective for an internal function?
     }
 
     /**
@@ -1771,6 +1947,8 @@ contract Rewards is GeniusCore {
     /**
      * @dev INTERNAL, calculates new share rate based on eem payout
      */
+// TODO: it appears that ending (or forcing the shutdown of) a miner does not
+// update the share rate!  Implement this!
     function _newShareRate(LibGenius.LegacyMiner memory miner, uint256 neemPayout)
         internal pure returns(uint256 newShareRate)
     {
@@ -1796,214 +1974,217 @@ contract Rewards is GeniusCore {
         }
     }
 
-    /**
-     * @dev manage share rate calculations for end miner functionality
-     */
-    function _manageSystemShares(
-        LibGenius.LegacyMiner memory miner,
-// TODO V2: no need for this parameter since this is now stored in currentGeniusDay() :)
-        uint256 cgd,
-        uint256 eemPenalty,
-// TODO: remove. unused.
-//        uint256 lemPenalty,
-        uint256 rewards
-    ) internal {
-        if (miner.rsPremiumDay == 0) {
-            if (!miner.policy) {
-                _v2calendar.decBasicShares(miner.shares);
-            } else {
-                _v2calendar.decAdvShares(miner.shares);
-            }
-        }
-        unchecked {
-            uint256 neemPayout = miner.genius + rewards -
-                (cgd < miner.startDay + miner.promiseDays ? eemPenalty : 0);
-    //        uint256 neemPayout = _neemPayout(
-    //            miner.genius,
-    //            rewards,
-    //            cgd,
-    //            miner.startDay + miner.promiseDays,
-    //            eemPenalty
-    //        ); // NEEMP - Non-Early End Mining Payout
+// TODO: deprecate this function
+//    /**
+//     * @dev manage share rate calculations for end miner functionality
+//     */
+//    function _manageSystemShares(
+//        LibGenius.LegacyMiner memory miner,
+//// TODO V2: no need for this parameter since this is now stored in currentGeniusDay() :)
+//        uint256 cgd,
+//        uint256 eemPenalty,
+//// TODO: remove. unused.
+////        uint256 lemPenalty,
+//        uint256 rewards
+//    ) internal {
+//        if (miner.rsPremiumDay == 0) {
+//            if (!miner.policy) {
+//                _v2calendar.decBasicShares(miner.shares);
+//            } else {
+//                _v2calendar.decAdvShares(miner.shares);
+//            }
+//        }
+//        unchecked {
+//            uint256 neemPayout = miner.genius + rewards -
+//                (cgd < miner.startDay + miner.promiseDays ? eemPenalty : 0);
+//    //        uint256 neemPayout = _neemPayout(
+//    //            miner.genius,
+//    //            rewards,
+//    //            cgd,
+//    //            miner.startDay + miner.promiseDays,
+//    //            eemPenalty
+//    //        ); // NEEMP - Non-Early End Mining Payout
+//
+//            if (neemPayout >= miner.genius) {
+//                // calculate new Share Rate
+//                _v2calendar.setShareRate(_newShareRate(miner, neemPayout));
+//            }
+//        }
+//    }
 
-            if (neemPayout >= miner.genius) {
-                // calculate new Share Rate
-                _v2calendar.setShareRate(_newShareRate(miner, neemPayout));
-            }
-        }
-    }
+// TODO: deprecate this function
+//    /**
+//     * @dev send collateral miner payouts for ended miners
+//     */
+//    function _manageCollateralMinerPayouts(
+//        address owner,
+//        uint256 netPrincipalPayout,
+//        uint256 netRewardsPayout,
+//        bool benevolence
+//    ) internal {
+//        if (!benevolence) {
+//            // if net genius payout > 0:
+//            //      mint ( genius + rewards )
+//            if (netPrincipalPayout > 0) {
+//                // TODO V2:
+//                // Here, no "settlement fee" is being applied to the GENI
+//                // principal that is paid out to the owner of the miner.  They
+//                // will also pay the fee according to the tokenomics improvement
+//                // proposals.  Therefore, only mint 1 - fee of the net principal
+//                // payout.  For simplicity, will the GENI fee always be the min
+//                // fee?  (Was: PHI^1.275.  Now: PHI^2)  Or will the end user
+//                // ultimately pay extra gas to do the proper settlement fee
+//                // considering the number of days they held the Genius Credit?
+//                //
+//                // IMPORTANT: only apply the fee to the NET PRINCIPAL PAYOUT.
+//                // The rewards will be un-taxed :D  That is the other discount
+//                // benefit to Genius Credit.  In exchange for Collateral and
+//                // allowing Unsettled Debt to be greater than the Liquid supply,
+//                // the owner benefits with a potential discount and un-taxed
+//                // rewards.
+//                //
+//                // NOTE: for all GENI that is redeemed--used for settling debt
+//                // and receiving collateral from the Collateral Vault--both the
+//                // redeemer and the Collateral Depositor pay a fee to the Genius
+//                // economy for the benefit of having Genius Credit.
+//                unchecked {
+//// TODO V2:  POSSIBLE BUG??
+//// WAIT!  If lem != 0, we need to decrease the Exiled supply, right?
+//
+//
+//
+//// TODO: Accounting: unminted -> total  (for rewards)
+//// Since this is a Credit Miner, we _mint to the TOTAL supply.
+//// Accounting: NULL -> Total Supply (if LEM Claim Day > 0)
+//// If LEM Claim Day == 0, then what ended up happening is:
+////      Locked -= Miner.Genius
+////      Total += Net Principal Payout (+ Net Rewards)
+//
+//// TODO: need to re-implement _mint to ERC1618
+////                    _mint(owner, netPrincipalPayout + netRewardsPayout);
+//
+//// TODO: ^-- yea but what if netRewardsPayout > 0 and netPrincipalPayout == 0?
+//// Does the netRewardsPayout never get paid?
+//                    //_admit(owner, netPrincipalPayout + netRewardsPayout);
+//                }
+//            }
+//
+//            // if net rewards payout > 0:
+//            //      decrease burned supply ( net rewards payout )
+//            if (netRewardsPayout > 0) {
+//                // TODO V2: move 'burned supply' decrease / increase
+//                // to the contract that manages ending a miner?
+//                // remember, we want that function to cost as little
+//                // as possible..
+//// TODO: Accounting: unminted -> total
+//                _v2calendar.decreaseBurnedSupply(netRewardsPayout);
+//            }
+//        }
+//    }
 
-    /**
-     * @dev send collateral miner payouts for ended miners
-     */
-    function _manageCollateralMinerPayouts(
-        address owner,
-        uint256 netPrincipalPayout,
-        uint256 netRewardsPayout,
-        bool benevolence
-    ) internal {
-        if (!benevolence) {
-            // if net genius payout > 0:
-            //      mint ( genius + rewards )
-            if (netPrincipalPayout > 0) {
-                // TODO V2:
-                // Here, no "settlement fee" is being applied to the GENI
-                // principal that is paid out to the owner of the miner.  They
-                // will also pay the fee according to the tokenomics improvement
-                // proposals.  Therefore, only mint 1 - fee of the net principal
-                // payout.  For simplicity, will the GENI fee always be the min
-                // fee?  (Was: PHI^1.275.  Now: PHI^2)  Or will the end user
-                // ultimately pay extra gas to do the proper settlement fee
-                // considering the number of days they held the Genius Credit?
-                //
-                // IMPORTANT: only apply the fee to the NET PRINCIPAL PAYOUT.
-                // The rewards will be un-taxed :D  That is the other discount
-                // benefit to Genius Credit.  In exchange for Collateral and
-                // allowing Unsettled Debt to be greater than the Liquid supply,
-                // the owner benefits with a potential discount and un-taxed
-                // rewards.
-                //
-                // NOTE: for all GENI that is redeemed--used for settling debt
-                // and receiving collateral from the Collateral Vault--both the
-                // redeemer and the Collateral Depositor pay a fee to the Genius
-                // economy for the benefit of having Genius Credit.
-                unchecked {
-// TODO V2:  POSSIBLE BUG??
-// WAIT!  If lem != 0, we need to decrease the Exiled supply, right?
-
-
-
-// TODO: Accounting: unminted -> total  (for rewards)
-// Since this is a Credit Miner, we _mint to the TOTAL supply.
-// Accounting: NULL -> Total Supply (if LEM Claim Day > 0)
-// If LEM Claim Day == 0, then what ended up happening is:
-//      Locked -= Miner.Genius
-//      Total += Net Principal Payout (+ Net Rewards)
-
-// TODO: need to re-implement _mint to ERC1618
-//                    _mint(owner, netPrincipalPayout + netRewardsPayout);
-
-// TODO: ^-- yea but what if netRewardsPayout > 0 and netPrincipalPayout == 0?
-// Does the netRewardsPayout never get paid?
-                    //_admit(owner, netPrincipalPayout + netRewardsPayout);
-                }
-            }
-
-            // if net rewards payout > 0:
-            //      decrease burned supply ( net rewards payout )
-            if (netRewardsPayout > 0) {
-                // TODO V2: move 'burned supply' decrease / increase
-                // to the contract that manages ending a miner?
-                // remember, we want that function to cost as little
-                // as possible..
-// TODO: Accounting: unminted -> total
-                _v2calendar.decreaseBurnedSupply(netRewardsPayout);
-            }
-        }
-    }
-
-    /**
-     * @dev send miner payouts foe ended miners
-     */
-    function _manageMinerPayouts(
-        LibGenius.LegacyMiner memory miner,
-        address owner,
-        uint256 eemPrincipalFee,
-        uint256 lemPrincipalFee,
-        uint256 eemRewardFee,
-        uint256 lemRewardFee,
-        uint256 rewards,
-        bool benevolence
-    ) internal returns (uint256 netPrincipalPayout, uint256 netRewardsPayout) {
-        unchecked {
-// TODO V2: we only need to check this information if the miner ended early or late...right?
-// Correct, this only needs to be re-calculated if the miner is late.  Currently, _manageMinerPayouts
-// is being called simply because it's not a Credit Miner.
-
-// TODO: this was commented out because _v2premium is deprecated.  Make sure
-// this functionality is upgraded/included in final implementations!!!
-            uint256 principalPenalties;// TODO: = _max(eemPrincipalFee, lemPrincipalFee + _v2premium.calcLemClaimed(miner));
-            uint256 rewardPenalties = _max(eemRewardFee, lemRewardFee);
-            netPrincipalPayout = miner.genius > principalPenalties ? miner.genius - principalPenalties : 0;
-            netRewardsPayout = rewards > rewardPenalties ? rewards - rewardPenalties : 0;
-
-            if (miner.rsPremiumDay == 0) {
-                // NOTE: the Release Shares function is responsible for moving the
-                // entire principal out of the Locked Supply--because that principal
-                // is no-longer "locked".  However, when LEM Claim Day is not set,
-                // then the Release Shares function was not called, and the miner's
-                // principal must be completely removed from the locked supply.
-
-                if (miner.policy) {
-                    // NOTE: the Principal Penalties will STILL be removed from
-                    // the locked supply.  In other words, the entire principal
-                    // must be removed.  The Lucid Chart specs were wrong;
-                    // remove the entire supply.
-// TODO: locked -> ?
-// TODO: need to reimplement advLockedSupply
-//                    advLockedSupply -= miner.genius;
-                } else {
-                    // NOTE: the entire principal should be removed from any of
-                    // the Locked supplies because the principal is no-longer
-                    // "locked".  Of course, any principal that does not get
-                    // "minted" to the EOA or OA will need to be added to the
-                    // Burned Supply.
-// TODO: locked -> ?
-// TODO: need to reimplement basicLockedSupply
-//                    basicLockedSupply -= miner.genius;
-                }
-
-                if (netRewardsPayout > 0 && !benevolence) {
-                    _v2calendar.decreaseBurnedSupply(netRewardsPayout);
-                }
-
-                // NOTE: if this is Benevolence, then is the entire principal must
-                // be moved over to the Burned Supply.
-                if (benevolence) {
-// TODO: ? -> unminted
-                    _v2calendar.increaseBurnedSupply(miner.genius);
-                }
-                else {
-                    // But when the miner was not ended benevolently, then we will
-                    // increase the burned supply by only the principal penalties,
-                    // which *will not* include the LEM Claim Reward.  That reward
-                    // will not be included in the 'principalPenalties' calculation
-                    // because the rsPremiumDay property is 0 :)
-// TODO: ? -> unminted
-                    _v2calendar.increaseBurnedSupply(principalPenalties);
-                }
-            } else {
-                // WARNING: in this scope, the shares were released by the Release
-                // Shares function, and therefore, all principal (minus the LEM
-                // Claim Reward) was already moved over to the Burned Supply.
-
-                // THEREFORE: we will not increase the Burned Supply here.  We will
-                // only decrease the burned supply by the amount of principal and
-                // rewards that get removed from the Burned Supply.
-
-                // NOTE: When a non-collateral miner ends, if the shares were
-                // released, like in this conditional scope, then the entire
-                // principal was already unlocked and moved over to the burned
-                // supply.  Therefore, we need to remove any principal (and rewards)
-                // that will be minted out of the Burned Supply.
-                _v2calendar.decreaseBurnedSupply(netPrincipalPayout + netRewardsPayout);
-// TODO: ? -> total
-            }
-
-            // NOTE: all "penalized principal" must move over to the Burned Supply,
-            // except for the LEM Claim Reward, because that was given to the EOA
-            // that called the Release Shares function.  Furthermore, the payout
-            // accounting is handled automatically by _mint -- Total Supply will be
-            // increased, and the amount increased was already removed, or not added
-            // to, the Burned Supply in the scope, above.
-
-            if (!benevolence && netPrincipalPayout + netRewardsPayout > 0) {
-// TODO: need to re-implement _mint to ERC1618
-//                _mint(owner, netPrincipalPayout + netRewardsPayout);
-// TODO: ? -> total
-            }
-        }
-    }
+// TODO: deprecate
+//    /**
+//     * @dev send miner payouts foe ended miners
+//     */
+//    function _manageMinerPayouts(
+//        LibGenius.LegacyMiner memory miner,
+//        address owner,
+//        uint256 eemPrincipalFee,
+//        uint256 lemPrincipalFee,
+//        uint256 eemRewardFee,
+//        uint256 lemRewardFee,
+//        uint256 rewards,
+//        bool benevolence
+//    ) internal returns (uint256 netPrincipalPayout, uint256 netRewardsPayout) {
+//        unchecked {
+//// TODO V2: we only need to check this information if the miner ended early or late...right?
+//// Correct, this only needs to be re-calculated if the miner is late.  Currently, _manageMinerPayouts
+//// is being called simply because it's not a Credit Miner.
+//
+//// TODO: this was commented out because _v2premium is deprecated.  Make sure
+//// this functionality is upgraded/included in final implementations!!!
+//            uint256 principalPenalties;// TODO: = _max(eemPrincipalFee, lemPrincipalFee + _v2premium.calcLemClaimed(miner));
+//            uint256 rewardPenalties = _max(eemRewardFee, lemRewardFee);
+//            netPrincipalPayout = miner.genius > principalPenalties ? miner.genius - principalPenalties : 0;
+//            netRewardsPayout = rewards > rewardPenalties ? rewards - rewardPenalties : 0;
+//
+//            if (miner.rsPremiumDay == 0) {
+//                // NOTE: the Release Shares function is responsible for moving the
+//                // entire principal out of the Locked Supply--because that principal
+//                // is no-longer "locked".  However, when LEM Claim Day is not set,
+//                // then the Release Shares function was not called, and the miner's
+//                // principal must be completely removed from the locked supply.
+//
+//                if (miner.policy) {
+//                    // NOTE: the Principal Penalties will STILL be removed from
+//                    // the locked supply.  In other words, the entire principal
+//                    // must be removed.  The Lucid Chart specs were wrong;
+//                    // remove the entire supply.
+//// TODO: locked -> ?
+//// TODO: need to reimplement advLockedSupply
+////                    advLockedSupply -= miner.genius;
+//                } else {
+//                    // NOTE: the entire principal should be removed from any of
+//                    // the Locked supplies because the principal is no-longer
+//                    // "locked".  Of course, any principal that does not get
+//                    // "minted" to the EOA or OA will need to be added to the
+//                    // Burned Supply.
+//// TODO: locked -> ?
+//// TODO: need to reimplement basicLockedSupply
+////                    basicLockedSupply -= miner.genius;
+//                }
+//
+//                if (netRewardsPayout > 0 && !benevolence) {
+//                    _v2calendar.decreaseBurnedSupply(netRewardsPayout);
+//                }
+//
+//                // NOTE: if this is Benevolence, then is the entire principal must
+//                // be moved over to the Burned Supply.
+//                if (benevolence) {
+//// TODO: ? -> unminted
+//                    _v2calendar.increaseBurnedSupply(miner.genius);
+//                }
+//                else {
+//                    // But when the miner was not ended benevolently, then we will
+//                    // increase the burned supply by only the principal penalties,
+//                    // which *will not* include the LEM Claim Reward.  That reward
+//                    // will not be included in the 'principalPenalties' calculation
+//                    // because the rsPremiumDay property is 0 :)
+//// TODO: ? -> unminted
+//                    _v2calendar.increaseBurnedSupply(principalPenalties);
+//                }
+//            } else {
+//                // WARNING: in this scope, the shares were released by the Release
+//                // Shares function, and therefore, all principal (minus the LEM
+//                // Claim Reward) was already moved over to the Burned Supply.
+//
+//                // THEREFORE: we will not increase the Burned Supply here.  We will
+//                // only decrease the burned supply by the amount of principal and
+//                // rewards that get removed from the Burned Supply.
+//
+//                // NOTE: When a non-collateral miner ends, if the shares were
+//                // released, like in this conditional scope, then the entire
+//                // principal was already unlocked and moved over to the burned
+//                // supply.  Therefore, we need to remove any principal (and rewards)
+//                // that will be minted out of the Burned Supply.
+//                _v2calendar.decreaseBurnedSupply(netPrincipalPayout + netRewardsPayout);
+//// TODO: ? -> total
+//            }
+//
+//            // NOTE: all "penalized principal" must move over to the Burned Supply,
+//            // except for the LEM Claim Reward, because that was given to the EOA
+//            // that called the Release Shares function.  Furthermore, the payout
+//            // accounting is handled automatically by _mint -- Total Supply will be
+//            // increased, and the amount increased was already removed, or not added
+//            // to, the Burned Supply in the scope, above.
+//
+//            if (!benevolence && netPrincipalPayout + netRewardsPayout > 0) {
+//// TODO: need to re-implement _mint to ERC1618
+////                _mint(owner, netPrincipalPayout + netRewardsPayout);
+//// TODO: ? -> total
+//            }
+//        }
+//    }
 
 // TODO V2: deprecated!
 //    /**
@@ -2182,77 +2363,78 @@ contract Rewards is GeniusCore {
 //        }
 //    }
 
-    function _manageCollateralPayouts(
-        LibGenius.LegacyMiner memory _miner,
-        address _owner,
-        uint256 _minerIndex,
-        uint256 _rewards,
-        uint256 _principalPenalties,
-        uint256 _rewardPenalties,
-        bool _benevolence
-    ) internal returns (uint256 netPrincipalPayout, uint256 netRewardsPayout) {
-
-        unchecked {
-            uint256 rewardPenalties = _min(_rewards, _principalPenalties + _rewardPenalties);
-            uint256 cgd = currentGeniusDay();
-
-            // EM_06B
-            if (_miner.rsPremiumDay == 0) {
-// TODO: locked -> ?
-// TODO: need to reimplement advLockedSupply
-//                advLockedSupply -= _miner.genius;
-            }
-
-            /*
-                LibGenius.LegacyMiner calldata miner,
-                address minerOwner,
-                uint256 minerIndex,
-                address beneficiary,
-                uint256 cgd,
-                bool benevolent
-            */
-            address owner = _owner;
-
-// TODO: to minimize cross-contract calls, consider simplifying the Miner struct to be
-// prepared ("simplified") for the CV contract to receive.
-            uint256 minerSettlementAmount = _v2vault.clearGeniusDebt(
-                _miner, owner, _minerIndex, owner,
-                cgd, _benevolence);
-    //        netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
-
-// TODO V2: the receiver of the Genius ("principal") must also pay a premium for
-// the Genius that they will receive.  This premium is...
+// TODO: deprecate this function
+//    function _manageCollateralPayouts(
+//        LibGenius.LegacyMiner memory _miner,
+//        address _owner,
+//        uint256 _minerIndex,
+//        uint256 _rewards,
+//        uint256 _principalPenalties,
+//        uint256 _rewardPenalties,
+//        bool _benevolence
+//    ) internal returns (uint256 netPrincipalPayout, uint256 netRewardsPayout) {
 //
-// Premium = PHI^2 / 100 for the first 360 days.
-//      And then an additional PHI^2 / 100 for every 180 days afterwards
-//      ...but no more than 27 periods of 180 days!!!
+//        unchecked {
+//            uint256 rewardPenalties = _min(_rewards, _principalPenalties + _rewardPenalties);
+//            uint256 cgd = currentGeniusDay();
 //
-// Or...
+//            // EM_06B
+//            if (_miner.rsPremiumDay == 0) {
+//// TODO: locked -> ?
+//// TODO: need to reimplement advLockedSupply
+////                advLockedSupply -= _miner.genius;
+//            }
 //
-// uint256 premium = currentGeniusDay() - param.startDay < 360
-//      ? PHI_POW_2_DIV_100
-//      : PHI_POW_2
-//          * _min((currentGeniusDay() - param.startDay) / 180, 27)
-//          / 100;
-            netPrincipalPayout = _miner.genius > minerSettlementAmount ?
-                _miner.genius - minerSettlementAmount : 0;
-
-            // TODO V2:
-            // if the net principal payout is > 0, then let's subtract the
-            // settlement fee.  Look at v2cv.clearGeniusDebt on
-            // how to calculate the settlement fee,  The settlement fee will be
-            // moved from the "locked supply" to the burned supply.  However,
-            // RESEARCH THIS: if shares were already released, then we will do
-            // no operations so that the settlement fee is kept in the Burned
-            // Supply, right?
-
-            // NOTE: _rewardPenalties is what was passed as a parameter, it is NOT
-            // the recalculated local variable.  Use the local variable that was a
-            // recalculation of the Reward Penalties.
-            netRewardsPayout = _rewards - rewardPenalties;
-            _manageCollateralMinerPayouts(owner, netPrincipalPayout, netRewardsPayout, _benevolence);
-        }
-    }
+//            /*
+//                LibGenius.LegacyMiner calldata miner,
+//                address minerOwner,
+//                uint256 minerIndex,
+//                address beneficiary,
+//                uint256 cgd,
+//                bool benevolent
+//            */
+//            address owner = _owner;
+//
+//// TODO: to minimize cross-contract calls, consider simplifying the Miner struct to be
+//// prepared ("simplified") for the CV contract to receive.
+//            uint256 minerSettlementAmount = _v2vault.clearGeniusDebt(
+//                _miner, owner, _minerIndex, owner,
+//                cgd, _benevolence);
+//    //        netPrincipalPayout = availablePrincipal > minerSettlementAmount ? availablePrincipal - minerSettlementAmount : 0;
+//
+//// TODO V2: the receiver of the Genius ("principal") must also pay a premium for
+//// the Genius that they will receive.  This premium is...
+////
+//// Premium = PHI^2 / 100 for the first 360 days.
+////      And then an additional PHI^2 / 100 for every 180 days afterwards
+////      ...but no more than 27 periods of 180 days!!!
+////
+//// Or...
+////
+//// uint256 premium = currentGeniusDay() - param.startDay < 360
+////      ? PHI_POW_2_DIV_100
+////      : PHI_POW_2
+////          * _min((currentGeniusDay() - param.startDay) / 180, 27)
+////          / 100;
+//            netPrincipalPayout = _miner.genius > minerSettlementAmount ?
+//                _miner.genius - minerSettlementAmount : 0;
+//
+//            // TODO V2:
+//            // if the net principal payout is > 0, then let's subtract the
+//            // settlement fee.  Look at v2cv.clearGeniusDebt on
+//            // how to calculate the settlement fee,  The settlement fee will be
+//            // moved from the "locked supply" to the burned supply.  However,
+//            // RESEARCH THIS: if shares were already released, then we will do
+//            // no operations so that the settlement fee is kept in the Burned
+//            // Supply, right?
+//
+//            // NOTE: _rewardPenalties is what was passed as a parameter, it is NOT
+//            // the recalculated local variable.  Use the local variable that was a
+//            // recalculation of the Reward Penalties.
+//            netRewardsPayout = _rewards - rewardPenalties;
+//            _manageCollateralMinerPayouts(owner, netPrincipalPayout, netRewardsPayout, _benevolence);
+//        }
+//    }
 
     /**
      * @dev calculates late end mining penalties
@@ -2482,7 +2664,7 @@ contract Rewards is GeniusCore {
 
     /**
      * @dev only called by the End Miner functionality; this redistributes
-     * fees incurrred for ending the miner.
+     * fees incurred for ending the miner.
      * @param rewards the performance earnings of the miner.
      * @param principalPenalties penalties applied to the principal.
      * @param rewardPenalties penalties applied to the rewards.
@@ -2595,6 +2777,8 @@ contract Rewards is GeniusCore {
 // non-zero? :)
 //            if (miner.data.state & MINER_STATE_ERA != 0) {
             if (miner.data.eraStart != 0) {
+// TODO: specs
+// Note that the final verdict is 15 days for ERA Mining
                 forcedEndDay += 15;
             }
 

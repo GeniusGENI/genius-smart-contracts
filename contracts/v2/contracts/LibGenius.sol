@@ -117,6 +117,7 @@ error DevMustUseEraReleaseShares();
 
 error EInvalidMinerFlags();
 error EInvalidGeniusMiner();
+error ECannotForceShutdown();
 
 // ERA Mining
 // TODO: this could be used for any Miner that is "ineligible" for the function
@@ -1850,6 +1851,9 @@ function multiplier(uint256 premiumNow, uint256 premiumStart, bool policy)
  */
 // TODO: this may be a better way to pack parameters
 // Yea, let's keep the struct here because it is only used for the function below...
+
+// TODO: gas optimization
+// It's likely MUCH better on gas to simply pass the Miner data struct!
 struct PackedLemClaimAmount {
 // TODO: ^-- LEM = RS Premium
     uint64 genius;
@@ -1874,6 +1878,10 @@ function eraRsPremium(uint256 genius) pure returns(uint256 premium) {
         premium = genius * PHI_NPOW_4 / PHI_PRECISION;
     }
 
+// TODO: test case
+// Is it possible that we overflow when a Miner of 1 Genito:
+//  - Has an RS Premium paid out
+//  - AND: ends normally OR is force-ably shutdown ?
     if (premium == 0) {
         premium = 1;
     }
@@ -1969,6 +1977,60 @@ function isMining(LibGenius.MinerStorage memory miner) view returns(uint8 act) {
         // < the end day.
         if (currentGeniusDay() < miner.startDay + miner.promiseDays) {
             act = 1;
+        }
+    }
+}
+
+/**
+ * @notice Returns the last Genius Day when a Miner cannot be forced to be
+ * Shutdown.  Therefore, to determine if a Miner can be shutdown, the logic
+ * will be: if (Current Genius Day > forcedEndDay()) { // allow shutdown }
+ *
+ * NOTE: the owner of the Miner is exclusively permitted to shutdown their own
+ * Miner for the first day after the Forced Shutdown day.  The Current Genius
+ * Day calculation must be used for comparison!
+ *
+ * After that day, any account is permitted to force the shutdown.
+ *
+ * @param startDay is the Miner's startDay data
+ * @param eraStart is the Miner's eraStart data
+ * @param promiseDays is the Miner's promiseDays data
+ * @param share is the Miner's share data (flags)
+ * @return day is the Genius Day
+ */
+function forcedEndDay(
+    uint256 startDay,
+    uint256 eraStart,
+    uint256 promiseDays,
+    uint8 share
+) pure returns (uint256 day) {
+// TODO: gas optimization
+// Is it better on the end user's gas that the contracts use this function?
+// Or is it better for contracts to calculate this themselves?  Probably the
+// latter...
+    unchecked {
+        day = startDay + promiseDays;
+// TODO: gas optimization
+// Is it better on gas to do the bitwise check?  Or just check if `eraStart` is
+// non-zero? :)
+//            if (miner.data.state & MINER_STATE_ERA != 0) {
+
+        if (eraStart != 0) {
+// TODO: discuss
+// Verdict may be 14 days, and on the 15th day ANYONE can shut the miner down...
+            day += 15;
+        }
+
+        // Advanced Miner
+        else if (share & MINER_SHARE_POLICY != 0) {
+            // 268 + 6
+            day += 274;
+        }
+
+        // Basic Miner
+        else {
+            // 433 + 6
+            day += 439;
         }
     }
 }

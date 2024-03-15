@@ -305,6 +305,9 @@ interface IMinersAccess is IMinersPublic {
     function releaseSharesData(LibGenius.PackedRewardsReleaseShares calldata packed)
         external returns(LibGenius.MinerStorage memory miner);
 
+    function forceShutdownData(address _owner, uint256 _key)
+        external returns(LibGenius.MinerStorage memory miner);
+
 //    function activeGetMiner(PackedMinersActiveGetMiner calldata packed)
 //        external view returns(LibGenius.MinerStorage memory miner);
 }
