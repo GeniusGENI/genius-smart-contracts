@@ -109,6 +109,7 @@ describe("Auctions Contract", function () {
     }); // end "Basic Tests"
 
     describe("Gated functions", function () {
+        // there may be an easier way to test this
         it("activatePendingShares ...", async function () {
             const expectedGenius = ethers.BigNumber.from("10000");
             let packedNewGeniusMiner = new PackedNewGeniusMiner(
@@ -132,9 +133,190 @@ describe("Auctions Contract", function () {
         it("...", async function () {
             expect(0, "not implemented").to.be.equal(1);
         });
-    }); // end "Basic Tests"
+    }); // end "Gated functions"
 
 
+    describe("auctionOfferMiner function", function () {
+        // there may be an easier way to test this
+        it("auctionOfferMiner ...", async function () {
+            const expectedGenius = ethers.BigNumber.from("10000");
+            let packedNewGeniusMiner = new PackedNewGeniusMiner(
+                genius.address, // token address
+                expectedGenius,            // amount (uint96)
+                addr1.address,  // beneficiary address
+                32768,                // flags (uint16)
+                90,              // promiseDays (uint16)
+                0,                // unused1 (uint64)
+                nullAddress,     // coAccess address
+                0                 // unused2 (uint96)
+            );
+            let credit = packedNewGeniusMiner.amount;
+
+            // newGeniusMiners calls calendar.newMiner which calls calendar._summarizeGeniusDay which calls miners.activatePendingShares
+            await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
+
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("Bob can't auction Alice's miner", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+
+        it("miner key over MAX_MINER_KEY reverts with EInvalidMinerKey", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("only miners with correct flags can proceed", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("miner now has auction flag", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("first bid for genius correct", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("first bid for dai correct", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("small-genius auction doesn't cause 0 firstBid", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("direct call reverts with EUnauthorized", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("...", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "auctionOfferMiner function"
+
+
+
+    describe("auctionCancel function", function () {
+        // there may be an easier way to test this
+        it("auctionCancel ...", async function () {
+            const expectedGenius = ethers.BigNumber.from("10000");
+            let packedNewGeniusMiner = new PackedNewGeniusMiner(
+                genius.address, // token address
+                expectedGenius,            // amount (uint96)
+                addr1.address,  // beneficiary address
+                32768,                // flags (uint16)
+                90,              // promiseDays (uint16)
+                0,                // unused1 (uint64)
+                nullAddress,     // coAccess address
+                0                 // unused2 (uint96)
+            );
+            let credit = packedNewGeniusMiner.amount;
+
+            // newGeniusMiners calls calendar.newMiner which calls calendar._summarizeGeniusDay which calls miners.activatePendingShares
+            await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
+
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("Bob can't unauction Alice's miner", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        // adding these in case we want same checks as auctionOfferMiner
+        it("miner key over MAX_MINER_KEY reverts with EInvalidMinerKey", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("non-at-auction miners are not now auctioned", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("direct call reverts with EUnauthorized", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("miner now has auction flag", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("first bid for genius correct", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("first bid for dai correct", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("small-genius auction doesn't cause 0 firstBid", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("...", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "auctionCancel function"
+
+    describe("auctionMiningTransfer function", function () {
+        // there may be an easier way to test this
+        it("auctionMiningTransfer ...", async function () {
+            const expectedGenius = ethers.BigNumber.from("10000");
+            let packedNewGeniusMiner = new PackedNewGeniusMiner(
+                genius.address, // token address
+                expectedGenius,            // amount (uint96)
+                addr1.address,  // beneficiary address
+                32768,                // flags (uint16)
+                90,              // promiseDays (uint16)
+                0,                // unused1 (uint64)
+                nullAddress,     // coAccess address
+                0                 // unused2 (uint96)
+            );
+            let credit = packedNewGeniusMiner.amount;
+
+            // newGeniusMiners calls calendar.newMiner which calls calendar._summarizeGeniusDay which calls miners.activatePendingShares
+            await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
+
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("Bob can't unauction Alice's miner", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        // adding these in case we want same checks as auctionOfferMiner
+        it("miner key over MAX_MINER_KEY reverts with EInvalidMinerKey", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("non-at-auction miners are not now auctioned", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("direct call reverts with EUnauthorized", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("miner now has auction flag", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("first bid for genius correct", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("first bid for dai correct", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("small-genius auction doesn't cause 0 firstBid", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("...", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "auctionMiningTransfer function"
 
 
 }); // // end "Auctions Contract"

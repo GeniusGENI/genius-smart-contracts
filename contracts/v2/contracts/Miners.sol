@@ -727,6 +727,7 @@ contract Miners is GeniusCore {
 
         // NOTE: it is still possible for the First Bid to be zero after these
         // calculations.  Ensure that the value is not zero.
+        // TODO --  we can " | 1" the previous assignments and avoid ++firstBid
         if (firstBid == 0) {
             ++firstBid;
         }
