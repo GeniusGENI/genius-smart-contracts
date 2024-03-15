@@ -280,7 +280,7 @@ describe("Calendar Contract", function () {
 
 
         describe("Total PPS Calculation DEV", function () {
-            before(async function () {
+            beforeEach(async function () {
                 await calendar.stagePeriods();
             });
 
@@ -316,16 +316,6 @@ describe("Calendar Contract", function () {
             const summariesStructs = await calendar.genius10DaySummarySnapshot(offset, length);
             const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
 
-            console.log("10 days actual from public function:")
-            let tenDays;
-            for(let i =0; i<10;i++){
-                tenDays = await calendar.for10day(i);
-                console.log(`index ${i} -> ${tenDays}`)
-            }
-
-
-            console.log("10 days...")
-            console.log({summaries})
             // check if all values are 0
             const allCorrect = summaries.every(summary => summary.advanced == 10 && summary.basic == 10);
 
@@ -336,9 +326,6 @@ describe("Calendar Contract", function () {
         it("genius100DaySummarySnapshot gets values correctly", async function () {
             const summariesStructs = await calendar.genius100DaySummarySnapshot(offset, length);
             const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
-
-            console.log("100 days...")
-            console.log({summaries})
 
             // check if all values are 0
             const allCorrect = summaries.every(summary => summary.advanced == 100 && summary.basic == 100);
@@ -353,9 +340,6 @@ describe("Calendar Contract", function () {
 
             // check if all values are 0
 //            const allCorrect = summaries.every(summary => summary.advanced == 0 && summary.basic == 0);
-
-            console.log("1000 days...")
-            console.log({summaries})
 
             const allCorrect = summaries.every((summary, index) => {
               if (index === 0) {

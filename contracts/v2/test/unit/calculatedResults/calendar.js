@@ -10,6 +10,10 @@ const totalPpsResults = [
         expectedOutput: 10
     },
     {
+        input: { startDay: 5, lastDayServed: 12, policy: 1 },
+        expectedOutput: 7
+    },
+    {
         input: { startDay: 0, lastDayServed: 100, policy: 1 },
         expectedOutput: 100
     },
@@ -75,7 +79,7 @@ const makeGeniusSummaryResults = [
 const calculatePpsResults = [
     {
         input: {
-            _policy: true,
+            _policy: 0,
             _dayIndex: 1,
             _minted: "1000000000000000000",
             _revenue: "500000000000000000",

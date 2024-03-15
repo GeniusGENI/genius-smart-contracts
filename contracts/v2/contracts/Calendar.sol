@@ -1083,7 +1083,13 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 reads;
         uint256 i;
 
+
+        console.log("IN CONTRACT----------");
         do {
+            console.log("\n\ni: ", i);
+            console.log("offset: ", offset);
+            console.log("pps: ", pps);
+            // TODO -- vv this causes panic on i=0 and offset !=0
             // PART 1: find the offset day to start reading from
             if (offset != 0) {
                 unchecked {
@@ -1142,6 +1148,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             if (reads != 0) {
                 // `j` is the summary record index for the PPS summary period
                 uint256 j = offset / p[i];
+                console.log("\n\nreads: ", reads);
 // TODO: gas optimization:
 // is it worth it to save to memory?  At the most, 'end' will be calculated 10 times,
 // and therefore, if the math operation cost * 10 is less than the memory for storage,
@@ -1151,6 +1158,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                 uint256 finished = j + reads;
 
                 do {
+                    console.log("j: ", j);
                     if (p[i] == 1) {
                         unchecked {
                             pps += policy == 0
