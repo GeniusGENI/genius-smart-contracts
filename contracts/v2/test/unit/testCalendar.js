@@ -275,7 +275,101 @@ describe("Calendar Contract", function () {
                           .to.equal(expectedOutput.pps.toString());
                 });
             });
+        });  // end "calculatePps Calculations"
+
+
+
+        describe("Total PPS Calculation DEV", function () {
+            before(async function () {
+                await calendar.stagePeriods();
+            });
+
+            totalPpsResults.forEach(({ input, expectedOutput }, index) => {
+                it(`Test Case ${index + 1}: should calculate the correct PPS`, async function () {
+                    console.log({input})
+                    const pps = await calendar.totalPps(input);
+                    expect(pps, `test index ${index}`).to.equal(expectedOutput);
+                });
+            });
+        });  // end "Total PPS Calculation"
+
+    describe("snapshot array getters DEV", function () {
+        const offset = 1;
+        const length = 3;
+
+        beforeEach(async function () {
+            await calendar.stagePeriods();
         });
+
+        it("geniusSummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.geniusSummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            // check if all values are 0
+            const allCorrect = summaries.every(summary => summary.advanced == 1 && summary.basic == 1);
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allCorrect, "all values should be correct").to.be.equal(true);
+        });
+
+        it("genius10DaySummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.genius10DaySummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            console.log("10 days actual from public function:")
+            let tenDays;
+            for(let i =0; i<10;i++){
+                tenDays = await calendar.for10day(i);
+                console.log(`index ${i} -> ${tenDays}`)
+            }
+
+
+            console.log("10 days...")
+            console.log({summaries})
+            // check if all values are 0
+            const allCorrect = summaries.every(summary => summary.advanced == 10 && summary.basic == 10);
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allCorrect, "all values should be correct").to.be.equal(true);
+        });
+
+        it("genius100DaySummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.genius100DaySummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            console.log("100 days...")
+            console.log({summaries})
+
+            // check if all values are 0
+            const allCorrect = summaries.every(summary => summary.advanced == 100 && summary.basic == 100);
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allCorrect, "all values should be correct").to.be.equal(true);
+        });
+
+        it("genius1000DaySummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.genius1000DaySummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            // check if all values are 0
+//            const allCorrect = summaries.every(summary => summary.advanced == 0 && summary.basic == 0);
+
+            console.log("1000 days...")
+            console.log({summaries})
+
+            const allCorrect = summaries.every((summary, index) => {
+              if (index === 0) {
+                return summary.advanced == 1000 && summary.basic == 1000;
+              } else {
+                return summary.advanced == 0 && summary.basic == 0;
+              }
+            });
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allCorrect, "all values should be correct").to.be.equal(true);
+        });
+    }); // end "snapshot array getters"
+
 
 
     }); // end "Dev mode"
@@ -400,7 +494,7 @@ describe("Calendar Contract", function () {
                 expect(pps, `test index ${index}`).to.equal(expectedOutput);
             });
         });
-    });
+    });  // end "Total PPS Calculation"
 
 
 // Functionality tests

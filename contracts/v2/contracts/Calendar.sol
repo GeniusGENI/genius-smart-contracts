@@ -512,7 +512,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     // Genius v2
     TodayStorage public today;
     PerformanceStorage[CALENDAR_MAX_DAYS] public forDay;
-    PerformanceStorage[CALENDAR_MAX_PERIODS] public for10day;
+    PerformanceStorage[CALENDAR_MAX_PERIODS] public for10day; // TODO -- not name convention difference (day vs Day)
     PerformanceStorage[CALENDAR_MAX_PERIODS] public for100day;
     PerformanceStorage[CALENDAR_MAX_PERIODS] public for1000day;
 
@@ -597,6 +597,38 @@ contract Calendar is GeniusCore, WeightedByShares {
         today.revenue += uint128(rev);
     }
 
+
+//    PerformanceStorage[CALENDAR_MAX_DAYS] public forDay;
+//    PerformanceStorage[CALENDAR_MAX_PERIODS] public for10day;
+//    PerformanceStorage[CALENDAR_MAX_PERIODS] public for100day;
+//    PerformanceStorage[CALENDAR_MAX_PERIODS] public for1000day;
+    /**
+     * @dev Increases the daily revenue accounting
+     */
+
+
+    // TODO -- REMOVE AFTER DEVELOPMENT vv
+    function stagePeriods() external forDevelopment {
+        uint256 i=1;
+        PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
+        PerformanceStorage memory my10Day = PerformanceStorage({basic: 10, advanced:10});
+        PerformanceStorage memory my100Day = PerformanceStorage({basic: 100, advanced:100});
+        PerformanceStorage memory my1000Day = PerformanceStorage({basic: 1000, advanced:1000});
+        do{
+            forDay[i] = myDay;
+            if(i%10==0){
+                for10day[i/10] = my10Day;
+            }
+            if(i%100==0){
+                for100day[i/100] = my100Day;
+            }
+            if(i%1000==0){
+                for1000day[i/1000] = my1000Day;
+            }
+
+            unchecked{++i;}
+        } while(i < 1003);
+    }
 
     /***************************************************************************
      *

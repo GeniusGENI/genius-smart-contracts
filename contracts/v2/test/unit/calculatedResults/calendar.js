@@ -2,13 +2,18 @@ const { CalendarResults, PackedCalendarSummarize } = require('../../../utils/str
 
 const totalPpsResults = [
     {
-        input: { startDay: 0, lastDayServed: 10, policy: 1 },
-        expectedOutput: -1
+        input: { startDay: 0, lastDayServed: 10, policy: 0 },
+        expectedOutput: 10
     },
     {
-        input: { startDay: 5, lastDayServed: 15, policy: 2 },
-        expectedOutput: -1
+        input: { startDay: 5, lastDayServed: 15, policy: 1 },
+        expectedOutput: 10
     },
+    {
+        input: { startDay: 0, lastDayServed: 100, policy: 1 },
+        expectedOutput: 100
+    },
+
 ];
 
 const miningCalculationsResults = [
