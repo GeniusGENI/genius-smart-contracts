@@ -90,7 +90,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // from Genius V1.
         address _grantor,
         address _treasury
-    ) ERC1618("Genius", "GENI") ERC1618Permit("Genius") {
+    ) ERC1618("Genius AI", "GENI") ERC1618Permit("Genius AI") {
         if (_grantor == address(0) || _treasury == address(0)) {
             revert ENullAddress();
         }
@@ -428,7 +428,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      * overflow.
      */
     function miningToExiled(uint256 value) external {
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
             revert EUnauthorized();
         }
 
@@ -561,6 +561,17 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         address beneficiary,
         uint256 period,
         uint256 numPeriods
+// TODO: organization
+//
+// We have *tons* of Cross Contract Calls that require privileged access so that
+// contracts can work with each other to accomplish a common goal.  Here are
+// considerations to discuss so that the code can be more organized:
+//
+//      1. Genius could be a contract that "is" ./access/AB.sol
+//      2. All files have interfaces that are exclusive to Contract A accessing
+//          Contract B.  (AB.sol)
+//      3. All functions within the contract have a modifier to ensure proper
+//          privileged access.
     ) external {
         if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
             revert EUnauthorized();
@@ -1554,11 +1565,17 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      * @dev Market price of Genius relative to the token parameter
      */
 
+// TODO: move the market methods to ERC1618
+
     /**
      * @dev The Price of GENI relative to the `token`.  If the Genius token is
      * passed as the `token`, then the value will be 1.
      */
     function price(address token) public view override returns(uint256) {
+        if (token == GENIUS_CONTRACT_TOKEN) {
+            // No need to ask the Vault for the token's price
+            return 1;
+        }
         return _v2vault.price(token);
     }
 
@@ -1611,6 +1628,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      *
      **************************************************************************/
 
+// TODO: research contracts using this function so we can avoid those contracts
+// unnecessarily having multiple CCCs.
     function virtualSupply() public view override returns(uint256) {
         return _v2vault.totalCredit().issued;
     }
