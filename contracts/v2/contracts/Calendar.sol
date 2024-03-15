@@ -323,63 +323,63 @@ contract Calendar is GeniusCore, WeightedByShares {
     // GENIUS V1 - For Exodus purposes
 // TODO remove all Cache structs for v1 (if they remain unused with the exodus),
 // If they remain, move them to the Memory Data Structures section.
-    struct v1_GeniusDaySummaryCache {
-        uint256 newInflation;
-        uint256 redistribution;
-        uint256 basicShares;
-        uint256 advShares;
-    }
-
-    struct v1_GeniusDaySummaryStore {
-        uint64 newInflation;
-        uint80 redistribution;
-        uint96 basicShares;
-        uint96 advShares;
-    }
-
-// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
-// If they remain, move them to the Memory Data Structures section.
-    struct v1_Genius10DaySummaryCache {
-        uint256 newInflation;
-        uint256 redistribution;
-        uint256 basicPayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
-
-    struct v1_Genius10DaySummaryStore {
-        uint72 newInflation;
-        uint80 redistribution;
-        uint104 basicPayoutPerShare;
-        uint104 advPayoutPerShare;
-    }
-
-// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
-// If they remain, move them to the Memory Data Structures section.
-    struct v1_Genius100DaySummaryCache {
-        uint256 newInflation;
-        uint256 redistribution;
-        uint256 basicPayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
-
-    struct v1_Genius100DaySummaryStore {
-        uint72 newInflation;
-        uint88 redistribution;
-        uint104 basicPayoutPerShare;
-        uint104 advPayoutPerShare;
-    }
-
-// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
-// If they remain, move them to the Memory Data Structures section.
-    struct v1_Genius1000DaySummaryCache {
-        uint256 basicPayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
-
-    struct v1_Genius1000DaySummaryStore {
-        uint104 basicPayoutPerShare;
-        uint104 advPayoutPerShare;
-    }
+//    struct v1_GeniusDaySummaryCache {
+//        uint256 newInflation;
+//        uint256 redistribution;
+//        uint256 basicShares;
+//        uint256 advShares;
+//    }
+//
+//    struct v1_GeniusDaySummaryStore {
+//        uint64 newInflation;
+//        uint80 redistribution;
+//        uint96 basicShares;
+//        uint96 advShares;
+//    }
+//
+//// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
+//// If they remain, move them to the Memory Data Structures section.
+//    struct v1_Genius10DaySummaryCache {
+//        uint256 newInflation;
+//        uint256 redistribution;
+//        uint256 basicPayoutPerShare;
+//        uint256 advPayoutPerShare;
+//    }
+//
+//    struct v1_Genius10DaySummaryStore {
+//        uint72 newInflation;
+//        uint80 redistribution;
+//        uint104 basicPayoutPerShare;
+//        uint104 advPayoutPerShare;
+//    }
+//
+//// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
+//// If they remain, move them to the Memory Data Structures section.
+//    struct v1_Genius100DaySummaryCache {
+//        uint256 newInflation;
+//        uint256 redistribution;
+//        uint256 basicPayoutPerShare;
+//        uint256 advPayoutPerShare;
+//    }
+//
+//    struct v1_Genius100DaySummaryStore {
+//        uint72 newInflation;
+//        uint88 redistribution;
+//        uint104 basicPayoutPerShare;
+//        uint104 advPayoutPerShare;
+//    }
+//
+//// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
+//// If they remain, move them to the Memory Data Structures section.
+//    struct v1_Genius1000DaySummaryCache {
+//        uint256 basicPayoutPerShare;
+//        uint256 advPayoutPerShare;
+//    }
+//
+//    struct v1_Genius1000DaySummaryStore {
+//        uint104 basicPayoutPerShare;
+//        uint104 advPayoutPerShare;
+//    }
 
     /***************************************************************************
      *
@@ -486,12 +486,13 @@ contract Calendar is GeniusCore, WeightedByShares {
 //
 // ^-- Answer: better to store it as a fixed array.
 
-    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
-    mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
-    mapping(uint256 => v1_Genius100DaySummaryStore)
-        public genius100DaySummaryStore;
-    mapping(uint256 => v1_Genius1000DaySummaryStore)
-        public genius1000DaySummaryStore;
+//
+//    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
+//    mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
+//    mapping(uint256 => v1_Genius100DaySummaryStore)
+//        public genius100DaySummaryStore;
+//    mapping(uint256 => v1_Genius1000DaySummaryStore)
+//        public genius1000DaySummaryStore;
 
     /***************************************************************************
      *
@@ -510,6 +511,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     // Genius v1
 
     // TODO -- update these to use fib series
+    // [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181]
     // Genius v2
     TodayStorage public today;
     PerformanceStorage[CALENDAR_MAX_DAYS] public forDay;
@@ -598,6 +600,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         today.revenue += uint128(rev);
     }
 
+    // TODO -- dev function to create for10day (etc)
 
     /***************************************************************************
      *
