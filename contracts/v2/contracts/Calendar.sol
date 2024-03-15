@@ -609,6 +609,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
     // TODO -- REMOVE AFTER DEVELOPMENT vv
     function stagePeriods() external forDevelopment {
+        uint256 STAGING = 1003;
         uint256 i=1;
         PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
         PerformanceStorage memory my10Day = PerformanceStorage({basic: 10, advanced:10});
@@ -627,7 +628,18 @@ contract Calendar is GeniusCore, WeightedByShares {
             }
 
             unchecked{++i;}
-        } while(i < 1003);
+        } while(i <= STAGING);
+
+        today = TodayStorage({
+            revenue: uint128(STAGING),
+            premium: uint32(0),
+            daySummaries: uint32(STAGING),
+            _10daySummaries: uint16(STAGING/10),
+            _100daySummaries: uint16(STAGING/100),
+            _1000daySummaries: uint16(STAGING/1000),
+            unused: 0
+        });
+
     }
 
     /***************************************************************************
@@ -1069,6 +1081,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: gas efficiency: is it faster to return uint256 ?
         // Each Genius "Period" (p) will be either 1, 10, 100, or 1000.  We will
         // uint16 because it will consume 7x less gas than uint256[].
+        // TODO -- why 7 and not 4?
         uint16[7] memory p = [1, 10, 100, 1000, 100, 10, 1];
 
 // TODO: test cases:
@@ -1083,14 +1096,10 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 reads;
         uint256 i;
 
-
-        console.log("IN CONTRACT----------");
         do {
-            console.log("\n\ni: ", i);
-            console.log("offset: ", offset);
-            console.log("pps: ", pps);
-            // TODO -- vv this causes panic on i=0 and offset !=0
             // PART 1: find the offset day to start reading from
+            // TODO -- vv this causes panic on i=0 and offset !=0
+            // TODO -- vv "offset" might be an error ? maybe should be "i"
             if (offset != 0) {
                 unchecked {
 // TODO: gas efficiency: which is faster? offset = offset + ? or offset += ?
@@ -1148,7 +1157,6 @@ contract Calendar is GeniusCore, WeightedByShares {
             if (reads != 0) {
                 // `j` is the summary record index for the PPS summary period
                 uint256 j = offset / p[i];
-                console.log("\n\nreads: ", reads);
 // TODO: gas optimization:
 // is it worth it to save to memory?  At the most, 'end' will be calculated 10 times,
 // and therefore, if the math operation cost * 10 is less than the memory for storage,
@@ -1158,7 +1166,6 @@ contract Calendar is GeniusCore, WeightedByShares {
                 uint256 finished = j + reads;
 
                 do {
-                    console.log("j: ", j);
                     if (p[i] == 1) {
                         unchecked {
                             pps += policy == 0

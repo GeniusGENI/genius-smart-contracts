@@ -278,7 +278,9 @@ describe("Calendar Contract", function () {
         });  // end "calculatePps Calculations"
 
 
-
+        // competed
+        // TODO -- seems to have at least 2 main errors
+        // underflow and potentially faulty logic in summing totalPps        describe("Total PPS Calculation DEV", function () {
         describe("Total PPS Calculation DEV", function () {
             beforeEach(async function () {
                 await calendar.stagePeriods();
@@ -286,14 +288,15 @@ describe("Calendar Contract", function () {
 
             totalPpsResults.forEach(({ input, expectedOutput }, index) => {
                 it(`Test Case ${index + 1}: should calculate the correct PPS`, async function () {
-                    console.log({input})
+//                    console.log({input})
                     const pps = await calendar.totalPps(input);
                     expect(pps, `test index ${index}`).to.equal(expectedOutput);
                 });
             });
-        });  // end "Total PPS Calculation"
+        });  // end "Total PPS Calculation DEV"
 
     describe("snapshot array getters DEV", function () {
+        // these numbers and results are based off of the dev function in calendar.sol
         const offset = 1;
         const length = 3;
 
@@ -469,6 +472,7 @@ describe("Calendar Contract", function () {
 //            await expect(calendar.totalPps(packedTotalPps)).to.be.revertedWith("EUnauthorized");
         });
     }); // end "totalPps Function"
+
 
 
     describe("Total PPS Calculation", function () {
