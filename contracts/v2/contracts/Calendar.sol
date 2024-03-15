@@ -509,6 +509,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
     // Genius v1
 
+    // TODO -- update these to use fib series
     // Genius v2
     TodayStorage public today;
     PerformanceStorage[CALENDAR_MAX_DAYS] public forDay;
