@@ -14,21 +14,31 @@ const totalPpsResults = [
         expectedOutput: 1
     },
     {
+        input: { startDay: 1, lastDayServed: 2, policy: 0 },
+        expectedOutput: 2
+    },
+
+    {
         input: { startDay: 0, lastDayServed: 10, policy: 0 },
         expectedOutput: 10
     },
     {
         input: { startDay: 5, lastDayServed: 15, policy: 1 },
-        expectedOutput: 10
+        expectedOutput: 11
     },
     {
         input: { startDay: 5, lastDayServed: 12, policy: 1 },
-        expectedOutput: 7
+        expectedOutput: 8
     },
     {
         input: { startDay: 0, lastDayServed: 100, policy: 1 },
         expectedOutput: 100
     },
+    {
+        input: { startDay: 1, lastDayServed: 123, policy: 1 },
+        expectedOutput: 124
+    },
+
 
 ];
 

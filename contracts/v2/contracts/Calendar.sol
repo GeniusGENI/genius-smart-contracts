@@ -1102,7 +1102,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 //            console.log("endDay: ", endDay);
 //            console.log("currentDay: ", currentDay);
 
-            if (currentDay % period*10 ==0 && (lastDayServed > currentDay + period*10)){
+            if (currentDay % period*10 ==0 && (lastDayServed >= currentDay + period*10)){
                 currentDay += period *10;
                 periodIndex++;
                 continue;
