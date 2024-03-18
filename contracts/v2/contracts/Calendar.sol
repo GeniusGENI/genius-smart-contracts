@@ -1088,18 +1088,16 @@ contract Calendar is GeniusCore, WeightedByShares {
         console.log("startDay: ", startDay);
         console.log("lastDayServed: ", lastDayServed);
 
-
-
         // upward
         console.log("***\nupward...");
         uint256 period = periods[periodIndex];
 
         while (currentDay <= lastDayServed && periodIndex < periods.length) {
             period = periods[periodIndex];
-//            uint256 nextPeriodStart = ((currentDay / period*10) + 1) * period*10;
-            uint256 nextPeriodStart = ((currentDay / (period*10) + 1)) * period*10 + 1; // inclusive
-            uint256 endDay = (nextPeriodStart > lastDayServed) ? lastDayServed + 1 : nextPeriodStart; // exclusive
-//
+
+            uint256 nextPeriodStart = ((currentDay / (period*10) + 1)) * period*10; // inclusive
+            uint256 endDay = (nextPeriodStart > lastDayServed) ? lastDayServed: nextPeriodStart; // exclusive
+
             console.log("\n---");
             console.log("period: ", period);
             console.log("periodIndex: ", periodIndex);
@@ -1107,38 +1105,32 @@ contract Calendar is GeniusCore, WeightedByShares {
             console.log("endDay: ", endDay);
             console.log("currentDay: ", currentDay);
 
-
             // break out if we can no longer go up after this
-//            if ((lastDayServed >= currentDay + period*10)){
-//                break;
-//            }
-
-            // Check if we are at the start of the new order/round
-            uint256 higherOrder = period * 10;
-            uint256 isFirst;
-            // note -- we do not allow startDay of 0 (CONFIRM!)
-            if(period == 1){
-                isFirst = (currentDay % higherOrder) == 1? 1 : 0;
-            }
-            else {
-                isFirst = (currentDay % higherOrder) == period + 1 ? 1 : 0;
+            if (lastDayServed <= currentDay + period*10){
+                console.log("Skipping as we are at the end of upward");
+                break;
             }
 
-//            console.log("myNum: ", myNum);
-//            console.log("myNum==period: ", myNum==period);
-            console.log("(currentDay % higherOrder): ", (currentDay % higherOrder));
-            console.log("isFirst: ", isFirst);
-
-
-            if (isFirst ==1 && (lastDayServed >= currentDay + period*10)){
-                console.log("skipping period: ", period);
-                currentDay += period*9;
-                periodIndex++;
-                continue;
-            }
-
-            for (uint256 day = currentDay; day < endDay; day+=period) {
+            uint256 day;
+            for (day = currentDay; day < endDay; day+=period) {
                 console.log("\nday: ", day);
+                uint256 isFirst = (day % (period * 10)) == 0 ? 1 : 0;
+
+
+                console.log("(day % (period*10)): ", (day % (period*10)));
+                console.log("isFirst: ", isFirst);
+
+                // 0  goes into for10day[0]
+                // days 0 <= x <= 9  go into for10day[1]
+                // days 10 <= x <= 19  go into for10day[2]
+
+                if (isFirst ==1 && (lastDayServed >= day + period*10)){
+                    console.log("skipping period: ", period);
+                    break;
+                }
+
+
+
                 uint256 index = (periodIndex == 0) ? day : (day / period);
                 if (policy == 0) {
                     pps += (periodIndex == 0) ? forDay[index].basic :
@@ -1152,7 +1144,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                            for1000day[index].advanced;
                 }
             }
-            currentDay = endDay;
+            currentDay = day;
             if (currentDay % period == 0) {
                 periodIndex++;
             }
@@ -1162,49 +1154,76 @@ contract Calendar is GeniusCore, WeightedByShares {
             }
         }
 
-
-        console.log("result of upward -- pps: ", pps);
+        console.log("\nresult of upward -- pps: ", pps);
         console.log("period: ", period);
 
 
-        console.log("\n\n***\nDOWNWARD...");
+        uint256 sDay = currentDay;
+        currentDay = lastDayServed;
+        periodIndex = 0;
 
+        console.log("sDay: ", sDay);
+
+
+        console.log("\n\n*****\nDOWNWARD...");
         // Downward movement
-        if (periodIndex > 0) {
-            periodIndex--; // Start from the last period used in the upward movement
-            while (periodIndex > 0 && currentDay > startDay) {
-                uint256 period = periods[periodIndex];
-                uint256 startPeriod = ((currentDay - 1) / (period * 10)) * (period * 10);
-                uint256 startDayAdjusted = (startPeriod < startDay) ? startDay : startPeriod;
+        while (currentDay >= sDay) {
+            uint256 period = periods[periodIndex];
+            uint256 startPeriod = ((currentDay - 1) / (period * 10)) * (period * 10);
+//            uint256 startDayAdjusted =  (startPeriod > startDay) ? startDay : startPeriod;
+            uint256 startDayAdjusted =  (sDay < startPeriod) ? sDay : startPeriod;
 
-                console.log("\n---");
-                console.log("period: ", period);
-                console.log("startPeriod: ", startPeriod);
-                console.log("startDayAdjusted: ", startDayAdjusted);
-                console.log("currentDay: ", currentDay);
 
-                for (uint256 day = currentDay - period; day >= startDayAdjusted; day -= period) {
-                    console.log("\nday: ", day);
-                    uint256 index = (periodIndex == 0) ? day : (day / period) - 1;
-                    if (policy == 0) {
-                        pps -= (periodIndex == 0) ? forDay[index].basic :
-                               (periodIndex == 1) ? for10day[index].basic :
-                               (periodIndex == 2) ? for100day[index].basic :
-                               for1000day[index].basic;
-                    } else {
-                        pps -= (periodIndex == 0) ? forDay[index].advanced :
-                               (periodIndex == 1) ? for10day[index].advanced :
-                               (periodIndex == 2) ? for100day[index].advanced :
-                               for1000day[index].advanced;
-                    }
+            console.log("\n---");
+            console.log("period: ", period);
+            console.log("startPeriod: ", startPeriod);
+            console.log("startDayAdjusted: ", startDayAdjusted);
+            console.log("currentDay: ", currentDay);
+            console.log("startDay: ", startDay);
+
+            uint256 day = currentDay;
+
+            for (day = currentDay; day >= startDayAdjusted; day-=period) {
+                console.log("\nday: ", day);
+
+                if (period != 1 && day < sDay + period){
+                    console.log("breaking out of period");
+                    break;
                 }
-                currentDay = startDayAdjusted;
-                periodIndex--;
+
+                uint256 isLast = (day % (period * 10)) == 0 ? 1 : 0;
+                console.log("(day % (period*10)): ", (day % (period*10)));
+                console.log("isLast: ", isLast);
+
+
+                uint256 index = (periodIndex == 0) ? day : (day / period);
+                if (policy == 0) {
+                    pps += (periodIndex == 0) ? forDay[index].basic :
+                           (periodIndex == 1) ? for10day[index].basic :
+                           (periodIndex == 2) ? for100day[index].basic :
+                           for1000day[index].basic;
+                } else {
+                    pps += (periodIndex == 0) ? forDay[index].advanced :
+                           (periodIndex == 1) ? for10day[index].advanced :
+                           (periodIndex == 2) ? for100day[index].advanced :
+                           for1000day[index].advanced;
+                }
+
+                if (isLast == 1 && (sDay + period*10 < day )){
+                    console.log("skipping remaining digits for period: ", period);
+                    break;
+                }
+
             }
+            currentDay = day;
+            if(periodIndex==2){
+                break;
+            }
+
+            periodIndex++;
         }
-
-
     }
+
 
 
 //
