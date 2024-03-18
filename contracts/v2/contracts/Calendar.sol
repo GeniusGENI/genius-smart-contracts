@@ -1091,19 +1091,48 @@ contract Calendar is GeniusCore, WeightedByShares {
 
 
         // upward
-        while (currentDay <= lastDayServed && periodIndex < periods.length) {
-            uint256 period = periods[periodIndex];
-            uint256 nextPeriodStart = ((currentDay / period*10) + 1) * period*10;
-            uint256 endDay = (nextPeriodStart > lastDayServed) ? lastDayServed + 1 : nextPeriodStart;
-//
-//            console.log("\n---");
-//            console.log("period: ", period);
-//            console.log("nextPeriodStart: ", nextPeriodStart);
-//            console.log("endDay: ", endDay);
-//            console.log("currentDay: ", currentDay);
+        console.log("***\nupward...");
+        uint256 period = periods[periodIndex];
 
-            if (currentDay % period*10 ==0 && (lastDayServed >= currentDay + period*10)){
-                currentDay += period *10;
+        while (currentDay <= lastDayServed && periodIndex < periods.length) {
+            period = periods[periodIndex];
+//            uint256 nextPeriodStart = ((currentDay / period*10) + 1) * period*10;
+            uint256 nextPeriodStart = ((currentDay / (period*10) + 1)) * period*10 + 1; // inclusive
+            uint256 endDay = (nextPeriodStart > lastDayServed) ? lastDayServed + 1 : nextPeriodStart; // exclusive
+//
+            console.log("\n---");
+            console.log("period: ", period);
+            console.log("periodIndex: ", periodIndex);
+            console.log("nextPeriodStart: ", nextPeriodStart);
+            console.log("endDay: ", endDay);
+            console.log("currentDay: ", currentDay);
+
+
+            // break out if we can no longer go up after this
+//            if ((lastDayServed >= currentDay + period*10)){
+//                break;
+//            }
+
+            // Check if we are at the start of the new order/round
+            uint256 higherOrder = period * 10;
+            uint256 isFirst;
+            // note -- we do not allow startDay of 0 (CONFIRM!)
+            if(period == 1){
+                isFirst = (currentDay % higherOrder) == 1? 1 : 0;
+            }
+            else {
+                isFirst = (currentDay % higherOrder) == period + 1 ? 1 : 0;
+            }
+
+//            console.log("myNum: ", myNum);
+//            console.log("myNum==period: ", myNum==period);
+            console.log("(currentDay % higherOrder): ", (currentDay % higherOrder));
+            console.log("isFirst: ", isFirst);
+
+
+            if (isFirst ==1 && (lastDayServed >= currentDay + period*10)){
+                console.log("skipping period: ", period);
+                currentDay += period*9;
                 periodIndex++;
                 continue;
             }
@@ -1127,9 +1156,18 @@ contract Calendar is GeniusCore, WeightedByShares {
             if (currentDay % period == 0) {
                 periodIndex++;
             }
+            else {
+                console.log("DOES THIS EVER HAPPEN ???======================");
+                break; // ?
+            }
         }
 
 
+        console.log("result of upward -- pps: ", pps);
+        console.log("period: ", period);
+
+
+        console.log("\n\n***\nDOWNWARD...");
 
         // Downward movement
         if (periodIndex > 0) {

@@ -2,16 +2,16 @@ const { CalendarResults, PackedCalendarSummarize } = require('../../../utils/str
 
 const totalPpsResults = [
     {
-        input: { startDay: 0, lastDayServed: 3, policy: 0 },
+        input: { startDay: 1, lastDayServed: 3, policy: 0 },
         expectedOutput: 3
     },
     {
-        input: { startDay: 0, lastDayServed: 0, policy: 0 },
-        expectedOutput: 0
+        input: { startDay: 1, lastDayServed: 1, policy: 0 },
+        expectedOutput: 1
     },
     {
-        input: { startDay: 0, lastDayServed: 1, policy: 0 },
-        expectedOutput: 1
+        input: { startDay: 1, lastDayServed: 2, policy: 0 },
+        expectedOutput: 2
     },
     {
         input: { startDay: 1, lastDayServed: 2, policy: 0 },
@@ -19,9 +19,15 @@ const totalPpsResults = [
     },
 
     {
-        input: { startDay: 0, lastDayServed: 10, policy: 0 },
+        input: { startDay: 1, lastDayServed: 10, policy: 0 },
         expectedOutput: 10
     },
+
+    {
+        input: { startDay: 1, lastDayServed: 12, policy: 0 },
+        expectedOutput: 12
+    },
+
     {
         input: { startDay: 5, lastDayServed: 15, policy: 1 },
         expectedOutput: 11
@@ -31,12 +37,17 @@ const totalPpsResults = [
         expectedOutput: 8
     },
     {
-        input: { startDay: 0, lastDayServed: 100, policy: 1 },
+        input: { startDay: 1, lastDayServed: 100, policy: 1 },
         expectedOutput: 100
     },
     {
         input: { startDay: 1, lastDayServed: 123, policy: 1 },
-        expectedOutput: 124
+        expectedOutput: 123
+    },
+
+    {
+        input: { startDay: 10, lastDayServed: 123, policy: 1 },
+        expectedOutput: 114
     },
 
 
