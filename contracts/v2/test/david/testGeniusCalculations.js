@@ -16,6 +16,8 @@ describe('GeniusCalculator', function () {
         { genius: 123456789, promiseDays: 20,  shareRate: 20000, tolerance: 0.01 },
         { genius: 123456789, promiseDays: 4444,  shareRate: 20000, tolerance: 0.01 },
         { genius: 123456789, promiseDays: 90,  shareRate: 20000, tolerance: 0.01 },
+        { genius: 123456789, promiseDays: 90,  shareRate: 9999999, tolerance: 0.01 },
+        { genius: 123456789, promiseDays: 1234,  shareRate: 9999999, tolerance: 0.01 },
         // Add more test cases as needed
     ];
 
@@ -53,5 +55,7 @@ describe('GeniusCalculator', function () {
             expect(percentageDifference.toNumber() / 100).to.be.lessThanOrEqual(tolerance);
         });
     });
+
+    // TODO -- now make sure our estimates are accurate  -- that the miner creates that amount
 
 });
