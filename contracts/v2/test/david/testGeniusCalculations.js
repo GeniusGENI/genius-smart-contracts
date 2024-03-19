@@ -11,8 +11,11 @@ describe('GeniusCalculator', function () {
 
 
     const testCases = [
-        { genius: 100, promiseDays: 10, tolerance: 0.01 },
-        { genius: 200, promiseDays: 20, tolerance: 0.01 },
+        { genius: 100, promiseDays: 10,  shareRate: 20000, tolerance: 0.01 },
+        { genius: 200, promiseDays: 20,  shareRate: 20000, tolerance: 0.01 },
+        { genius: 123456789, promiseDays: 20,  shareRate: 20000, tolerance: 0.01 },
+        { genius: 123456789, promiseDays: 4444,  shareRate: 20000, tolerance: 0.01 },
+        { genius: 123456789, promiseDays: 90,  shareRate: 20000, tolerance: 0.01 },
         // Add more test cases as needed
     ];
 
@@ -30,4 +33,25 @@ describe('GeniusCalculator', function () {
             expect(percentageDifference.toNumber() / 100).to.be.lessThanOrEqual(tolerance);
         });
     });
+
+
+    testCases.forEach(({ genius, promiseDays, shareRate, tolerance }) => {
+        it(`should convert genius ${genius} to rewardShares and back within a tolerance of ${tolerance}`, async function () {
+            const geniusBN = ethers.BigNumber.from(genius);
+            const shareRateBN = ethers.BigNumber.from(shareRate);
+
+            const rewardShares = calculator.calculateRewardShares(geniusBN, promiseDays, shareRateBN);
+            const originalGenius = calculator.calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRateBN);
+
+            console.log({rewardShares});
+            console.log({originalGenius});
+            console.log({genius});
+
+            const difference = originalGenius.sub(geniusBN).abs();
+            const percentageDifference = difference.mul(100).div(geniusBN);
+
+            expect(percentageDifference.toNumber() / 100).to.be.lessThanOrEqual(tolerance);
+        });
+    });
+
 });

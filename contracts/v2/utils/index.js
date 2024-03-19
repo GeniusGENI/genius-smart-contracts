@@ -245,7 +245,6 @@ const calculateEffectiveGenius = (genius, promiseDays) => {
 }
 
 
-
 class GeniusCalculator {
     constructor() {
         this.PHI = PHI;
@@ -265,13 +264,13 @@ class GeniusCalculator {
     commitmentBonus(genius, promiseDays) {
         const bonus1 = genius.mul(this.PHI_POW_PHI).div(this.PHI_PRECISION);
         const bonus2 = genius.mul(promiseDays.sub(1)).div(1456);
-        return BigNumber.min(bonus1, bonus2);
+        return _min(bonus1, bonus2);
     }
 
     genitoSizeBonus(genius) {
         const minBonus = ethers.BigNumber.from(10).pow(17);
         return genius
-            .mul(ethers.BigNumber.min(genius.mul(this.PHI_PRECISION), this.PHI.mul(minBonus)))
+            .mul(_min(genius.mul(this.PHI_PRECISION), this.PHI.mul(minBonus)))
             .div(ethers.BigNumber.from(10).pow(18))
             .div(this.PHI_PRECISION);
     }
@@ -282,9 +281,19 @@ class GeniusCalculator {
 
         const bonus1 = effectiveGeniusBN.mul(this.PHI_PRECISION).div(this.PHI_POW_PHI);
         const bonus2 = effectiveGeniusBN.mul(1456).div(promiseDaysBN.sub(1));
-        const approxCommitmentBonus = BigNumber.min(bonus1, bonus2);
+        const approxCommitmentBonus = _min(bonus1, bonus2);
 
         return effectiveGeniusBN.sub(approxCommitmentBonus);
+    }
+
+    calculateRewardShares(genius, promiseDays, shareRate) {
+        const effectiveGenius = this.calculateEffectiveGenius(genius, promiseDays);
+        return effectiveGenius.mul(shareRate);
+    }
+
+    calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRate) {
+        const effectiveGenius = rewardShares.div(shareRate);
+        return this.approximateGenius(effectiveGenius, promiseDays);
     }
 
     approximateGenius(effectiveGenius, promiseDays, maxIterations = 20, tolerance = BigNumber.from(1)) {
@@ -307,6 +316,7 @@ class GeniusCalculator {
         return currentGuess;
     }
 }
+
 
 
 module.exports = {
