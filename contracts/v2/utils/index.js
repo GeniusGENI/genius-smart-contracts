@@ -206,6 +206,11 @@ const calculateRewardShares = (genius, promiseDays, shareRate) => {
     return rewardSharesMasked;
 }
 
+//const requiredInvestmentGivenDays = (shares, days, shareRate) => {
+//    const effectiveGenius = shares.mul(shareRate).div(SHARE_PRECISION);
+//    genius = 0;
+//    return genius;
+//}
 
 // Helper function to calculate the minimum of two BigNumbers
 function _min(a, b) {
@@ -240,6 +245,70 @@ const calculateEffectiveGenius = (genius, promiseDays) => {
 }
 
 
+
+class GeniusCalculator {
+    constructor() {
+        this.PHI = PHI;
+        this.PHI_POW_PHI = PHI_POW_PHI;
+        this.PHI_PRECISION = PHI_PRECISION;
+    }
+
+    calculateEffectiveGenius(genius, promiseDays) {
+        const geniusBN = BigNumber.from(genius);
+        const promiseDaysBN = BigNumber.from(promiseDays);
+
+        return geniusBN
+            .add(this.commitmentBonus(geniusBN, promiseDaysBN))
+            .add(this.genitoSizeBonus(geniusBN));
+    }
+
+    commitmentBonus(genius, promiseDays) {
+        const bonus1 = genius.mul(this.PHI_POW_PHI).div(this.PHI_PRECISION);
+        const bonus2 = genius.mul(promiseDays.sub(1)).div(1456);
+        return BigNumber.min(bonus1, bonus2);
+    }
+
+    genitoSizeBonus(genius) {
+        const minBonus = ethers.BigNumber.from(10).pow(17);
+        return genius
+            .mul(ethers.BigNumber.min(genius.mul(this.PHI_PRECISION), this.PHI.mul(minBonus)))
+            .div(ethers.BigNumber.from(10).pow(18))
+            .div(this.PHI_PRECISION);
+    }
+
+    calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays) {
+        const effectiveGeniusBN = BigNumber.from(effectiveGenius);
+        const promiseDaysBN = BigNumber.from(promiseDays);
+
+        const bonus1 = effectiveGeniusBN.mul(this.PHI_PRECISION).div(this.PHI_POW_PHI);
+        const bonus2 = effectiveGeniusBN.mul(1456).div(promiseDaysBN.sub(1));
+        const approxCommitmentBonus = BigNumber.min(bonus1, bonus2);
+
+        return effectiveGeniusBN.sub(approxCommitmentBonus);
+    }
+
+    approximateGenius(effectiveGenius, promiseDays, maxIterations = 20, tolerance = BigNumber.from(1)) {
+        let currentGuess = this.calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays);
+        let iteration = 0;
+
+        while (iteration < maxIterations) {
+            const currentEffectiveGenius = this.calculateEffectiveGenius(currentGuess, promiseDays);
+            const difference = currentEffectiveGenius.sub(effectiveGenius);
+            if (difference.abs().lte(tolerance)) {
+                return currentGuess;
+            }
+
+            const derivative = this.calculateEffectiveGenius(currentGuess.add(tolerance), promiseDays).sub(currentEffectiveGenius);
+            currentGuess = currentGuess.sub(difference.mul(tolerance).div(derivative));
+
+            iteration++;
+        }
+
+        return currentGuess;
+    }
+}
+
+
 module.exports = {
   format,
   parse,
@@ -254,5 +323,6 @@ module.exports = {
   advanceBlockchainTime,
   ownerCappedDistGenius,
   calculateRewardShares,
-  calculateEffectiveGenius
+  calculateEffectiveGenius,
+  GeniusCalculator
 };
