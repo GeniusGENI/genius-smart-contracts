@@ -1062,6 +1062,28 @@ contract Calendar is GeniusCore, WeightedByShares {
      **************************************************************************/
 
     /**
+     * @notice Fetches value in forXDay given index, period, and policy
+     * @param index, index of forDay
+     *        period, some element in [1, 10, 100, 1000] -- to select forXDay
+     *        policy, 0 or 1 (basic or advanced)
+     *      - uint128 policy
+     * @return returns uint256 the value in respective forXDay
+     */
+function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal view returns (uint256) {
+    if (policy == 0) {
+        return (period == 1) ? forDay[index].basic :
+               (period == 10) ? for10day[index].basic :
+               (period == 100) ? for100day[index].basic :
+               for1000day[index].basic;
+    } else {
+        return (period == 1) ? forDay[index].advanced :
+               (period == 10) ? for10day[index].advanced :
+               (period == 100) ? for100day[index].advanced :
+               for1000day[index].advanced;
+    }
+}
+
+    /**
      * @notice Fetches the Total PPS for a given range of Genius Days
      * @param packed parameters:
      *      - uint64 startDay
@@ -1075,10 +1097,10 @@ contract Calendar is GeniusCore, WeightedByShares {
         pps = _totalPps(packed.startDay, packed.lastDayServed, packed.policy);
     }
 
-
     // 0  goes into for10day[0]
     // days 0 <= x <= 9  go into for10day[1]
     // days 10 <= x <= 19  go into for10day[2]
+    // TODO -- if we decide to use this, add more comprehensive tests as this function is convoluted
     function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
         internal view returns(uint256 pps)
     {
@@ -1099,7 +1121,6 @@ contract Calendar is GeniusCore, WeightedByShares {
                 break;
             }
 
-
             uint256 day;
             for (day = currentDay; day < endDay; day+=period) {
                 uint256 isFirst = (day % (period * 10)) == 0 ? 1 : 0;
@@ -1110,17 +1131,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                 }
 
                 uint256 index = (periodIndex == 0) ? day : (day / period);
-                if (policy == 0) {
-                    pps += (periodIndex == 0) ? forDay[index].basic :
-                           (periodIndex == 1) ? for10day[index].basic :
-                           (periodIndex == 2) ? for100day[index].basic :
-                           for1000day[index].basic;
-                } else {
-                    pps += (periodIndex == 0) ? forDay[index].advanced :
-                           (periodIndex == 1) ? for10day[index].advanced :
-                           (periodIndex == 2) ? for100day[index].advanced :
-                           for1000day[index].advanced;
-                }
+                pps += _getPpsValue(index, period, policy);
             }
             currentDay = day;
             if (currentDay % period == 0) {
@@ -1136,20 +1147,10 @@ contract Calendar is GeniusCore, WeightedByShares {
         while (period !=0) {
             while (currentDay + period <= (period == 1 ? lastDayServed + 1 : lastDayServed) ) {
                 uint256 index = (period == 1) ? currentDay : (currentDay / period); // TODO double check
-                if (policy == 0) {
-                    pps += (period == 1) ? forDay[index].basic :
-                           (period == 10) ? for10day[index].basic :
-                           (period == 100) ? for100day[index].basic :
-                           for1000day[index].basic;
-                } else {
-                    pps += (period == 1) ? forDay[index].advanced :
-                           (period == 10) ? for10day[index].advanced :
-                           (period == 100) ? for100day[index].advanced :
-                           for1000day[index].advanced;
-                }
+                pps += _getPpsValue(index, period, policy);
                 currentDay += period;
             }
-            period /=10;
+            period /= 10;
         }
     }
 
