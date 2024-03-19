@@ -1101,6 +1101,8 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
     // days 0 <= x <= 9  go into for10day[1]
     // days 10 <= x <= 19  go into for10day[2]
     // TODO -- if we decide to use this, add more comprehensive tests as this function is convoluted
+    //// test amounts in thousands, and edge cases around 1,10,100,1000 and more... 10000?
+    // TODO -- if use, refactor for gas efficiency
     function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
         internal view returns(uint256 pps)
     {
