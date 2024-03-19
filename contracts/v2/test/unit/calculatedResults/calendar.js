@@ -1,6 +1,7 @@
 const { CalendarResults, PackedCalendarSummarize } = require('../../../utils/structures.js');
 
 const totalPpsResults = [
+
     {
         input: { startDay: 1, lastDayServed: 3, policy: 0 },
         expectedOutput: 3
@@ -18,6 +19,10 @@ const totalPpsResults = [
         expectedOutput: 2
     },
 
+    {
+        input: { startDay: 2, lastDayServed:7, policy: 0 },
+        expectedOutput: 6
+    },
     {
         input: { startDay: 1, lastDayServed: 10, policy: 0 },
         expectedOutput: 10
