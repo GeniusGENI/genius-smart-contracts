@@ -47,7 +47,7 @@ describe("Calendar Contract", function () {
         miners = myContracts.v2.minersContractV2;
         auctions = myContracts.v2.auctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
-        rewards = myContracts.v2.calendarContractV2;
+        rewards = myContracts.v2.rewardsContractV2;
 
         // mint free genius
         await genius.connect(owner).mintFree();
