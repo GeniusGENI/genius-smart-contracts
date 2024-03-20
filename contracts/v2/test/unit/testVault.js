@@ -22,6 +22,8 @@ var geniusContractMinersAddress = process.env.GENIUS_CONTRACT_MINERS;
 var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
 
 const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
+//const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
+//const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
 
 DEVELOPMENT_MODE = true
 

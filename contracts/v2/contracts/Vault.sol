@@ -11,6 +11,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
+import "./helpers/console.sol";
 
 /*******************************************************************************
  *
@@ -1149,7 +1150,10 @@ contract Vault is GeniusCore {
         if (p.token == GENIUS_CONTRACT_TOKEN) {
             revert ECannotRedeemForGenius();
         }
-
+        // TEMP vvvv TODO _ REMOVE
+        CreditAccountingStorage memory temp = creditAccounting[p.token];
+        console.log("IN CONTRACT");
+        console.log("value: ", value);
         effectiveGenius = _settleGeniusCredit(p, creditAccounting[p.token]);
     }
 
