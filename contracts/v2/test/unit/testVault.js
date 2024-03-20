@@ -3,7 +3,7 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { PackedSettleGeniusCredit } = require('../../utils/structures.js');
+const { PackedSettleGeniusCredit, PackedNewGeniusMiner } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares } = require('../../utils/index.js');
@@ -64,25 +64,27 @@ describe("Vault Contract", function () {
 //        await vault.connect(geniusOAWallet)
 //             .beginCreditIssuance(dai.address, 1000000000000000);
 
+        let bal = await genius.balanceOf(addr1.address);
+        amountForMiner = bal.div(10000);
+        packedNewGeniusMiner = new PackedNewGeniusMiner(
+            genius.address, // token address
+            amountForMiner,            // amount (uint96)
+            addr1.address,  // beneficiary address
+            32768,                // flags (uint16)
+            4444,              // promiseDays (uint16)
+            0,                // unused1 (uint64)
+            nullAddress,     // coAccess address
+            0                 // unused2 (uint96)
+        );
 
-        snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
-
-//        let bal = await genius.balanceOf(addr1.address);
-//        amountForMiner = bal.div(10000);
-//        packedNewGeniusMiner = new PackedNewGeniusMiner(
-//            genius.address, // token address
-//            amountForMiner,            // amount (uint96)
-//            addr1.address,  // beneficiary address
-//            32768,                // flags (uint16)
-//            4444,              // promiseDays (uint16)
-//            0,                // unused1 (uint64)
-//            nullAddress,     // coAccess address
-//            0                 // unused2 (uint96)
-//        );
+        await vault.connect(owner).issueGeniusCredit(packedNewGeniusMiner);
 
 //        shareRate = await miners.shareRate();
 //        rewardShares = calculateRewardShares(packedNewGeniusMiner.amount, packedNewGeniusMiner.promiseDays, shareRate);
 //        shareSummary = await miners.shareSummary();
+
+
+        snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
 
     }); // end before
