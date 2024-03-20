@@ -1141,7 +1141,7 @@ contract Vault is GeniusCore {
 
 
     /**
-     * @dev settle genius credit for the specified collateral
+     * @dev settle genius credit for the specified collateral and give tip in genius to tipReceiver
      * @param p is the struct: PackedSettleGeniusCredit
      * @param tip flat amount to charge for transaction
      * @param tipReceiver receiver of tip
@@ -1178,7 +1178,6 @@ contract Vault is GeniusCore {
         }
 
         effectiveGenius = _settleGeniusCredit(p, creditAccounting[p.token]);
-
     }
 
 
