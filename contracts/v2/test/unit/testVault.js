@@ -56,11 +56,7 @@ describe("Vault Contract", function () {
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
-
-        // mint free dai
-        await dai.connect(owner).mintFree();
-        await dai.connect(addr1).mintFree();
-
+        await genius.connect(addr2).mintFree();
 
 //        // advance a day to make colleral viable for auction (must wait a day)
 //        await advanceBlockchainTime(ethers.provider, 24*3600);
@@ -68,7 +64,11 @@ describe("Vault Contract", function () {
 //        await vault.connect(geniusOAWallet)
 //             .beginCreditIssuance(dai.address, 1000000000000000);
 
-        let bal = await dai.balanceOf(addr1.address);
+        const daiBal = await dai.balanceOf(owner.address);
+        await dai.transfer(addr1.address, daiBal.div(4));
+        await dai.transfer(addr2.address, daiBal.div(4));
+
+        const bal = await dai.balanceOf(addr1.address);
         amountForMiner = bal.div(10000);
         packedNewGeniusMiner = new PackedNewGeniusMiner(
             dai.address, // token address
@@ -81,6 +81,7 @@ describe("Vault Contract", function () {
             0                 // unused2 (uint96)
         );
 
+        await dai.approve(vault.address, amountForMiner);
         await vault.connect(owner).issueGeniusCredit(packedNewGeniusMiner);
 
 //        shareRate = await miners.shareRate();
@@ -120,14 +121,25 @@ describe("Vault Contract", function () {
 
         // TODO -- is this what is intended?
         it("settleGeniusCredit reduces sender genius by pSettleCredit.genius", async function () {
-            let balBefore = genius.balanceOf(addr1.address);
-            await vault.connect(addr1).settleGeniusCredit(pSettleCredit);
-            let balAfter = genius.balanceOf(addr1.address);
+            const settler = addr2;
+            let balBefore = await genius.balanceOf(settler.address);
+            await vault.connect(settler).settleGeniusCredit(pSettleCredit);
+            let balAfter = await genius.balanceOf(settler.address);
 
-//            await expect(0, "not implemented").not.to.be.reverted;
             await expect(balAfter, "genius bal mismatch").to.be.equal(balBefore.sub(pSettleCredit.genius));
-//            await expect(0, "not implemented").to.be.equal(1);
         });
+
+        it("settleGeniusCredit increases collteral bal of beneficiary", async function () {
+            const settler = addr2;
+            const benAddress = packedNewGeniusMiner.beneficiary;
+            let balBefore = await dai.balanceOf(benAddress);
+            await vault.connect(settler).settleGeniusCredit(pSettleCredit);
+            let balAfter = await dai.balanceOf(benAddress);
+
+            await expect(balAfter.gt(balBefore), "dai should be greater").to.be.equal(true);
+            await expect(0, "not implemented -- exact amount check").to.be.equal(1);
+        });
+
 
     }); // end "settleGeniusCredit function"
 }); // // end "Vault Contract"
