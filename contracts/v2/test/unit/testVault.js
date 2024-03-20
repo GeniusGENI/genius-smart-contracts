@@ -55,6 +55,14 @@ describe("Vault Contract", function () {
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
 
+
+//        // advance a day to make colleral viable for auction (must wait a day)
+//        await advanceBlockchainTime(ethers.provider, 24*3600);
+//
+//        await vault.connect(geniusOAWallet)
+//             .beginCreditIssuance(dai.address, 1000000000000000);
+
+
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
 //        let bal = await genius.balanceOf(addr1.address);
