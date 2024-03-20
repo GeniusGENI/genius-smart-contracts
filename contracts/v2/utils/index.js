@@ -160,36 +160,8 @@ const ownerCappedDistGenius = (amount) => {
         amount.sub(phiNpow2.mul(2).add(phiNpow4).div(PHI_PRECISION))
     );
 
-//    console.log(dist)
-//    const v2 = ownerCappedDistGeniusV2(amount);
-//    console.log('v2 dist: ');
-//    console.log(v2)
-//    console.log(dist.owner==v2.owner.toString())
-//    console.log(dist.exile==v2.exile.toString())
-//    console.log(dist.treasury==v2.treasury.toString())
-//    console.log(dist.revenue==v2.revenue.toString())
-
     return dist;
 };
-
-//// v2 results in slightly different revenue (off by like 0.00000000001%)
-//const ownerCappedDistGenius = (amount) => {
-//    console.log('amount: ', amount)
-//    const phiNpow2 = amount/PHI_CALCULATED**2;
-//    const phiNpow4 = amount/PHI_CALCULATED**4;
-//
-//    console.log('phiNpow2', phiNpow2.toString())
-//
-//    const dist = new OwnerCappedDistGenius(
-//        ethers.BigNumber.from(Math.floor(phiNpow2)),
-//        ethers.BigNumber.from(Math.floor(phiNpow2)),
-//        ethers.BigNumber.from(Math.floor(phiNpow4)),
-//        ethers.BigNumber.from(Math.floor(amount - (phiNpow2*2 + phiNpow4)))
-//    );
-//    console.log(dist)
-//    return dist;
-//};
-//
 
 // this is the reward shares used in Mining.sol
 const calculateRewardShares = (genius, promiseDays, shareRate) => {
@@ -205,12 +177,6 @@ const calculateRewardShares = (genius, promiseDays, shareRate) => {
     }
     return rewardSharesMasked;
 }
-
-//const requiredInvestmentGivenDays = (shares, days, shareRate) => {
-//    const effectiveGenius = shares.mul(shareRate).div(SHARE_PRECISION);
-//    genius = 0;
-//    return genius;
-//}
 
 // Helper function to calculate the minimum of two BigNumbers
 function _min(a, b) {
@@ -244,7 +210,6 @@ const calculateEffectiveGenius = (genius, promiseDays) => {
         .add(genitoSizeBonus(geniusBN));
 }
 
-
 class GeniusCalculator {
     constructor() {
         this.PHI = PHI;
@@ -275,38 +240,21 @@ class GeniusCalculator {
             .div(this.PHI_PRECISION);
     }
 
-    calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays) {
-        const effectiveGeniusBN = BigNumber.from(effectiveGenius);
-        const promiseDaysBN = BigNumber.from(promiseDays);
-
-        const bonus1 = effectiveGeniusBN.mul(this.PHI_PRECISION).div(this.PHI_POW_PHI);
-        const bonus2 = effectiveGeniusBN.mul(1456).div(promiseDaysBN.sub(1));
-        const approxCommitmentBonus = _min(bonus1, bonus2);
-
-        return effectiveGeniusBN.sub(approxCommitmentBonus);
-    }
-
     calculateRewardShares(genius, promiseDays, shareRate) {
         const effectiveGenius = this.calculateEffectiveGenius(genius, promiseDays);
-        return effectiveGenius.mul(shareRate);
-    }
-
-    calculateRewardShares(genius, promiseDays, shareRate) {
-        const effectiveGenius = this.calculateEffectiveGenius(genius, promiseDays);
-        const SHARE_PRECISION = ethers.BigNumber.from(10).pow(18); // Assuming this is the correct precision
+        const SHARE_PRECISION = ethers.BigNumber.from(10).pow(18);
 
         const rewardShares = effectiveGenius
             .mul(SHARE_PRECISION)
             .div(shareRate);
 
         // Assuming you want to return a uint88 value, you can mask the higher bits
-        const rewardSharesMasked = rewardShares.and(ethers.BigNumber.from("0xFFFFFFFFFFFFFFFFFFFF")); // 80 bits mask for uint88
+        const rewardSharesMasked = rewardShares.and(ethers.BigNumber.from("0xFFFFFFFFFFFFFFFFFFFF"));
         if (!rewardSharesMasked.eq(rewardShares)){
             console.log("OVERFLOW in class calculateRewardShares");
         }
         return rewardSharesMasked;
     }
-
 
     calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRate) {
         const effectiveGenius = rewardShares.div(shareRate);

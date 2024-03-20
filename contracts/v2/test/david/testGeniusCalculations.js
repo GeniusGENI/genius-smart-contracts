@@ -1,7 +1,7 @@
 const { expect } = require('chai');
 const { ethers } = require('hardhat');
 const { PackedNewGeniusMiner  } = require('../../utils/structures.js');
-const { GeniusCalculator, calculateRewardShares } = require('../../utils/index');
+const { GeniusCalculator } = require('../../utils/index');
 const { NULL_ADDRESS } = require('../../utils/constants');
 const { deploy, deployAll } = require("../../utils/deployment")
 
@@ -19,7 +19,6 @@ describe('GeniusCalculator', function () {
 
     });
 
-
     const testCases = [
         { geniusAmount: 100, promiseDays: 90,  shareRate: 20000, tolerance: 0.01 },
         { geniusAmount: 200, promiseDays: 900,  shareRate: 20000, tolerance: 0.01 },
@@ -28,6 +27,9 @@ describe('GeniusCalculator', function () {
         { geniusAmount: 123456789, promiseDays: 290,  shareRate: 20000, tolerance: 0.01 },
         { geniusAmount: 123456789, promiseDays: 490,  shareRate: 9999999, tolerance: 0.01 },
         { geniusAmount: 123456789, promiseDays: 1234,  shareRate: 9999999, tolerance: 0.01 },
+        { geniusAmount: 98765432101234, promiseDays: 1000,  shareRate: 9999999, tolerance: 0.01 },
+        { geniusAmount: 98765432101234, promiseDays: 90,  shareRate: 88889999999, tolerance: 0.01 },
+        { geniusAmount: 98765432101234, promiseDays: 4444,  shareRate: 777788889999999, tolerance: 0.01 },
         // Add more test cases as needed
     ];
 
@@ -66,12 +68,9 @@ describe('GeniusCalculator', function () {
         });
     });
 
-
-//            let functionTx = await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, amountForMiner);
     testCases.forEach(({ geniusAmount, promiseDays, shareRate, tolerance }) => {
         it(`should convert geniusAmount ${geniusAmount} to rewardShares and match contract`, async function () {
             const geniusAmountBN = ethers.BigNumber.from(geniusAmount);
-//            const shareRateBN = ethers.BigNumber.from(shareRate);
             await genius.connect(addr1).mintFree();
 
             let packedNewGeniusMiner = new PackedNewGeniusMiner(
@@ -87,23 +86,11 @@ describe('GeniusCalculator', function () {
 
             const shareRateActual = await miners.shareRate();
             const calculatedRewardShares = calculator.calculateRewardShares(geniusAmountBN, promiseDays, shareRateActual);
-            const calculatedRewardSharesV2 = calculateRewardShares(geniusAmountBN, promiseDays, shareRateActual);
-
             const retData = await miners.connect(addr1).callStatic.newGeniusMiner(
                                   packedNewGeniusMiner, addr1.address, geniusAmount);
             const rewardSharesReceived = retData.rewardShares;
-            console.log({geniusAmount});
-            console.log({calculatedRewardShares});
-            console.log({calculatedRewardSharesV2});
-            console.log({retData});
-            console.log({rewardSharesReceived});
 
             expect(rewardSharesReceived).to.be.closeTo(calculatedRewardShares,5);
         });
     });
-
-
-
-    // TODO -- now make sure our estimates are accurate  -- that the miner creates that amount
-
 });
