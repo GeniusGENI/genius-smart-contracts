@@ -1139,6 +1139,49 @@ contract Vault is GeniusCore {
         );
     }
 
+
+    /**
+     * @dev settle genius credit for the specified collateral
+     * @param p is the struct: PackedSettleGeniusCredit
+     * @param tip flat amount to charge for transaction
+     * @param tipReceiver receiver of tip
+     * @return effectiveGenius the total amount settled
+     */
+    function settleGeniusCreditWithTip(LibGenius.PackedSettleGeniusCredit calldata p, uint256 tip, address tipReceiver)
+        external nonReentrant returns(uint256 effectiveGenius)
+    {
+        _v2genius.transferFrom(msg.sender, tipReceiver, tip);
+        // If transfering collateral
+//        if (p.token == address(0)) {
+//            // Transfer the Native Token
+//            (bool success,) = payable(tipReceiver)
+//                .call{value: tip}("");
+//
+//            if (!success) {
+//                revert ENativeTransfer({
+//                    to: p.beneficiary,
+//                    amount: releaseTokens
+//                });
+//            }
+//        }
+//
+//        // Else transfer the ERC20
+//        else {
+//            IERC20(p.token).safeTransfer(
+//                tipReceiver,
+//                tip
+//            );
+//        }
+
+        if (p.token == GENIUS_CONTRACT_TOKEN) {
+            revert ECannotRedeemForGenius();
+        }
+
+        effectiveGenius = _settleGeniusCredit(p, creditAccounting[p.token]);
+
+    }
+
+
     /**
      * @dev settle genius credit for the specified collateral
      * @param p is the struct: PackedSettleGeniusCredit
