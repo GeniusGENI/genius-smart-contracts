@@ -204,10 +204,20 @@ class BasicShareStorage {
     }
 }
 
+class PackedSettleGeniusCredit {
+    constructor(beneficiary, genius, token, premiumDays, mintNft, unused = 0) {
+        this.beneficiary = beneficiary;
+        this.genius = genius;
+        this.token = token;
+        this.premiumDays = premiumDays;
+        this.mintNft = mintNft;
+        this.unused = unused;
+    }
+}
 
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
-                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage
+                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, PackedSettleGeniusCredit
                  };
