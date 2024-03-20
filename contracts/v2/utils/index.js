@@ -291,6 +291,23 @@ class GeniusCalculator {
         return effectiveGenius.mul(shareRate);
     }
 
+    calculateRewardShares(genius, promiseDays, shareRate) {
+        const effectiveGenius = this.calculateEffectiveGenius(genius, promiseDays);
+        const SHARE_PRECISION = ethers.BigNumber.from(10).pow(18); // Assuming this is the correct precision
+
+        const rewardShares = effectiveGenius
+            .mul(SHARE_PRECISION)
+            .div(shareRate);
+
+        // Assuming you want to return a uint88 value, you can mask the higher bits
+        const rewardSharesMasked = rewardShares.and(ethers.BigNumber.from("0xFFFFFFFFFFFFFFFFFFFF")); // 80 bits mask for uint88
+        if (!rewardSharesMasked.eq(rewardShares)){
+            console.log("OVERFLOW in class calculateRewardShares");
+        }
+        return rewardSharesMasked;
+    }
+
+
     calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRate) {
         const effectiveGenius = rewardShares.div(shareRate);
         return this.approximateGenius(effectiveGenius, promiseDays);
