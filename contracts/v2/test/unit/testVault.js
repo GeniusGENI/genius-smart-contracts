@@ -1,0 +1,536 @@
+// Test via: npx hardhat test contracts/v2/test/unit/testGift
+// or npx hardhat test contracts/v2/test/unit/testGift.js --network localhost
+// run specific test with --grep "test name" at end of above command
+// Coverage Tests: npx hardhat coverage
+
+const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCalendarSummarize,
+      PerformanceStorage, PackedTotalPps, PackedNewGeniusMiner, CalendarResults } = require('../../utils/structures.js');
+const { ethers } = require("hardhat");
+const { expect } = require("chai");
+const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares } = require('../../utils/index.js');
+const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
+const { deploy, deployAll } = require("../../utils/deployment")
+//const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
+//      } = require("./calculatedResults/calendar")
+
+//const { parse } = require("../../utils");
+
+
+require('dotenv').config();
+
+var geniusContractGiftTokenAddress = process.env.GENIUS_CONTRACT_GIFT_TOKEN;
+var geniusContractMinersAddress = process.env.GENIUS_CONTRACT_MINERS;
+var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
+
+const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
+
+DEVELOPMENT_MODE = true
+
+describe("Vault Contract", function () {
+    let Gift, Miners, Genius;
+    let gift, miners, genius, calendar, auctions;
+    let owner, addr1, addr2, addrs;
+    let snapshotId, amountForMiner, packedNewGeniusMiner;
+    let shareRate, rewardShares, shareSummary;
+    const nullAddress = '0x0000000000000000000000000000000000000000';
+
+    before(async function () {
+        // get addresses from ethers
+        [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
+
+        ////////////////////////////////////////
+        // Deploying/Attaching the contracts
+        ////////////////////////////////////////
+
+        const myContracts = await deployAll(false);
+        genius = myContracts.v2.geniusContractV2;
+        miners = myContracts.v2.minersContractV2;
+        auctions = myContracts.v2.auctionsContractV2;
+        calendar = myContracts.v2.calendarContractV2;
+        rewards = myContracts.v2.rewardsContractV2;
+        vault = myContracts.v2.vaultContractV2;
+
+        // mint free genius
+        await genius.connect(owner).mintFree();
+        await genius.connect(addr1).mintFree();
+
+        snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
+
+        let bal = await genius.balanceOf(addr1.address);
+        amountForMiner = bal.div(10000);
+        packedNewGeniusMiner = new PackedNewGeniusMiner(
+            genius.address, // token address
+            amountForMiner,            // amount (uint96)
+            addr1.address,  // beneficiary address
+            32768,                // flags (uint16)
+            4444,              // promiseDays (uint16)
+            0,                // unused1 (uint64)
+            nullAddress,     // coAccess address
+            0                 // unused2 (uint96)
+        );
+
+        shareRate = await miners.shareRate();
+        rewardShares = calculateRewardShares(packedNewGeniusMiner.amount, packedNewGeniusMiner.promiseDays, shareRate);
+        shareSummary = await miners.shareSummary();
+
+
+    }); // end before
+
+    afterEach(async () => {
+        // Revert to the snapshot
+        await hre.ethers.provider.send('evm_revert', [snapshotId]);
+        snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
+    });
+
+    describe("Basic Tests", function () {
+        it("should access public mapping 'geniusDaySummaryStore'", async function () {
+            await expect(calendar.geniusDaySummaryStore(0)).not.to.be.reverted;
+        });
+
+        it("should access public mapping 'genius10DaySummaryStore'", async function () {
+            await expect(calendar.genius10DaySummaryStore(0)).not.to.be.reverted;
+        });
+
+        it("should access public mapping 'genius100DaySummaryStore'", async function () {
+            await expect(calendar.genius100DaySummaryStore(0)).not.to.be.reverted;
+        });
+
+        it("should access public mapping 'genius1000DaySummaryStore'", async function () {
+            await expect(calendar.genius1000DaySummaryStore(0)).not.to.be.reverted;
+        });
+
+        it("should access public variable 'today'", async function () {
+            await expect(calendar.today()).not.to.be.reverted;
+        });
+
+        it("should access public array 'forDay'", async function () {
+            await expect(calendar.forDay(0)).not.to.be.reverted;
+        });
+
+        it("should access public array 'for10day'", async function () {
+            await expect(calendar.for10day(0)).not.to.be.reverted;
+        });
+
+        it("should access public array 'for100day'", async function () {
+            await expect(calendar.for100day(0)).not.to.be.reverted;
+        });
+
+        it("should access public array 'for1000day'", async function () {
+            await expect(calendar.for1000day(0)).not.to.be.reverted;
+        });
+    }); // end "Basic Tests"
+
+    it("Development mode is off", async function () {
+        await expect(DEVELOPMENT_MODE).to.be.equal(false);
+    });
+
+    describe("newGeniusDayTimestamp function", function () {
+        let ts, today;
+        beforeEach(async function () {
+            ts = await calendar.newGeniusDayTimestamp();
+            today = new TodayStorage(... await calendar.today());
+        });
+
+        it("newGeniusDayTimestamp returns correct value", async function () {
+            await expect(ts, "today's value should be correct").to.be.equal(GENIUS_LAUNCH_TIME + today.daySummaries);
+        });
+
+        it("timestamp doesn't change without manual update", async function () {
+            await advanceBlockchainTime(ethers.provider, 24*3600);
+            const tsTom = await calendar.newGeniusDayTimestamp();
+
+            await expect(ts).to.be.equal(tsTom);
+        });
+
+        it("timestamp changes with manual update", async function () {
+            const daysToAdvance = 1;
+            await advanceBlockchainTime(ethers.provider, daysToAdvance*24*3600);
+            const tsTwo = await calendar.newGeniusDayTimestamp();
+
+//            const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 3, 90, daysToAdvance, 5);
+//            function makeGeniusSummary(PackedCalendarSummarize calldata packed)
+
+            // todo -- how to advance time without creating new miner?
+//            await calendar.makeGeniusSummary(packedCalendarSummarize);
+
+            await expect(ts.add(daysToAdvance*24*100)).to.be.closeTo(tsTwo, 5);
+        });
+    }); // end "newGeniusDayTimestamp"
+
+
+    describe("Dev mode", function () {
+        if (!DEVELOPMENT_MODE) { return }
+
+        describe("newMiner Function", function () {
+            const mintNft = false;
+
+            beforeEach(async function () {
+//                let simulatedReturn = await calendar.callStatic.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
+                await calendar.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
+            });
+
+            it("population updated correctly", async function () {
+                await expect(0, "not implemented").to.be.equal(1);
+            });
+
+            it("CalendarResults returned correctly", async function () {
+                await expect(0, "not implemented").to.be.equal(1);
+            });
+        }); // end "newMiner Function"
+
+        describe("endMining Function", function () {
+            const packedCalendarEndMining = new PackedCalendarEndMining(nullAddress, 0, 0, 0, 0);
+            let minerEnd = new MinerEnd();
+            let daysElapsed = 0;
+
+            minerEnd.promiseDays = 90;
+            const nameAndTime = [
+                {
+                    name: "early",
+                    time: minerEnd.promiseDays - 10
+                },
+                {
+                    name: "on-time",
+                    time: minerEnd.promiseDays
+                },
+                {
+                    name: "beyond grace",
+                    time: minerEnd.promiseDays + 10
+                },
+            ]
+
+            for (const {name, time} of nameAndTime) {
+                describe(`${nameAndTime}`, function () {
+                    // TODO -- confirm time is working as expected to do async nature
+                    before(async function () {
+                        let timeToAdvance = (time - daysElapsed) * 86400;
+                        daysElapsed += time;
+                        await advanceBlockchainTime(ethers.provider, timeToAdvance);
+                    });
+
+                    it("RewardSummary returned correctly", async function () {
+                        const rewardSummary = await calendar.endMining(packedCalendarEndMining, minerEnd);
+                        await expect(0, "not implemented").to.be.equal(1);
+                    });
+
+                    if (daysElapsed < minerEnd.promiseDays){
+                        it("premium increases when miners end early", async function () {
+                            await calendar.endMining(packedCalendarEndMining, minerEnd);
+                            await expect(0, "not implemented").to.be.equal(1);
+                        });
+                    }
+                    else {
+                        it("premium same when miners on time", async function () {
+                            await calendar.endMining(packedCalendarEndMining, minerEnd);
+                            await expect(0, "not implemented").to.be.equal(1);
+                        });
+                    }
+                }); // end "nameAndTime"
+            } // end for loop
+        }); // end "endMining Function"
+
+        describe('miningCalculations Calculations', function () {
+            miningCalculationsResults.forEach(({ input, expectedOutput }, index) => {
+                it(`Test case ${index + 1}: should return correct CalendarResults`, async function () {
+                    console.log({input});
+                    console.log({expectedOutput});
+
+                    const result = await calendar.miningCalculations(input);
+
+                    expect(result.minted.toString(), `Test case ${index + 1}: minted value mismatch`)
+                          .to.equal(expectedOutput.minted.toString());
+                    expect(result.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch`)
+                          .to.equal(expectedOutput.shareRateInc.toString());
+                    expect(result.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch`)
+                          .to.equal(expectedOutput.numPeriods.toString());
+                    expect(result.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch`)
+                          .to.equal(expectedOutput.premiumLevel.toString());
+                });
+            });
+        });  // end "miningCalculations Calculations"
+
+        describe('makeGeniusSummary Calculations', function () {
+            makeGeniusSummaryResults.forEach(({ input, expectedOutput }, index) => {
+                it(`Test case ${index + 1}: should return correct newPeriods`, async function () {
+                    const newPeriods = await calendar.makeGeniusSummary(input);
+
+                    expect(newPeriods.toString(), `Test case ${index + 1}: newPeriods value mismatch`)
+                          .to.equal(expectedOutput.newPeriods.toString());
+                });
+            });
+        });
+
+        describe('calculatePps Calculations', function () {
+            calculatePpsResults.forEach(({ input, expectedOutput }, index) => {
+                it(`Test case ${index + 1}: should return correct pps`, async function () {
+                    const result = await calendar.calculatePps(
+                        input._policy,
+                        input._dayIndex,
+                        input._minted,
+                        input._revenue,
+                        input._advShares,
+                        input._basicShares
+                    );
+
+                    expect(result.toString(), `Test case ${index + 1}: pps value mismatch`)
+                          .to.equal(expectedOutput.pps.toString());
+                });
+            });
+        });  // end "calculatePps Calculations"
+
+
+        // competed
+        // TODO -- seems to have at least 2 main errors
+        // underflow and potentially faulty logic in summing totalPps        describe("Total PPS Calculation DEV", function () {
+        describe("Total PPS Calculation DEV", function () {
+            beforeEach(async function () {
+                await calendar.stagePeriods();
+            });
+
+            totalPpsResults.forEach(({ input, expectedOutput }, index) => {
+                it(`Test Case ${index + 1}: should calculate the correct PPS`, async function () {
+//                    console.log({input})
+                    const pps = await calendar.totalPps(input);
+                    expect(pps, `test index ${index}`).to.equal(expectedOutput);
+                });
+            });
+        });  // end "Total PPS Calculation DEV"
+
+    describe("snapshot array getters DEV", function () {
+        // these numbers and results are based off of the dev function in calendar.sol
+        const offset = 1;
+        const length = 3;
+
+        beforeEach(async function () {
+            await calendar.stagePeriods();
+        });
+
+        it("geniusSummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.geniusSummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            // check if all values are 0
+            const allCorrect = summaries.every(summary => summary.advanced == 1 && summary.basic == 1);
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allCorrect, "all values should be correct").to.be.equal(true);
+        });
+
+        it("genius10DaySummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.genius10DaySummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            // check if all values are 0
+            const allCorrect = summaries.every(summary => summary.advanced == 10 && summary.basic == 10);
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allCorrect, "all values should be correct").to.be.equal(true);
+        });
+
+        it("genius100DaySummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.genius100DaySummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            // check if all values are 0
+            const allCorrect = summaries.every(summary => summary.advanced == 100 && summary.basic == 100);
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allCorrect, "all values should be correct").to.be.equal(true);
+        });
+
+        it("genius1000DaySummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.genius1000DaySummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            // check if all values are 0
+//            const allCorrect = summaries.every(summary => summary.advanced == 0 && summary.basic == 0);
+
+            const allCorrect = summaries.every((summary, index) => {
+              if (index === 0) {
+                return summary.advanced == 1000 && summary.basic == 1000;
+              } else {
+                return summary.advanced == 0 && summary.basic == 0;
+              }
+            });
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allCorrect, "all values should be correct").to.be.equal(true);
+        });
+    }); // end "snapshot array getters"
+
+
+
+    }); // end "Dev mode"
+
+
+    describe("Non Dev mode", function () {
+        if (DEVELOPMENT_MODE) { return }
+
+        describe("newMiner Function", function () {
+            const shareSummary = new ShareSummary(1,2,3,4,5);
+            it("non-mining-contract caller reverts with EUnauthorized", async function () {
+                console.log("THIS WILL FAIL IN DEV MODE");
+    //            if (DEVELOPMENT_MODE) { return }
+                if (DEVELOPMENT_MODE) { this.skip() }
+
+                await expect(calendar.newMiner(nullAddress, 0, shareSummary, 6)).to.be.revertedWith("EUnauthorized");
+            });
+            /***
+             *
+             * This is a privileged function. We must enter via:
+             *   EOA -> gift -> miners -> calendar.newMiner
+             *   EOA -> genius -> miners -> calendar.newMiner
+             *   EOA -> ?? -> miners -> calendar.newMiner
+             *
+             * However, dev mode bypass:
+             * EOA -> calendar.newMiner
+             *
+             ***/
+        }); // end "newMiner Function"
+
+        describe("endMining Function", function () {
+            const packedCalendarEndMining = new PackedCalendarEndMining(nullAddress, 0, 0, 0, 0);
+            const minerEnd = new MinerEnd();
+
+            it("non-mining-contract caller reverts with EUnauthorized", async function () {
+                await expect(calendar.endMining(packedCalendarEndMining, minerEnd)).to.be.revertedWith("EUnauthorized");
+            });
+        }); // end "endMining Function"
+
+        describe("miningCalculations Function", function () {
+            const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
+            it("miningCalculations reverted when not called by GENIUS_CONTRACT_TOKEN", async function () {
+    //            await expect(0, "test not implemented").to.be.(1);
+                await expect(calendar.miningCalculations(packedCalendarSummarize)).to.be.revertedWith("EUnauthorized");
+            });
+        }); // end "miningCalculations"
+
+        describe("makeGeniusSummary Function", function () {
+            const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
+            it("makeGeniusSummary reverted when not called by GENIUS_CONTRACT_TOKEN", async function () {
+    //            await expect(0, "test not implemented").to.be.(1);
+                await expect(calendar.makeGeniusSummary(packedCalendarSummarize)).to.be.revertedWith("EUnauthorized");
+            });
+        }); // end "miningCalculations"
+    }); // end "Non Dev mode"
+
+    // TODO -- determine if we want to test more than blank values
+    describe("snapshot array getters", function () {
+        const offset = 0;
+        const length = 3;
+        it("geniusSummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.geniusSummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            // check if all values are 0
+            const allZero = summaries.every(summary => summary.advanced == 0 && summary.basic == 0);
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allZero, "all values should be zero").to.be.equal(true);
+        });
+
+        it("genius10DaySummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.genius10DaySummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            // check if all values are 0
+            const allZero = summaries.every(summary => summary.advanced == 0 && summary.basic == 0);
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allZero, "all values should be zero").to.be.equal(true);
+        });
+
+        it("genius100DaySummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.genius100DaySummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            // check if all values are 0
+            const allZero = summaries.every(summary => summary.advanced == 0 && summary.basic == 0);
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allZero, "all values should be zero").to.be.equal(true);
+        });
+
+        it("genius1000DaySummarySnapshot gets values correctly", async function () {
+            const summariesStructs = await calendar.genius1000DaySummarySnapshot(offset, length);
+            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+            // check if all values are 0
+            const allZero = summaries.every(summary => summary.advanced == 0 && summary.basic == 0);
+
+            await expect(summaries.length, "incorrect length").to.be.equal(3);
+            await expect(allZero, "all values should be zero").to.be.equal(true);
+        });
+    }); // end "snapshot array getters"
+
+
+    describe("totalPps Function", function () {
+//        const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
+//    function totalPps(LibGenius.PackedTotalPps calldata packed)
+        const packedTotalPps = new PackedTotalPps(0, 0, 0);
+        it("totalPps ...", async function () {
+            await expect(0, "test not implemented").to.be.equal(1);
+//            await expect(calendar.totalPps(packedTotalPps)).to.be.revertedWith("EUnauthorized");
+        });
+    }); // end "totalPps Function"
+
+
+
+    describe("Total PPS Calculation", function () {
+        totalPpsResults.forEach(({ input, expectedOutput }, index) => {
+            it(`Test Case ${index + 1}: should calculate the correct PPS`, async function () {
+                const pps = await calendar.totalPps(input);
+                expect(pps, `test index ${index}`).to.equal(expectedOutput);
+            });
+        });
+    });  // end "Total PPS Calculation"
+
+
+// Functionality tests
+  it("Should test miner", async () => {
+//    await genius.newGeniusMiner(parse("1000", 9), false, 1);
+//    await miners.newGeniusMiner(hre.ethers.utils.parseUnits('100', 9), false, 100);
+    const expectedGenius = ethers.BigNumber.from("10000");
+    let credit = 1942;
+    let packedNewGeniusMiner = new PackedNewGeniusMiner(
+        genius.address, // token address
+        expectedGenius,            // amount (uint96)
+        addr1.address,  // beneficiary address
+        32768,                // flags (uint16)
+        90,              // promiseDays (uint16)
+        0,                // unused1 (uint64)
+        nullAddress,     // coAccess address
+        0                 // unused2 (uint96)
+    );
+
+    const shareSummary = await miners.shareSummary();
+    console.log({shareSummary})
+
+    simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
+    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
+
+    const amountGenius = packedNewGeniusMiner.expectedGenius;
+    const promiseDays = packedNewGeniusMiner.promiseDays;
+    const effectiveGenius = calculateEffectiveGenius(amountGenius, promiseDays);
+
+    const shareRate = await miners.shareRate();
+    const rewardShares = calculateRewardShares(amountGenius, promiseDays, shareRate);
+
+//    await network.provider.send("evm_increaseTime", [9 * 86400]);
+//    await network.provider.send("evm_mine");
+
+    console.log({effectiveGenius});
+    console.log({rewardShares});
+    console.log(simulatedReturn);
+
+    await advanceBlockchainTime(ethers.provider, 9*86400);
+
+//        function endMining(uint256 minerKey, bool benevolence, bool mintNft)
+//    let tx = await rewards.endMining(mineryKey, true, false);
+  });
+
+
+}); // // end "Calendar Contract"
+
+
+
