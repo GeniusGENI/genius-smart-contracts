@@ -57,6 +57,10 @@ describe("Vault Contract", function () {
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
 
+        // mint free dai
+        await dai.connect(owner).mintFree();
+        await dai.connect(addr1).mintFree();
+
 
 //        // advance a day to make colleral viable for auction (must wait a day)
 //        await advanceBlockchainTime(ethers.provider, 24*3600);
@@ -64,13 +68,13 @@ describe("Vault Contract", function () {
 //        await vault.connect(geniusOAWallet)
 //             .beginCreditIssuance(dai.address, 1000000000000000);
 
-        let bal = await genius.balanceOf(addr1.address);
+        let bal = await dai.balanceOf(addr1.address);
         amountForMiner = bal.div(10000);
         packedNewGeniusMiner = new PackedNewGeniusMiner(
-            genius.address, // token address
+            dai.address, // token address
             amountForMiner,            // amount (uint96)
             addr1.address,  // beneficiary address
-            32768,                // flags (uint16)
+            49152,                // flags (uint16) auctions: 32768; cAuctions: 49152
             4444,              // promiseDays (uint16)
             0,                // unused1 (uint64)
             nullAddress,     // coAccess address
