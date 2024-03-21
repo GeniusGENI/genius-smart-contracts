@@ -391,6 +391,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // must be at least uint88
         uint128 revenue;
 // NOTE: this *was* the 'penalty counter'
+        uint32 premium;
 
         // NOTE: when all available periods have been summarized, the "Current
         // Genius Day" is at least the summary count.  For the most recent
@@ -650,9 +651,11 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @param caller is the msg.sender that called Rewards {forceShutdown}
      * @param start day to earn rewards
      * @param last day to earn rewards
-     * @param mintNft
+     * @param mintNft true or false
      */
     function forceShutdown(
+// TODO: possible future gas optimization
+// May wanna pack these
         address caller,
         uint256 start,
         uint256 last,
@@ -1981,7 +1984,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             lastDayServed: 0,
             // Also unused
             cgd: 0, // uint24(currentGeniusDay()),
-            mintNft: mintNft,
+            mintNft: _mintNft,
             unused: 0
         }));
     }

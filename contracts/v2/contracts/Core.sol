@@ -75,12 +75,23 @@ interface ICalendarAccess is ICalendarPublic {
         LibGenius.MinerEndResults calldata miner
     ) external returns(LibGenius.RewardSummary memory);
 
+// TODO: pack parameters
     function eraMiningRewards(
         address beneficiary,
         uint256 start,
         uint256 last,
         uint256 mintNft
     ) external returns(RewardsDist memory dist);
+
+    function forceShutdown(
+        address caller,
+        uint256 start,
+        uint256 last,
+        uint256 policy,
+        bool mintNft
+    ) external returns (uint256 rewards);
+
+    function summarizeAllPeriods(address _beneficiary, bool _mintNft) external;
 
     // Required for the NFT Controller
     function shareWeight(uint256 shares) external returns(uint256 weight);
@@ -306,7 +317,7 @@ interface IMinersAccess is IMinersPublic {
         external returns(LibGenius.MinerStorage memory miner);
 
     function forceShutdownData(address _owner, uint256 _key)
-        external returns(LibGenius.MinerStorage memory miner);
+        external returns(LibGenius.MinerStorage memory miner, uint256 rsFee);
 
 //    function activeGetMiner(PackedMinersActiveGetMiner calldata packed)
 //        external view returns(LibGenius.MinerStorage memory miner);

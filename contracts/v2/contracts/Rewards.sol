@@ -534,7 +534,7 @@ contract Rewards is GeniusCore {
 // BUT WAIT AGAIN!!!  The function ensures that all periods are scraped to avoid any issues...
 // ok that's good... then we don't have to worry about rewards being missed!
 // TODO: ^-- make sure all reward collection is correct <3
-                miner.data.startDay + miner.data.promiseDays - 1
+                miner.data.startDay + miner.data.promiseDays - 1,
 // TODO: consider renaming _max to max, _min to min, _ceiling to ceil(ing), etc.
 // These are not 'internal' functions, but on a global level.
 //                _max(
@@ -1514,7 +1514,7 @@ contract Rewards is GeniusCore {
         external view returns(bool)
     {
         LibGenius.MinerStorage memory miner
-            = _v2miners.minerStorage(owner, minerKey);
+            = _v2miners.minerStorage(owner, key);
         return _canReleaseShares(miner);
     }
 
@@ -1617,24 +1617,25 @@ contract Rewards is GeniusCore {
         // 1 and 2.
         LibGenius.MinerStorage memory miner;
         uint256 netGenius;
+        uint256 rsFee;
 
-        {
-            (miner, uint256 rsFee, uint256 csr)
-    // TODO: do not receive the Current Share Rate -- the Mining contract's CCC function
-    // itself should use this variable to set the new share rate (if necessary).
-                = _v2miners.forceShutdownData(owner, key);
-            if (!_canForceShutdown(owner, miner)) {
-                revert ECannotForceShutdown();
-            }
+// TODO: do not receive the Current Share Rate -- the Mining contract's CCC function
+// itself should use this variable to set the new share rate (if necessary).
 
-            // The Miner's Genius amount will now become the Miner's NET Genius.
-            // Overflow is not possible, as rsFee is calculated as a percentage
-            // of the Miner's Genius *and* it takes priority
-            unchecked {
-                netGenius = miner.genius - rsFee;
-            }
-// TODO: ^-- turning the Genius into.
+// TODO: maybe move this to later in the function so that the rewards amount can be
+// passed... AND the function can figure out if the rate needs to be updated!
+        (miner, rsFee) = _v2miners.forceShutdownData(_owner, _key);
+        if (!_canForceShutdown(_owner, miner)) {
+            revert ECannotForceShutdown();
         }
+
+        // The Miner's Genius amount will now become the Miner's NET Genius.
+        // Overflow is not possible, as rsFee is calculated as a percentage
+        // of the Miner's Genius *and* it takes priority
+        unchecked {
+            netGenius = miner.genius - rsFee;
+        }
+// TODO: ^-- turning the Genius into.
 
         // STEP 3: If there are rewards to pay out, then calculate the Miner's
         // gross rewards.
@@ -1675,8 +1676,8 @@ contract Rewards is GeniusCore {
         }
 
         // STEP 4: calculate distributions
-        miner.genius -= rsFee;
-
+// TODO:
+//        miner.genius -= rsFee;
     }
 
     /**

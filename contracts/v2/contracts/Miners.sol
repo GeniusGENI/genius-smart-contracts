@@ -1029,7 +1029,13 @@ contract Miners is GeniusCore {
         }
 
         if (rate < MAX_SHARE_RATE) {
-            // Overflow not possible: increase is 64 bits.
+            // Ensure that the increase is not greater than the max allowed
+            if (increase > MAX_SHARE_RATE) {
+                increase = MAX_SHARE_RATE;
+            }
+
+            // Overflow not possible because rate is 256 bits, and the increase
+            // is capped at 64 bits (MAX_SHARE_RATE).
             unchecked {
                 rate += increase;
             }
@@ -2537,11 +2543,7 @@ contract Miners is GeniusCore {
     function forceShutdownData(
         address _owner,
         uint256 _key
-    ) external returns (
-        LibGenius.MinerStorage memory miner,
-        uint256 premium,
-        uint256 currentShareRate
-    ) {
+    ) external returns (LibGenius.MinerStorage memory miner, uint256 rsFee) {
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
             revert EUnauthorized();
         }
@@ -2552,6 +2554,7 @@ contract Miners is GeniusCore {
         // STEP 2: do we need to release the Miner's shares?  We also need to
         // provide the Release Shares day (if necessary) so the Rewards contract
         // can calculate the RS premium paid.
+        uint256 currentShareRate;
         if (miner.state & MINER_STATE_RSPREMIUM == 0) {
             if (miner.share & MINER_SHARE_RELEASED == 0) {
 // TODO: gas optimization
@@ -2573,21 +2576,30 @@ contract Miners is GeniusCore {
 
             // STEP 2A: Calculate the RS Premium
             if (miner.eraStart == 0) {
-                premium = eraRsPremium(miner.genius);
+                rsFee = eraRsPremium(miner.genius);
+            }
             else {
-                premium = rsPremium(PackedLemClaimAmount({
+                rsFee = rsPremium(PackedLemClaimAmount({
                     genius: miner.genius,
                     startDay: miner.startDay,
                     promiseDays: miner.promiseDays,
-                    policy: miner.share & MINER_SHARE_POLICY,
-                    rsPremiumDay: _reservedStorage[_owner][_key].rsPremiumDay
+                    policy: miner.share & MINER_SHARE_POLICY != 0,
+                    rsPremiumDay: _reservedStorage[_owner][_key].rsPremiumDay,
+                    reserved: 0
                 }));
             }
         }
 
+// TODO
+        // STEP 3: increase the share rate -- we need to know the new calculable
+        // share rate in order to do this!
+//        if (newShareRate > currentShareRate) {
+//            _increaseShareRate(newSharRate, currentShareRate);
+//        }
+
         // FINALLY: remove all of the Miner data -- we do not need this Miner
         // any more!
-        _removeMinerData(_owner, _key, miner);
+        _removeMinerStorage(_owner, _key, miner);
 
 // TODO: implementation
 // Create an internal function to do this so contract space does not get too
@@ -2704,7 +2716,7 @@ contract Miners is GeniusCore {
         }
 
         // FINALLY: Remove the Miner's data!
-        _removeMinerData(owner, minerKey, miner.data);
+        _removeMinerStorage(owner, minerKey, miner.data);
     }
 
 // TODO: pack parameters 160 / 96 ?
@@ -3290,9 +3302,10 @@ contract Miners is GeniusCore {
     function shareSummary()
         public view returns(LibGenius.ShareSummary memory shares)
     {
+// TODO: gas efficiency
+// Doesn't it do better on gas to load g_share and g_basicShare (or one of them) to memory?
         shares = LibGenius.ShareSummary({
-// TODO: isn't 'advanced' the DIFFERENCE ?
-Robert
+// TODO: isn't 'advanced' the DIFFERENCE ?  I do not think it is...
             advanced: g_share.amount,
             advancedPending: g_share.pending,
             basic: g_basicShare.amount,
@@ -3422,7 +3435,7 @@ Robert
     /**
      * @dev Removes all Miner-related data
      */
-    function _removeMinerData(
+    function _removeMinerStorage(
         address _owner,
         uint256 _key,
         LibGenius.MinerStorage memory miner
@@ -3430,7 +3443,7 @@ Robert
         // Overflow not possible: `minerCount` is incremented upon creating a
         // miner, and it is only decremented when the miner ends and is deleted.
         unchecked {
-            --minerAccount[owner].minerCount;
+            --minerAccount[_owner].minerCount;
         }
 // TODO: discuss:
 //
@@ -3439,47 +3452,46 @@ Robert
 // computer science algorithm...
 //
 // Alternatively, this may just be something that the UI does...
-//            if (minerKey == ma.oldestMinerKey) {
+//            if (_key == ma.oldestMinerKey) {
 //                ++ma.oldestMinerKey;
 //            }
 
         // FINALLY: Clean up all storage data and get that gas rebate!
 
         // Remove Beneficiary
-        if (miner.data.share & MINER_SHARE_BENEFICIARY != 0) {
-//            miner.beneficiary = minerBeneficiary[owner][minerKey];
-            delete minerBeneficiary[owner][minerKey];
+        if (miner.share & MINER_SHARE_BENEFICIARY != 0) {
+//            miner.beneficiary = minerBeneficiary[_owner][_key];
+            delete minerBeneficiary[_owner][_key];
         }
 
         // Remove Co-Access data
-        if (miner.data.share & MINER_SHARE_COACCESS != 0) {
-            delete minerCoAccess[owner][minerKey];
+        if (miner.share & MINER_SHARE_COACCESS != 0) {
+            delete minerCoAccess[_owner][_key];
         }
 
         // Remove Reserved data.  Note that if there was an RS Premium paid out
         // to someone who Released Shares, then there will also be Reserve Data
         // whether or not the user gives permission for Reserved Data to be
         // used.
-        if (miner.data.state & MINER_STATE_RESERVED != 0 ||
+        if (miner.state & MINER_STATE_RESERVED != 0 ||
             // Reserve storage contains the Release Shares day when the Miner
             // is NOT an ERA Miner and a RS Premium has been paid.
-            (miner.data.share & MINER_STATE_RSPREMIUM != 0 &&
-                miner.data.eraStart == 0)
+            (miner.share & MINER_STATE_RSPREMIUM != 0 && miner.eraStart == 0)
         ) {
 // TODO: discuss:
 // Since Reserved Data may be used by GENFT contracts, should we report this to
 // the NFT Controller?
-            delete _reservedStorage[owner][minerKey];
+            delete _reservedStorage[_owner][_key];
         }
 
 // TODO: implement the removal of the credit info!!!  It has to be implemented
 // somewhere...we just do not know the best spot, yet.
 //        // Remove Credit data
-//        if (miner.data.share & MINER_SHARE_CREDIT != 0) {
+//        if (miner.share & MINER_SHARE_CREDIT != 0) {
 //        }
 
         // Remove the Miner data!  Bye :(
-        delete minerStorage[owner][minerKey];
+        delete minerStorage[_owner][_key];
     }
 
 // TODO: finish implementing.

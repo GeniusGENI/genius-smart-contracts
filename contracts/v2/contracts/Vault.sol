@@ -3036,6 +3036,7 @@ contract Vault is GeniusCore, WeightedByGenius {
 
         // STEP 4: if we are over the maximum system credit, only issue new GENI
         // credit in the amount of credit remaining.
+// TODO: use {_min} here?
         if (total.issued + newIssuedCredit >
             creditCapacity(maxSupply, total.settled))
         {
@@ -3512,6 +3513,7 @@ contract Vault is GeniusCore, WeightedByGenius {
         // during the Release Shares functionality.  We must not interrupt the
         // execution when the Genius contract is settling Genius Credit.
         if (effectiveGenius == 0) {
+// TODO: or will the msg.sender be GENIUS_CONTRACT_REWARDS when Release Shares happens?
             if (msg.sender != GENIUS_CONTRACT_TOKEN) {
                 revert ENoCreditOutstanding();
             }
@@ -3587,7 +3589,11 @@ contract Vault is GeniusCore, WeightedByGenius {
 // functionality.  And therefore, the Genius contract can do the exile itself.
 // For now, un-comment this.  During review, remove this section and the parent
 // 'if' condition entirely, as it is unnecessary.
-            // _v2genius.exile(msg.sender, effectiveGenius);
+
+// NOTE: when Genius calls {settleGeniusCredit}, it needs to manage the Genius
+// tokens properly--whether they are exiled, burned, moved from Mining to Exile,
+// etc.
+            _v2genius.exile(msg.sender, effectiveGenius);
         }
 
         // STEP 3: payout the collateral to the user (beneficiary) who is

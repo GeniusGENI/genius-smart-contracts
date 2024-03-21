@@ -21,16 +21,15 @@ interface IERC1618 {
      */
     event Transfer(address indexed from, address indexed to, uint256 value);
 
-    /**
-     *
-     */
-    event MultiTransfer(address indexed
-
-Dev notes:
-    * indexed from (do we need to do array from?)
-    * indexed to the 'to'?  hmmmm
-    * use data0 and data1 to communicate the amounts being transferred.
-
+//    /**
+//     *
+//     */
+//    event MultiTransfer(address indexed
+//
+//Dev notes:
+//    * indexed from (do we need to do array from?)
+//    * indexed to the 'to'?  hmmmm
+//    * use data0 and data1 to communicate the amounts being transferred.
 
     /**
      * @dev Emitted when the allowance of a `spender` for an `owner` is set by
