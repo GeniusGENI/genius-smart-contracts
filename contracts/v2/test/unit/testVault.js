@@ -152,7 +152,8 @@ describe("Vault Contract", function () {
                 1000, // genius amount
                 dai.address, // token address
                 30, // premium days
-                0 // mintNft (boolean, represented as 0 or 1)
+                0, // mintNft (boolean, represented as 0 or 1)
+                tip
             );
             tipReceiver = addrs[0];
         });
@@ -167,7 +168,7 @@ describe("Vault Contract", function () {
             // approve genius to be sent to tipReceiver
             await genius.connect(settler).approve(vault.address, tip);
 
-            await vault.connect(settler).settleGeniusCreditWithTip(pSettleCredit, tip, tipReceiver.address);
+            await vault.connect(settler).settleGeniusCreditWithTip(pSettleCredit, tipReceiver.address);
             let balAfter = await genius.balanceOf(settler.address);
 
             await expect(balAfter, "genius bal mismatch").to.be.equal(balBefore.sub(pSettleCredit.genius).sub(tip));
@@ -180,7 +181,7 @@ describe("Vault Contract", function () {
 
             // approve genius for vault
             await genius.connect(settler).approve(vault.address, tip);
-            await vault.connect(settler).settleGeniusCreditWithTip(pSettleCredit, tip, tipReceiver.address);
+            await vault.connect(settler).settleGeniusCreditWithTip(pSettleCredit, tipReceiver.address);
             let balAfter = await dai.balanceOf(benAddress);
 
             await expect(balAfter.gt(balBefore), "dai should be greater").to.be.equal(true);
@@ -197,7 +198,7 @@ describe("Vault Contract", function () {
             console.log(vault.address);
             // approve genius to be sent to vault
             await genius.connect(settler).approve(vault.address, tip);
-            await vault.connect(settler).settleGeniusCreditWithTip(pSettleCredit, tip, tipReceiver.address);
+            await vault.connect(settler).settleGeniusCreditWithTip(pSettleCredit, tipReceiver.address);
             let balAfter = await genius.balanceOf(tipReceiver.address);
 
             await expect(balAfter.sub(tip), "tip mismatch").to.be.equal(balBefore);
