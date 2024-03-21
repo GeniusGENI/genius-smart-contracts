@@ -282,6 +282,36 @@ class GeniusCalculator {
     }
 }
 
+// Estimate the gas for a transaction
+// Estimate the gas for a transaction
+const estimateGasCost = async (provider, contract, accnt, functionName, parameters) => {
+    let gasEstimate;
+    if (functionName) {
+        // For contract function calls, estimate gas with function arguments and value
+        gasEstimate = await contract.connect(accnt).estimateGas[functionName](...parameters.args, {value: parameters.value || 0});
+    } else {
+        // For sending ETH, set up the transaction and estimate gas
+        const transaction = {
+            to: parameters.to,
+            value: parameters.value,
+        };
+        gasEstimate = await provider.estimateGas(transaction);
+    }
+
+    // Get the current gas price
+    const gasPrice = await provider.getGasPrice();
+
+    // Calculate the total cost in wei
+    const totalCost = gasEstimate.mul(gasPrice);
+
+    // Return the gas price, gas estimate (limit), and total cost
+    return {
+        gasPrice,
+        gasLimit: gasEstimate,
+        totalCost
+    };
+}
+
 
 
 module.exports = {
@@ -299,5 +329,6 @@ module.exports = {
   ownerCappedDistGenius,
   calculateRewardShares,
   calculateEffectiveGenius,
-  GeniusCalculator
+  GeniusCalculator,
+  estimateGasCost
 };
