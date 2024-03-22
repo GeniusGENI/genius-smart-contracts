@@ -25,8 +25,11 @@ async function main() {
     const vault = myContracts.v2.vaultContractV2;
     const dai = myContracts.v2.daiContract;
 
-    const targetToken = genius;  // genius.address; //  NULL_ADDRESS;
-    const targetTokenAddress = targetToken.address;  // genius.address; //  NULL_ADDRESS;
+
+    ////////////////////// ENTER target contract here
+    const targetToken = genius;
+
+    const targetTokenAddress = targetToken.address;
     const vaultHelper = new VaultHelper(vault, dai.address);
 
     const daiBal = await dai.balanceOf(owner.address);
@@ -67,21 +70,25 @@ async function main() {
     console.log({rateAsDecimal});
     console.log({creditAsDecimal});
 
+    // adjust miner values
     packedNewGeniusMiner.amount = de.dollarEquiv;
     packedNewGeniusMiner.token = targetTokenAddress;
 
-    console.log(packedNewGeniusMiner);
-
+    // create collateral miner
     await targetToken.connect(addr1).approve(vault.address, packedNewGeniusMiner.amount)
+
+    // create transaction
     const tx = await vault.connect(addr1).issueGeniusCredit(packedNewGeniusMiner);
+
+    // get receipt
     const rec = await tx.wait();
 
-    console.log(rec);
-
+    // get event, shares
     const event = rec.events.find(event => event.event === "MinerNew");
-    console.log(event)
+//    console.log(event)
     const { shares} = event.args;
 
+    // display expected shares vs actual
     console.log("expected shares:  ", geniusCredit);
     console.log("actual shares:  ", shares);
 
