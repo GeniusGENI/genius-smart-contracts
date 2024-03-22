@@ -17,7 +17,10 @@ const { ethers } = require("hardhat");
 const { deploy, deployAll } = require("../../utils/deployment");
 
 async function main() {
-    const [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
+    /////////////////////////////////////////////////////////////
+    // setup
+
+   const [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
 
     // Deploy all contracts
     const myContracts = await deployAll(false);
@@ -26,12 +29,7 @@ async function main() {
     const miners = myContracts.v2.minersContractV2;
     const dai = myContracts.v2.daiContract;
 
-    ////////////////////// ENTER target contract here
-    // Steps will need to be slightly different for native coin -- no need to approve, just send the ETH
-    // use NULL_ADDRESS for native coin
-    const targetToken = dai;
-
-    const targetTokenAddress = targetToken.address;
+    // create instances of our helper classes
     const vaultHelper = new VaultHelper(vault, dai.address);
     const geniusCalculator = new GeniusCalculator();
 
@@ -39,33 +37,44 @@ async function main() {
     const daiBal = await dai.balanceOf(owner.address);
     await dai.transfer(addr1.address, daiBal.div(4));
 
+
+    /////////////////////////////////////////////////////////////
+    // enter data here
+
+    const promiseDays = 4444;
+    const targetToken = dai;
+
+    // Steps will need to be slightly different for native coin -- no need to approve, just send the ETH
+    // use NULL_ADDRESS for native coin
+    const targetTokenAddress = targetToken.address;
+
+
+    /////////////////////////////////////////////////////////////
+    // calculate expectedShares
+
+    const shareRate = await miners.shareRate();
+    const expectedShares = await vaultHelper.getExpectedShares(targetTokenAddress, promiseDays, shareRate);
+    const collateralDetailsArray = await vaultHelper.getCollateralDetails([targetTokenAddress, genius.address,
+                                                                          NULL_ADDRESS], promiseDays, shareRate);
+
+    console.log({expectedShares})
+    console.log(collateralDetailsArray)
+
+
+    /////////////////////////////////////////////////////////////
+    // create a collateral mining and confirm they are both equal
+
     amountForMiner = ethers.BigNumber.from("1000000000000");
     const packedNewGeniusMiner = new PackedNewGeniusMiner(
         dai.address, // token address
         amountForMiner,            // amount (uint96)
         addr1.address,  // beneficiary address
         49152,                // flags (uint16) auctions: 32768; cAuctions: 49152
-        4444,              // promiseDays (uint16)
+        promiseDays,              // promiseDays (uint16)
         0,                // unused1 (uint64)
         NULL_ADDRESS,     // coAccess address
         0                 // unused2 (uint96)
     );
-
-// get price information -- not sure it is accurate
-//    const pid = await vaultHelper.getPriceInDai(targetTokenAddress);
-//    const de = await vaultHelper.getDollarEquiv(targetTokenAddress);
-//
-//    const pidDecimal = vaultHelper.parse(pid.rateInDollar, pid.decimals)
-//    console.log(`pidDecimal: $${pidDecimal}`);
-//
-//    const { rate, geniusCredit, decimals } = await vaultHelper.getRateAndGeniusCredit(targetTokenAddress);
-//    console.log(`Rate: ${rate}, GeniusCredit: ${geniusCredit}, Decimals: ${decimals}`);
-//    const rateAsDecimal = vaultHelper.parse(rate, decimals)
-//    const creditAsDecimal = vaultHelper.parse(geniusCredit, decimals)
-
-    // calculate expectedShares
-    const shareRate = await miners.shareRate();
-    const expectedShares = await vaultHelper.getExpectedShares(targetTokenAddress, packedNewGeniusMiner.promiseDays, shareRate);
 
     // adjust miner values
     const {dollarEquiv} = await vaultHelper.getDollarEquiv(targetTokenAddress);
@@ -96,3 +105,17 @@ main()
         console.error(error);
         process.exit(1);
     });
+
+
+
+// get price information -- not sure it is accurate
+//    const pid = await vaultHelper.getPriceInDai(targetTokenAddress);
+//    const de = await vaultHelper.getDollarEquiv(targetTokenAddress);
+//
+//    const pidDecimal = vaultHelper.parse(pid.rateInDollar, pid.decimals)
+//    console.log(`pidDecimal: $${pidDecimal}`);
+//
+//    const { rate, geniusCredit, decimals } = await vaultHelper.getRateAndGeniusCredit(targetTokenAddress);
+//    console.log(`Rate: ${rate}, GeniusCredit: ${geniusCredit}, Decimals: ${decimals}`);
+//    const rateAsDecimal = vaultHelper.parse(rate, decimals)
+//    const creditAsDecimal = vaultHelper.parse(geniusCredit, decimals)

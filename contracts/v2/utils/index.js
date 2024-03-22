@@ -383,7 +383,6 @@ class VaultHelper {
     */
     async getPriceInDai(targetTokenAddress) {
         const rateInDollar = await this.vaultContract.pricePerToken(targetTokenAddress, this.daiAddress);
-        console.log({rateInDollar})
         const decimals = await this.getTokenDecimals(this.daiAddress);
         return { rateInDollar, decimals };
     }
@@ -410,9 +409,6 @@ class VaultHelper {
         // rate in Genius (10**9 atomic units)
         const rate = await this.vaultContract.price(targetTokenAddress);
         const { dollarEquiv, decimals } = await this.getDollarEquiv(targetTokenAddress);
-        console.log({rate})
-        console.log({dollarEquiv})
-        console.log({decimals})
         const geniusCredit = dollarEquiv * this.GENIUS_PRECISION / rate;
         return { rate, geniusCredit, decimals };
     }
@@ -447,6 +443,43 @@ class VaultHelper {
         const { geniusCredit } = await this.getRateAndGeniusCredit(targetTokenAddress);
         const expectedShares = this.geniusCalculator.calculateRewardShares(geniusCredit, promiseDays, shareRate);
         return expectedShares;
+    }
+
+
+
+    /**
+     * Retrieves collateral details for a list of token addresses.
+     *
+     * @param {Array<string>} tokenAddresses - The list of token addresses.
+     * @param {number} promiseDays - The number of days for the promise.
+     * @param {number} shareRate - The share rate.
+     * @returns {Promise<Array<Object>>} - A sorted array of objects containing collateral details.
+     */
+    async getCollateralDetails(tokenAddresses, promiseDays, shareRate) {
+        const collateralDetails = await Promise.all(
+            tokenAddresses.map(async (tokenAddress) => {
+                const { dollarEquiv, decimals } = await this.getDollarEquiv(tokenAddress);
+                const dollarEquivalentAsDecimal = this.parse(dollarEquiv, decimals);
+                const rewardShares = await this.getExpectedShares(tokenAddress, promiseDays, shareRate);
+                return {
+                    tokenAddress,
+                    dollarEquivalent: dollarEquiv.toString(),
+                    dollarEquivalentAsDecimal,
+                    rewardShares: rewardShares.toString()
+                };
+            })
+        );
+
+        // Sort the array by rewardShares (increasing order) and then by dollarEquivalent (increasing order)
+        collateralDetails.sort((a, b) => {
+            if (a.rewardShares !== b.rewardShares) {
+                return a.rewardShares - b.rewardShares;
+            } else {
+                return a.dollarEquivalent - b.dollarEquivalent;
+            }
+        });
+
+        return collateralDetails;
     }
 
     /**
