@@ -28,7 +28,7 @@ async function main() {
 
 
     ////////////////////// ENTER target contract here
-    const targetToken = genius;
+    const targetToken = dai;
 
     const targetTokenAddress = targetToken.address;
     const vaultHelper = new VaultHelper(vault, dai.address);
@@ -51,18 +51,12 @@ async function main() {
         NULL_ADDRESS,     // coAccess address
         0                 // unused2 (uint96)
     );
-//    const packedMintNft = new PackedMintNft(123456, 1, 789012, 34567, 0);
 
     const pid = await vaultHelper.getPriceInDai(targetTokenAddress);
     const de = await vaultHelper.getDollarEquiv(targetTokenAddress);
 
     const pidDecimal = vaultHelper.parse(pid.rateInDollar, pid.decimals)
     console.log(`pidDecimal: $${pidDecimal}`);
-//    console.log(pidDecimal);
-//    console.log("pid");
-//    console.log(pid);
-//    console.log("de");
-//    console.log(de);
 
     const { rate, geniusCredit, decimals } = await vaultHelper.getRateAndGeniusCredit(targetTokenAddress);
     console.log(`Rate: ${rate}, GeniusCredit: ${geniusCredit}, Decimals: ${decimals}`);
@@ -77,7 +71,6 @@ async function main() {
 
     // calculate expectedShares off chain
     const expectedShares = geniusCalculator.calculateRewardShares(geniusCredit, packedNewGeniusMiner.promiseDays, shareRate)
-    console.log({expectedShares})
 
     // adjust miner values
     packedNewGeniusMiner.amount = de.dollarEquiv;
@@ -98,7 +91,7 @@ async function main() {
     const { shares} = event.args;
 
     // display expected shares vs actual
-    console.log("expected shares:  ", geniusCredit);
+    console.log("expected shares:  ", expectedShares);
     console.log("actual shares:  ", shares);
 
 }
