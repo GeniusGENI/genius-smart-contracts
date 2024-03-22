@@ -11,6 +11,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
+import "./helpers/Console.sol";
 
 /*******************************************************************************
  *
@@ -2748,6 +2749,10 @@ contract Vault is GeniusCore {
         // Step 1: Do not allow the newly issued credit for the Genius Miner to
         // become greater than the Miner's maximum Genius amount: 4.444 Billion.
         uint256 newIssuedCredit = _min(MINER_MAX_GENIUS, params.amount);
+
+        console.log("IN CONTRACT----------");
+        console.log("newIssuedCredit");
+        console.log(newIssuedCredit);
 
         // STEP 2: Create the miner
         (uint256 minerKey, ) = _v2miners.newGeniusMiner(

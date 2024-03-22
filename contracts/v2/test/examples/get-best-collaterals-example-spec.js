@@ -9,7 +9,7 @@
  ******************************************************************************/
 
 const hre = require('hardhat');
-const {beginCollateral, estimateGasCost, getBestCollaterals, VaultHelper} = require('../../utils');
+const {beginCollateral, estimateGasCost, getBestCollaterals, VaultHelper, GeniusCalculator} = require('../../utils');
 const { PackedNewGeniusMiner, MinerCollateralAuctionStorage,
         PackedMintNft } = require('../../utils/structures.js');
 const { NULL_ADDRESS } = require('../../utils/constants');
@@ -23,6 +23,7 @@ async function main() {
     const myContracts = await deployAll(false);
     const genius = myContracts.v2.geniusContractV2;
     const vault = myContracts.v2.vaultContractV2;
+    const miners = myContracts.v2.minersContractV2;
     const dai = myContracts.v2.daiContract;
 
 
@@ -31,6 +32,7 @@ async function main() {
 
     const targetTokenAddress = targetToken.address;
     const vaultHelper = new VaultHelper(vault, dai.address);
+    const geniusCalculator = new GeniusCalculator();
 
     const daiBal = await dai.balanceOf(owner.address);
     await dai.transfer(addr1.address, daiBal.div(4));
@@ -69,6 +71,13 @@ async function main() {
 
     console.log({rateAsDecimal});
     console.log({creditAsDecimal});
+
+    // get shareRate from contract
+    const shareRate = await miners.shareRate();
+
+    // calculate expectedShares off chain
+    const expectedShares = geniusCalculator.calculateRewardShares(geniusCredit, packedNewGeniusMiner.promiseDays, shareRate)
+    console.log({expectedShares})
 
     // adjust miner values
     packedNewGeniusMiner.amount = de.dollarEquiv;

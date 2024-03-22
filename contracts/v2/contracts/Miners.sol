@@ -5,6 +5,7 @@ pragma solidity 0.8.23;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "./Core.sol";
+import "./helpers/Console.sol";
 
 /*******************************************************************************
  *
@@ -3133,6 +3134,10 @@ contract Miners is GeniusCore {
         if (_promiseDays > 4444 || _promiseDays == 0) {
             revert EPromiseDays();
         }
+
+        console.log("in _newGeniusMiner");
+        console.log("_genius");
+        console.log(_genius);
 
 // TODO: review the status of all flags and implement every flag combination
 // that a new miner is *not* allowed to begin with.
