@@ -94,6 +94,10 @@ async function main() {
     console.log("expected shares:  ", expectedShares);
     console.log("actual shares:  ", shares);
 
+    // todo :
+    //// 1 - streamline process to get expected shares (one function using both classes)
+    //// 2 - create batch function that receives array of addresses
+
 }
 
 
