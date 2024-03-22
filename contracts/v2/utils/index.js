@@ -282,20 +282,22 @@ class GeniusCalculator {
     }
 }
 
+
 /**
  * VaultHelper - A class to interact with a vault contract and perform various calculations.
  *
  * This class provides methods to retrieve the price per Dai for a target token, the amount of tokens
- * equivalent to $1, and to calculate the rate and genius credit for a target token.
+ * equivalent to $1, and to calculate the rate and genius credit for a target token. It also handles
+ * the retrieval of token decimals for accurate calculations.
  *
  * @param {Contract} vaultContract - An instance of the vault contract with necessary methods.
  * @param {string} daiAddress - The address of the Dai token.
  *
  * Usage:
- * const vaultHelper = new VaultHelper(vaultContract, daiAddress, GENIUS_PRECISION);
- * const ratePerDai = await vaultHelper.getPricePerDai(targetTokenAddress);
- * const dollarEquiv = await vaultHelper.getDollarEquiv(targetTokenAddress);
- * const { rate, geniusCredit } = await vaultHelper.getRateAndGeniusCredit(targetTokenAddress);
+ * const vaultHelper = new VaultHelper(vaultContract, daiAddress);
+ * const { ratePerDai, decimals } = await vaultHelper.getPriceInDai(targetTokenAddress);
+ * const { dollarEquiv, decimals } = await vaultHelper.getDollarEquiv(targetTokenAddress);
+ * const { rate, geniusCredit, decimals } = await vaultHelper.getRateAndGeniusCredit(targetTokenAddress);
  */
 class VaultHelper {
     /**
@@ -303,71 +305,106 @@ class VaultHelper {
      *
      * @param {Contract} vaultContract - An instance of the vault contract with necessary methods.
      * @param {string} daiAddress - The address of the Dai token.
-     * @param {number} GENIUS_PRECISION - The precision used for calculating genius credit.
      */
     constructor(vaultContract, daiAddress) {
         this.vaultContract = vaultContract;
         this.daiAddress = daiAddress;
-        this.GENIUS_PRECISION = GENIUS_PRECISION;
+        this.GENIUS_PRECISION = GENIUS_PRECISION; // Adjust this value as needed
     }
 
     /**
      * Retrieves the price per Dai (dollar) for a given target token.
      *
      * @param {string} targetTokenAddress - The address of the target token.
-     * @returns {Promise<number>} - The rate per dollar for the target token.
+     * @returns {Promise<Object>} - An object containing the rate per dollar and the number of decimals for the Dai token.
     */
     async getPriceInDai(targetTokenAddress) {
-        const ratePerDollar = await this.vaultContract.pricePerToken(targetTokenAddress, this.daiAddress);
+        const rateInDollar = await this.vaultContract.pricePerToken(targetTokenAddress, this.daiAddress);
+        console.log({rateInDollar})
         const decimals = await this.getTokenDecimals(this.daiAddress);
-        return {ratePerDollar:ratePerDollar, decimals: decimals};
+        return { rateInDollar, decimals };
     }
 
     /**
      * Retrieves the amount of target tokens equivalent to $1.
      *
      * @param {string} targetTokenAddress - The address of the target token.
-     * @returns {Promise<number>} - The dollar equivalent in target tokens.
+     * @returns {Promise<Object>} - An object containing the dollar equivalent in target tokens and the number of decimals for the target token.
     */
     async getDollarEquiv(targetTokenAddress) {
         const dollarEquiv = await this.vaultContract.pricePerToken(this.daiAddress, targetTokenAddress);
         const decimals = await this.getTokenDecimals(targetTokenAddress);
-        return {dollarEquiv: dollarEquiv, decimals:decimals};
+        return { dollarEquiv, decimals };
     }
 
     /**
      * Calculates and returns the rate and genius credit for a target token.
      *
      * @param {string} targetTokenAddress - The address of the target token.
-     * @returns {Promise<Object>} - An object containing the rate and genius credit for the target token.
+     * @returns {Promise<Object>} - An object containing the rate, genius credit, and the number of decimals for the target token.
     */
     async getRateAndGeniusCredit(targetTokenAddress) {
+        // rate in Genius (10**9 atomic units)
         const rate = await this.vaultContract.price(targetTokenAddress);
-        const {dollarEquiv, decimals} = await this.getDollarEquiv(targetTokenAddress);
+        const { dollarEquiv, decimals } = await this.getDollarEquiv(targetTokenAddress);
+        console.log({rate})
+        console.log({dollarEquiv})
+        console.log({decimals})
         const geniusCredit = dollarEquiv * this.GENIUS_PRECISION / rate;
         return { rate, geniusCredit, decimals };
     }
 
     /**
      * Retrieves the number of decimals for a given ERC20 target token.
+     * Assumes 18 decimals for the native blockchain coin if the target token is the null address.
      *
      * @param {string} targetTokenAddress - The address of the target token.
      * @returns {Promise<number>} - The number of decimals for the target token.
      */
     async getTokenDecimals(targetTokenAddress) {
-        // Check if the target token is the null address
         if (targetTokenAddress === '0x0000000000000000000000000000000000000000') {
             return 18; // Assume 18 decimals for the native blockchain coin
         }
         const tokenContract = new ethers.Contract(targetTokenAddress, [
-            // ERC20 `decimals` function ABI
             "function decimals() view returns (uint8)"
         ], this.vaultContract.provider);
-
         const decimals = await tokenContract.decimals();
         return decimals;
     }
+
+    /**
+     * Parses a value based on the number of decimals.
+     *
+     * @param {string|number|BigNumber} value - The value to parse.
+     * @param {number} decimals - The number of decimals.
+     * @returns {number} - The parsed value as a floating-point number.
+     */
+    parse(value, decimals) {
+        // Ensure decimals is a valid integer
+        if (!Number.isInteger(decimals) || decimals < 0) {
+            throw new Error(`Invalid decimals: ${decimals}`);
+        }
+
+        // Convert value to a decimal string if it's in scientific notation
+        let valueString;
+        if (typeof value === 'number' && value.toString().includes('e')) {
+            const [base, exponent] = value.toString().split('e');
+            const zerosToAdd = Math.abs(Number(exponent)) - (base.includes('.') ? base.split('.')[1].length : 0);
+            valueString = base.replace('.', '') + new Array(zerosToAdd + 1).join('0');
+        } else {
+            valueString = value.toString();
+        }
+
+        // Convert value to BigNumber
+        const bigValue = ethers.BigNumber.from(valueString);
+
+        // Use formatUnits to divide by 10**decimals and convert to a floating-point number
+        const formattedValue = ethers.utils.formatUnits(bigValue, decimals);
+
+        return parseFloat(formattedValue);
+    }
 }
+
 
 
 
