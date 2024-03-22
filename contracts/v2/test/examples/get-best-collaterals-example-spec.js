@@ -38,7 +38,7 @@ async function main() {
     await dai.transfer(addr1.address, daiBal.div(4));
     await dai.transfer(addr2.address, daiBal.div(4));
 
-    amountForMiner = ethers.BigNumber.from("1000000000000"); // daiBal.div(100000000000000); // daiBal.div(1000);
+    amountForMiner = ethers.BigNumber.from("1000000000000");
 
 
     const packedNewGeniusMiner = new PackedNewGeniusMiner(
@@ -91,8 +91,11 @@ async function main() {
     const { shares} = event.args;
 
     // display expected shares vs actual
-    console.log("expected shares:  ", expectedShares);
+    console.log("expectedShares:  ", expectedShares);
     console.log("actual shares:  ", shares);
+
+    const expectedSharesV2 = await vaultHelper.getExpectedShares(targetTokenAddress, packedNewGeniusMiner.promiseDays, shareRate);
+    console.log("expectedSharesV2:  ", expectedSharesV2);
 
     // todo :
     //// 1 - streamline process to get expected shares (one function using both classes)

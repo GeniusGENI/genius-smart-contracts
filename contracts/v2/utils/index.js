@@ -210,6 +210,19 @@ const calculateEffectiveGenius = (genius, promiseDays) => {
         .add(genitoSizeBonus(geniusBN));
 }
 
+
+/**
+ * GeniusCalculator - A class for calculating various aspects of the Genius token economics.
+ *
+ * This class provides methods to calculate effective genius, commitment bonus, genito size bonus,
+ * reward shares, and approximate genius from reward shares.
+ *
+ * Usage:
+ * const geniusCalculator = new GeniusCalculator();
+ * const effectiveGenius = geniusCalculator.calculateEffectiveGenius(genius, promiseDays);
+ * const rewardShares = geniusCalculator.calculateRewardShares(genius, promiseDays, shareRate);
+ * const approximatedGenius = geniusCalculator.calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRate);
+ */
 class GeniusCalculator {
     constructor() {
         this.PHI = PHI;
@@ -217,6 +230,13 @@ class GeniusCalculator {
         this.PHI_PRECISION = PHI_PRECISION;
     }
 
+    /**
+     * Calculates the effective genius based on the original genius amount and the number of promise days.
+     *
+     * @param {BigNumber} genius - The original amount of genius tokens.
+     * @param {BigNumber} promiseDays - The number of days for the promise.
+     * @returns {BigNumber} - The effective genius amount.
+     */
     calculateEffectiveGenius(genius, promiseDays) {
         const geniusBN = BigNumber.from(genius);
         const promiseDaysBN = BigNumber.from(promiseDays);
@@ -226,12 +246,25 @@ class GeniusCalculator {
             .add(this.genitoSizeBonus(geniusBN));
     }
 
+    /**
+     * Calculates the commitment bonus based on the genius amount and the number of promise days.
+     *
+     * @param {BigNumber} genius - The original amount of genius tokens.
+     * @param {BigNumber} promiseDays - The number of days for the promise.
+     * @returns {BigNumber} - The commitment bonus.
+     */
     commitmentBonus(genius, promiseDays) {
         const bonus1 = genius.mul(this.PHI_POW_PHI).div(this.PHI_PRECISION);
         const bonus2 = genius.mul(promiseDays.sub(1)).div(1456);
         return _min(bonus1, bonus2);
     }
 
+    /**
+     * Calculates the genito size bonus based on the genius amount.
+     *
+     * @param {BigNumber} genius - The original amount of genius tokens.
+     * @returns {BigNumber} - The genito size bonus.
+     */
     genitoSizeBonus(genius) {
         const minBonus = ethers.BigNumber.from(10).pow(17);
         return genius
@@ -240,6 +273,14 @@ class GeniusCalculator {
             .div(this.PHI_PRECISION);
     }
 
+    /**
+     * Calculates the reward shares based on the genius amount, the number of promise days, and the share rate.
+     *
+     * @param {BigNumber} genius - The original amount of genius tokens.
+     * @param {BigNumber} promiseDays - The number of days for the promise.
+     * @param {BigNumber} shareRate - The share rate.
+     * @returns {BigNumber} - The reward shares.
+     */
     calculateRewardShares(genius, promiseDays, shareRate) {
         const effectiveGenius = this.calculateEffectiveGenius(genius, promiseDays);
         const SHARE_PRECISION = ethers.BigNumber.from(10).pow(18);
@@ -256,11 +297,31 @@ class GeniusCalculator {
         return rewardSharesMasked;
     }
 
+    /**
+     * Calculates the original genius amount from the reward shares, the number of promise days, and the share rate.
+     * This calculation makes certain assumptions for simplicity and may not be entirely accurate.
+     *
+     * @param {BigNumber} rewardShares - The reward shares.
+     * @param {BigNumber} promiseDays - The number of days for the promise.
+     * @param {BigNumber} shareRate - The share rate.
+     * @returns {BigNumber} - The approximate original genius amount.
+     */
     calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRate) {
         const effectiveGenius = rewardShares.div(shareRate);
         return this.approximateGenius(effectiveGenius, promiseDays);
     }
 
+    /**
+     * Approximates the original genius amount from the effective genius and the number of promise days.
+     * This method provides a more accurate approximation compared to calculateGeniusFromRewardShares by
+     * iteratively refining the estimate.
+     *
+     * @param {BigNumber} effectiveGenius - The effective genius amount.
+     * @param {BigNumber} promiseDays - The number of days for the promise.
+     * @param {number} [maxIterations=20] - The maximum number of iterations for the approximation.
+     * @param {BigNumber} [tolerance=BigNumber.from(1)] - The tolerance for the approximation.
+     * @returns {BigNumber} - The more accurately approximated original genius amount.
+     */
     approximateGenius(effectiveGenius, promiseDays, maxIterations = 20, tolerance = BigNumber.from(1)) {
         let currentGuess = this.calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays);
         let iteration = 0;
@@ -298,6 +359,7 @@ class GeniusCalculator {
  * const { ratePerDai, decimals } = await vaultHelper.getPriceInDai(targetTokenAddress);
  * const { dollarEquiv, decimals } = await vaultHelper.getDollarEquiv(targetTokenAddress);
  * const { rate, geniusCredit, decimals } = await vaultHelper.getRateAndGeniusCredit(targetTokenAddress);
+ * const expectedShares = await vaultHelper.getExpectedShares(targetTokenAddress, promiseDays, shareRate);
  */
 class VaultHelper {
     /**
@@ -309,6 +371,7 @@ class VaultHelper {
     constructor(vaultContract, daiAddress) {
         this.vaultContract = vaultContract;
         this.daiAddress = daiAddress;
+        this.geniusCalculator = new GeniusCalculator();
         this.GENIUS_PRECISION = GENIUS_PRECISION; // Adjust this value as needed
     }
 
@@ -370,6 +433,20 @@ class VaultHelper {
         ], this.vaultContract.provider);
         const decimals = await tokenContract.decimals();
         return decimals;
+    }
+
+    /**
+     * Calculates and returns the expected shares based on the genius credit, promise days, and share rate.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @param {number} promiseDays - The number of days for the promise.
+     * @param {number} shareRate - The share rate.
+     * @returns {Promise<number>} - The expected shares.
+     */
+    async getExpectedShares(targetTokenAddress, promiseDays, shareRate) {
+        const { geniusCredit } = await this.getRateAndGeniusCredit(targetTokenAddress);
+        const expectedShares = this.geniusCalculator.calculateRewardShares(geniusCredit, promiseDays, shareRate);
+        return expectedShares;
     }
 
     /**
