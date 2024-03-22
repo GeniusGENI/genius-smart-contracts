@@ -283,6 +283,32 @@ class GeniusCalculator {
 }
 
 
+class VaultHelper {
+    constructor(vaultContract, daiAddress) {
+        this.vaultContract = vaultContract;
+        this.daiAddress = daiAddress;
+        this.GENIUS_PRECISION = GENIUS_PRECISION;
+    }
+
+    async getPricePerDai(targetTokenAddress) {
+        const ratePerDollar = await this.vaultContract.pricePerToken(targetTokenAddress, this.daiAddress);
+        return ratePerDollar;
+    }
+
+    async getDollarEquiv(targetTokenAddress) {
+        const dollarEquiv = await this.vaultContract.pricePerToken(this.daiAddress, targetTokenAddress);
+        return dollarEquiv;
+    }
+
+    async getRateAndGeniusCredit(targetTokenAddress) {
+        const rate = await this.vaultContract.price(targetTokenAddress);
+        const dollarEquiv = await this.getDollarEquiv(targetTokenAddress);
+        const geniusCredit = dollarEquiv * this.GENIUS_PRECISION / rate;
+        return { rate, geniusCredit };
+    }
+}
+
+
 
 module.exports = {
   format,
@@ -299,5 +325,6 @@ module.exports = {
   ownerCappedDistGenius,
   calculateRewardShares,
   calculateEffectiveGenius,
-  GeniusCalculator
+  GeniusCalculator,
+  VaultHelper
 };
