@@ -29,9 +29,19 @@ async function main() {
 
     const vaultHelper = new VaultHelper(vault, dai.address);
 
+    const pid = await vaultHelper.getPriceInDai(targetTokenAddress);
+    const de = await vaultHelper.getDollarEquiv(targetTokenAddress);
+
+
+    console.log("pid");
+    console.log(pid);
+    console.log("de");
+    console.log(de);
+
     const { rate, geniusCredit } = await vaultHelper.getRateAndGeniusCredit(targetTokenAddress);
     console.log(`Rate: ${rate}, GeniusCredit: ${geniusCredit}`);
 }
+
 
 main()
     .then(() => process.exit(0))

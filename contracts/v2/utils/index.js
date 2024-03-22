@@ -282,29 +282,90 @@ class GeniusCalculator {
     }
 }
 
-
+/**
+ * VaultHelper - A class to interact with a vault contract and perform various calculations.
+ *
+ * This class provides methods to retrieve the price per Dai for a target token, the amount of tokens
+ * equivalent to $1, and to calculate the rate and genius credit for a target token.
+ *
+ * @param {Contract} vaultContract - An instance of the vault contract with necessary methods.
+ * @param {string} daiAddress - The address of the Dai token.
+ *
+ * Usage:
+ * const vaultHelper = new VaultHelper(vaultContract, daiAddress, GENIUS_PRECISION);
+ * const ratePerDai = await vaultHelper.getPricePerDai(targetTokenAddress);
+ * const dollarEquiv = await vaultHelper.getDollarEquiv(targetTokenAddress);
+ * const { rate, geniusCredit } = await vaultHelper.getRateAndGeniusCredit(targetTokenAddress);
+ */
 class VaultHelper {
+    /**
+     * Constructor for the VaultHelper class.
+     *
+     * @param {Contract} vaultContract - An instance of the vault contract with necessary methods.
+     * @param {string} daiAddress - The address of the Dai token.
+     * @param {number} GENIUS_PRECISION - The precision used for calculating genius credit.
+     */
     constructor(vaultContract, daiAddress) {
         this.vaultContract = vaultContract;
         this.daiAddress = daiAddress;
         this.GENIUS_PRECISION = GENIUS_PRECISION;
     }
 
-    async getPricePerDai(targetTokenAddress) {
+    /**
+     * Retrieves the price per Dai (dollar) for a given target token.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @returns {Promise<number>} - The rate per dollar for the target token.
+    */
+    async getPriceInDai(targetTokenAddress) {
         const ratePerDollar = await this.vaultContract.pricePerToken(targetTokenAddress, this.daiAddress);
-        return ratePerDollar;
+        const decimals = await this.getTokenDecimals(this.daiAddress);
+        return {ratePerDollar:ratePerDollar, decimals: decimals};
     }
 
+    /**
+     * Retrieves the amount of target tokens equivalent to $1.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @returns {Promise<number>} - The dollar equivalent in target tokens.
+    */
     async getDollarEquiv(targetTokenAddress) {
         const dollarEquiv = await this.vaultContract.pricePerToken(this.daiAddress, targetTokenAddress);
-        return dollarEquiv;
+        const decimals = await this.getTokenDecimals(targetTokenAddress);
+        return {dollarEquiv: dollarEquiv, decimals:decimals};
     }
 
+    /**
+     * Calculates and returns the rate and genius credit for a target token.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @returns {Promise<Object>} - An object containing the rate and genius credit for the target token.
+    */
     async getRateAndGeniusCredit(targetTokenAddress) {
         const rate = await this.vaultContract.price(targetTokenAddress);
-        const dollarEquiv = await this.getDollarEquiv(targetTokenAddress);
+        const {dollarEquiv, decimals} = await this.getDollarEquiv(targetTokenAddress);
         const geniusCredit = dollarEquiv * this.GENIUS_PRECISION / rate;
-        return { rate, geniusCredit };
+        return { rate, geniusCredit, decimals };
+    }
+
+    /**
+     * Retrieves the number of decimals for a given ERC20 target token.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @returns {Promise<number>} - The number of decimals for the target token.
+     */
+    async getTokenDecimals(targetTokenAddress) {
+        // Check if the target token is the null address
+        if (targetTokenAddress === '0x0000000000000000000000000000000000000000') {
+            return 18; // Assume 18 decimals for the native blockchain coin
+        }
+        const tokenContract = new ethers.Contract(targetTokenAddress, [
+            // ERC20 `decimals` function ABI
+            "function decimals() view returns (uint8)"
+        ], this.vaultContract.provider);
+
+        const decimals = await tokenContract.decimals();
+        return decimals;
     }
 }
 
