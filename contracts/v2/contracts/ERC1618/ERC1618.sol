@@ -1638,6 +1638,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * this function.
      *
      * Emits a {Transfer} event.
+     *
+     * Use "_transfer" when you want to gate sending to/from ALL system accounts.
+     * Use "_update" when you want to gate only the MINING account
+     *
      */
 // TODO: integrate the Exiled Supply
     function _update(address from, address to, uint256 value) internal virtual {
@@ -1722,6 +1726,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
     }
 
+
     /**
      * @dev Moves a `value` amount of tokens from `from` to `to`.
      *
@@ -1730,10 +1735,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      * Emits a {Transfer} event.
      *
+     * Use "_transfer" when you want to gate sending to/from ALL system accounts.
+     * Use "_update" when you want to gate only the MINING account
+     *
      * NOTE: This function is not virtual, {_update} should be overridden instead.
      */
 // TODO: integrate the Exiled Supply ?  Depends on dev discussion
-    function _transfer(address from, address to, uint256 value) private {
+    function _transfer(address from, address to, uint256 value) internal {
         // NOTE: from OpenZeppelin's ERC20 standard, this function was changed
         // to private (from internal) so that any transfers must go through the
         // non-private functions, where they are prevented from using the Mining
