@@ -251,6 +251,31 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      *
      **************************************************************************/
 
+
+    // TODO -- consider updating _transfer to internal in ERC1618.sol and using that here
+    //// as it has certain gates -- can't transfer to/from null/exile
+    /**
+     * @notice Allows Genius contracts to transfer GENI tokens without the need
+     * of a permit or allowance.  Msg sender must be a permitted contract.
+     */
+    function permittedTransfer(address from, address to, uint256 amount)
+        external
+    {
+        if (
+            msg.sender != GENIUS_CONTRACT_VAULT
+// TODO: add additional contracts here *ONLY* when they need access!!!
+            //&& msg.sender != GENIUS_CONTRACT_VAULT
+        ) {
+            revert EUnauthorized();
+        }
+
+        // {_transfer} ensures that no amount is sent to/from the NULL, Mining,
+        // and Exiled account.  No system accounts are allowed!  Contracts must
+        // use a Genius contract function that uses the proper ERC1618 function.
+        _transfer(from, to, amount);
+    }
+
+
     // TODO V2
     // Consider creating an Exodus Receiver contract.  This way, this contract
     // can receive an Exodus from future "accepted" contract.  The acceptable
