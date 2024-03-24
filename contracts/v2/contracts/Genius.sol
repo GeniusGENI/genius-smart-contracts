@@ -255,7 +255,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      * @notice Allows Genius contracts to transfer GENI tokens without the need
      * of a permit or allowance.  Msg sender must be a permitted contract.
      */
-    function privilegedTransfer(address from, address to, uint256 value)
+    function permittedTransfer(address from, address to, uint256 value)
         external
     {
         if (
