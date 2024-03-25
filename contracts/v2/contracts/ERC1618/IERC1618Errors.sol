@@ -97,7 +97,7 @@ interface IERC1618Errors {
     error ERC1618EntryGeniusRequiresAccount();
 
     /**
-     * @dev Feature not implemented but required. // todo -- review if required!
+     * @dev Feature not implemented but required. // TODO -- review if required!
      */
     error ERC1618NotImplemented();
 }

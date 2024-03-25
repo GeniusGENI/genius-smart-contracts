@@ -220,7 +220,7 @@ contract Gift is GeniusCore, AssemblyERC20 {
     function giftGenius(uint256 _giftAmount, uint256 _shareRate)
         public pure returns(uint256 genius)
     {
-        // todo -- the math in the notes is not the math in the calculation --order matters. Please confirm/recalculate overflow poss
+        // TODO -- the math in the notes is not the math in the calculation --order matters. Please confirm/recalculate overflow poss
         // Overflow not possible:
         // Max value = (2^128-1) * INITIAL_SHARE_RATE --> ~169.3 bits
         //      / SHARE_PRECISION * INITIAL_SHARE_RATE --> ~150.7 bits
@@ -256,7 +256,7 @@ contract Gift is GeniusCore, AssemblyERC20 {
         }
     }
 
-//    // todo -- dev function remove
+//    // TODO -- dev function remove
 //    function getGeniusContract()
 //        external pure returns(address)
 //    {

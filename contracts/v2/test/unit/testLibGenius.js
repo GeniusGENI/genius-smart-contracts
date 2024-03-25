@@ -36,7 +36,7 @@ describe("Lib Genius Contract Tests", function () {
 
     beforeEach(async function () {
 
-        // todo -- consider creating/importing a deployment function that returns the contracts or contract-holding class
+        // TODO -- consider creating/importing a deployment function that returns the contracts or contract-holding class
         // get addresses from ethers
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
 

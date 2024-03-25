@@ -2432,7 +2432,7 @@ contract Miners is GeniusCore {
     }
 
 
-    // todo -- this is meant only as a temporary version to help with testing
+    // TODO -- this is meant only as a temporary version to help with testing
     /**
      * @notice get miner from private _minerStorage mapping
      */

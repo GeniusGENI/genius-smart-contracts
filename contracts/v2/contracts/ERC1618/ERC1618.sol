@@ -2,8 +2,7 @@
 pragma solidity 0.8.23;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
-import "../LibGenius.sol"; // todo -- consider making ERC1618 stripped of Genius
-import "../helpers/Console.sol";
+import "../LibGenius.sol"; // TODO -- consider making ERC1618 stripped of Genius
 
 /*******************************************************************************
  *
@@ -32,8 +31,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         address _nullAccount) {
         _name = name_;
         _symbol = symbol_;
-        // todo -- add appropriate if and custom error, if wanted
-        // todo any further restriction?
+        // TODO -- add appropriate if and custom error, if wanted
+        // TODO any further restriction?
         require(_miningAccount != _nullAccount);
 
         EXILED_ACCOUNT = _exiledAccount;
@@ -78,7 +77,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // external contracts the ability to read this constant? :D  We want external contracts
 // to be able to read this value. <reply> Yes, it does. See tests.
     address public constant ERC1618_EXILED_ACCOUNT =
-        0x11ED000000000000000000000000000000000000; // todo -- this is not used but should be. Instead, EXILED_ACCOUNT from LibGenius.sol is used;
+        0x11ED000000000000000000000000000000000000; // TODO -- this is not used but should be. Instead, EXILED_ACCOUNT from LibGenius.sol is used;
     // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
     address public constant MINING_ACCOUNT = GENIUS_CONTRACT_MINERS;
 // TODO: will we really want the NULL_ACCOUNT to be public? o.O  maybe another implementation of ERC1618 desires to have
@@ -134,7 +133,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // {_unlock} moves the mining supply to the genius supply.
         uint80 mining;
 
-        // todo -- semantics:  _exileLock or _exileLocked seems clearer as names
+        // TODO -- semantics:  _exileLock or _exileLocked seems clearer as names
         // This should be considered the burned (or exiled) supply.  The
         // Exiled Supply's max storage size (with `overage`) is 86 bits.
         // {_exile} moves the genius supply to the exiled supply,
@@ -406,22 +405,15 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             // Bits 1-5 are bits 1, 2, 4, 8, 16 = 31 (OVERAGE_MASK_GENIUS)
             //if (cache.overage & 1 || cache.overage & 2) {
             if (cache.overage & OVERAGE_MASK_GENIUS > 0) {
-// TODO: does OVERAGE_MASK_GENIUS mask the same as 0x001f ?
-// <reply> a bare '0x001f' does not have the same result
-// <reply> uint256(0x001f) has same result
                 s.genius |=
                     // parentheses needed
                     (cache.overage & OVERAGE_MASK_GENIUS) << OVERAGE_BITS;
             }
 
-// TODO: convert these 'masks' to constants declared in some file :)
-// @robert -- can we delete this todo?
             // STEP 2: Increase Mining Supply if necessary
             // Bits 6-10 are bits 32, 64, 128, 256, 512 = 992 (OVERAGE_MASK_MINING)
             //if (s.overage & 4 || s.overage & 8) {
             if (cache.overage & OVERAGE_MASK_MINING > 0) {
-// TODO: does OVERAGE_MASK_MINING mask the same as 0x03e0 ?
-// <reply> see comment on s.genius
                 s.mining |=
                     // parentheses needed
                     (cache.overage & OVERAGE_MASK_MINING) << OVERAGE_BITS;
@@ -444,7 +436,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev Token Supply
      */
 
-    // todo -- consider raising a NOTIMPLEMENTED error here and other code sections that NEED to be overwritten
+    // TODO -- consider raising a NOTIMPLEMENTED error here and other code sections that NEED to be overwritten
     // and defining this in Genius.sol. We can do the same for decimals, maxMining, etc
     /**
      * @dev Token Virtual Supply.  Functions here should all be overridden by
@@ -628,7 +620,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         uint256 i;
         do {
             transfer(txs[i].to, txs[i].amount);
-            unchecked{ ++i; }
+            unchecked { ++i; }
         } while(i < txs.length);
 
         return true;
@@ -1288,7 +1280,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // and lose gas, but instead, the contract must implement a way to handle the
 // accounts that did not have balances transferred.
             _update(txs[i].from, txs[i].to, txs[i].amount);
-            unchecked{ ++i; }
+            unchecked { ++i; }
         } while(i < txs.length);
 
         return true;
@@ -1512,12 +1504,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         else {
             uint256 fromBalance = _balances[from];
 
-//            console.log("-------------------------------------");
-//            console.log("IN CONTRACT");
-//            console.log(from);
-//            console.log(fromBalance);
-//            console.log(value);
-
             if (fromBalance < value) {
                 revert ERC1618InsufficientBalance(from, fromBalance, value);
             }
@@ -1647,7 +1633,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // STEP 2: is Mining supply over the max?
         if (s.mining > MAX_SUPPLY_BITS) {
             // NOTE: shift 5 bits to the left so bits are in positions 6-10
-// TODO: do these operations (and the like) benefit by being unchecked{} ?
+// TODO: do these operations (and the like) benefit by being unchecked {} ?
 // TODO: check that OVERAGE_MASK_GENIUS is the same as 0x001f
             overage |=
                 uint16(((s.mining >> OVERAGE_BITS) & OVERAGE_MASK_GENIUS) << OVERAGE_BITS_POSITION_MINING);
