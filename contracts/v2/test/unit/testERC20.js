@@ -22,7 +22,6 @@ const initialSupply = BigInt(ethers.utils.parseUnits("1", 24));
 
 
 describe("ERC20: MyToken", function () {
-  let smallAmount;
   for (const { Token, forcedApproval } of TOKENS) {
     describe(Token, function () {
       const fixture = async () => {

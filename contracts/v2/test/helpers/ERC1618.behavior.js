@@ -283,7 +283,7 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
     //      transferFrom
     describe("Utility functions", function () {
         describe("transfer", function () {
-            // todo -- clarify if this is wanted/enforced
+            // TODO -- clarify if this is wanted/enforced
             it("can not transfer to self", async function () {
                 await expect(this.token.transfer(this.owner.address, this.smallAmount)).to.be.reverted;
             });
