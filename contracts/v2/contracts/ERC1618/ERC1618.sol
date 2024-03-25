@@ -307,7 +307,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
     function supply() public view override returns(SupplyAccounting memory) {
         // Extract the bits for each value
-        uint256 genius = (_encapsulatedSupply) & ((1 << 85) - 1);
+        uint256 genius = _encapsulatedSupply & ((1 << 85) - 1);
         uint256 mining = (_encapsulatedSupply >> 85) & ((1 << 85) - 1);
         uint256 exiled = (_encapsulatedSupply >> 170) & ((1 << 86) - 1);
 
