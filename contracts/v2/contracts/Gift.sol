@@ -256,14 +256,6 @@ contract Gift is GeniusCore, AssemblyERC20 {
         }
     }
 
-//    // TODO -- dev function remove
-//    function getGeniusContract()
-//        external pure returns(address)
-//    {
-//        return GENIUS_CONTRACT_TOKEN;
-//    }
-
-
     /**
      * @notice Calculates the Base Genius from Today's Genius amount
      * @dev The maximum return value will be < 147 bits

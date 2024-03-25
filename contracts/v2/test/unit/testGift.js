@@ -595,5 +595,4 @@ describe("Gift Contract", function () {
         });
     });
 */
-
 });
