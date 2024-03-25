@@ -32,7 +32,6 @@ describe("Lib Genius Contract Tests", function () {
     let owner, addr1, addr2, addrs;
     const initialAmountToGive = ethers.utils.parseUnits("1000", 18);
     const nullAddress = '0x0000000000000000000000000000000000000000';
-    const GENIUS_OA = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
 
     beforeEach(async function () {
 
@@ -43,22 +42,6 @@ describe("Lib Genius Contract Tests", function () {
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
-
-        // Deploy Genius
-//        Genius = await ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
-//        genius = await Genius.deploy(GENIUS_OA, GENIUS_OA); // params: grantor, treasury
-//        await genius.deployed();
-//
-//        // Deploy Gift
-//        Gift = await ethers.getContractFactory("contracts/v2/contracts/Gift.sol:Gift");
-//        gift = await Gift.deploy();
-//        await gift.deployed();
-//
-//        // Deploy Miners
-//        Miners = await ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners"); // path needed as there are multiple instances of Miners
-//        miners = await Miners.deploy(); // can not deploy due to gas limit
-//        await miners.deployed();
-
 
 //        //// Attaching
 
