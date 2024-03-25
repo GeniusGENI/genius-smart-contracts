@@ -3,7 +3,7 @@ require("hardhat-prettier");
 require("hardhat-contract-sizer");
 require("hardhat-gas-reporter");
 require('dotenv').config();
-require('solidity-coverage');
+//require('solidity-coverage');
 const { task } = require("hardhat/config");
 
 // Define the task
