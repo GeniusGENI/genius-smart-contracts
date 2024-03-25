@@ -1424,15 +1424,28 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         emit Transfer(from, to, value);
     }
 
+//    function _saveSupply(SupplyAccounting memory s) internal {
+//        // Extract the first 85 bits of each value
+//        uint256 geniusBits = s.genius & ((1 << 85) - 1);
+//        uint256 miningBits = s.mining & ((1 << 85) - 1);
+//        uint256 exiledBits = s.exiled & ((1 << 86) - 1);
+//
+//        // Pack the bits into _encapsulatedSupply
+//        _encapsulatedSupply = (geniusBits) | (miningBits << 85) | (exiledBits << 170);
+//    }
+
+    /// @notice Saves the supply accounting details by packing them into a single storage slot
+    /// @dev This function packs the `genius`, `mining`, and `exiled` supply values into the `_encapsulatedSupply` storage slot.
+    ///      Each value is truncated to fit into its allocated space within the 256-bit storage slot.
+    /// @param s The supply accounting details to be saved
     function _saveSupply(SupplyAccounting memory s) internal {
         // Extract the first 85 bits of each value
-        uint256 geniusBits = s.genius & ((1 << 85) - 1);
-        uint256 miningBits = s.mining & ((1 << 85) - 1);
-        uint256 exiledBits = s.exiled & ((1 << 86) - 1);
-
         // Pack the bits into _encapsulatedSupply
-        _encapsulatedSupply = (geniusBits) | (miningBits << 85) | (exiledBits << 170);
+        _encapsulatedSupply = (s.genius & ((1 << 85) - 1))              // genius supply
+                              | ((s.mining & ((1 << 85) - 1)) << 85)    // mining supply
+                              | ((s.exiled & ((1 << 86) - 1)) << 170);  // exiled supply
     }
+
 
     /***************************************************************************
      *
