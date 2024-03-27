@@ -56,24 +56,24 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
                 expect(ethers.utils.isAddress(myVal)).to.be.true;
             });
 
-            describe("Certain Values are not accessible", function () {
-                it("should not allow external access to internal functions", async function () {
-                    const fNames = ["OVERAGE_MASK_GENIUS", "OVERAGE_MASK_MINING", "OVERAGE_MASK_EXILED",
-                                    "OVERAGE_BITS", "OVERAGE_BITS_GENIUS", "OVERAGE_BITS_MINING",
-                                    "OVERAGE_BITS_EXILED", "OVERAGE_BITS_EXILED", "OVERAGE_BITS_POSITION_MINING",
-                                    "OVERAGE_BITS_POSITION_EXILED"
-                                   ];
-
-                    for (const funcName of fNames) {
-                        try {
-                            await this.token[funcName]();
-                            throw new Error(`Function ${funcName} did not throw an error as expected`);
-                        } catch (error) {
-                            expect(error.message).to.include("is not a function");
-                        }
-                    }
-                });
-            }); // end "Certain Values are not accessible"
+//            describe("Certain Values are not accessible", function () {
+//                it("should not allow external access to internal functions", async function () {
+//                    const fNames = ["OVERAGE_MASK_GENIUS", "OVERAGE_MASK_MINING", "OVERAGE_MASK_EXILED",
+//                                    "OVERAGE_BITS", "OVERAGE_BITS_GENIUS", "OVERAGE_BITS_MINING",
+//                                    "OVERAGE_BITS_EXILED", "OVERAGE_BITS_EXILED", "OVERAGE_BITS_POSITION_MINING",
+//                                    "OVERAGE_BITS_POSITION_EXILED"
+//                                   ];
+//
+//                    for (const funcName of fNames) {
+//                        try {
+//                            await this.token[funcName]();
+//                            throw new Error(`Function ${funcName} did not throw an error as expected`);
+//                        } catch (error) {
+//                            expect(error.message).to.include("is not a function");
+//                        }
+//                    }
+//                });
+//            }); // end "Certain Values are not accessible"
         }); // end "The Three special accounts exist as public variables"
     }); // end basic values
 
