@@ -2,7 +2,8 @@
 pragma solidity 0.8.23;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
-import "../LibGenius.sol"; // TODO -- consider making ERC1618 stripped of Genius
+// TODO -- consider making ERC1618 stripped of Genius
+import "../LibGenius.sol";
 
 /*******************************************************************************
  *
