@@ -100,4 +100,12 @@ interface IERC1618Errors {
      * @dev Feature not implemented but required.
      */
     error ERC1618NotImplemented();
+
+
+    /**
+     * @dev Error raised during constructor when invalid arguments are sent for system addresses.
+     */
+    error ERC1618InvalidSystemAddress();
+
+
 }

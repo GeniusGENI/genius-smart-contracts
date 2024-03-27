@@ -1095,7 +1095,8 @@ contract Rewards is GeniusCore {
     //            cgd,
     //            miner.startDay + miner.promiseDays,
     //            eemPenalty
-    //        ); // NEEMP - Non-Early End Mining Payout
+    //        );
+   //     // NEEMP - Non-Early End Mining Payout
 
             if (neemPayout >= miner.genius) {
                 // calculate new Share Rate
