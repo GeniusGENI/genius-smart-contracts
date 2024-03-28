@@ -347,6 +347,25 @@ function shouldBehaveLikeERC1618(initialSupply, token, accounts, snapshotId, opt
             });
         }); // end transferAllFrom
 
+        describe("batchTxFrom", function () {
+            it("example", async function () {
+                expect(0, "test not implemented").to.be.equal(1);
+            });
+        }); // end batchTxFrom
+
+        describe("exodus", function () {
+            it("example", async function () {
+                expect(0, "test not implemented").to.be.equal(1);
+            });
+        }); // end exodus
+
+        describe("receiver", function () {
+            it("example", async function () {
+                expect(0, "test not implemented").to.be.equal(1);
+            });
+        }); // end receiver
+
+
         describe("batchTx", function () {
             describe("one amount to one account", function () {
                 let txs, initialBalance;
