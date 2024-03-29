@@ -610,7 +610,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     // TODO -- REMOVE AFTER DEVELOPMENT vv
     function stagePeriods() external forDevelopment {
         uint256 STAGING = 1003;
-        uint256 i=1;
+        uint256 i= today.daySummaries + 1;
         PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
         PerformanceStorage memory my10Day = PerformanceStorage({basic: 10, advanced:10});
         PerformanceStorage memory my100Day = PerformanceStorage({basic: 100, advanced:100});
@@ -628,15 +628,15 @@ contract Calendar is GeniusCore, WeightedByShares {
             }
 
             unchecked{++i;}
-        } while(i <= STAGING);
+        } while(i <= STAGING + today.daySummaries);
 
         today = TodayStorage({
-            revenue: uint128(STAGING),
+            revenue: uint128((STAGING + today.daySummaries)),
             premium: uint32(0),
-            daySummaries: uint32(STAGING),
-            _10daySummaries: uint16(STAGING/10),
-            _100daySummaries: uint16(STAGING/100),
-            _1000daySummaries: uint16(STAGING/1000),
+            daySummaries: uint32((STAGING + today.daySummaries)),
+            _10daySummaries: uint16((STAGING + today.daySummaries)/10),
+            _100daySummaries: uint16((STAGING + today.daySummaries)/100),
+            _1000daySummaries: uint16((STAGING + today.daySummaries)/1000),
             unused: 0
         });
 
@@ -1783,11 +1783,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
         // what if there are no new 10-day periods to summarize, then exit
         if (t.daySummaries < (num10daySummaries + packed.maxWork) * 10) {
 // TODO: test that this condition fails if all 10-day summaries have been created so far :)
-            console.log("\n\nIN CONTRACT -- function:  _summarize10days");
-            console.log(t.daySummaries);
-            console.log(num10daySummaries);
-            console.log(packed.maxWork);
-
             revert ENotEnoughSummaries();
 // TODO: are we sure we need to revert?  Many functions are depending on this functionality
 // and it's probably better to just RETURN to the external function...
@@ -1907,11 +1902,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
 // TODO: for all of these summarizations, is this condition even possible?
 // Research this, and if it is not possible, then remove it.
         if (today._10daySummaries < (num100daySummaries + packed.maxWork) * 10) {
-            console.log("\n\nIN CONTRACT -- function:  _summarize100days");
-            console.log(today._10daySummaries);
-            console.log(num100daySummaries);
-            console.log(packed.maxWork);
-            console.log((num100daySummaries + packed.maxWork) * 10);
             revert ENotEnoughSummaries();
 // TODO: are we sure we need to revert?  Many functions are depending on this functionality
 // and it's probably better to just RETURN to the external function...
@@ -2012,10 +2002,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
         }
 
         if (today._100daySummaries < (num1000daySummaries + packed.maxWork) * 10) {
-            console.log("\n\nIN CONTRACT -- function:  _summarize1000days");
-            console.log(t.daySummaries);
-            console.log(num1000daySummaries);
-            console.log(packed.maxWork);
             revert ENotEnoughSummaries();
         }
 

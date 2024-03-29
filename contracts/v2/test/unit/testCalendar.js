@@ -53,6 +53,11 @@ describe("Calendar Contract", function () {
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
 
+
+        for(let i=0;i<10;i++){
+            await calendar.stagePeriods();
+        }
+
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
         let bal = await genius.balanceOf(addr1.address);
@@ -253,7 +258,7 @@ describe("Calendar Contract", function () {
             });
         });  // end "miningCalculations Calculations"
 
-
+        // TODO -- skip as this may be outdated
         // all this tests is how many units of the given type were created
         describe('makeGeniusSummary Calculations', function () {
             let minerKey;
@@ -304,6 +309,8 @@ describe("Calendar Contract", function () {
 //                          .to.equal(expectedOutput.newPeriods.toString());
 //                });
 //            });
+
+            // TODO -- skip as this may be outdated
             describe("10-day summaries", function () {
                 const unitArray = [1,9,113]
                 unitArray.forEach((units) => {
@@ -334,6 +341,7 @@ describe("Calendar Contract", function () {
 
         }); // end "makeGeniusSummary Calculations"
 
+// TODO -- current test are created based on output. IE, they don't test if they work correctly only that they are the same
         describe('calculatePps Calculations', function () {
             calculatePpsResults.forEach(({ input, expectedOutput }, index) => {
                 it(`Test case ${index + 1}: should return correct pps`, async function () {
@@ -353,13 +361,12 @@ describe("Calendar Contract", function () {
         });  // end "calculatePps Calculations"
 
 
-        // competed
-        // TODO -- seems to have at least 2 main errors
-        // underflow and potentially faulty logic in summing totalPps        describe("Total PPS Calculation DEV", function () {
-        describe("Total PPS Calculation DEV", function () {
-            beforeEach(async function () {
-                await calendar.stagePeriods();
-            });
+        describe("TotalPPS Calculation DEV", function () {
+//            beforeEach(async function () {
+//                for(let i=0;i<4;i++){
+//                    await calendar.stagePeriods();
+//                }
+//            });
 
             totalPpsResults.forEach(({ input, expectedOutput }, index) => {
                 it(`Test Case ${index + 1}: should calculate the correct PPS`, async function () {
