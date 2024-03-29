@@ -1544,12 +1544,15 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             uint256 localGeniusDay = t.daySummaries;
             uint256 cgd = currentGeniusDay();
 
+            // if maxWork invalid, set it to maximum possible work
             unchecked {
                 if (packed.maxWork == 0 || packed.maxWork > cgd - localGeniusDay) {
                     packed.maxWork = uint16(cgd - localGeniusDay);
                 }
             }
 
+// TODO -- the user supplies is when calling externally. Consider settings this as 0 in
+/// miningCalculations, if msg.sender is not from a safe place
             // If we do not have the Reserved Supply amounts, under the
             // circumstance where the Genius contract was not the caller of this
             // function, then grab them from the Genius contract directly, here.
