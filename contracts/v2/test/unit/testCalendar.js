@@ -82,21 +82,22 @@ describe("Calendar Contract", function () {
     });
 
     describe("Basic Tests", function () {
-        it("should access public mapping 'geniusDaySummaryStore'", async function () {
-            await expect(calendar.geniusDaySummaryStore(0)).not.to.be.reverted;
-        });
-
-        it("should access public mapping 'genius10DaySummaryStore'", async function () {
-            await expect(calendar.genius10DaySummaryStore(0)).not.to.be.reverted;
-        });
-
-        it("should access public mapping 'genius100DaySummaryStore'", async function () {
-            await expect(calendar.genius100DaySummaryStore(0)).not.to.be.reverted;
-        });
-
-        it("should access public mapping 'genius1000DaySummaryStore'", async function () {
-            await expect(calendar.genius1000DaySummaryStore(0)).not.to.be.reverted;
-        });
+// TODO -- review. xSummaryStore were commented out because they were not used in the contract
+//        it("should access public mapping 'geniusDaySummaryStore'", async function () {
+//            await expect(calendar.geniusDaySummaryStore(0)).not.to.be.reverted;
+//        });
+//
+//        it("should access public mapping 'genius10DaySummaryStore'", async function () {
+//            await expect(calendar.genius10DaySummaryStore(0)).not.to.be.reverted;
+//        });
+//
+//        it("should access public mapping 'genius100DaySummaryStore'", async function () {
+//            await expect(calendar.genius100DaySummaryStore(0)).not.to.be.reverted;
+//        });
+//
+//        it("should access public mapping 'genius1000DaySummaryStore'", async function () {
+//            await expect(calendar.genius1000DaySummaryStore(0)).not.to.be.reverted;
+//        });
 
         it("should access public variable 'today'", async function () {
             await expect(calendar.today()).not.to.be.reverted;
@@ -124,35 +125,51 @@ describe("Calendar Contract", function () {
     });
 
     describe("newGeniusDayTimestamp function", function () {
-        let ts, today;
+        let ts, today, packedNewGeniusMiner ;
+        const expectedGenius = ethers.BigNumber.from("10000");
+        const credit = 1942;
         beforeEach(async function () {
-            ts = await calendar.newGeniusDayTimestamp();
+            packedNewGeniusMiner = new PackedNewGeniusMiner(
+                genius.address, // token address
+                expectedGenius,            // amount (uint96)
+                addr1.address,  // beneficiary address
+                32768,                // flags (uint16)
+                90,              // promiseDays (uint16)
+                0,                // unused1 (uint64)
+                nullAddress,     // coAccess address
+                0                 // unused2 (uint96)
+            );
+
+            await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
+
+            geniusDayTS = await calendar.newGeniusDayTimestamp();
             today = new TodayStorage(... await calendar.today());
         });
 
         it("newGeniusDayTimestamp returns correct value", async function () {
-            await expect(ts, "today's value should be correct").to.be.equal(GENIUS_LAUNCH_TIME + today.daySummaries);
+            await expect(geniusDayTS, "today's value should be correct").to.be.equal(GENIUS_LAUNCH_TIME + today.daySummaries*24*3600);
         });
 
         it("timestamp doesn't change without manual update", async function () {
             await advanceBlockchainTime(ethers.provider, 24*3600);
-            const tsTom = await calendar.newGeniusDayTimestamp();
+            const geniusDayTSTom = await calendar.newGeniusDayTimestamp();
 
-            await expect(ts).to.be.equal(tsTom);
+            await expect(geniusDayTS).to.be.equal(geniusDayTSTom);
         });
 
         it("timestamp changes with manual update", async function () {
-            const daysToAdvance = 1;
+            const daysToAdvance = 44;
             await advanceBlockchainTime(ethers.provider, daysToAdvance*24*3600);
-            const tsTwo = await calendar.newGeniusDayTimestamp();
 
-//            const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 3, 90, daysToAdvance, 5);
-//            function makeGeniusSummary(PackedCalendarSummarize calldata packed)
+            await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
 
-            // todo -- how to advance time without creating new miner?
-//            await calendar.makeGeniusSummary(packedCalendarSummarize);
+            const geniusDayTSTwo = await calendar.newGeniusDayTimestamp();
 
-            await expect(ts.add(daysToAdvance*24*100)).to.be.closeTo(tsTwo, 5);
+            console.log({geniusDayTS});
+            console.log({geniusDayTSTwo});
+
+            // compare timestamps
+            await expect(geniusDayTS.add(daysToAdvance*24*3600)).to.be.equal(geniusDayTSTwo);
         });
     }); // end "newGeniusDayTimestamp"
 

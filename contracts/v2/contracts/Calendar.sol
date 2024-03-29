@@ -1119,7 +1119,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             uint256 endDay = (nextPeriodStart > lastDayServed) ? lastDayServed: nextPeriodStart; // exclusive
 
             if (nextPeriodStart >= lastDayServed){
-                console.log("Skipping as we are at the end of upward");
+//                console.log("Skipping as we are at the end of upward");
                 break;
             }
 
@@ -1128,7 +1128,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 uint256 isFirst = (day % (period * 10)) == 0 ? 1 : 0;
 
                 if (isFirst ==1 && (lastDayServed >= day + period*10)){
-                    console.log("skipping period: ", period);
+//                    console.log("skipping period: ", period);
                     break;
                 }
 
@@ -1140,15 +1140,16 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 periodIndex++;
             }
             else {
-                console.log("DOES THIS EVER HAPPEN ???======================");
-                break; // ?
+//                console.log("DOES THIS EVER HAPPEN ???======================");
+                break;
             }
         }
 
         // Downward
         while (period !=0) {
             while (currentDay + period <= (period == 1 ? lastDayServed + 1 : lastDayServed) ) {
-                uint256 index = (period == 1) ? currentDay : (currentDay / period); // TODO double check
+// TODO double check
+                uint256 index = (period == 1) ? currentDay : (currentDay / period);
                 pps += _getPpsValue(index, period, policy);
                 currentDay += period;
             }
