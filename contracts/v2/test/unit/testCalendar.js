@@ -177,7 +177,7 @@ describe("Calendar Contract", function () {
     describe("Dev mode", function () {
         if (!DEVELOPMENT_MODE) { return }
 
-        describe("newMiner Function", function () {
+        describe("calendar.newMiner Function", function () {
             const mintNft = false;
 
             beforeEach(async function () {
@@ -216,7 +216,7 @@ describe("Calendar Contract", function () {
             ]
 
             for (const {name, time} of nameAndTime) {
-                describe(`${nameAndTime}`, function () {
+                describe(`${name}`, function () {
                     // TODO -- confirm time is working as expected to do async nature
                     before(async function () {
                         let timeToAdvance = (time - daysElapsed) * 86400;
@@ -248,18 +248,16 @@ describe("Calendar Contract", function () {
         describe('miningCalculations Calculations', function () {
             miningCalculationsResults.forEach(({ input, expectedOutput }, index) => {
                 it(`Test case ${index + 1}: should return correct CalendarResults`, async function () {
-                    console.log({input});
-                    console.log({expectedOutput});
+//                    const result = await calendar.miningCalculations(input);
+                    const simulatedReturn = await calendar.connect(addr1).callStatic.miningCalculations(input);
 
-                    const result = await calendar.miningCalculations(input);
-
-                    expect(result.minted.toString(), `Test case ${index + 1}: minted value mismatch`)
+                    expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch`)
                           .to.equal(expectedOutput.minted.toString());
-                    expect(result.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch`)
+                    expect(simulatedReturn.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch`)
                           .to.equal(expectedOutput.shareRateInc.toString());
-                    expect(result.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch`)
+                    expect(simulatedReturn.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch`)
                           .to.equal(expectedOutput.numPeriods.toString());
-                    expect(result.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch`)
+                    expect(simulatedReturn.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch`)
                           .to.equal(expectedOutput.premiumLevel.toString());
                 });
             });

@@ -93,10 +93,10 @@ const miningCalculationsResults = [
     {
         input: {
             mintNft: 1,
-            summarizer: '0x0000000000000000000000000000000000000000.',
+            summarizer: '0x0000000000000000000000000000000000000000',
             miningSupply: 1000,
             maxWork: 10,
-            period: 10,
+            period: 1,
             reserveSupply: 500
         },
         expectedOutput: new CalendarResults(
@@ -112,7 +112,7 @@ const miningCalculationsResults = [
             summarizer: '0x0000000000000000000000000000000000000000',
             miningSupply: 2000,
             maxWork: 20,
-            period: 10,
+            period: 1,
             reserveSupply: 1000
         },
         expectedOutput: new CalendarResults(
