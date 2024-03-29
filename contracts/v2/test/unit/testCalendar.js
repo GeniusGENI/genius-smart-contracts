@@ -253,12 +253,13 @@ describe("Calendar Contract", function () {
             });
         });  // end "miningCalculations Calculations"
 
+
+        // all this tests is how many units of the given type were created
         describe('makeGeniusSummary Calculations', function () {
             let minerKey;
             let cumulativeInputs = [];
 
             beforeEach(async function () {
-
                 // get miner key
                 let simulatedReturn = await miners.connect(addr1).callStatic
                                        .newGeniusMiner(packedNewGeniusMiner, nullAddress, packedNewGeniusMiner.amount);
@@ -280,31 +281,58 @@ describe("Calendar Contract", function () {
                 await miners.connect(addr1).endMinerData(addr1.address, minerKey);
             });
 
-            makeGeniusSummaryResults.forEach(({ input, expectedOutput }, index) => {
-                it(`Test case ${index + 1}: should return correct newPeriods`, async function () {
-                    // Add the current input to the cumulative inputs
-                    cumulativeInputs.push(input);
-
-                    // Process all accumulated inputs
-                    for (let i = 0; i < cumulativeInputs.length; i++) {
-                        await calendar.makeGeniusSummary(cumulativeInputs[i]);
-                    }
-
-                    // Get the result of the last input
-                    const simulatedReturn = await calendar.connect(addr1).callStatic.makeGeniusSummary(input);
-                    const newPeriods = simulatedReturn;
-
-                    // Reset the contract state if needed (if your contract supports it)
-                    // await calendar.resetState();
-
-                    console.log({newPeriods});
-
-                    expect(newPeriods.toString(), `Test case ${index + 1}: newPeriods value mismatch`)
-                          .to.equal(expectedOutput.newPeriods.toString());
+//            makeGeniusSummaryResults.forEach(({ input, expectedOutput }, index) => {
+//                it(`Test case ${index + 1}: should return correct newPeriods`, async function () {
+//                    // Add the current input to the cumulative inputs
+//                    cumulativeInputs.push(input);
+//
+//                    // Process all accumulated inputs
+//                    for (let i = 0; i < cumulativeInputs.length; i++) {
+//                        await calendar.makeGeniusSummary(cumulativeInputs[i]);
+//                    }
+//
+//                    // Get the result of the last input
+//                    const simulatedReturn = await calendar.connect(addr1).callStatic.makeGeniusSummary(input);
+//                    const newPeriods = simulatedReturn;
+//
+//                    // Reset the contract state if needed (if your contract supports it)
+//                    // await calendar.resetState();
+//
+//                    console.log({newPeriods});
+//
+//                    expect(newPeriods.toString(), `Test case ${index + 1}: newPeriods value mismatch`)
+//                          .to.equal(expectedOutput.newPeriods.toString());
+//                });
+//            });
+            describe("10-day summaries", function () {
+                const unitArray = [1,9,113]
+                unitArray.forEach((units) => {
+                    it(`should create ${units} summaries successfully`, async function () {
+                        const input = new PackedCalendarSummarize(0, "0x0000000000000000000000000000000000000000", "2000000000000000000000", units, 10, "1000000000000000000000");
+                        const result = await calendar.connect(addr1).callStatic.makeGeniusSummary(input);
+                        await expect(result).to.equal(units);
+                    });
                 });
-            });
 
-        });
+                it(`should fail when trying to create too many summaries`, async function () {
+                    const input = new PackedCalendarSummarize(0, "0x0000000000000000000000000000000000000000", "2000000000000000000000", packedNewGeniusMiner.promiseDays, 10, "1000000000000000000000");
+                    await await expect(calendar.makeGeniusSummary(input)).to.be.revertedWith(Error);
+                });
+            }); // end "10-day summaries"
+
+            describe("100-day summaries", function () {
+                it("test a", async function () {
+                   await expect(0, "test not implemented").to.be.equal(1);
+                });
+            }); // end "100-day summaries"
+
+            describe("1000-day summaries", function () {
+                it("test a", async function () {
+                   await expect(0, "test not implemented").to.be.equal(1);
+                });
+            }); // end "1000-day summaries"
+
+        }); // end "makeGeniusSummary Calculations"
 
         describe('calculatePps Calculations', function () {
             calculatePpsResults.forEach(({ input, expectedOutput }, index) => {

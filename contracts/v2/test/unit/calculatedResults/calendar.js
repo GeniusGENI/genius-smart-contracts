@@ -138,9 +138,21 @@ const makeGeniusSummaryResults = [
         }
     },
     {
-        input: new PackedCalendarSummarize(1, "0x0000000000000000000000000000000000000000", "1500000000000000000000", 2, 100, "750000000000000000000"),
+        input: new PackedCalendarSummarize(0, "0x0000000000000000000000000000000000000000", "2000000000000000000000", 9, 10, "1000000000000000000000"),
         expectedOutput: {
-            newPeriods: "2"
+            newPeriods: "9"
+        }
+    },
+    {
+        input: new PackedCalendarSummarize(0, "0x0000000000000000000000000000000000000000", "2000000000000000000000", 9, 10, "1000000000000000000000"),
+        expectedOutput: {
+            newPeriods: "9"
+        }
+    },
+    {
+        input: new PackedCalendarSummarize(1, "0x0000000000000000000000000000000000000000", "1500000000000000000000", 1, 100, "750000000000000000000"),
+        expectedOutput: {
+            newPeriods: "1"
         }
     },
     {
