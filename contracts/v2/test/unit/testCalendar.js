@@ -125,21 +125,10 @@ describe("Calendar Contract", function () {
     });
 
     describe("newGeniusDayTimestamp function", function () {
-        let ts, today, packedNewGeniusMiner ;
+        let ts, today;
         const expectedGenius = ethers.BigNumber.from("10000");
         const credit = 1942;
         beforeEach(async function () {
-            packedNewGeniusMiner = new PackedNewGeniusMiner(
-                genius.address, // token address
-                expectedGenius,            // amount (uint96)
-                addr1.address,  // beneficiary address
-                32768,                // flags (uint16)
-                90,              // promiseDays (uint16)
-                0,                // unused1 (uint64)
-                nullAddress,     // coAccess address
-                0                 // unused2 (uint96)
-            );
-
             await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
 
             geniusDayTS = await calendar.newGeniusDayTimestamp();
@@ -245,6 +234,7 @@ describe("Calendar Contract", function () {
             } // end for loop
         }); // end "endMining Function"
 
+// TODO -- replace faux miningCalculationsResults with real data
         describe('miningCalculations Calculations', function () {
             miningCalculationsResults.forEach(({ input, expectedOutput }, index) => {
                 it(`Test case ${index + 1}: should return correct CalendarResults`, async function () {
@@ -264,14 +254,56 @@ describe("Calendar Contract", function () {
         });  // end "miningCalculations Calculations"
 
         describe('makeGeniusSummary Calculations', function () {
+            let minerKey;
+            let cumulativeInputs = [];
+
+            beforeEach(async function () {
+
+                // get miner key
+                let simulatedReturn = await miners.connect(addr1).callStatic
+                                       .newGeniusMiner(packedNewGeniusMiner, nullAddress, packedNewGeniusMiner.amount);
+                minerKey = simulatedReturn.minerKey;
+
+                // create miner
+                await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, packedNewGeniusMiner.amount);
+
+                // advance time
+                await advanceBlockchainTime(ethers.provider, (packedNewGeniusMiner.promiseDays + 1)*86400);
+
+                // simulate endMinerData results
+                simulatedReturn = await miners.connect(addr1).callStatic
+                                           .endMinerData(addr1.address, minerKey);
+
+//                console.log({simulatedReturn});
+
+                // end miner
+                await miners.connect(addr1).endMinerData(addr1.address, minerKey);
+            });
+
             makeGeniusSummaryResults.forEach(({ input, expectedOutput }, index) => {
                 it(`Test case ${index + 1}: should return correct newPeriods`, async function () {
-                    const newPeriods = await calendar.makeGeniusSummary(input);
+                    // Add the current input to the cumulative inputs
+                    cumulativeInputs.push(input);
+
+                    // Process all accumulated inputs
+                    for (let i = 0; i < cumulativeInputs.length; i++) {
+                        await calendar.makeGeniusSummary(cumulativeInputs[i]);
+                    }
+
+                    // Get the result of the last input
+                    const simulatedReturn = await calendar.connect(addr1).callStatic.makeGeniusSummary(input);
+                    const newPeriods = simulatedReturn;
+
+                    // Reset the contract state if needed (if your contract supports it)
+                    // await calendar.resetState();
+
+                    console.log({newPeriods});
 
                     expect(newPeriods.toString(), `Test case ${index + 1}: newPeriods value mismatch`)
                           .to.equal(expectedOutput.newPeriods.toString());
                 });
             });
+
         });
 
         describe('calculatePps Calculations', function () {
@@ -500,30 +532,20 @@ describe("Calendar Contract", function () {
     });  // end "Total PPS Calculation"
 
 
+// TODO -- review as not sure what is going on here. I think it is just sandbox for now
 // Functionality tests
   it("Should test miner", async () => {
 //    await genius.newGeniusMiner(parse("1000", 9), false, 1);
 //    await miners.newGeniusMiner(hre.ethers.utils.parseUnits('100', 9), false, 100);
-    const expectedGenius = ethers.BigNumber.from("10000");
-    let credit = 1942;
-    let packedNewGeniusMiner = new PackedNewGeniusMiner(
-        genius.address, // token address
-        expectedGenius,            // amount (uint96)
-        addr1.address,  // beneficiary address
-        32768,                // flags (uint16)
-        90,              // promiseDays (uint16)
-        0,                // unused1 (uint64)
-        nullAddress,     // coAccess address
-        0                 // unused2 (uint96)
-    );
+    let amount = packedNewGeniusMiner.amount;
 
     const shareSummary = await miners.shareSummary();
     console.log({shareSummary})
 
-    simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
-    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
+    simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, nullAddress, amount);
+    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, amount);
 
-    const amountGenius = packedNewGeniusMiner.expectedGenius;
+    const amountGenius = packedNewGeniusMiner.amount;
     const promiseDays = packedNewGeniusMiner.promiseDays;
     const effectiveGenius = calculateEffectiveGenius(amountGenius, promiseDays);
 

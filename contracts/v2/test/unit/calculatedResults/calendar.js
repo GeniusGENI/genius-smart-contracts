@@ -126,23 +126,30 @@ const miningCalculationsResults = [
 
 const makeGeniusSummaryResults = [
     {
-        input: new PackedCalendarSummarize(1, "0x0000000000000000000000000000000000000000", "1000000000000000000000", 10, 1, "500000000000000000000"),
+        input: new PackedCalendarSummarize(1, "0x0000000000000000000000000000000000000000", "1000000000000000000000", 1, 10, "500000000000000000000"),
         expectedOutput: {
             newPeriods: "1"
         }
     },
     {
-        input: new PackedCalendarSummarize(0, "0x0000000000000000000000000000000000000000", "2000000000000000000000", 5, 10, "1000000000000000000000"),
+        input: new PackedCalendarSummarize(0, "0x0000000000000000000000000000000000000000", "2000000000000000000000", 2, 10, "1000000000000000000000"),
         expectedOutput: {
             newPeriods: "2"
         }
     },
     {
-        input: new PackedCalendarSummarize(1, "0x0000000000000000000000000000000000000000", "1500000000000000000000", 20, 100, "750000000000000000000"),
+        input: new PackedCalendarSummarize(1, "0x0000000000000000000000000000000000000000", "1500000000000000000000", 2, 100, "750000000000000000000"),
         expectedOutput: {
-            newPeriods: "3"
+            newPeriods: "2"
+        }
+    },
+    {
+        input: new PackedCalendarSummarize(1, "0x0000000000000000000000000000000000000000", "1500000000000000000000", 1, 1000, "750000000000000000000"),
+        expectedOutput: {
+            newPeriods: "1"
         }
     }
+
 ];
 
 const calculatePpsResults = [
