@@ -30,7 +30,7 @@ describe("Calendar Contract", function () {
     let Gift, Miners, Genius;
     let gift, miners, genius, calendar, auctions;
     let owner, addr1, addr2, addrs;
-    let snapshotId, amountForMiner, packedNewGeniusMiner;
+    let snapshotId, snapshotIdStagePeriods, amountForMiner, packedNewGeniusMiner;
     let shareRate, rewardShares, shareSummary;
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
@@ -52,7 +52,6 @@ describe("Calendar Contract", function () {
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
-
 
         for(let i=0;i<10;i++){
             await calendar.stagePeriods();
@@ -361,12 +360,15 @@ describe("Calendar Contract", function () {
         });  // end "calculatePps Calculations"
 
 
+// TODO -- consider ranges outside of calculation
+// TODO -- new calculations done by stagePeriods may affect other tests, consider
         describe("TotalPPS Calculation DEV", function () {
-//            beforeEach(async function () {
+            before(async function () {
 //                for(let i=0;i<4;i++){
 //                    await calendar.stagePeriods();
 //                }
-//            });
+            });
+
 
             totalPpsResults.forEach(({ input, expectedOutput }, index) => {
                 it(`Test Case ${index + 1}: should calculate the correct PPS`, async function () {
@@ -377,70 +379,67 @@ describe("Calendar Contract", function () {
             });
         });  // end "Total PPS Calculation DEV"
 
-    describe("snapshot array getters DEV", function () {
-        // these numbers and results are based off of the dev function in calendar.sol
-        const offset = 1;
-        const length = 3;
+        describe("snapshot array getters DEV", function () {
+            // these numbers and results are based off of the dev function in calendar.sol
+            const offset = 1;
+            const length = 3;
 
-        beforeEach(async function () {
-            await calendar.stagePeriods();
-        });
+    //        beforeEach(async function () {
+    //            await calendar.stagePeriods();
+    //        });
 
-        it("geniusSummarySnapshot gets values correctly", async function () {
-            const summariesStructs = await calendar.geniusSummarySnapshot(offset, length);
-            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+            it("geniusSummarySnapshot gets values correctly", async function () {
+                const summariesStructs = await calendar.geniusSummarySnapshot(offset, length);
+                const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
 
-            // check if all values are 0
-            const allCorrect = summaries.every(summary => summary.advanced == 1 && summary.basic == 1);
+                // check if all values are 1
+                const allCorrect = summaries.every(summary => summary.advanced == 1 && summary.basic == 1);
 
-            await expect(summaries.length, "incorrect length").to.be.equal(3);
-            await expect(allCorrect, "all values should be correct").to.be.equal(true);
-        });
-
-        it("genius10DaySummarySnapshot gets values correctly", async function () {
-            const summariesStructs = await calendar.genius10DaySummarySnapshot(offset, length);
-            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
-
-            // check if all values are 0
-            const allCorrect = summaries.every(summary => summary.advanced == 10 && summary.basic == 10);
-
-            await expect(summaries.length, "incorrect length").to.be.equal(3);
-            await expect(allCorrect, "all values should be correct").to.be.equal(true);
-        });
-
-        it("genius100DaySummarySnapshot gets values correctly", async function () {
-            const summariesStructs = await calendar.genius100DaySummarySnapshot(offset, length);
-            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
-
-            // check if all values are 0
-            const allCorrect = summaries.every(summary => summary.advanced == 100 && summary.basic == 100);
-
-            await expect(summaries.length, "incorrect length").to.be.equal(3);
-            await expect(allCorrect, "all values should be correct").to.be.equal(true);
-        });
-
-        it("genius1000DaySummarySnapshot gets values correctly", async function () {
-            const summariesStructs = await calendar.genius1000DaySummarySnapshot(offset, length);
-            const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
-
-            // check if all values are 0
-//            const allCorrect = summaries.every(summary => summary.advanced == 0 && summary.basic == 0);
-
-            const allCorrect = summaries.every((summary, index) => {
-              if (index === 0) {
-                return summary.advanced == 1000 && summary.basic == 1000;
-              } else {
-                return summary.advanced == 0 && summary.basic == 0;
-              }
+                await expect(summaries.length, "incorrect length").to.be.equal(3);
+                await expect(allCorrect, "all values should be correct").to.be.equal(true);
             });
 
-            await expect(summaries.length, "incorrect length").to.be.equal(3);
-            await expect(allCorrect, "all values should be correct").to.be.equal(true);
-        });
-    }); // end "snapshot array getters"
+            it("genius10DaySummarySnapshot gets values correctly", async function () {
+                const summariesStructs = await calendar.genius10DaySummarySnapshot(offset, length);
+                const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
 
+                // check if all values are 10
+                const allCorrect = summaries.every(summary => summary.advanced == 10 && summary.basic == 10);
 
+                await expect(summaries.length, "incorrect length").to.be.equal(3);
+                await expect(allCorrect, "all values should be correct").to.be.equal(true);
+            });
 
+            it("genius100DaySummarySnapshot gets values correctly", async function () {
+                const summariesStructs = await calendar.genius100DaySummarySnapshot(offset, length);
+                const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+                // check if all values are 100
+                const allCorrect = summaries.every(summary => summary.advanced == 100 && summary.basic == 100);
+
+                await expect(summaries.length, "incorrect length").to.be.equal(3);
+                await expect(allCorrect, "all values should be correct").to.be.equal(true);
+            });
+
+            it("genius1000DaySummarySnapshot gets values correctly", async function () {
+                const summariesStructs = await calendar.genius1000DaySummarySnapshot(offset, length);
+                const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
+
+                // check if all values are 1000
+                const allCorrect = summaries.every(summary => summary.advanced == 1000 && summary.basic == 1000);
+
+    //            const allCorrect = summaries.every((summary, index) => {
+    //              if (index === 0) {
+    //                return summary.advanced == 1000 && summary.basic == 1000;
+    //              } else {
+    //                return summary.advanced == 0 && summary.basic == 0;
+    //              }
+    //            });
+
+                await expect(summaries.length, "incorrect length").to.be.equal(3);
+                await expect(allCorrect, "all values should be correct").to.be.equal(true);
+            });
+        }); // end "snapshot array getters"
     }); // end "Dev mode"
 
 
