@@ -239,7 +239,26 @@ describe("Calendar Contract", function () {
         }); // end "endMining Function"
 
 // TODO -- replace faux miningCalculationsResults with real data
+// TODO -- check changes in ecosystem
         describe('miningCalculations Calculations', function () {
+            // TODO -- for each day we want to check:
+            /// TODO: next forDay is updated: forDay[localGeniusDay] = perf;
+            //// if (localGeniusDay % 90 == 0) {
+            ////     _decreasePremium(t);
+            //// }
+            /// TODO -- check New1daySummary event
+            /// TODO -- check PerformanceDay event
+            /// TODO:  premium decreases every 90x days
+            /// TODO:  today.revenue becomes 0
+            /// TODO:  shareRateInc increase: both in 'do' loop and after
+            //// do: shareRateInc += PHI * (localGeniusDay / 360 + 1);
+            //// after: shareRateInc /= PHI__TO__GENIUS_PRECISION;
+            /// TODO -- pending shares activated
+            ////_v2miners.activatePendingShares();
+            /// TODO -- v2miners has share rate increased
+            //// _v2miners.increaseShareRate(results.shareRateInc);
+            /// TODO:  localGeniusDay increases by 1
+
             miningCalculationsResults.forEach(({ input, expectedOutput }, index) => {
                 it(`Test case ${index + 1}: should return correct CalendarResults`, async function () {
 //                    const result = await calendar.miningCalculations(input);
@@ -255,6 +274,24 @@ describe("Calendar Contract", function () {
                           .to.equal(expectedOutput.premiumLevel.toString());
                 });
             });
+
+            it("no results if calculatings have already been done up to the current day", async function () {
+               await expect(0, "test not implemented").to.be.equal(1);
+            });
+            it("maxWork too high gets limited", async function () {
+               await expect(0, "test not implemented").to.be.equal(1);
+            });
+
+            it("do while can't be exploited by bypassing checks...", async function () {
+               await expect(0, "test not implemented").to.be.equal(1);
+            });
+
+            it("maxWork=0 does not change anything, ", async function () {
+                // today.daySummaries
+               await expect(0, "test not implemented").to.be.equal(1);
+            });
+
+
         });  // end "miningCalculations Calculations"
 
         // TODO -- skip as this may be outdated

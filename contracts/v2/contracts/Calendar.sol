@@ -1589,6 +1589,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                     newInflation = MAX_DAILY_INFLATION;
                 }
 
+                // TODO -- create bulk minter to avoid multiple CCCs
                 if (packed.mintNft != 0) {
                     unchecked {
 // TODO: why not pack the summarizer in with the PackedMintNft data?
@@ -1663,6 +1664,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
 
                 // STEP ___________: reset daily count variables
 
+                // TODO -- I think we can removed the redundent outer if  "if (shares.advancedPending != 0 || shares.basicPending != 0) {"
                 if (shares.advancedPending != 0 || shares.basicPending != 0) {
                     if (shares.advancedPending != 0) {
                         unchecked {
