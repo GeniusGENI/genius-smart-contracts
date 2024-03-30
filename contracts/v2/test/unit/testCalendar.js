@@ -242,12 +242,14 @@ describe("Calendar Contract", function () {
 // TODO -- check changes in ecosystem
         describe('miningCalculations Calculations', function () {
             // TODO -- for each day we want to check:
-            /// TODO: next forDay is updated: forDay[localGeniusDay] = perf;
+            /// TODO: next forDay is updated:
+            //// forDay[localGeniusDay] = perf;
+            /// TODO: premium decreased conditionally
             //// if (localGeniusDay % 90 == 0) {
             ////     _decreasePremium(t);
             //// }
-            /// TODO -- check New1daySummary event
-            /// TODO -- check PerformanceDay event
+            /// TODO:  emitted New1daySummary event
+            /// TODO:  emitted PerformanceDay event
             /// TODO:  premium decreases every 90x days
             /// TODO:  today.revenue becomes 0
             /// TODO:  shareRateInc increase: both in 'do' loop and after

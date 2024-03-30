@@ -152,7 +152,20 @@ class MinerEnd {
     }
 }
 
+/**
+ * Represents a summarized state for a specific calendar period, packing various metrics.
+ */
 class PackedCalendarSummarize {
+    /**
+     * Constructs an instance of PackedCalendarSummarize with initial values.
+     *
+     * @param {boolean} mintNft - Indicates if NFT minting is enabled for the period.
+     * @param {string} summarizer - Address of the summarizer.
+     * @param {number} miningSupply - The total mining supply for the period.
+     * @param {number} maxWork - The maximum work (days) allowed for the period.
+     * @param {number} period - The period being summarized.
+     * @param {number} reserveSupply - The total reserve supply for the period.
+     */
     constructor(mintNft, summarizer, miningSupply, maxWork, period, reserveSupply) {
         this.mintNft = mintNft;
         this.summarizer = summarizer;

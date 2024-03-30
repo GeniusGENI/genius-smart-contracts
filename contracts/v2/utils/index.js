@@ -1,8 +1,12 @@
 const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
 const { ethers } = require("hardhat");
-const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME, PHI_CALCULATED,
-        PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4, PHI_POW_PHI, PHI, GENIUS_PRECISION} = require("./constants.js");
+const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GENIUS_FOR_GIFT, MINER_MAX_GENIUS,
+        GENIUS_LAUNCH_TIME, PHI, PHI_CALCULATED, PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4, PHI_POW_PHI, GENIUS_PRECISION,
+        GENFT_READY_BLOCKS, SUMMARY_REWARD_1_DAY, SUMMARY_REWARD_10_DAYS, SUMMARY_REWARD_100_DAYS,
+        SUMMARY_REWARD_1000_DAYS, SUMMARY_REWARD_TOTAL_MOD_10, SUMMARY_REWARD_TOTAL_MOD_100, CALENDAR_MAX_PPS,
+        PPS_EXTRA_PRECISION, PHI_NPOW_3, SUMMARY_REWARD_TOTAL_MOD_1000}
+        = require("./constants.js");
 const { BigNumber } = require("ethers");
 const { OwnerCappedDistGenius } = require("./structures.js")
 
@@ -239,6 +243,134 @@ const calculateEffectiveGenius = (genius, promiseDays) => {
         .add(genitoSizeBonus(geniusBN));
 }
 
+/**
+ * This class summarizes daily activity and calculates performance metrics.
+ */
+class CalendarDaySummarizer {
+    /**
+     * Initializes class attributes with global constants.
+     */
+    constructor() {
+        this.SUMMARY_REWARD_TOTAL_MOD_1000 = SUMMARY_REWARD_TOTAL_MOD_1000;
+        this.SUMMARY_REWARD_TOTAL_MOD_100 = SUMMARY_REWARD_TOTAL_MOD_100;
+        this.SUMMARY_REWARD_TOTAL_MOD_10 = SUMMARY_REWARD_TOTAL_MOD_10;
+        this.SUMMARY_REWARD_1_DAY = SUMMARY_REWARD_1_DAY;
+        this.PHI_NPOW_3 = PHI_NPOW_3;
+        this.PHI_PRECISION = PHI_PRECISION;
+        this.PPS_EXTRA_PRECISION = PPS_EXTRA_PRECISION;
+        this.SHARE_PRECISION = SHARE_PRECISION;
+        this.CALENDAR_MAX_PPS = CALENDAR_MAX_PPS;
+        this.GENIUS_RATIO = GENIUS_RATIO;
+        this.MAX_DAILY_INFLATION = MAX_DAILY_INFLATION;
+    }
+
+   /**
+     * Calculates daily inflation and performance per share based on mining and reserve supply.
+     *
+     * @param {Object} packed - Object containing current day's data.
+     * @param {number} miningSupply - Total mining supply for the day.
+     * @param {number} reserveSupply - Total reserve supply for the day.
+     * @param {number} localGeniusDay - Index of the current day being processed.
+     * @param {Object} shares - Contains the advanced and basic shares for the day.
+     * @param {Object} t - Contains the revenue for the day.
+     */
+    calculateInflationAndPerformance(packed, miningSupply, reserveSupply, localGeniusDay, shares, t) {
+        let newInflation;
+        if (packed.reserveSupply === 0) {
+            packed.miningSupply = miningSupply;
+            packed.reserveSupply = reserveSupply;
+        }
+
+        newInflation = packed.reserveSupply * this.GENIUS_RATIO / this.PHI_PRECISION;
+
+        if (newInflation > this.MAX_DAILY_INFLATION) {
+            newInflation = this.MAX_DAILY_INFLATION;
+        }
+
+        let perf = {
+            advanced: this.calculatePps(true, localGeniusDay, newInflation, t.revenue, shares.advanced, shares.basic),
+            basic: this.calculatePps(false, localGeniusDay, newInflation, t.revenue, shares.advanced, shares.basic)
+        };
+
+        forDay[localGeniusDay] = perf;
+    }
+
+    /**
+     * Calculates the Performance Per Share (PPS) for a given day, depending on policy, shares, and revenue.
+     *
+     * @param {boolean} _policy - Indicates whether the mining policy is advanced (true) or basic (false).
+     * @param {number} _dayIndex - The index of the current day being processed.
+     * @param {number} _minted - The gross amount of tokens minted for the day.
+     * @param {number} _revenue - The revenue earned by the economy for the day.
+     * @param {number} _advShares - The total advanced shares actively mining for the day.
+     * @param {number} _basicShares - The total basic shares actively mining for the day.
+     * @returns {number} The calculated PPS for the given day.
+     */
+    calculatePps(_policy, _dayIndex, _minted, _revenue, _advShares, _basicShares) {
+        if (_dayIndex === 0) {
+            return 0;
+        }
+
+        let summaryRewards;
+        if (_dayIndex % 1000 === 0) {
+            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_1000;
+        } else if (_dayIndex % 100 === 0) {
+            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_100;
+        } else if (_dayIndex % 10 === 0) {
+            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_10;
+        } else {
+            summaryRewards = this.SUMMARY_REWARD_1_DAY;
+        }
+
+        let pps = 0;
+        if (_policy) {
+            if (_advShares === 0) {
+                return 0;
+            } else {
+                let basicPerformance = 0;
+                if (_basicShares !== 0) {
+                    basicPerformance = (_minted - summaryRewards)
+                        * Math.min(
+                            this.PHI_NPOW_3,
+                            this.PHI_NPOW_3 * _basicShares / _advShares
+                        ) / this.PHI_PRECISION;
+                }
+
+                pps = (_minted + _revenue - summaryRewards - basicPerformance)
+                    * this.PPS_EXTRA_PRECISION * this.SHARE_PRECISION / _advShares;
+            }
+        } else {
+            if (_basicShares === 0) {
+                return 0;
+            } else if (_advShares === 0) {
+                pps = (_minted - summaryRewards)
+                    * this.PPS_EXTRA_PRECISION
+                    * this.SHARE_PRECISION
+                    / _basicShares;
+            } else {
+                pps = (_minted - summaryRewards)
+                    * Math.min(
+                        this.PHI_NPOW_3,
+                        this.PHI_NPOW_3 * _basicShares / _advShares
+                    ) / this.PHI_PRECISION
+                    * this.PPS_EXTRA_PRECISION
+                    * this.SHARE_PRECISION
+                    / _basicShares;
+            }
+        }
+
+        if (pps > this.CALENDAR_MAX_PPS) {
+            pps = this.CALENDAR_MAX_PPS;
+        }
+
+        return pps;
+    }
+
+    calculateReserveSupply(miningSupply, reserveSupply) {
+        // Placeholder for the actual calculation
+        return 1/0; // TODO
+    }
+}
 
 module.exports = {
   format,

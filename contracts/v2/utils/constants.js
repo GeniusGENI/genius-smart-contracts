@@ -17,6 +17,26 @@ const PHI_POW_PHI = ethers.BigNumber.from('2178457567937599147372545702');
 const GENIUS_PRECISION = ethers.BigNumber.from('10').pow(9);
 const GENFT_READY_BLOCKS = 2;
 
+const SUMMARY_REWARD_1_DAY = 10000000000000;
+const SUMMARY_REWARD_10_DAYS = SUMMARY_REWARD_1_DAY;
+const SUMMARY_REWARD_100_DAYS = 10 * SUMMARY_REWARD_1_DAY;
+const SUMMARY_REWARD_1000_DAYS = 100 * SUMMARY_REWARD_1_DAY;
+const SUMMARY_REWARD_TOTAL_MOD_10   = SUMMARY_REWARD_1_DAY
+                                      + SUMMARY_REWARD_10_DAYS;
+const SUMMARY_REWARD_TOTAL_MOD_100  = SUMMARY_REWARD_1_DAY
+                                      + SUMMARY_REWARD_10_DAYS
+                                      + SUMMARY_REWARD_100_DAYS;
+const SUMMARY_REWARD_TOTAL_MOD_1000 = SUMMARY_REWARD_1_DAY
+                                      + SUMMARY_REWARD_10_DAYS
+                                      + SUMMARY_REWARD_100_DAYS
+                                      + SUMMARY_REWARD_1000_DAYS;
+
+const PHI_NPOW_3 = ethers.BigNumber.from('236067977499789696409173668');
+const PPS_EXTRA_PRECISION = ethers.BigNumber.from('10000');
+const CALENDAR_MAX_PPS = ethers.BigNumber.from('2').pow(128).sub(1);
+
+
+
 module.exports = {
     INITIAL_SHARE_RATE,
     SHARE_PRECISION,
@@ -32,5 +52,15 @@ module.exports = {
     PHI_NPOW_4,
     PHI_POW_PHI,
     GENIUS_PRECISION,
-    GENFT_READY_BLOCKS
+    GENFT_READY_BLOCKS,
+    SUMMARY_REWARD_1_DAY,
+    SUMMARY_REWARD_10_DAYS,
+    SUMMARY_REWARD_100_DAYS,
+    SUMMARY_REWARD_1000_DAYS,
+    SUMMARY_REWARD_TOTAL_MOD_10,
+    SUMMARY_REWARD_TOTAL_MOD_100,
+    CALENDAR_MAX_PPS,
+    PPS_EXTRA_PRECISION,
+    PHI_NPOW_3,
+    SUMMARY_REWARD_TOTAL_MOD_1000
 };
