@@ -34,6 +34,7 @@ const SUMMARY_REWARD_TOTAL_MOD_1000 = SUMMARY_REWARD_1_DAY
 const PHI_NPOW_3 = ethers.BigNumber.from('236067977499789696409173668');
 const PPS_EXTRA_PRECISION = ethers.BigNumber.from('10000');
 const CALENDAR_MAX_PPS = ethers.BigNumber.from('2').pow(128).sub(1);
+const MAX_DAILY_INFLATION = ethers.BigNumber.from('2').pow(64).sub(1);
 const GENIUS_RATIO = ethers.BigNumber.from('115251152511525115251152');
 
 
@@ -63,5 +64,6 @@ module.exports = {
     PPS_EXTRA_PRECISION,
     PHI_NPOW_3,
     SUMMARY_REWARD_TOTAL_MOD_1000,
-    GENIUS_RATIO
+    GENIUS_RATIO,
+    MAX_DAILY_INFLATION
 };
