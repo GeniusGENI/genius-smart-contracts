@@ -386,5 +386,6 @@ module.exports = {
   advanceBlockchainTime,
   ownerCappedDistGenius,
   calculateRewardShares,
-  calculateEffectiveGenius
+  calculateEffectiveGenius,
+  CalendarDaySummarizer
 };

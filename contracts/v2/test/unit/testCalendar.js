@@ -4,10 +4,14 @@
 // Coverage Tests: npx hardhat coverage
 
 const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCalendarSummarize,
-      PerformanceStorage, PackedTotalPps, PackedNewGeniusMiner, CalendarResults } = require('../../utils/structures.js');
+        PerformanceStorage, PackedTotalPps, PackedNewGeniusMiner, CalendarResults
+      }
+       = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
-const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares } = require('../../utils/index.js');
+const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares,
+      CalendarDaySummarizer
+      } = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
@@ -293,6 +297,40 @@ describe("Calendar Contract", function () {
                await expect(0, "test not implemented").to.be.equal(1);
             });
 
+// TODO -- update w/ real data
+            describe("calculates correctly", function () {
+                // Dummy values for testing.
+                const dummyMintNft = true;
+                const dummySummarizerAddress = "0x1234567890abcdef"; // Assuming summarizer is an address.
+                const dummyMiningSupply = 1000;
+                const dummyMaxWork = 500;
+                const dummyPeriod = 1;
+                const dummyReserveSupply = 200;
+                const dummyLocalGeniusDay = 1;
+                const dummyShares = { advanced: 300, basic: 200 };
+                const dummyRevenue = 100;
+
+                // Initialize the classes with dummy values.
+                const summarizer = new CalendarDaySummarizer();
+                const packed = new PackedCalendarSummarize(dummyMintNft, dummySummarizerAddress, dummyMiningSupply, dummyMaxWork, dummyPeriod, dummyReserveSupply);
+
+                it("should calculate inflation and performance correctly", function () {
+                    // Assuming forDay is a global array to store the performance metrics for each day.
+                    global.forDay = [];
+
+                    summarizer.calculateInflationAndPerformance(packed, dummyMiningSupply, dummyReserveSupply, dummyLocalGeniusDay, dummyShares, { revenue: dummyRevenue });
+
+                    const perf = forDay[dummyLocalGeniusDay];
+                    expect(perf).to.be.an("object");
+                    expect(perf.advanced).to.be.a("number");
+                    expect(perf.basic).to.be.a("number");
+
+                    // Add specific expectations based on your calculation logic and dummy values.
+                    // For example:
+                    // expect(perf.advanced).to.equal(expectedAdvancedPerformance);
+                    // expect(perf.basic).to.equal(expectedBasicPerformance);
+                });
+            });
 
         });  // end "miningCalculations Calculations"
 
