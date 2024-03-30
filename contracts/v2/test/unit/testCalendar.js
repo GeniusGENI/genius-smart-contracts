@@ -318,17 +318,14 @@ describe("Calendar Contract", function () {
                     // Assuming forDay is a global array to store the performance metrics for each day.
                     global.forDay = [];
 
-                    summarizer.calculateInflationAndPerformance(packed, dummyMiningSupply, dummyReserveSupply, dummyLocalGeniusDay, dummyShares, { revenue: dummyRevenue });
+                    const perf = summarizer.calculateInflationAndPerformance(packed, dummyMiningSupply, dummyReserveSupply, dummyLocalGeniusDay, dummyShares, { revenue: dummyRevenue });
 
-                    const perf = forDay[dummyLocalGeniusDay];
-                    expect(perf).to.be.an("object");
-                    expect(perf.advanced).to.be.a("number");
-                    expect(perf.basic).to.be.a("number");
+                    console.log({perf})
 
-                    // Add specific expectations based on your calculation logic and dummy values.
-                    // For example:
-                    // expect(perf.advanced).to.equal(expectedAdvancedPerformance);
-                    // expect(perf.basic).to.equal(expectedBasicPerformance);
+//                    const perf = forDay[dummyLocalGeniusDay];
+                    expect(0, "not implemented").to.be.equal(1);
+                    expect(perf.basic, "basic not implemented").to.be.equal(1);
+                    expect(perf.advanced, "advanced not implemented").to.be.equal(1);
                 });
             });
 

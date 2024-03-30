@@ -292,7 +292,7 @@ class CalendarDaySummarizer {
             basic: this.calculatePps(false, localGeniusDay, newInflation, t.revenue, shares.advanced, shares.basic)
         };
 
-        forDay[localGeniusDay] = perf;
+        return perf;
     }
 
     /**
