@@ -594,6 +594,16 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
     /**
+     * @dev Decreases the Mining population (based on Mining Shares)
+     */
+    function decPopulation(uint256 shares) external {
+        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+            revert EUnauthorized();
+        }
+        _decPopulation(shares);
+    }
+
+    /**
      * @dev Performs all necessary functions when a Miner accesses rewards early
      * @param beneficiary the beneficiary of any Summary Rewards
      * @param start the day to start collecting rewards
@@ -648,33 +658,48 @@ contract Calendar is GeniusCore, WeightedByShares {
 
     /**
      * @dev CCC for Rewards contract's Force Shutdown functionality
+     * @param miner is the raw miner data
      * @param caller is the msg.sender that called Rewards {forceShutdown}
-     * @param start day to earn rewards
-     * @param last day to earn rewards
      * @param mintNft true or false
      */
-    function forceShutdown(
+    function forceShutdownRewards(
 // TODO: possible future gas optimization
-// May wanna pack these
+// May wanna pack these.  (Future proof.)
+        LibGenius.MinerStorage memory miner,
         address caller,
-        uint256 start,
-        uint256 last,
-        uint256 policy,
         bool mintNft
-    ) external returns (uint256 rewards) {
-        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+    ) external returns (uint256 pps) {
+        // NOTE: ultimately, this call originates from the Rewards contract,
+        // which calls the Miners contract before calling this function.
+        if (msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();
         }
+//        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+//            revert EUnauthorized();
+//        }
 
-        // STEP 1: calculate the Mining rewards
+        // STEP 1: summarize all periods so that their rewards are available
         TodayStorage memory t = today;
         _summarizeAllPeriods(t, PackedCalendarEndMining({
             msgSender: caller,
-            lastDayServed: uint24(last),
+            lastDayServed: uint24(miner.startDay + miner.promiseDays - 1),
             cgd: uint24(currentGeniusDay()),
             mintNft: mintNft,
             unused: 0
         }));
+
+        // STEP 2: with a forced shutdown, we are decreasing the mining
+        // population.
+        _decPopulation(miner.share & MINER_SHARE_MASK_AMOUNT);
+
+        // STEP 3: calculate the total Mining Performance Per Share
+        pps = _totalPps(
+            miner.eraStart == 0
+                ? miner.startDay
+                : miner.eraStart,
+            miner.startDay + miner.promiseDays - 1,
+            miner.share & MINER_SHARE_POLICY
+        );
     }
 
     /**
@@ -744,6 +769,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         // STEP 1: calculate the gross rewards earned by the Miner
         TodayStorage memory t = today;
+// TODO: remove _subLimit0 for the subZeroFloor assembly function
         rewardSummary.premiumPoints = uint32(_subLimit0(
             t.premium,
             miner.data.premiumStart

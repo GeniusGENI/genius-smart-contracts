@@ -555,6 +555,12 @@ uint256 constant PHI_NPOW_5 = 90169943749474241022934171;
 uint256 constant PHI_NPOW_6 = 55728090000841214363305325;
 uint256 constant PHI_NPOW_7 = 34441853748633026659628846;
 
+// Extra PHI calculations that go together -- these constants were made to
+// avoid calculation gas.
+uint256 constant PHI_PRECISION_4444 = PHI_PRECISION * 4444;
+uint256 constant PHI_PRECISION_PLUS_PHI_NPOW_3 = PHI_PRECISION + PHI_NPOW_3;
+uint256 constant PHI_17_EXTRA_DECIMALS = PHI * 10**17;
+
 /**
  * @dev Constants regarding Miners
  */
@@ -568,6 +574,10 @@ uint256 constant VAULT_MAX_GENIUS_SETTLED = type(uint64).max;
 uint64 constant MINER_MAX_GENIUS = 4444000000000000000;
 // 5.67 million Genius Shares per Genius Miner
 uint256 constant MINER_MAX_SHARES = 5670000 * SHARE_PRECISION;
+
+// NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
+// TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
+uint64 constant MAX_SHARE_RATE = type(uint64).max;
 
 // The maximum possible Share population is 567,800,000 * SHARE_PRECISION,
 // a value that is sufficiently held by 89 bits.  Since the Basic Mining Share
@@ -1527,6 +1537,7 @@ function _subLimit0(uint256 a, uint256 b) pure returns(uint256) {
 
 // TODO: replace the above with the below...
 
+// TODO: but does this protect itself against overflows? :(
 /// @dev Returns `max(0, x - y)`.
 function zeroFloorSub(uint256 x, uint256 y) pure returns (uint256 z) {
     /// @solidity memory-safe-assembly
@@ -1591,7 +1602,9 @@ function genitoSizeBonus(uint256 genius)
 
     unchecked {
         cappedSizeBonus = genius
-            * _min(genius * PHI_PRECISION, PHI * 10**17) / 10**18
+// TODO: gas optimization
+// Is it more efficient to set 10**18 to a constant?
+            * _min(genius * PHI_PRECISION, PHI_17_EXTRA_DECIMALS) / 10**18
             / PHI_PRECISION;
     } // end unchecked
 }
@@ -2032,5 +2045,56 @@ function forcedEndDay(
             // 433 + 6
             day += 439;
         }
+    }
+}
+
+/**
+ * @dev Calculates the New Share Rate based on the Miner's main parameters.
+ * @param commitment period in days
+ * @param shares is the AMOUNT of shares allotted to the Miner
+ * @param payout is the Normal End Mining (NEM) Payout
+ */
+function newShareRate(uint256 commitment, uint256 shares, uint256 payout)
+    pure returns (uint256 newRate)
+{
+// NOTE: functions can avoid calling this by checking to see if the current
+// share rate has reached the maximum share rate.  However, that may have
+// already happened... may never happen... never know...!
+    unchecked {
+        newRate = (payout * PHI_PRECISION
+            + _min(
+                payout * PHI_POW_PHI,
+                (payout *
+// TODO: gas optimization
+// If this calculation is the same as the assembly function to subtract until a
+// floor of zero, then replace this with that assembly function :)  But then
+// again, I believe that function implements the overflow check...?  And we do
+// not want to do an overflow check.
+                    _min(
+//                        4444 * PHI_PRECISION,
+                        PHI_PRECISION_4444,
+                        _ceiling(
+// TODO: gas optimization
+// When we are adding constants, replace them with another constant.
+//                            commitment * (PHI_PRECISION + PHI_NPOW_3),
+                            commitment * PHI_PRECISION_PLUS_PHI_NPOW_3,
+                            PHI_PRECISION
+                        )
+                        - PHI_PRECISION
+                    )
+                )
+                / 1456
+            )
+// TODO: gas optimization
+// Is it less gas to use a constant instead of 10**18 ?  Or does the solidity
+// compiler treat 10**18 as a constant?
+            + payout * _min(payout * PHI_PRECISION, PHI_17_EXTRA_DECIMALS) / 10**18
+        )
+        / shares
+        / PHI_PRECISION;
+    }
+
+    if (newRate > MAX_SHARE_RATE) {
+        newRate = MAX_SHARE_RATE;
     }
 }

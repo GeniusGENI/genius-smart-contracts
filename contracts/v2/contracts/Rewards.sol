@@ -608,6 +608,9 @@ contract Rewards is GeniusCore {
 // itself, let's multiply the fee by '1' or the weight...whichever number is
 // greater :)  Thoughts?
 
+// TODO: this does not appear to be updating the new Share Rate :|  need to
+// implement that!
+
         /**
          * @dev SECTION: EM_05
          *
@@ -683,7 +686,6 @@ contract Rewards is GeniusCore {
             }),
             miner
         );
-//        v2premium.decMinerPopulation(miner.genius);
 
         /**
          * @dev SECTION: EM_01
@@ -770,6 +772,7 @@ contract Rewards is GeniusCore {
 // TODO: if we run into stack too deep issues, call this as a function!
         // We will create a new scope so that the variables defined here will
         // only be temporary.
+// TODO: this math should be unchecked....right?
         {
             // PART A: construct the share flags for logging purposes
 
@@ -779,6 +782,9 @@ contract Rewards is GeniusCore {
             uint8 shareLogFlags = uint8(
                 (miner.data.share & MINER_SHARE_MASK_FLAGS) >> 80
             ) & 248;
+// TODO: ^-- have 248 be in hexidecimal format *and* as a constant in LibGenius.
+// With it being inside of LibGenius, this can later be translated to a useful
+// javascript library for developers.
 
             // STEP 2: bits 0, 1, and 2 are off.  If the Miner ended early, bit
             // 2 will be true.
@@ -810,6 +816,7 @@ contract Rewards is GeniusCore {
 
             // STEP 2: If the Miner was *not* late and the bit in the state
             // storage flag was set, then we need to set that log flag to false.
+// TODO: uncheck this math!
             if (cgd < miner.data.startDay + miner.data.promiseDays + 7) {
 // TODO: gas optimization
 // Many times we do if (condition) { flags ^= FLAG } to remove a bit.  Is it
@@ -1609,73 +1616,130 @@ contract Rewards is GeniusCore {
     function forceShutdown(address _owner, uint256 _key, bool _mintNft)
         external
     {
-        // STEP 1: can the miner be forced to shut down?
-        //  - Does the Miner exist?
-        //  - Has the Forced Shutdown Day come?
-        //
-        // STEP 2: were the shares released?  The Mining contract manages steps
-        // 1 and 2.
+        // STEP 1: retrieve Miner's information relevant to a Forced Shutdown.
         LibGenius.MinerStorage memory miner;
-        uint256 netGenius;
         uint256 rsFee;
+        uint256 rewards;
 
 // TODO: do not receive the Current Share Rate -- the Mining contract's CCC function
 // itself should use this variable to set the new share rate (if necessary).
 
 // TODO: maybe move this to later in the function so that the rewards amount can be
 // passed... AND the function can figure out if the rate needs to be updated!
-        (miner, rsFee) = _v2miners.forceShutdownData(_owner, _key);
+        (miner, rsFee, rewards)
+            = _v2miners.forceShutdownData(_owner, _key, _mintNft);
+
+        // STEP 2: has the time come for this Miner to be allowed to be Forced
+        // to shutdown?  Note that FOR THE FIRST DAY OF SHUTDOWN, only the owner
+        // is allowed to force shutdown their own miner.  On the next day,
+        // anyone else is permitted to shut down the miner.
         if (!_canForceShutdown(_owner, miner)) {
             revert ECannotForceShutdown();
         }
+
+        // STEP 3: calculate the Forced Shutdown (FS) Premium
+        uint256 netGenius;
+        uint256 netPayout;
+        uint256 maxFsPremium;
 
         // The Miner's Genius amount will now become the Miner's NET Genius.
         // Overflow is not possible, as rsFee is calculated as a percentage
         // of the Miner's Genius *and* it takes priority
         unchecked {
+            // Overflow not possible: rsFee is unable to be larger than the
+            // Miner's Genius.
+// TODO: ^-- ...right??
             netGenius = miner.genius - rsFee;
+            netPayout = netGenius + rewards;
+// TODO: consider changing this to ~14.5% because REMEMBER, the plan is for the
+// entire payout to become liquid!
+            maxFsPremium = netPayout * PHI_NPOW_3 / PHI_PRECISION;
         }
 // TODO: ^-- turning the Genius into.
 
-        // STEP 3: If there are rewards to pay out, then calculate the Miner's
-        // gross rewards.
-        //  - The start day is either miner.startDay or miner.eraStart :)
-        //  - The last day served is either miner.startDay+miner.promiseDays-1
-        //      or miner.eraStart.
-        //  - If miner.eraStart is equal to startDay+promiseDays, then the
-        //      rewards for all days served have already been collected.
-        uint256 rewards;
-
-        // If there are rewards to pay out, then calculate the Mining rewards
-        // Pseudo-code:
-        //  if (
-        //      Miner Has Shares AND
-        //      (Not Era Mining OR Haven't Scraped Last Day)
-        //  )...
-        if (
-            miner.share & MINER_SHARE_MASK_AMOUNT != 0 &&
-            (miner.eraStart == 0 ||
-                miner.eraStart < miner.startDay + miner.promiseDays)
-        ) {
-            unchecked {
-                rewards = (miner.share & MINER_SHARE_MASK_AMOUNT)
-                    * _v2calendar.forceShutdown(
-                        msg.sender,
-                        miner.eraStart == 0 ? miner.startDay : miner.eraStart,
-                        miner.startDay + miner.promiseDays - 1,
-                        miner.share & MINER_SHARE_POLICY,
-                        _mintNft
-                    );
-            }
+        // STEP 4: calculate how much of the FS Premium comes from the Miner's
+        // Genius and the Miner's Rewards.
+        uint256 geniusPremium;
+        uint256 rewardsPremium;
+        if (miner.share & MINER_SHARE_CREDIT == 0) {
+            // NO!  This is not a Credit Miner, and the calculations will be
+            // relatively simple :)
+            rewardsPremium = zeroFloorSub(maxFsPremium, netGenius);
+            geniusPremium = _min(maxFsPremium, netGenius);
         }
 
-        // Else there are no rewards to pay out -- enforce that the end user
-        // summarizes all available periods.
+        // Yes, it is a Credit Miner :(
         else {
-            _v2calendar.summarizeAllPeriods(msg.sender, _mintNft);
+// TODO: but wait, why are we settling the Genius?  There are no Genius tokens coming from
+// anywhere to settle...!  I think the "Clear" needs to happen first...
+// ...and THEN the 'settle' amount can happen.  Or the settle amount happens last.
+            // PART A: settle the remaining Genius
+            // PART B: clear the Credit
+// TODO: why not just Clear the credit?
+            _v2vault.settleClear(Packed_Vault_SettleClear({
+                owner: _owner,
+                minerKey: uint32(_key),
+// TODO: shouldn't this be the NET GENIUS???  Because if there was a RS Premium,
+// then the Miner has less Genius, right?
+                netGenius: uint64(netGenius),
+                startDay: miner.startDay
+// TODO: when people want to mint an NFT, I think it is better that we have a
+// policy where:
+//      -> 1. The end user receives all "guaranteed" GENFTs (from summarizing)
+//      -> 2. Besides the guaranteed mint, there is only 1 chance calculation to
+//              mint.  Therefore, we do not need to pass around these "mint NFT"
+//              options from function to function.
+//                mintNft: 0
+                // mintNft: _mintNft ? 1 : 0
+            }));
+
+            // PART C: this info can now be used to calculate the premium to
+            // remove from the Miner's Genius and Rewards.
+
+//            rewardsPremium
         }
 
-        // STEP 4: calculate distributions
+        // STEP 5: if the Shares were released already, .....
+
+//        // STEP 3: If there are rewards to pay out, then calculate the Miner's
+//        // gross rewards.
+//        //  - The start day is either miner.startDay or miner.eraStart :)
+//        //  - The last day served is either miner.startDay+miner.promiseDays-1
+//        //      or miner.eraStart.
+//        //  - If miner.eraStart is equal to startDay+promiseDays, then the
+//        //      rewards for all days served have already been collected.
+//        uint256 rewards;
+//
+//        // If there are rewards to pay out, then calculate the Mining rewards
+//        // Pseudo-code:
+//        //  if (
+//        //      Miner Has Shares AND
+//        //      (Not Era Mining OR Haven't Scraped Last Day)
+//        //  )...
+//        if (
+//            miner.share & MINER_SHARE_MASK_AMOUNT != 0 &&
+//            (miner.eraStart == 0 ||
+//                miner.eraStart < miner.startDay + miner.promiseDays)
+//        ) {
+//            unchecked {
+//                rewards = (miner.share & MINER_SHARE_MASK_AMOUNT)
+//                    * _v2calendar.forceShutdown(
+//                        msg.sender,
+//                        miner.eraStart == 0 ? miner.startDay : miner.eraStart,
+//                        miner.startDay + miner.promiseDays - 1,
+//                        miner.share & MINER_SHARE_POLICY,
+//                        _mintNft
+//                    );
+//            }
+//        }
+//
+//        // Else there are no rewards to pay out -- enforce that the end user
+//        // summarizes all available periods.
+//        else {
+//            _v2calendar.summarizeAllPeriods(msg.sender, _mintNft);
+//        }
+
+        // STEP 3: calculate distributions
 // TODO:
 //        miner.genius -= rsFee;
     }
@@ -1882,52 +1946,52 @@ contract Rewards is GeniusCore {
 //        }
 //    }
 
-    /**
-     * @dev PUBLIC FACING, executes shutdownMiner core functionality
-     * @param owner owner of the miner
-     * @param minerId ID(index) of the miner
-     */
-// TODO V2: require that a GENFT is burned?  Will have to remove mintNft param.
-    function legacyShutdownMiner(address owner, uint256 minerId, bool mintNft)
-        external nonReentrant
-    {
-        LibGenius.LegacyMiner memory miner = _v2miners.minerStore(owner, minerId);
-        unchecked {
-            // First Late Day = Start Day + Promise Days + 7
-            uint256 forcedShutdownDay = miner.policy ?
-                miner.startDay + miner.promiseDays + 275 :
-                miner.startDay + miner.promiseDays + 440;
-
-            if (
-                currentGeniusDay() < forcedShutdownDay ||
-                miner.ended > 0 ||
-                miner.auctioned ||
-                // TODO V2: Remember, this is how we tell whether or not the miner existed
-                // But then again, so what if we allow them to shutdown a non-existent miner?
-                // They won't receive any principal or anything...
-                miner.promiseDays == 0
-            ) {
-                revert CannotShutdown();
-            }
-
-            ShutdownDataCache memory shutdownData =
-                _shutdownMiner(miner, owner, minerId, mintNft);
-
-            if (mintNft) {
-                _v2nftController.mintNft(msg.sender, PackedMintNft({
-                    chances: uint96(PHI_NPOW_3),
-                    mode: 0,
-                    weight: 0,
-                    salt: 1,
-                    unused: 0
-                }));
-            }
-
-            _mintTokenToOa(owner, minerId, shutdownData.principalToRedistribute,
-                shutdownData.rewardsToRedistribute, shutdownData.txPrincipalRewards,
-                shutdownData.txPerformanceRewards, miner);
-        }
-    }
+//    /**
+//     * @dev PUBLIC FACING, executes shutdownMiner core functionality
+//     * @param owner owner of the miner
+//     * @param minerId ID(index) of the miner
+//     */
+//// TODO V2: require that a GENFT is burned?  Will have to remove mintNft param.
+//    function legacyShutdownMiner(address owner, uint256 minerId, bool mintNft)
+//        external nonReentrant
+//    {
+//        LibGenius.LegacyMiner memory miner = _v2miners.minerStore(owner, minerId);
+//        unchecked {
+//            // First Late Day = Start Day + Promise Days + 7
+//            uint256 forcedShutdownDay = miner.policy ?
+//                miner.startDay + miner.promiseDays + 275 :
+//                miner.startDay + miner.promiseDays + 440;
+//
+//            if (
+//                currentGeniusDay() < forcedShutdownDay ||
+//                miner.ended > 0 ||
+//                miner.auctioned ||
+//                // TODO V2: Remember, this is how we tell whether or not the miner existed
+//                // But then again, so what if we allow them to shutdown a non-existent miner?
+//                // They won't receive any principal or anything...
+//                miner.promiseDays == 0
+//            ) {
+//                revert CannotShutdown();
+//            }
+//
+//            ShutdownDataCache memory shutdownData =
+//                _shutdownMiner(miner, owner, minerId, mintNft);
+//
+//            if (mintNft) {
+//                _v2nftController.mintNft(msg.sender, PackedMintNft({
+//                    chances: uint96(PHI_NPOW_3),
+//                    mode: 0,
+//                    weight: 0,
+//                    salt: 1,
+//                    unused: 0
+//                }));
+//            }
+//
+//            _mintTokenToOa(owner, minerId, shutdownData.principalToRedistribute,
+//                shutdownData.rewardsToRedistribute, shutdownData.txPrincipalRewards,
+//                shutdownData.txPerformanceRewards, miner);
+//        }
+//    }
 
     /***************************************************************************
      *
@@ -1945,35 +2009,37 @@ contract Rewards is GeniusCore {
      *
      **************************************************************************/
 
-    /**
-     * @dev INTERNAL, calculates new share rate based on eem payout
-     */
-// TODO: it appears that ending (or forcing the shutdown of) a miner does not
-// update the share rate!  Implement this!
-    function _newShareRate(LibGenius.LegacyMiner memory miner, uint256 neemPayout)
-        internal pure returns(uint256 newShareRate)
-    {
-        unchecked {
-        newShareRate = (neemPayout * PHI_PRECISION +
-            _min(
-                neemPayout * PHI_POW_PHI,
-                (neemPayout *
-                    _min(
-                        4444 * PHI_PRECISION,
-                        _ceiling(
-                            miner.promiseDays *
-                                (PHI_PRECISION + PHI_NPOW_3),
-                            PHI_PRECISION
-                        ) - PHI_PRECISION
-                    )) /
-                    1456
-            ) +
-            neemPayout * _min(neemPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
-            miner.shares /
-            PHI_PRECISION;
-        return newShareRate;
-        }
-    }
+//    /**
+//     * @dev INTERNAL, calculates new share rate based on eem payout
+//     */
+//// TODO: it appears that ending (or forcing the shutdown of) a miner does not
+//// update the share rate!  Implement this!
+//    function _newShareRate(LibGenius.LegacyMiner memory miner, uint256 neemPayout)
+//        internal pure returns(uint256 newShareRate)
+//    {
+//        unchecked {
+//        newShareRate = (neemPayout * PHI_PRECISION +
+//            _min(
+//                neemPayout * PHI_POW_PHI,
+//                (neemPayout *
+//                    _min(
+//                        4444 * PHI_PRECISION,
+//                        _ceiling(
+//                            miner.promiseDays *
+//                                (PHI_PRECISION + PHI_NPOW_3),
+//                            PHI_PRECISION
+//                        ) - PHI_PRECISION
+//                    )) /
+//                    1456
+//            ) +
+//            neemPayout * _min(neemPayout * PHI_PRECISION, PHI * 10**17) / 10**18) /
+//            miner.shares /
+//            PHI_PRECISION;
+//// TODO: shouldn't this be where we check to make sure that the new Share Rate
+//// is not larger than the maximum share rate?
+//        return newShareRate;
+//        }
+//    }
 
 // TODO: deprecate this function
 //    /**
@@ -2468,200 +2534,200 @@ contract Rewards is GeniusCore {
         }
     }
 
-    function _shutdownMiner(
-        LibGenius.LegacyMiner memory miner,
-        address owner,
-        uint256 minerId,
-// TODO: remove. unused
-//        uint256 forcedShutdownDay,
-        bool mintNft
-    ) private returns (ShutdownDataCache memory shutdownData) {
-        // Set Miner "ended" to the current time
-// TODO: CCC will call {rewards_shutdownMiner}
-// ...or should it be the main external function's name?  for example,
-// {rewardsShutdownMiner}
-        _v2miners.setMinerEnded(owner, minerId, block.timestamp);
-        miner.ended = block.timestamp;
-// TODO: this was commented out because _v2premium is deprecated.  Make sure
-// this functionality is upgraded/included in final implementations!!!
-//        _v2premium.decMinerPopulation(miner.genius);
-        uint256 lemClaimed;// TODO: = _v2premium.calcLemClaimed(miner);
+//    function _shutdownMiner(
+//        LibGenius.LegacyMiner memory miner,
+//        address owner,
+//        uint256 minerId,
+//// TODO: remove. unused
+////        uint256 forcedShutdownDay,
+//        bool mintNft
+//    ) private returns (ShutdownDataCache memory shutdownData) {
+//        // Set Miner "ended" to the current time
+//// TODO: CCC will call {rewards_shutdownMiner}
+//// ...or should it be the main external function's name?  for example,
+//// {rewardsShutdownMiner}
+//        _v2miners.setMinerEnded(owner, minerId, block.timestamp);
+//        miner.ended = block.timestamp;
+//// TODO: this was commented out because _v2premium is deprecated.  Make sure
+//// this functionality is upgraded/included in final implementations!!!
+////        _v2premium.decMinerPopulation(miner.genius);
+//        uint256 lemClaimed;// TODO: = _v2premium.calcLemClaimed(miner);
+//
+//        // Before we calculate the rewards, we need to be sure that all
+//        // SERVED DAYS are Summarized.
+//        //
+//        // Then we must make sure all 10-day periods within the SERVED DAYS
+//        // are also summarized.
+//        //
+//        // Then we must make sure all 100-day periods within the SERVED DAYS
+//        // are summarized.
+//        //
+//        // And then, finally, we must make sure that all 1,000-day periods
+//        // within the SERVED DAYS are summarized.
+//
+//// TODO V2: BUG FIX!!
+//// This 'summarizeServedDays' function does not summarize the single days! :O
+//
+//// TODO: must use the summarizeServedPeriods function, instead
+////        _v2calendar.summarizeServedDays(msg.sender, miner.startDay,
+////            miner.promiseDays, mintNft);
+//
+//        unchecked {
+//            uint256 netPrincipal = miner.genius > lemClaimed ? miner.genius - lemClaimed : 0;
+//            uint256 rewards = miner.shares *
+//                _v2calendar.totalPps(LibGenius.PackedTotalPps({
+//                    startDay: uint64(miner.startDay),
+//                    lastDayServed: uint64(miner.startDay + miner.promiseDays - 1),
+//                    policy: miner.policy ? 1 : 0
+//                }))
+//                / SHARE_PRECISION;
+//            uint256 netPayout = netPrincipal + rewards;
+//
+//            // Start Phase EM_04
+//            _manageShutdownMinerShares(miner, rewards);
+//            // End Phase EM_04
+//
+//            uint256 maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
+//            shutdownData.txPrincipalRewards = _min(netPrincipal, maxTxRewards);
+//
+//            if (miner.creditIssueRate > 0) {
+//                /*
+//                    LibGenius.LegacyMiner calldata miner,
+//                    address minerOwner,
+//                    uint256 minerIndex,
+//                    address beneficiary,
+//                    uint256 cgd,
+//                    bool benevolent
+//                */
+//
+//                LibGenius.LegacyMiner memory miner2  = miner;
+//                bool mintNft2 = mintNft;
+//                address owner2 = owner;
+//                uint256 minerId2 = minerId;
+//
+//                uint256 txSettledRewards = _v2vault.settleGeniusDebt(
+//                    msg.sender,
+//                    _v2vault.getMinerColAddress(owner2, minerId2),
+//                    shutdownData.txPrincipalRewards,
+//                    currentGeniusDay() - miner2.startDay,
+//                    mintNft2
+//                );
+//
+//                // TODO V2: inspect this.  Will any Genius Debt be cleared?  And
+//                // if so, who receives that?  I see that it is done benevolently
+//                // and keeps the collateral tokens within the contract...
+//                //
+//                // ah yes, benevolent=true
+//                uint256 minerDebtCleared = _v2vault.clearGeniusDebt(
+//                    miner2, owner2, minerId2, address(0),
+//                    currentGeniusDay(), true);
+//
+//                shutdownData.txPerformanceRewards = maxTxRewards > txSettledRewards ? maxTxRewards - txSettledRewards : 0;
+//                shutdownData.txPrincipalRewards -= txSettledRewards;
+//                // shutdownData.principalToRedistribute = netPrincipal - txSettledRewards - minerDebtCleared -
+//                // (shutdownData.txPrincipalRewards - txSettledRewards)
+//                // = netPrincipal - minerDebtCleared - shutdownData.txPrincipalRewards
+//                // it might be underflow
+//                uint256 totalSub = txSettledRewards + minerDebtCleared + shutdownData.txPrincipalRewards;
+//                if (netPrincipal > totalSub) {
+//                    shutdownData.principalToRedistribute = netPrincipal - totalSub;
+//                    _v2calendar.increaseBurnedSupply(shutdownData.principalToRedistribute);
+//                } else {
+//                    shutdownData.principalToRedistribute = 0;
+//                }
+//                shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
+//
+//                if (miner2.rsPremiumDay == 0) {
+//                    if (miner2.policy) {
+//// TODO: locked -> ?
+//// TODO: need to reimplement advLockedSupply
+////                        advLockedSupply -= miner2.genius;
+//                    } else {
+//// TODO: locked -> ?
+//// TODO: need to reimplement basicLockedSupply
+////                        basicLockedSupply -= miner2.genius;
+//                    }
+//                }
+//            } else { // Debt Issue Rate == 0
+//                shutdownData.txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0;
+//                shutdownData.principalToRedistribute = netPrincipal > shutdownData.txPrincipalRewards ? netPrincipal - shutdownData.txPrincipalRewards : 0;
+//                shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
+//
+//                if (miner.rsPremiumDay == 0)  {
+//                    _v2calendar.increaseBurnedSupply(miner.genius);
+//                    if (miner.policy) {
+//// TODO: locked -> ?
+//// TODO: need to reimplement advLockedSupply
+////                        advLockedSupply -= miner.genius;
+//                    } else {
+//// TODO: locked -> ?
+//// TODO: need to reimplement basicLockedSupply
+////                        basicLockedSupply -= miner.genius;
+//                    }
+//                }
+//            }
+//        }
+//
+//    }
 
-        // Before we calculate the rewards, we need to be sure that all
-        // SERVED DAYS are Summarized.
-        //
-        // Then we must make sure all 10-day periods within the SERVED DAYS
-        // are also summarized.
-        //
-        // Then we must make sure all 100-day periods within the SERVED DAYS
-        // are summarized.
-        //
-        // And then, finally, we must make sure that all 1,000-day periods
-        // within the SERVED DAYS are summarized.
+//    function _mintTokenToOa(
+//        address owner,
+//        uint256 minerId,
+//        uint256 principalToRedistribute,
+//        uint256 rewardsToRedistribute,
+//        uint256 txPrincipalRewards,
+//        uint256 txPerformanceRewards,
+//        LibGenius.LegacyMiner memory miner
+//    ) private {
+//        unchecked {
+//            uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
+//            uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
+//            _v2calendar.increaseRevenue(redistributedPenalties);
+//            uint256 toOa = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
+//            uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
+//
+//            if (resurrection > 0) {
+//                _v2calendar.decreaseBurnedSupply(resurrection);
+//            }
+//
+//            if (toOa > 0) {
+//// TODO: need to re-implement _mint to ERC1618
+////                _mint(treasury, toOa);
+//            }
+//
+//            // we will not check if txPerf + txPrinc is > 0 because if this is the
+//            // case, then the miner was likely a stale, "dust" miner with not much
+//            // principal and likely zero earnings.
+//// TODO: need to re-implement _mint to ERC1618
+////            _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
+//
+//            emit LegacyShutdownMiner(owner, minerId, msg.sender,
+//                txPrincipalRewards, txPerformanceRewards,
+//                redistributedPenalties, toOa, (totalPenalties * PHI_NPOW_3 / PHI_PRECISION),
+//                miner
+//            );
+//        }
+//    }
 
-// TODO V2: BUG FIX!!
-// This 'summarizeServedDays' function does not summarize the single days! :O
-
-// TODO: must use the summarizeServedPeriods function, instead
-//        _v2calendar.summarizeServedDays(msg.sender, miner.startDay,
-//            miner.promiseDays, mintNft);
-
-        unchecked {
-            uint256 netPrincipal = miner.genius > lemClaimed ? miner.genius - lemClaimed : 0;
-            uint256 rewards = miner.shares *
-                _v2calendar.totalPps(LibGenius.PackedTotalPps({
-                    startDay: uint64(miner.startDay),
-                    lastDayServed: uint64(miner.startDay + miner.promiseDays - 1),
-                    policy: miner.policy ? 1 : 0
-                }))
-                / SHARE_PRECISION;
-            uint256 netPayout = netPrincipal + rewards;
-
-            // Start Phase EM_04
-            _manageShutdownMinerShares(miner, rewards);
-            // End Phase EM_04
-
-            uint256 maxTxRewards = netPayout * PHI_NPOW_3 / PHI_PRECISION;
-            shutdownData.txPrincipalRewards = _min(netPrincipal, maxTxRewards);
-
-            if (miner.creditIssueRate > 0) {
-                /*
-                    LibGenius.LegacyMiner calldata miner,
-                    address minerOwner,
-                    uint256 minerIndex,
-                    address beneficiary,
-                    uint256 cgd,
-                    bool benevolent
-                */
-
-                LibGenius.LegacyMiner memory miner2  = miner;
-                bool mintNft2 = mintNft;
-                address owner2 = owner;
-                uint256 minerId2 = minerId;
-
-                uint256 txSettledRewards = _v2vault.settleGeniusDebt(
-                    msg.sender,
-                    _v2vault.getMinerColAddress(owner2, minerId2),
-                    shutdownData.txPrincipalRewards,
-                    currentGeniusDay() - miner2.startDay,
-                    mintNft2
-                );
-
-                // TODO V2: inspect this.  Will any Genius Debt be cleared?  And
-                // if so, who receives that?  I see that it is done benevolently
-                // and keeps the collateral tokens within the contract...
-                //
-                // ah yes, benevolent=true
-                uint256 minerDebtCleared = _v2vault.clearGeniusDebt(
-                    miner2, owner2, minerId2, address(0),
-                    currentGeniusDay(), true);
-
-                shutdownData.txPerformanceRewards = maxTxRewards > txSettledRewards ? maxTxRewards - txSettledRewards : 0;
-                shutdownData.txPrincipalRewards -= txSettledRewards;
-                // shutdownData.principalToRedistribute = netPrincipal - txSettledRewards - minerDebtCleared -
-                // (shutdownData.txPrincipalRewards - txSettledRewards)
-                // = netPrincipal - minerDebtCleared - shutdownData.txPrincipalRewards
-                // it might be underflow
-                uint256 totalSub = txSettledRewards + minerDebtCleared + shutdownData.txPrincipalRewards;
-                if (netPrincipal > totalSub) {
-                    shutdownData.principalToRedistribute = netPrincipal - totalSub;
-                    _v2calendar.increaseBurnedSupply(shutdownData.principalToRedistribute);
-                } else {
-                    shutdownData.principalToRedistribute = 0;
-                }
-                shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
-
-                if (miner2.rsPremiumDay == 0) {
-                    if (miner2.policy) {
-// TODO: locked -> ?
-// TODO: need to reimplement advLockedSupply
-//                        advLockedSupply -= miner2.genius;
-                    } else {
-// TODO: locked -> ?
-// TODO: need to reimplement basicLockedSupply
-//                        basicLockedSupply -= miner2.genius;
-                    }
-                }
-            } else { // Debt Issue Rate == 0
-                shutdownData.txPerformanceRewards = maxTxRewards > netPrincipal ? maxTxRewards - netPrincipal : 0;
-                shutdownData.principalToRedistribute = netPrincipal > shutdownData.txPrincipalRewards ? netPrincipal - shutdownData.txPrincipalRewards : 0;
-                shutdownData.rewardsToRedistribute = rewards > shutdownData.txPerformanceRewards ? rewards - shutdownData.txPerformanceRewards : 0;
-
-                if (miner.rsPremiumDay == 0)  {
-                    _v2calendar.increaseBurnedSupply(miner.genius);
-                    if (miner.policy) {
-// TODO: locked -> ?
-// TODO: need to reimplement advLockedSupply
-//                        advLockedSupply -= miner.genius;
-                    } else {
-// TODO: locked -> ?
-// TODO: need to reimplement basicLockedSupply
-//                        basicLockedSupply -= miner.genius;
-                    }
-                }
-            }
-        }
-
-    }
-
-    function _mintTokenToOa(
-        address owner,
-        uint256 minerId,
-        uint256 principalToRedistribute,
-        uint256 rewardsToRedistribute,
-        uint256 txPrincipalRewards,
-        uint256 txPerformanceRewards,
-        LibGenius.LegacyMiner memory miner
-    ) private {
-        unchecked {
-            uint256 totalPenalties = principalToRedistribute + rewardsToRedistribute;
-            uint256 redistributedPenalties = totalPenalties * PHI_PRECISION / PHI;
-            _v2calendar.increaseRevenue(redistributedPenalties);
-            uint256 toOa = totalPenalties - redistributedPenalties - (totalPenalties * PHI_NPOW_3 / PHI_PRECISION);
-            uint256 resurrection = toOa + txPrincipalRewards + txPerformanceRewards;
-
-            if (resurrection > 0) {
-                _v2calendar.decreaseBurnedSupply(resurrection);
-            }
-
-            if (toOa > 0) {
-// TODO: need to re-implement _mint to ERC1618
-//                _mint(treasury, toOa);
-            }
-
-            // we will not check if txPerf + txPrinc is > 0 because if this is the
-            // case, then the miner was likely a stale, "dust" miner with not much
-            // principal and likely zero earnings.
-// TODO: need to re-implement _mint to ERC1618
-//            _mint(msg.sender, txPerformanceRewards + txPrincipalRewards);
-
-            emit LegacyShutdownMiner(owner, minerId, msg.sender,
-                txPrincipalRewards, txPerformanceRewards,
-                redistributedPenalties, toOa, (totalPenalties * PHI_NPOW_3 / PHI_PRECISION),
-                miner
-            );
-        }
-    }
-
-    /**
-     * @dev INTERNAL, helper function used in shutdownMiner()
-     */
-    function _manageShutdownMinerShares(
-// TODO: remove.  `forcedShutdownDay` wasn't used... wtf -.-
-//        LibGenius.LegacyMiner memory miner, uint256 forcedShutdownDay, uint256 rewards
-        LibGenius.LegacyMiner memory miner, uint256 rewards
-    ) internal {
-        if (miner.rsPremiumDay == 0) {
-            if (!miner.policy) {
-                _v2calendar.decBasicShares(miner.shares);
-            } else {
-                _v2calendar.decAdvShares(miner.shares);
-            }
-        }
-        unchecked {
-            _v2calendar.setShareRate(_newShareRate(miner, miner.genius + rewards));
-        }
-    }
+//    /**
+//     * @dev INTERNAL, helper function used in shutdownMiner()
+//     */
+//    function _manageShutdownMinerShares(
+//// TODO: remove.  `forcedShutdownDay` wasn't used... wtf -.-
+////        LibGenius.LegacyMiner memory miner, uint256 forcedShutdownDay, uint256 rewards
+//        LibGenius.LegacyMiner memory miner, uint256 rewards
+//    ) internal {
+//        if (miner.rsPremiumDay == 0) {
+//            if (!miner.policy) {
+//                _v2calendar.decBasicShares(miner.shares);
+//            } else {
+//                _v2calendar.decAdvShares(miner.shares);
+//            }
+//        }
+//        unchecked {
+//            _v2calendar.setShareRate(_newShareRate(miner, miner.genius + rewards));
+//        }
+//    }
 
     /**
      * @dev only called by the End Miner functionality; this redistributes
@@ -2771,32 +2837,42 @@ contract Rewards is GeniusCore {
             revert EAlreadyExodused();
         }
 
-        unchecked {
-            uint256 forcedEndDay = miner.data.startDay + miner.data.promiseDays;
+//        unchecked {
+//            uint256 forcedEndDay = miner.data.startDay + miner.data.promiseDays;
+//// TODO: gas optimization
+//// Is it better on gas to do the bitwise check?  Or just check if `eraStart` is
+//// non-zero? :)
+////            if (miner.data.state & MINER_STATE_ERA != 0) {
+//            if (miner.data.eraStart != 0) {
+//// TODO: specs
+//// Note that the final verdict is 15 days for ERA Mining
+//                forcedEndDay += 15;
+//            }
+//
+//            // Advanced Miner
+//            else if (miner.data.share & MINER_SHARE_POLICY != 0) {
+//                forcedEndDay += 274;
+//            }
+//
+//            // Basic Miner
+//            else {
+//                forcedEndDay += 439;
+//            }
+
 // TODO: gas optimization
-// Is it better on gas to do the bitwise check?  Or just check if `eraStart` is
-// non-zero? :)
-//            if (miner.data.state & MINER_STATE_ERA != 0) {
-            if (miner.data.eraStart != 0) {
-// TODO: specs
-// Note that the final verdict is 15 days for ERA Mining
-                forcedEndDay += 15;
-            }
-
-            // Advanced Miner
-            else if (miner.data.share & MINER_SHARE_POLICY != 0) {
-                forcedEndDay += 274;
-            }
-
-            // Basic Miner
-            else {
-                forcedEndDay += 439;
-            }
-
-            if (cgd > forcedEndDay) {
-                revert EShutdownRequired();
-            }
+// Perhaps it was better on gas to just write out this functionality? :)
+        if (
+            cgd >
+            forcedEndDay(
+                miner.data.startDay,
+                miner.data.eraStart,
+                miner.data.promiseDays,
+                uint8((miner.data.share & MINER_SHARE_MASK_FLAGS) >> 80)
+            )
+        ) {
+            revert EShutdownRequired();
         }
+//        }
 
         // ERA Mining and Guaranteed Mining must serve all days!
 // TODO: gas optimization

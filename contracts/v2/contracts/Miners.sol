@@ -1946,22 +1946,27 @@ contract Miners is GeniusCore {
         uint256 genftId2
     ) external {
         // STEP 1: load the pertinent data from the Miner's storage.
+        LibGenius.MinerStorage memory
+            minerData = minerStorage[msg.sender][minerKey];
         _MinerGenftCancel memory miner;
+
 // TODO: remove these extra scopes if there isn't an overflow
 // TODO: check if creating a nested scope results in extra gas... IT SHOULD!
 // ...or else maybe EVMs should do that...
         // Separate scope to handle miner loading (less chance of overflow?)
         {
-            LibGenius.MinerStorage memory
-                m = minerStorage[msg.sender][minerKey];
-            miner.exodus = m.state & MINER_STATE_EXODUS;
-            miner.auction = m.state & MINER_STATE_AUCTION;
-            miner.guaranteed = m.state & MINER_STATE_GUARANTEED;
-            miner.credit = m.state & MINER_SHARE_CREDIT;
-            miner.startDay = m.startDay;
-            miner.promiseDays = m.promiseDays;
-            miner.genius = m.genius;
-            miner.share = m.share;
+// TODO: contract size
+// looks like a great way to slow the contract size >)
+//            LibGenius.MinerStorage memory
+//                m = minerStorage[msg.sender][minerKey];
+            miner.exodus = minerData.state & MINER_STATE_EXODUS;
+            miner.auction = minerData.state & MINER_STATE_AUCTION;
+            miner.guaranteed = minerData.state & MINER_STATE_GUARANTEED;
+            miner.credit = minerData.state & MINER_SHARE_CREDIT;
+            miner.startDay = minerData.startDay;
+            miner.promiseDays = minerData.promiseDays;
+            miner.genius = minerData.genius;
+            miner.share = minerData.share;
         }
 
         // STEP 2: upgrade rules and restrictions
@@ -2010,8 +2015,7 @@ contract Miners is GeniusCore {
         // STEP 4: delete the miner -- call a function to delete the Miner.
         // Because then we can guarantee that the "Oldest Miner Key" is set
         // properly.
-        _deleteMiner(msg.sender, minerKey, miner.genius,
-            miner.share & MINER_SHARE_MASK_AMOUNT);
+        _removeMinerStorage(true, msg.sender, minerKey, minerData);
 
         emit MinerCancel(msg.sender, uint24(minerKey),
             uint64(miner.genius), uint16(miner.promiseDays),
@@ -2542,14 +2546,25 @@ contract Miners is GeniusCore {
 // TODO: isn't the proper naming convention to have the contract name + function ?
     function forceShutdownData(
         address _owner,
-        uint256 _key
-    ) external returns (LibGenius.MinerStorage memory miner, uint256 rsFee) {
+        uint256 _key,
+        bool _mintNft
+    ) external returns (
+        LibGenius.MinerStorage memory miner,
+// TODO: gas optimization
+// Future proofing from future EIPs that may target these types of calls!
+        uint256 rsFee,
+        uint256 rewards
+    ) {
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
             revert EUnauthorized();
         }
 
         // STEP 1: load the Miner data
         miner = minerStorage[_owner][_key];
+        if (miner.promiseDays == 0) {
+            // Quit now if the Miner does not exist in storage
+            revert EInvalidGeniusMiner();
+        }
 
         // STEP 2: do we need to release the Miner's shares?  We also need to
         // provide the Release Shares day (if necessary) so the Rewards contract
@@ -2590,7 +2605,65 @@ contract Miners is GeniusCore {
             }
         }
 
-// TODO
+        // STEP 3: If there are rewards to pay out, then calculate the Miner's
+        // gross rewards.
+        //  - The start day is either miner.startDay or miner.eraStart :)
+        //  - The last day served is either miner.startDay+miner.promiseDays-1
+        //      or miner.eraStart.
+        //  - If miner.eraStart is equal to startDay+promiseDays, then the
+        //      rewards for all days served have already been collected.
+//        uint256 rewards;
+
+// TODO: gas optimization
+// Is it better to do the "most common" thing first and check share amount != 0 ?
+// Because == 0 will then jump to a new location...right?
+        // If the Miner has no shares, then there is no revenue!
+        if (miner.share & MINER_SHARE_MASK_AMOUNT == 0) {
+            // Enforce that the end user summarizes all available periods
+            _v2calendar.summarizeAllPeriods(msg.sender, _mintNft);
+        }
+
+        // else: the Miner has shares!  Calculate the Mining rewards.
+        else {
+            unchecked {
+                if (miner.eraStart == 0 ||
+                    miner.eraStart < miner.startDay + miner.promiseDays)
+                {
+// TODO: gas optimization
+// Is it better to save the share amount to memory?
+                    rewards = (miner.share & MINER_SHARE_MASK_AMOUNT)
+                        * _v2calendar.forceShutdownRewards(miner, msg.sender,
+                            _mintNft);
+
+//                    rewards = (miner.share & MINER_SHARE_MASK_AMOUNT)
+//                        * _v2calendar.forceShutdownRewards(
+//                            msg.sender,
+//  START FROM                  miner.eraStart == 0
+//                                ? miner.startDay
+//                                : miner.eraStart,
+//  LAST DAY                miner.startDay + miner.promiseDays - 1,
+//  POLICY                  miner.share & MINER_SHARE_POLICY,
+//                            _mintNft
+//                        );
+                }
+            }   // end unchecked
+        }   // end if Miner has shares :)
+
+        // STEP 4: based on this Miner, what should the new share rate be?
+        uint256 newRate;
+        unchecked {
+            newRate = newShareRate(
+                miner.promiseDays,
+                miner.share & MINER_SHARE_MASK_AMOUNT,
+                miner.genius + rewards
+            );
+        }
+
+        // STEP 5: increase the share rate only if necessary!
+        if (newRate > currentShareRate) {
+            _setShareRate(newRate);
+        }
+
         // STEP 3: increase the share rate -- we need to know the new calculable
         // share rate in order to do this!
 //        if (newShareRate > currentShareRate) {
@@ -2598,9 +2671,9 @@ contract Miners is GeniusCore {
 //        }
 
         // FINALLY: remove all of the Miner data -- we do not need this Miner
-        // any more!
-        _removeMinerStorage(_owner, _key, miner);
-
+        // any more!  False is sent because the Calendar already handled
+        // decreasing the Miner's population--CCC policy :)
+        _removeMinerStorage(false, _owner, _key, miner);
 // TODO: implementation
 // Create an internal function to do this so contract space does not get too
 // bloated...!
@@ -2715,8 +2788,12 @@ contract Miners is GeniusCore {
             miner.beneficiary = minerBeneficiary[owner][minerKey];
         }
 
-        // FINALLY: Remove the Miner's data!
-        _removeMinerStorage(owner, minerKey, miner.data);
+        // FINALLY: Remove the Miner's data!  False is set as a parameter
+        // because this function should not handle removing the Miner from the
+        // population.  Per the CCC policy, the Rewards contract will directly
+        // call the Calendar, which will manage removing the Miner's shares from
+        // the population.
+        _removeMinerStorage(false, owner, minerKey, miner.data);
     }
 
 // TODO: pack parameters 160 / 96 ?
@@ -3434,12 +3511,21 @@ contract Miners is GeniusCore {
 
     /**
      * @dev Removes all Miner-related data
+     * @param _decreasePopulation is set to True when it is desirable to have
+     * this function call the Calendar to decrease the Miner's population.
+     * @param _owner account of the Miner
+     * @param _key of the Miner
+     * @param miner storage data
      */
+// TODO: remove the Miner Name from storage <3
     function _removeMinerStorage(
+        bool _decreasePopulation,
         address _owner,
         uint256 _key,
         LibGenius.MinerStorage memory miner
     ) internal {
+        // STEP 1: update the account's Miner summary information
+
         // Overflow not possible: `minerCount` is incremented upon creating a
         // miner, and it is only decremented when the miner ends and is deleted.
         unchecked {
@@ -3456,7 +3542,7 @@ contract Miners is GeniusCore {
 //                ++ma.oldestMinerKey;
 //            }
 
-        // FINALLY: Clean up all storage data and get that gas rebate!
+        // STEP 2: clean up all storage data and get that gas rebate!
 
         // Remove Beneficiary
         if (miner.share & MINER_SHARE_BENEFICIARY != 0) {
@@ -3490,52 +3576,19 @@ contract Miners is GeniusCore {
 //        if (miner.share & MINER_SHARE_CREDIT != 0) {
 //        }
 
-        // Remove the Miner data!  Bye :(
-        delete minerStorage[_owner][_key];
-    }
+        // STEP 3: decrease the Miner population
+// TODO: for Credit Miners, the Vault must ensure that the Miner population is
+// being decremented there as well.
 
-// TODO: finish implementing.
-// TODO: once implementation for the project is done, perhaps we can pass one of the many Miner Data Structures
-// to this function so the function call can be simplified to _deleteMiner(owner, minerKey, miner) ?
-// TODO: do we even need a function like this?  If we do, let's consider renaming it to 'remove' so
-// that it is clear that it's intentional and does not have a bad connotation.
-    function _deleteMiner(address owner, uint256 minerKey, uint256 _genius, uint256 _shares)
-        internal
-    {
-// TODO: implement this.  delete from memory, and then update Oldest Miner
-// key.  See {getMiners} for a comment on the full explanation.
-
-// TODO: idea... perhaps we should store the 'oldestMinerKey' for miners?  For
-// example, if a miner ends and that is miner 0, we could increment the
-// oldestMinerKey.  But this does become a problem later :)
-//
-// So how do we know the "nextOldestKey" once the oldestMinerKey is ended?
-// Well, I propose that EVERY time a miner ends, oldestMinerKey is incremented
-// only if the miner being ended IS the oldest key.  And if a miner ends that
-// does // NOT have the same "oldestMinerKey" value, then nextOldestKey is set
-// to that ending miner's key ONLY IF the ending miner's key is less than
-// nextOldestKey.
-//
-// So then what happens if the oldest miner's key is 5, the next miner's key is
-// 6 ...?  and we end miner key 5?  oldest should become 6, right?  and next oldest key
-// should be reset to the max value of type(uint24).max, right?
-//
-// I don't know if this method will work, but it's something to think about so
-// that "getMiners" doesn't simply load every miner... like there should
-// probably be a max of loading length miners at a time...
-
-        delete minerStorage[msg.sender][minerKey];
-
-        LibGenius.MinerAccount memory ma = _cacheMinerAccount(owner);
-        unchecked {
-            --ma.minerCount;
-            if (minerKey == ma.oldestMinerKey) {
-                ++ma.oldestMinerKey;
-            }
+// TODO: CCC policy
+// We can definitely avoid some CCC's here.  Look into doing this with the
+// Calendar's End Miner functionality...
+        if (_decreasePopulation) {
+            _v2calendar.decPopulation(miner.share & MINER_SHARE_MASK_AMOUNT);
         }
-        _saveMinerAccount(owner, ma);
-// TODO: refactor for CCC -- must decrement the miner population!
-//        _decMinerPopulation(_genius, _shares);
+
+        // FINALLY: Remove the Miner data!  Bye :(
+        delete minerStorage[_owner][_key];
     }
 
 // TODO: for any of these functions that are no-longer used, get rid of them!
@@ -3821,58 +3874,60 @@ contract Miners is GeniusCore {
 // TODO: Emit an ActiveReward for this Miner key? ;x
     }
 
-    /**
-     * @dev A Bonus Miner that users receive for migrating :D  They only receive
-     * the bonus once.  People with the special GENFT receive it twice =X
-     * ...and the 2nd one is for 2 years (instead of 1 year).
-     */
-// TODO: implement!  Instead of Hexodus, this will be an internal way to mint shiz...
-    function _exodusMinerBonus(address owner, uint256 bonus) internal {
-        // STEP 1: ensure all days are caught up
-// TODO: find a way to avoid another cross-contract-call
-        _v2calendar.localSummarizeGeniusDay(0, msg.sender, false);
+// TODO: refactor and re-plan Exodus :(
 
-// TODO: IMPLEMENT!
-//        Miner memory miner = Miner({
-//            rsPremiumDay: 0,
-//            policy: true,
-//            principal: uint64(bonus),
-//            promiseDays: 365,
-//            startDay: uint16(currentGeniusDay() + 1),
-//// TODO: get this value without another CCC.
-//            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: _v2premium.counter()),
-//            rewardShares: uint88(_calculateRewardShares(bonus, 365)),
-//            debtIssueRate: 0,
-//            auctioned: false,
-//            exodus: false,
-//            ended: 0,
-//            nonTransferable: false
-//        });
-//        _minerStore[msg.sender].push(miner);
-
-// TODO: Shares will be stored in the Miners contract.  it should be that way :)
-// TODO: implement new storage!
-//        _v2calendar.incAdvSharesNext(_calculateRewardShares(bonus, 365));
-
-// TODO: locking is now done with the erc <3
-//        _v2genius.incAdvLockedSupply(bonus);
-//        _v2genius.mintLock(bonus);
-        _v2genius.mintMining(bonus);
-
-// TODO: Miner Population MIGHT be better to store in the miners contract...
-// TODO: implement increase of population with the Calendar contract
-//        _v2premium.incMinerPopulation(bonus);
-
-// TODO: SINCE THIS IS NOT A BASIC MINER, we will not increase the basic mining supply.
-// With other "new miner" functionality, we'll need to increase the basic mining supply
-// so that any 'view' can determine how much supply is locked for basic and advanced miners
-// YAY! since accounting can be "packed" for just 1 read/write, we can store all of this
-// here without CCCs <3
-//        basicLocked += bonus;
-
-// TODO: log that they got da bonus!  Let that mawfawkuh know they got the bonus
-//        emit MintHexodusMiner(msg.sender);//, miner);
-    }
+//    /**
+//     * @dev A Bonus Miner that users receive for migrating :D  They only receive
+//     * the bonus once.  People with the special GENFT receive it twice =X
+//     * ...and the 2nd one is for 2 years (instead of 1 year).
+//     */
+//// TODO: implement!  Instead of Hexodus, this will be an internal way to mint shiz...
+//    function _exodusMinerBonus(address owner, uint256 bonus) internal {
+//        // STEP 1: ensure all days are caught up
+//// TODO: find a way to avoid another cross-contract-call
+//        _v2calendar.localSummarizeGeniusDay(0, msg.sender, false);
+//
+//// TODO: IMPLEMENT!
+////        Miner memory miner = Miner({
+////            rsPremiumDay: 0,
+////            policy: true,
+////            principal: uint64(bonus),
+////            promiseDays: 365,
+////            startDay: uint16(currentGeniusDay() + 1),
+////// TODO: get this value without another CCC.
+////            penaltyDelta: uint96(0), // TODO: replace with calendar's equivalent of: _v2premium.counter()),
+////            rewardShares: uint88(_calculateRewardShares(bonus, 365)),
+////            debtIssueRate: 0,
+////            auctioned: false,
+////            exodus: false,
+////            ended: 0,
+////            nonTransferable: false
+////        });
+////        _minerStore[msg.sender].push(miner);
+//
+//// TODO: Shares will be stored in the Miners contract.  it should be that way :)
+//// TODO: implement new storage!
+////        _v2calendar.incAdvSharesNext(_calculateRewardShares(bonus, 365));
+//
+//// TODO: locking is now done with the erc <3
+////        _v2genius.incAdvLockedSupply(bonus);
+////        _v2genius.mintLock(bonus);
+//        _v2genius.mintMining(bonus);
+//
+//// TODO: Miner Population MIGHT be better to store in the miners contract...
+//// TODO: implement increase of population with the Calendar contract
+////        _v2premium.incMinerPopulation(bonus);
+//
+//// TODO: SINCE THIS IS NOT A BASIC MINER, we will not increase the basic mining supply.
+//// With other "new miner" functionality, we'll need to increase the basic mining supply
+//// so that any 'view' can determine how much supply is locked for basic and advanced miners
+//// YAY! since accounting can be "packed" for just 1 read/write, we can store all of this
+//// here without CCCs <3
+////        basicLocked += bonus;
+//
+//// TODO: log that they got da bonus!  Let that mawfawkuh know they got the bonus
+////        emit MintHexodusMiner(msg.sender);//, miner);
+//    }
 
     /**
      * @notice Miner Account cache information
@@ -4036,12 +4091,20 @@ contract Miners is GeniusCore {
      * @dev Sets only the Share Rate to storage
      */
     function _setShareRate(uint256 rate) internal {
-        if (rate < MAX_SHARE_RATE) {
-            g_share.rate = uint64(rate);
-        }
-        else {
+        if (rate > MAX_SHARE_RATE) {
             g_share.rate = MAX_SHARE_RATE;
         }
+        else {
+            g_share.rate = uint64(rate);
+        }
+// TODO: should we emit the new share rate?  Is that necessary as a log?
+
+//        if (rate < MAX_SHARE_RATE) {
+//            g_share.rate = uint64(rate);
+//        }
+//        else {
+//            g_share.rate = MAX_SHARE_RATE;
+//        }
     }
 
     /***************************************************************************

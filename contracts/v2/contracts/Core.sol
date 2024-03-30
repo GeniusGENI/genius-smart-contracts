@@ -69,6 +69,8 @@ interface ICalendarAccess is ICalendarPublic {
         bool mintNft
     ) external returns(CalendarResults memory);
 
+    function decPopulation(uint256 shares) external;
+
     // Required for Rewards
     function endMining(
         PackedCalendarEndMining calldata packed,
@@ -83,11 +85,9 @@ interface ICalendarAccess is ICalendarPublic {
         uint256 mintNft
     ) external returns(RewardsDist memory dist);
 
-    function forceShutdown(
+    function forceShutdownRewards(
+        LibGenius.MinerStorage memory miner,
         address caller,
-        uint256 start,
-        uint256 last,
-        uint256 policy,
         bool mintNft
     ) external returns (uint256 rewards);
 
@@ -95,37 +95,6 @@ interface ICalendarAccess is ICalendarPublic {
 
     // Required for the NFT Controller
     function shareWeight(uint256 shares) external returns(uint256 weight);
-
-// TODO: these will be moved to Miners since Shares will be accounted there, and
-// some other of these functions are deprecated and will be removed.
-    function decAdvShares(uint256 _amount) external;
-    function decBasicShares(uint256 _amount) external;
-    function increaseBurnedSupply(uint256 _amount) external;
-    function decreaseBurnedSupply(uint256 _amount) external;
-    function setShareRate(uint256 _shareRate) external;
-// TODO: rename this to DaysServed (let's put the verb last?)
-    function summarizeServedDays(address beneficiary, uint256 startDay,
-        uint256 promiseDays, bool mintNft) external;
-// TODO: --^
-
-    // PPS = Performance Per (Genius) Share
-    function totalPps(LibGenius.PackedTotalPps calldata packed)
-        external returns(uint256 pps);
-
-    function local10daySummary(uint256 limit, address beneficiary, bool mintNft)
-        external;
-    function local100daySummary(uint256 limit, address beneficiary, bool mintNft)
-        external;
-    function local1000daySummary(uint256 limit, address beneficiary, bool mintNft)
-        external;
-
-    // Required for Miners and Rewards
-    function localSummarizeGeniusDay(uint256 limit, address beneficiary, bool mintNft)
-        external;
-
-// TODO: remove because the Vault will use its own weighted system.
-//    // Required for Vault
-//    function shareWeight(uint256 shares) external returns(uint256 weight);
 }
 
 interface ICollateralAuctionsAccess is ICollateralAuctionsPublic {}
@@ -176,6 +145,10 @@ interface IVaultAccess is IVaultPublic {
 
     // Required for Rewards
 //    function releaseShares() external;
+
+    // For Credit Miners, Forced Shutdown will need to Settle and Clear the
+    // remaining Genius Credit.
+    function settleClear(Packed_Vault_SettleClear memory param) external;
 }
 
 interface IGenftAccess is IGenftPublic {
@@ -316,8 +289,15 @@ interface IMinersAccess is IMinersPublic {
     function releaseSharesData(LibGenius.PackedRewardsReleaseShares calldata packed)
         external returns(LibGenius.MinerStorage memory miner);
 
-    function forceShutdownData(address _owner, uint256 _key)
-        external returns(LibGenius.MinerStorage memory miner, uint256 rsFee);
+    function forceShutdownData(
+        address _owner,
+        uint256 _key,
+        bool _mintNft
+    ) external returns(
+        LibGenius.MinerStorage memory miner,
+        uint256 rsFee,
+        uint256 rewards
+    );
 
 //    function activeGetMiner(PackedMinersActiveGetMiner calldata packed)
 //        external view returns(LibGenius.MinerStorage memory miner);
@@ -377,9 +357,6 @@ uint8 constant VAULT_REFUND_OVERAGE = 0xfc;
 // TODO: consider moving to LibGenius so everyone knows this initial amount :)
 uint256 constant INITIAL_SHARE_RATE = 2618033988749;
 uint256 constant INITIAL_SHARE_RATE_POW_2 = 2618033988749 ** 2;
-// NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
-// TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
-uint64 constant MAX_SHARE_RATE = type(uint64).max;
 
 /**
  * @dev NFT Controller {mintNft} modes to communicate which Miner weight to use
@@ -652,6 +629,8 @@ struct PackedClearGeniusCredit {
     // slot 2
 // TODO: isn't it possible that beneficiary is ALWAYS the owner?  Maybe not...
 // inspect existing contracts that call Clear Genius Credit...
+// <reply> No because the beneficiary can also be no one, like in the instance
+// where a Miner is forced to shutdown.
     address beneficiary;
     // actual size for `startDay` is 16, but we'll use the type 32 standard :)
     uint32 startDay;
@@ -661,6 +640,17 @@ struct PackedClearGeniusCredit {
     uint32 benevolence;
 // TODO: remove this if it remains unused
     uint64 unused;
+}
+
+// Packed version to call the Vault's {settleClear}
+struct Packed_Vault_SettleClear {
+    // Slot 1 -- Clear
+    address owner;
+    uint32 minerKey;
+    uint64 netGenius;
+
+    // Slot 2 -- Settle
+    uint256 startDay;
 }
 
 struct PackedMintNft {

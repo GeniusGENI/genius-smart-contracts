@@ -696,6 +696,57 @@ contract Vault is GeniusCore, WeightedByGenius {
      **************************************************************************/
 
     /**
+     * @dev Used by the Rewards contract when performing a Forced Shutdown
+     */
+    function settleClear(Packed_Vault_SettleClear memory param) external {
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+        // STEP 1: collect necessary information on the Credit Miner
+        IVaultPublic.MinerCreditStorage memory mc
+            = minerCredit[param.owner][param.minerKey];
+        // address collateral
+        // uint96 creditIssueRate
+
+        // STEP 2: settle the Miner's credit
+// TODO: must review and ensure that this is properly settling the Genius Credit
+        uint256 settledRewards = _settleGeniusCredit(
+            LibGenius.PackedSettleGeniusCredit({
+// TODO: in v1, the message caller *does* get collateral =X  but that collateral
+// should be 100% DUMPED.
+                beneficiary: address(0),
+                genius: param.netGenius,
+                token: mc.collateral,
+                premiumDays: uint16(currentGeniusDay() - param.startDay),
+                mintNft: 0,
+                unused: 0
+            }),
+            creditAccounting[mc.collateral]
+        );
+
+// TODO: gas optimization
+// The 'creditAccounting[mc.collateral]' can be saved to memory and passed to
+// {clearGeniusCredit}, right?
+
+        // STEP 3: clear the Miner's credit
+        uint256 creditCleared = _clearGeniusCredit(
+            PackedClearGeniusCredit({
+                owner: param.owner,
+                minerKey: param.minerKey,
+// TODO: what do we set the Genius amount to? o.O
+                genius: param.netGenius,
+                beneficiary: address(0),
+                startDay: uint32(param.startDay),
+// TODO: for Forced Shutdown, do we want Benevolence to be True?
+                benevolence: 1,
+                unused: 0
+            }),
+            mc
+        );
+    }
+
+    /**
      * @dev Used by the Miners contract when adding a Miner to auctions for a
      * collateral accepted by the Vault.
      * @param token is the contract address for the token collateral
@@ -1187,10 +1238,12 @@ contract Vault is GeniusCore, WeightedByGenius {
     /**
      * @dev clears the entire credit miner converting the Miner's Genito Credit
      * back into the collateral token, minus the premium the Miner will pay for
-     * for holding onto the credit.
+     * for holding onto the credit.  NOTE THAT THIS DOES NOT "Settle" CREDIT!
+     * The fact of settling credit will redeem collateral from the pool without
+     * deducting the amount of credit that has been issued.
      *
      * NOTE: this functionality can only happen at the time that the Credit
-     * Miner is ended by the owner or forced to shutdown.
+     * Miner is ended (or shutdown) by the owner or forced to shutdown.
      *
      * @param param is the parameters packed by PackedClearGeniusCredit
      *
@@ -1221,9 +1274,18 @@ contract Vault is GeniusCore, WeightedByGenius {
             revert EUnauthorized();
         }
 
-        // STEP 1: load the Miner's credit data
         IVaultPublic.MinerCreditStorage memory mc
             = minerCredit[param.owner][param.minerKey];
+
+        netGeniusCredit = _clearGeniusCredit(param, mc);
+    }
+
+    function _clearGeniusCredit(
+        PackedClearGeniusCredit memory param,
+        IVaultPublic.MinerCreditStorage memory mc
+    ) internal returns(uint256 netGeniusCredit) {
+        // STEP 1: ensure there is credit ... else this may ultimately be an
+        // issue influenced by the developer.
         if (mc.creditIssueRate == 0) {
 // TODO: remove after development done?
 // NOTE: if creditIssueRate is 0, then this Miner does not exist!  That will be handled
@@ -1238,6 +1300,7 @@ contract Vault is GeniusCore, WeightedByGenius {
 // TODO V2:
 // Test that ending a Credit Miner (where collateral is GENI) results
 // in the expected return amount of GENI :)
+
         // STEP 2: settle the remaining credit
         CreditAccountingStorage memory cas;
         if (mc.collateral == GENIUS_CONTRACT_TOKEN) {
@@ -3412,7 +3475,7 @@ contract Vault is GeniusCore, WeightedByGenius {
         address minerOwner,
         uint256 minerKey,
         address beneficiary,
-        uint256 rsPremium,
+        uint256 rsFee,
         uint256 premiumDays
     ) external returns(uint256 settledGenius) {
 // TODO: nonreentrant?? does it need to be?  probably if Native Token is the
@@ -3437,7 +3500,7 @@ contract Vault is GeniusCore, WeightedByGenius {
             settledGenius = _settleGeniusCredit(
                 LibGenius.PackedSettleGeniusCredit({
                     beneficiary: beneficiary,
-                    genius: uint96(rsPremium),
+                    genius: uint96(rsFee),
                     token: token,
                     premiumDays: uint16(premiumDays),
                     // Minting the NFT will be handled in the Rewards contract

@@ -614,7 +614,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      * @param beneficiary account to receive the Release Shares premium
 // TODO: responsibility of checking for non-zero needs to be done WITHIN this
 // function and not outside of it!
-     * @param rsPremium IS ASSUMED TO BE NOT ZERO!  The calling function must
+     * @param rsFee IS ASSUMED TO BE NOT ZERO!  The calling function must
      * enforce this value for the Release Shares premium that will be sent to
      * the beneficiary.
      * @param premiumDays the amount of days to apply as a Premium for redeeming
@@ -631,7 +631,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         uint256 minerKey,
         uint256 minerGenius,
         address beneficiary,
-        uint256 rsPremium,
+        uint256 rsFee,
         uint256 premiumDays,
         bool credit
 //        bool mintNft
@@ -670,17 +670,17 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         TransferEvent memory txf;
         entry.mining = -int88(int256(minerGenius));
 // TODO: gas optimization
-// Should we `if (rsPremium != 0)` for whether or not we subtract?
-        // Calculation will never be < 0 because `rsPremium` is a fraction of
+// Should we `if (rsFee != 0)` for whether or not we subtract?
+        // Calculation will never be < 0 because `rsFee` is a fraction of
         // `minerGenius` and forced to be <= `minerGenius`.  See: LibGenius
-        // function {rsPremium}.
-        entry.exiled = int88(int256(minerGenius - rsPremium));
+        // function {rsFee}.
+        entry.exiled = int88(int256(minerGenius - rsFee));
 
         // If this is a Credit Miner, use the Genius to redeem collateral
         if (credit) {
             // The Transfer event will be handled by Release Shares Redeem
             netPremium = _v2vault.releaseSharesRedeem(
-                minerOwner, minerKey, beneficiary, rsPremium, premiumDays);
+                minerOwner, minerKey, beneficiary, rsFee, premiumDays);
 
 //            netPremium = _v2vault.settleGeniusCredit(
 //                LibGenius.PackedSettleGeniusCredit({
@@ -691,9 +691,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //            );
 
             // ERC1618.mining -= Miner.Genius
-            // ERC1618.exiled += (Miner.Genius - rsPremium)
+            // ERC1618.exiled += (Miner.Genius - rsFee)
             //
-            // `rsPremium` is not accounted for, because it is Genius Credit,
+            // `rsFee` is not accounted for, because it is Genius Credit,
             // and Genius Credit is not allowed to ever possibly enter the
             // ERC1618 Normal Supply.
         }
@@ -702,13 +702,13 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         // `beneficiary` account that called {releaseShares}.
         else {
             // ERC1618.mining -= Miner.Genius
-            // ERC1618.exiled -= Miner.Genius - rsPremium
-            // ERC1618.normal += rsPremium
+            // ERC1618.exiled -= Miner.Genius - rsFee
+            // ERC1618.normal += rsFee
 // TODO: unit test
 // Under this condition, does {_batch} properly address all accounting changes
 // for 1 entry with multiple accounts?
             entry.account = beneficiary;
-            entry.normal = int88(int256(rsPremium));
+            entry.normal = int88(int256(rsFee));
 
 // TODO: implementation
 // If we are not logging Transfer(...) for the Mining -> Exiled supply, we need
@@ -717,7 +717,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             // Data used to log the Transfer event
             txf.from = EXILED_ACCOUNT;
             txf.to = beneficiary;
-            txf.value = rsPremium;
+            txf.value = rsFee;
         }
 
         // STEP 2: Submit Supply Accounting changes
@@ -1467,7 +1467,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
         // If the Genius (Credit) was *not* already Exiled due to a RS Premium
         // paid out for the Release of this Miner's Shares...
-//        if (miner.rsPremium == 0) {
+//        if (miner.rsFee == 0) {
 // TODO: gas optimization: may not be possible to optimize gas since the extra
 // operations to perform the logical checks may net 0 gas savings.
 
