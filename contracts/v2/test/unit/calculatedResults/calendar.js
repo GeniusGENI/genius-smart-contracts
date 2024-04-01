@@ -68,9 +68,25 @@ const miningCalculationsResults = [
             mintNft: 1,
             summarizer: '0x0000000000000000000000000000000000000000',
             miningSupply: 1000,
-            maxWork: 10,
+            maxWork: 1,
             period: 1,
-            reserveSupply: 500
+            reserveSupply: 0
+        },
+        expectedOutput: new CalendarResults(
+            100, // minted
+            10,  // shareRateInc
+            1,   // numPeriods
+            5    // premiumLevel
+        )
+    },
+    {
+        input: {
+            mintNft: 1,
+            summarizer: '0x0000000000000000000000000000000000000000',
+            miningSupply: 1000,
+            maxWork: 7,
+            period: 1,
+            reserveSupply: 0
         },
         expectedOutput: new CalendarResults(
             100, // minted
@@ -85,8 +101,8 @@ const miningCalculationsResults = [
             summarizer: '0x0000000000000000000000000000000000000000',
             miningSupply: 2000,
             maxWork: 20,
-            period: 1,
-            reserveSupply: 1000
+            period: 7,
+            reserveSupply: 0
         },
         expectedOutput: new CalendarResults(
             200, // minted
@@ -94,7 +110,7 @@ const miningCalculationsResults = [
             2,   // numPeriods
             10   // premiumLevel
         )
-    },
+    }
 ];
 
 const makeGeniusSummaryResults = [

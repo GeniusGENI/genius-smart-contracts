@@ -845,6 +845,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // can determine all passive AND active earnings of a Miner? ;x
 
         // TODO -- remove DEVELOPMENT MODE
+        // TODO -- currently, this function isn't getting called by genius Contract --
         if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
@@ -1539,6 +1540,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
         // The intention is for Miners to pay less in gas.
 
         // TODO -- what if this isn't true? Return nothing?
+        // externally function filters for this not being true, raises error
         if (currentGeniusDay() > t.daySummaries) {
             // Gas: this becomes a "warm" read and is +100 gas instead of +2100
             uint256 localGeniusDay = t.daySummaries;
@@ -1551,13 +1553,13 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 }
             }
 
-// TODO -- the user supplies is when calling externally. Consider settings this as 0 in
-/// miningCalculations, if msg.sender is not from a safe place
+// TODO -- review safeguards as these values are set externally
             // If we do not have the Reserved Supply amounts, under the
             // circumstance where the Genius contract was not the caller of this
             // function, then grab them from the Genius contract directly, here.
             if (packed.reserveSupply == 0) {
                 IERC1618.SupplyAccounting memory s = _v2genius.supply();
+                // TODO -- review if  packed.miningSupply is used -- doesn't look like it
                 packed.miningSupply = uint88(s.mining);
                 packed.reserveSupply = calculateReserveSupply(s);
             }
@@ -1570,6 +1572,11 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             if (shares.advanced == 0) {
                 shares = _v2miners.shareSummary();
             }
+
+            console.log("IN CONTRACT");
+            console.log("reserveSupply: ", packed.reserveSupply );
+            console.log("adv shares: ", shares.advanced );
+            console.log("basic shares: ", shares.basic );
 
             uint256 newInflation;
             uint256 shareRateInc;
@@ -1615,6 +1622,12 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                     basic: uint128(calculatePps(false, localGeniusDay, newInflation,
                         t.revenue, shares.advanced, shares.basic))
                 });
+
+                console.log("currentGeniusDay: ", currentGeniusDay());
+                console.log("localGeniusDay: ", localGeniusDay );
+                console.log("perf advanced: ", perf.advanced );
+                console.log("perf basic: ", perf.basic );
+
                 forDay[localGeniusDay] = perf;
 
 // TODO: since we are already calculating the basic/adv PPS, will it make sense to save

@@ -274,14 +274,9 @@ class CalendarDaySummarizer {
      * @param {Object} shares - Contains the advanced and basic shares for the day.
      * @param {Object} t - Contains the revenue for the day.
      */
-    calculateInflationAndPerformance(packed, miningSupply, reserveSupply, localGeniusDay, shares, t) {
-        let newInflation;
-        if (packed.reserveSupply === 0) {
-            packed.miningSupply = miningSupply;
-            packed.reserveSupply = reserveSupply;
-        }
-
-        newInflation = packed.reserveSupply * this.GENIUS_RATIO / this.PHI_PRECISION;
+    calculateInflationAndPerformance(reserveSupply, shares, t) {
+        let newInflation = reserveSupply * this.GENIUS_RATIO / this.PHI_PRECISION;
+        const localGeniusDay = t.daySummaries;
 
         if (newInflation > this.MAX_DAILY_INFLATION) {
             newInflation = this.MAX_DAILY_INFLATION;
@@ -324,11 +319,11 @@ class CalendarDaySummarizer {
 
         let pps = 0;
         if (_policy) {
-            if (_advShares === 0) {
+            if (_advShares == 0) {
                 return 0;
             } else {
                 let basicPerformance = 0;
-                if (_basicShares !== 0) {
+                if (_basicShares != 0) {
                     basicPerformance = (_minted - summaryRewards)
                         * Math.min(
                             this.PHI_NPOW_3,
@@ -340,9 +335,9 @@ class CalendarDaySummarizer {
                     * this.PPS_EXTRA_PRECISION * this.SHARE_PRECISION / _advShares;
             }
         } else {
-            if (_basicShares === 0) {
+            if (_basicShares == 0) {
                 return 0;
-            } else if (_advShares === 0) {
+            } else if (_advShares == 0) {
                 pps = (_minted - summaryRewards)
                     * this.PPS_EXTRA_PRECISION
                     * this.SHARE_PRECISION
@@ -364,11 +359,6 @@ class CalendarDaySummarizer {
         }
 
         return pps;
-    }
-
-    calculateReserveSupply(miningSupply, reserveSupply) {
-        // Placeholder for the actual calculation
-        return 1/0; // TODO
     }
 }
 

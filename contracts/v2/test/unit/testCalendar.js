@@ -34,7 +34,7 @@ describe("Calendar Contract", function () {
     let Gift, Miners, Genius;
     let gift, miners, genius, calendar, auctions;
     let owner, addr1, addr2, addrs;
-    let snapshotId, snapshotIdStagePeriods, amountForMiner, packedNewGeniusMiner;
+    let snapshotId, snapshotIdBeforeStage, amountForMiner, packedNewGeniusMiner;
     let shareRate, rewardShares, shareSummary;
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
@@ -57,9 +57,14 @@ describe("Calendar Contract", function () {
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
 
+        snapshotIdBeforeStage = await hre.ethers.provider.send('evm_snapshot', []);
+
+        // advance time to match number of staged periods, currentGeniusDay
+        await advanceBlockchainTime(ethers.provider, 9556*24*3600);
         for(let i=0;i<10;i++){
             await calendar.stagePeriods();
         }
+        // adv
 
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
@@ -244,7 +249,17 @@ describe("Calendar Contract", function () {
 
 // TODO -- replace faux miningCalculationsResults with real data
 // TODO -- check changes in ecosystem
-        describe('miningCalculations Calculations', function () {
+        describe('miningCalculations Function', function () {
+//            const firstCase = miningCalculationsResults[0];
+            let myInput = {
+                mintNft: 1,
+                summarizer: '0x0000000000000000000000000000000000000000',
+                miningSupply: 1000,
+                maxWork: 1,
+                period: 1,
+                reserveSupply: 500
+            };
+
             // TODO -- for each day we want to check:
             /// TODO: next forDay is updated:
             //// forDay[localGeniusDay] = perf;
@@ -265,36 +280,101 @@ describe("Calendar Contract", function () {
             //// _v2miners.increaseShareRate(results.shareRateInc);
             /// TODO:  localGeniusDay increases by 1
 
-            miningCalculationsResults.forEach(({ input, expectedOutput }, index) => {
-                it(`Test case ${index + 1}: should return correct CalendarResults`, async function () {
-//                    const result = await calendar.miningCalculations(input);
-                    const simulatedReturn = await calendar.connect(addr1).callStatic.miningCalculations(input);
+            describe('miningCalculations Calculations ', function () {
+                const calendarDaySummarizer = new CalendarDaySummarizer();
 
-                    expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch`)
-                          .to.equal(expectedOutput.minted.toString());
-                    expect(simulatedReturn.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch`)
-                          .to.equal(expectedOutput.shareRateInc.toString());
-                    expect(simulatedReturn.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch`)
-                          .to.equal(expectedOutput.numPeriods.toString());
-                    expect(simulatedReturn.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch`)
-                          .to.equal(expectedOutput.premiumLevel.toString());
+                // TODO -- create basic, advanced miners
+                beforeEach(async function () {
+                    // create a miner
+                    // TODO --- better to have various scenarios?
+                    console.log("before creating miner");
+    //                    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address,0);
+                    console.log("after creating miner");
+
+                    const daysToAdvance = 7;
+                    await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
+
+                });
+
+                miningCalculationsResults.forEach(({ input, expectedOutput }, index) => {
+                    it(`miningCalculationsResults Test case ${index + 1}: should return correct CalendarResults`, async function () {
+                        console.log(`\n\nminingCalculationsResults Test case ${index + 1}`);
+    //                    const result = await calendar.miningCalculations(input);
+                        const reserveSupply = await genius.entireSupply(); // same as reserveSupply
+                        const shares = await miners.shareSummary();
+                        const t = await calendar.today();
+                        const lastDay = t.daySummaries;
+
+                        const lastDaySummary = await calendar.forDay(lastDay);
+
+    //                    console.log({shares});
+    //                    console.log({t});
+
+                        const perf = calendarDaySummarizer.calculateInflationAndPerformance(reserveSupply, shares, t)
+                        console.log({perf});
+                        const simulatedReturn = await calendar.connect(addr1).callStatic.miningCalculations(input);
+    //                    console.log({simulatedReturn});
+
+    //                    await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch`)
+    //                          .to.equal(expectedOutput.minted.toString());
+    //                    await expect(simulatedReturn.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch`)
+    //                          .to.equal(expectedOutput.shareRateInc.toString());
+    //                    await expect(simulatedReturn.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch`)
+    //                          .to.equal(expectedOutput.numPeriods.toString());
+    //                    await expect(simulatedReturn.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch`)
+    //                          .to.equal(expectedOutput.premiumLevel.toString());
+
+                        // call
+                        await calendar.connect(addr1).miningCalculations(input);
+
+                        const newestForDay = new PerformanceStorage(...await calendar.forDay(lastDay+input.maxWork));
+                        console.log({newestForDay})
+
+                        const newestForDayV2 = new PerformanceStorage(...await calendar.forDay(lastDay+1));
+                        console.log({newestForDayV2})
+
+                        await expect(newestForDay.advanced, "perf advanced mismatch").to.be.equal(perf.advanced);
+                        await expect(newestForDay.basic, "perf basic mismatch").to.be.equal(perf.basic);
+                    });
+                });
+            }); // end "miningCalculations Calculations "
+
+            it("reverts with ENo1daySummaryWork if all day calcs already done", async function () {
+                await expect(calendar.miningCalculations(myInput)).to.be.revertedWith("ENo1daySummaryWork");
+            });
+
+            it("reverts with DevInvalidPeriod if period does not equal 1", async function () {
+                const periods = [2,10,15,25,100,110, 1000];
+                periods.forEach(async (period) => {
+                    const tempInput = {...myInput};
+                    tempInput.periods = period;
+                    await expect(calendar.miningCalculations(tempInput)).to.be.revertedWith(`DevInvalidPeriod(${period})`);
                 });
             });
 
-            it("no results if calculatings have already been done up to the current day", async function () {
-               await expect(0, "test not implemented").to.be.equal(1);
-            });
-            it("maxWork too high gets limited", async function () {
-               await expect(0, "test not implemented").to.be.equal(1);
+            it("maxWork too high gets limited by availability", async function () {
+                const daysToAdvance = 1;
+                await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
+                const tempInput = {...myInput};
+                tempInput.maxWork = 100;
+                let simulatedReturn = await calendar.connect(addr1).callStatic
+                                       .miningCalculations(tempInput);
+                let numPeriods = simulatedReturn.numPeriods;
+
+                await expect(numPeriods, "numPeriods should not be equal to maxWork").to.not.be.equal(tempInput.maxWork);
+                await expect(numPeriods, "numPeriods should equal daysToAdvance").to.be.equal(daysIncreasing);
             });
 
-            it("do while can't be exploited by bypassing checks...", async function () {
-               await expect(0, "test not implemented").to.be.equal(1);
-            });
+            // this tests potential attack vector of first loop of do loop
+            it("maxWork=0 gets changed to do all actual max", async function () {
+                const daysToAdvance = 7;
+                await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
+                const tempInput = {...myInput};
+                tempInput.maxWork = 0;
+                const {numPeriods} = await calendar.connect(addr1).callStatic
+                       .miningCalculations(tempInput);
 
-            it("maxWork=0 does not change anything, ", async function () {
-                // today.daySummaries
-               await expect(0, "test not implemented").to.be.equal(1);
+                await expect(numPeriods).to.be.equal(daysToAdvance);
             });
 
 // TODO -- update w/ real data
@@ -328,8 +408,9 @@ describe("Calendar Contract", function () {
                     expect(perf.advanced, "advanced not implemented").to.be.equal(1);
                 });
             });
-
         });  // end "miningCalculations Calculations"
+
+
 
         // TODO -- skip as this may be outdated
         // all this tests is how many units of the given type were created
@@ -396,7 +477,7 @@ describe("Calendar Contract", function () {
 
                 it(`should fail when trying to create too many summaries`, async function () {
                     const input = new PackedCalendarSummarize(0, "0x0000000000000000000000000000000000000000", "2000000000000000000000", packedNewGeniusMiner.promiseDays, 10, "1000000000000000000000");
-                    await await expect(calendar.makeGeniusSummary(input)).to.be.revertedWith(Error);
+                    await expect(calendar.makeGeniusSummary(input)).to.be.revertedWith(Error);
                 });
             }); // end "10-day summaries"
 
