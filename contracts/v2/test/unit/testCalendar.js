@@ -288,7 +288,7 @@ describe("Calendar Contract", function () {
                     // create a miner
                     // TODO --- better to have various scenarios?
                     console.log("before creating miner");
-    //                    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address,0);
+                    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address,0);
                     console.log("after creating miner");
 
                     const daysToAdvance = 7;
@@ -310,8 +310,9 @@ describe("Calendar Contract", function () {
     //                    console.log({shares});
     //                    console.log({t});
 
-                        const perf = calendarDaySummarizer.calculateInflationAndPerformance(reserveSupply, shares, t)
+                        const perf = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, input.maxWork)
                         console.log({perf});
+
                         const simulatedReturn = await calendar.connect(addr1).callStatic.miningCalculations(input);
     //                    console.log({simulatedReturn});
 
@@ -327,7 +328,8 @@ describe("Calendar Contract", function () {
                         // call
                         await calendar.connect(addr1).miningCalculations(input);
 
-                        const newestForDay = new PerformanceStorage(...await calendar.forDay(lastDay+input.maxWork));
+                        const newestForDay = new PerformanceStorage(...await calendar
+                                                                   .forDay(lastDay + parseInt(input.maxWork)));
                         console.log({newestForDay})
 
                         const newestForDayV2 = new PerformanceStorage(...await calendar.forDay(lastDay+1));

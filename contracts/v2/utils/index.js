@@ -264,6 +264,44 @@ class CalendarDaySummarizer {
         this.MAX_DAILY_INFLATION = MAX_DAILY_INFLATION;
     }
 
+
+    /**
+     * Calculates daily inflation and performance per share over n days.
+     *
+     * @param {number} initialReserveSupply - Initial reserve supply.
+     * @param {Object} shares - Contains the advanced and basic shares for each day.
+     * @param {Object} t - Contains the revenue for each day.
+     * @param {number} n - Number of days to calculate over.
+     */
+    calculateInflationAndPerformanceOverNDays(initialReserveSupply, shares, t, n) {
+        let reserveSupply = initialReserveSupply;
+        let performanceOverNDays = [];
+
+        for (let day = 0; day < n; day++) {
+            // Update the localGeniusDay for the current day
+            let localGeniusDay = t.daySummaries[day];
+
+            // Calculate the daily performance
+            let dailyPerf = this.calculateInflationAndPerformance(reserveSupply, shares, t);
+
+            // TODO -- update shares, t
+
+            // Update the reserve supply for the next day
+            reserveSupply += reserveSupply * this.GENIUS_RATIO / this.PHI_PRECISION;
+
+            // Limit the reserve supply increase to MAX_DAILY_INFLATION
+            if (reserveSupply - initialReserveSupply > this.MAX_DAILY_INFLATION) {
+                reserveSupply = initialReserveSupply + this.MAX_DAILY_INFLATION;
+            }
+
+            // Add the daily performance to the array
+            performanceOverNDays.push(dailyPerf);
+        }
+
+        return performanceOverNDays;
+    }
+
+
    /**
      * Calculates daily inflation and performance per share based on mining and reserve supply.
      *

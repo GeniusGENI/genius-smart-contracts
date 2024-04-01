@@ -68,7 +68,7 @@ const miningCalculationsResults = [
             mintNft: 1,
             summarizer: '0x0000000000000000000000000000000000000000',
             miningSupply: 1000,
-            maxWork: 1,
+            maxWork: 3,
             period: 1,
             reserveSupply: 0
         },
