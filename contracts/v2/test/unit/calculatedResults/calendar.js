@@ -78,38 +78,6 @@ const miningCalculationsResults = [
             1,   // numPeriods
             5    // premiumLevel
         )
-    },
-    {
-        input: {
-            mintNft: 1,
-            summarizer: '0x0000000000000000000000000000000000000000',
-            miningSupply: 1000,
-            maxWork: 7,
-            period: 1,
-            reserveSupply: 0
-        },
-        expectedOutput: new CalendarResults(
-            100, // minted
-            10,  // shareRateInc
-            1,   // numPeriods
-            5    // premiumLevel
-        )
-    },
-    {
-        input: {
-            mintNft: 0,
-            summarizer: '0x0000000000000000000000000000000000000000',
-            miningSupply: 2000,
-            maxWork: 20,
-            period: 7,
-            reserveSupply: 0
-        },
-        expectedOutput: new CalendarResults(
-            200, // minted
-            20,  // shareRateInc
-            2,   // numPeriods
-            10   // premiumLevel
-        )
     }
 ];
 

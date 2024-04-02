@@ -1573,10 +1573,10 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 shares = _v2miners.shareSummary();
             }
 
-            console.log("IN CONTRACT");
-            console.log("reserveSupply: ", packed.reserveSupply );
-            console.log("adv shares: ", shares.advanced );
-            console.log("basic shares: ", shares.basic );
+            console.log("\n\nIN CONTRACT");
+//            console.log("reserveSupply: ", packed.reserveSupply );
+//            console.log("adv shares: ", shares.advanced );
+//            console.log("basic shares: ", shares.basic );
 
             uint256 newInflation;
             uint256 shareRateInc;
@@ -1623,10 +1623,11 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                         t.revenue, shares.advanced, shares.basic))
                 });
 
-                console.log("currentGeniusDay: ", currentGeniusDay());
-                console.log("localGeniusDay: ", localGeniusDay );
-                console.log("perf advanced: ", perf.advanced );
-                console.log("perf basic: ", perf.basic );
+                console.log("\n");
+//                console.log("currentGeniusDay: ", currentGeniusDay());
+//                console.log("localGeniusDay: ", localGeniusDay );
+//                console.log("perf advanced: ", perf.advanced );
+//                console.log("perf basic: ", perf.basic );
 
                 forDay[localGeniusDay] = perf;
 
@@ -1706,12 +1707,15 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                     // summarize is limited to the max amount of Genius Days.
                     // log2((phi*10^27 * ((2^24-1) / 360 + 1)) * (2^24-1)) ~ 129
                     shareRateInc += PHI * (localGeniusDay / 360 + 1);
+                    console.log("(IN DO LOOP) shareRateInc: ", shareRateInc );
                     ++localGeniusDay;
                     ++i;
                 }
             } while(i < packed.maxWork);
             // ^-- for (uint256 i = 0; i < packed.maxWork; i++)
 
+
+            console.log("(AFTER DO LOOP) shareRateInc: ", shareRateInc );
             // We divide by 10**18 at the end because PHI is at 27 precision,
             // and we need to scale down to GENIUS_PRECISION :) 27 - 18 = 9
             // decimals for the share rate.

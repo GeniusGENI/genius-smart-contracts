@@ -255,6 +255,8 @@ class CalendarDaySummarizer {
         this.SUMMARY_REWARD_TOTAL_MOD_100 = SUMMARY_REWARD_TOTAL_MOD_100;
         this.SUMMARY_REWARD_TOTAL_MOD_10 = SUMMARY_REWARD_TOTAL_MOD_10;
         this.SUMMARY_REWARD_1_DAY = SUMMARY_REWARD_1_DAY;
+        this.PHI = PHI;
+        this.PHI_NPOW_1 = PHI_NPOW_1;
         this.PHI_NPOW_3 = PHI_NPOW_3;
         this.PHI_PRECISION = PHI_PRECISION;
         this.PPS_EXTRA_PRECISION = PPS_EXTRA_PRECISION;
@@ -268,39 +270,63 @@ class CalendarDaySummarizer {
     /**
      * Calculates daily inflation and performance per share over n days.
      *
-     * @param {number} initialReserveSupply - Initial reserve supply.
-     * @param {Object} shares - Contains the advanced and basic shares for each day.
+     * @param {number} initialReserveSupply: ethers.BigNumber - Initial reserve supply.
+     * @param {Object} shares: ShareSummary - Contains the advanced and basic shares for each day. .
      * @param {Object} t - Contains the revenue for each day.
      * @param {number} n - Number of days to calculate over.
      */
     calculateInflationAndPerformanceOverNDays(initialReserveSupply, shares, t, n) {
         let reserveSupply = initialReserveSupply;
         let performanceOverNDays = [];
+        let shareRateInc = ethers.BigNumber.from('0');
 
+        console.log("\n\n************************\n IN JS FUNCTION:  calculateInflationAndPerformanceOverNDays ");
         for (let day = 0; day < n; day++) {
-            // Update the localGeniusDay for the current day
-            let localGeniusDay = t.daySummaries[day];
+            let localGeniusDay = t.daySummaries + day;
 
-            // Calculate the daily performance
+//            console.log("reserveSupply: ", reserveSupply);
+//            console.log("shares: ", shares);
+//            console.log("t: ", t);
+
             let dailyPerf = this.calculateInflationAndPerformance(reserveSupply, shares, t);
+            shareRateInc = shareRateInc.add(this.PHI.mul( Math.floor(localGeniusDay / 360) + 1));
+            console.log("shareRateInc: ", shareRateInc);
 
-            // TODO -- update shares, t
-
-            // Update the reserve supply for the next day
-            reserveSupply += reserveSupply * this.GENIUS_RATIO / this.PHI_PRECISION;
-
-            // Limit the reserve supply increase to MAX_DAILY_INFLATION
-            if (reserveSupply - initialReserveSupply > this.MAX_DAILY_INFLATION) {
-                reserveSupply = initialReserveSupply + this.MAX_DAILY_INFLATION;
+            // Decrease premium every 90 days.
+            if (localGeniusDay % 90 === 0) {
+                // todo -- force big numbers
+                t.premium = t.premium * this.PHI_NPOW_1 / this.PHI_PRECISION;
             }
 
-            // Add the daily performance to the array
+            // Update the reserve supply for the next day.
+            reserveSupply = reserveSupply.add(reserveSupply.mul(this.GENIUS_RATIO).div(this.PHI_PRECISION));
+
+            // Limit the reserve supply increase to MAX_DAILY_INFLATION.
+            if (reserveSupply.sub(initialReserveSupply).gt(this.MAX_DAILY_INFLATION)) {
+                reserveSupply = initialReserveSupply.add(this.MAX_DAILY_INFLATION);
+            }
+
+            // add pending
+            shares.advanced = shares.advanced.add(shares.advancedPending);
+            shares.basic = shares.basic.add(shares.basicPending);
+            shares.advancedPending = 0;
+            shares.basicPending = 0;
+
             performanceOverNDays.push(dailyPerf);
         }
 
-        return performanceOverNDays;
-    }
+        console.log("^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n");
 
+
+        // Return the results object.
+        return {
+            minted: reserveSupply - initialReserveSupply,
+            shareRateInc: shareRateInc,
+            numPeriods: n,
+            premiumLevel: t.premium,
+            perf: performanceOverNDays
+        };
+    }
 
    /**
      * Calculates daily inflation and performance per share based on mining and reserve supply.
@@ -313,7 +339,7 @@ class CalendarDaySummarizer {
      * @param {Object} t - Contains the revenue for the day.
      */
     calculateInflationAndPerformance(reserveSupply, shares, t) {
-        let newInflation = reserveSupply * this.GENIUS_RATIO / this.PHI_PRECISION;
+        let newInflation = reserveSupply.mul(this.GENIUS_RATIO).div(this.PHI_PRECISION);
         const localGeniusDay = t.daySummaries;
 
         if (newInflation > this.MAX_DAILY_INFLATION) {

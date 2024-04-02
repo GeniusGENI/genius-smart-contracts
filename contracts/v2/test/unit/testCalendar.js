@@ -301,7 +301,7 @@ describe("Calendar Contract", function () {
                         console.log(`\n\nminingCalculationsResults Test case ${index + 1}`);
     //                    const result = await calendar.miningCalculations(input);
                         const reserveSupply = await genius.entireSupply(); // same as reserveSupply
-                        const shares = await miners.shareSummary();
+                        const shares = new ShareSummary(... await miners.shareSummary());
                         const t = await calendar.today();
                         const lastDay = t.daySummaries;
 
@@ -310,11 +310,12 @@ describe("Calendar Contract", function () {
     //                    console.log({shares});
     //                    console.log({t});
 
-                        const perf = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, input.maxWork)
-                        console.log({perf});
+                        const calculatedResults = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, input.maxWork)
+                        console.log("calculatedResults");
+                        console.log(calculatedResults);
 
                         const simulatedReturn = await calendar.connect(addr1).callStatic.miningCalculations(input);
-    //                    console.log({simulatedReturn});
+                        console.log({simulatedReturn});
 
     //                    await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch`)
     //                          .to.equal(expectedOutput.minted.toString());
@@ -325,18 +326,25 @@ describe("Calendar Contract", function () {
     //                    await expect(simulatedReturn.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch`)
     //                          .to.equal(expectedOutput.premiumLevel.toString());
 
+
+                        console.log("\n\n---------------------\nResults")
                         // call
                         await calendar.connect(addr1).miningCalculations(input);
 
+                        const myDay = lastDay + parseInt(input.maxWork);
+                        console.log({myDay})
                         const newestForDay = new PerformanceStorage(...await calendar
-                                                                   .forDay(lastDay + parseInt(input.maxWork)));
+                                                                   .forDay(myDay));
                         console.log({newestForDay})
 
-                        const newestForDayV2 = new PerformanceStorage(...await calendar.forDay(lastDay+1));
+                        const myDayV2 = lastDay + 1;
+                        console.log({myDayV2})
+                        const newestForDayV2 = new PerformanceStorage(...await calendar.forDay(myDayV2));
                         console.log({newestForDayV2})
 
-                        await expect(newestForDay.advanced, "perf advanced mismatch").to.be.equal(perf.advanced);
-                        await expect(newestForDay.basic, "perf basic mismatch").to.be.equal(perf.basic);
+                        const {perf} = calculatedResults;
+                        await expect(newestForDay.advanced, "calculatedResults advanced mismatch").to.be.equal(perf.advanced);
+                        await expect(newestForDay.basic, "calculatedResults basic mismatch").to.be.equal(perf.basic);
                     });
                 });
             }); // end "miningCalculations Calculations "
