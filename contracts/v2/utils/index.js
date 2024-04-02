@@ -274,6 +274,24 @@ class GeniusCalculator {
     }
 
     /**
+     * Calculates the Genius amount based on the effective Genius and the number of promise days.
+     *
+     * @param {string|number|BigNumber} effectiveGenius - The effective Genius amount.
+     * @param {string|number|BigNumber} promiseDays - The number of days for which the Genius is promised.
+     * @returns {BigNumber} The calculated Genius amount.
+     */
+    calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays) {
+        const effectiveGeniusBN = BigNumber.from(effectiveGenius);
+        const promiseDaysBN = BigNumber.from(promiseDays);
+
+        const bonus1 = effectiveGeniusBN.mul(this.PHI_PRECISION).div(this.PHI_POW_PHI);
+        const bonus2 = effectiveGeniusBN.mul(1456).div(promiseDaysBN.sub(1));
+        const approxCommitmentBonus = _min(bonus1, bonus2);
+
+        return effectiveGeniusBN.sub(approxCommitmentBonus);
+    }
+
+    /**
      * Calculates the reward shares based on the genius amount, the number of promise days, and the share rate.
      *
      * @param {BigNumber} genius - The original amount of genius tokens.
@@ -298,51 +316,44 @@ class GeniusCalculator {
     }
 
     /**
-     * Calculates the original genius amount from the reward shares, the number of promise days, and the share rate.
-     * This calculation makes certain assumptions for simplicity and may not be entirely accurate.
+     * Approximates the original genius amount.
+     * This method provides a more accurate approximation compared to calculateGeniusFromRewardShares by
+     * iteratively refining the estimate.
      *
      * @param {BigNumber} rewardShares - The reward shares.
      * @param {BigNumber} promiseDays - The number of days for the promise.
      * @param {BigNumber} shareRate - The share rate.
-     * @returns {BigNumber} - The approximate original genius amount.
+     * @returns {BigNumber} - The original genius amount.
      */
     calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRate) {
-        const effectiveGenius = rewardShares.div(shareRate);
-        return this.approximateGenius(effectiveGenius, promiseDays);
-    }
+        const SHARE_PRECISION = ethers.BigNumber.from(10).pow(18);
+        promiseDays = ethers.BigNumber.from(promiseDays);
+        rewardShares = ethers.BigNumber.from(rewardShares);
+        shareRate = ethers.BigNumber.from(shareRate);
 
-    /**
-     * Approximates the original genius amount from the effective genius and the number of promise days.
-     * This method provides a more accurate approximation compared to calculateGeniusFromRewardShares by
-     * iteratively refining the estimate.
-     *
-     * @param {BigNumber} effectiveGenius - The effective genius amount.
-     * @param {BigNumber} promiseDays - The number of days for the promise.
-     * @param {number} [maxIterations=20] - The maximum number of iterations for the approximation.
-     * @param {BigNumber} [tolerance=BigNumber.from(1)] - The tolerance for the approximation.
-     * @returns {BigNumber} - The more accurately approximated original genius amount.
-     */
-    approximateGenius(effectiveGenius, promiseDays, maxIterations = 20, tolerance = BigNumber.from(1)) {
-        let currentGuess = this.calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays);
-        let iteration = 0;
+        // Convert reward shares to effective genius
+        let effectiveGenius = rewardShares.mul(shareRate).div(SHARE_PRECISION);
 
-        while (iteration < maxIterations) {
-            const currentEffectiveGenius = this.calculateEffectiveGenius(currentGuess, promiseDays);
-            const difference = currentEffectiveGenius.sub(effectiveGenius);
-            if (difference.abs().lte(tolerance)) {
-                return currentGuess;
+        // Estimate the original genius amount by subtracting a portion of the bonuses
+        let estimatedOriginalGenius = effectiveGenius.sub(this.commitmentBonus(effectiveGenius, promiseDays).div(2)).sub(this.genitoSizeBonus(effectiveGenius).div(2));
+
+        // Refine the estimate by iteratively adjusting for the bonuses
+        let iterations = 0;
+        let maxIterations = 10;
+        while (iterations < maxIterations) {
+            let calculatedEffectiveGenius = this.calculateEffectiveGenius(estimatedOriginalGenius, promiseDays);
+            let difference = calculatedEffectiveGenius.sub(effectiveGenius);
+
+            if (difference.abs().lte(ethers.BigNumber.from(1))) {
+                break;
             }
 
-            const derivative = this.calculateEffectiveGenius(currentGuess.add(tolerance), promiseDays).sub(currentEffectiveGenius);
-            currentGuess = currentGuess.sub(difference.mul(tolerance).div(derivative));
-
-            iteration++;
+            estimatedOriginalGenius = estimatedOriginalGenius.sub(difference.div(2));
+            iterations++;
         }
 
-        return currentGuess;
+        return estimatedOriginalGenius;
     }
-}
-
 
 
 module.exports = {

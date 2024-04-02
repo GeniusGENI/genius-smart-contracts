@@ -19,6 +19,7 @@ describe('GeniusCalculator', function () {
 
     });
 
+    // Overflow cases will come out incorrect but will output "OVERFLOW"
     const testCases = [
         { geniusAmount: 100, promiseDays: 90,  shareRate: 20000, tolerance: 0.01 },
         { geniusAmount: 200, promiseDays: 900,  shareRate: 20000, tolerance: 0.01 },
@@ -27,14 +28,13 @@ describe('GeniusCalculator', function () {
         { geniusAmount: 123456789, promiseDays: 290,  shareRate: 20000, tolerance: 0.01 },
         { geniusAmount: 123456789, promiseDays: 490,  shareRate: 9999999, tolerance: 0.01 },
         { geniusAmount: 123456789, promiseDays: 1234,  shareRate: 9999999, tolerance: 0.01 },
-        { geniusAmount: 98765432101234, promiseDays: 1000,  shareRate: 9999999, tolerance: 0.01 },
+        { geniusAmount: 9876543210123, promiseDays: 1000,  shareRate: 99999999, tolerance: 0.01 },
         { geniusAmount: 98765432101234, promiseDays: 90,  shareRate: 88889999999, tolerance: 0.01 },
         { geniusAmount: 98765432101234, promiseDays: 4444,  shareRate: 777788889999999, tolerance: 0.01 },
-        // Add more test cases as needed
     ];
 
     testCases.forEach(({ geniusAmount, promiseDays, tolerance }) => {
-        it(`should convert geniusAmount ${geniusAmount} to rewards and back within a tolerance of ${tolerance}`, async function () {
+        it(`APPROXIMATIONS -- should convert geniusAmount ${geniusAmount} to rewards and back within a tolerance of ${tolerance}`, async function () {
             const geniusAmountBN = ethers.BigNumber.from(geniusAmount);
             const effectiveGenius = calculator.calculateEffectiveGenius(geniusAmountBN, promiseDays);
             const originalGenius = calculator.approximateGenius(effectiveGenius, promiseDays);
@@ -48,20 +48,17 @@ describe('GeniusCalculator', function () {
         });
     });
 
-
     testCases.forEach(({ geniusAmount, promiseDays, shareRate, tolerance }) => {
-        it(`should convert geniusAmount ${geniusAmount} to rewardShares and back within a tolerance of ${tolerance}`, async function () {
+        it(`OFF CHAIN CALC - should convert geniusAmount ${geniusAmount} to rewardShares and back within a tolerance of ${tolerance}`, async function () {
             const geniusAmountBN = ethers.BigNumber.from(geniusAmount);
             const shareRateBN = ethers.BigNumber.from(shareRate);
 
-            const rewardShares = calculator.calculateRewardShares(geniusAmountBN, promiseDays, shareRateBN);
-            const originalGenius = calculator.calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRateBN);
+            const calculatedRewardShares = calculator.calculateRewardShares(geniusAmountBN, promiseDays, shareRateBN);
+            const calculatedOriginalGenius = calculator.calculateGeniusFromRewardShares(calculatedRewardShares, promiseDays, shareRateBN);
+            const effectiveGenius = calculator.calculateEffectiveGenius(geniusAmountBN, promiseDays);
+            const calculatedOriginalGeniusSimple = calculator.calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays)
 
-            console.log({rewardShares});
-            console.log({originalGenius});
-            console.log({geniusAmount});
-
-            const difference = originalGenius.sub(geniusAmountBN).abs();
+            const difference = calculatedOriginalGenius.sub(geniusAmountBN).abs();
             const percentageDifference = difference.mul(100).div(geniusAmountBN);
 
             expect(percentageDifference.toNumber() / 100).to.be.lessThanOrEqual(tolerance);
@@ -69,7 +66,7 @@ describe('GeniusCalculator', function () {
     });
 
     testCases.forEach(({ geniusAmount, promiseDays, shareRate, tolerance }) => {
-        it(`should convert geniusAmount ${geniusAmount} to rewardShares and match contract`, async function () {
+        it(`CONTRACT RESULT COMPARISON -- should convert geniusAmount ${geniusAmount} to rewardShares and match contract`, async function () {
             const geniusAmountBN = ethers.BigNumber.from(geniusAmount);
             await genius.connect(addr1).mintFree();
 
@@ -91,6 +88,7 @@ describe('GeniusCalculator', function () {
             const rewardSharesReceived = retData.rewardShares;
 
             expect(rewardSharesReceived).to.be.closeTo(calculatedRewardShares,5);
+            // TODO -- original genius?
         });
     });
 });
