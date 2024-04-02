@@ -21,47 +21,36 @@ describe('GeniusCalculator', function () {
 
     // Overflow cases will come out incorrect but will output "OVERFLOW"
     const testCases = [
-        { geniusAmount: 100, promiseDays: 90,  shareRate: 20000, tolerance: 0.01 },
-        { geniusAmount: 200, promiseDays: 900,  shareRate: 20000, tolerance: 0.01 },
-        { geniusAmount: 123456789, promiseDays: 490,  shareRate: 20000, tolerance: 0.01 },
-        { geniusAmount: 123456789, promiseDays: 4444,  shareRate: 20000, tolerance: 0.01 },
-        { geniusAmount: 123456789, promiseDays: 290,  shareRate: 20000, tolerance: 0.01 },
-        { geniusAmount: 123456789, promiseDays: 490,  shareRate: 9999999, tolerance: 0.01 },
-        { geniusAmount: 123456789, promiseDays: 1234,  shareRate: 9999999, tolerance: 0.01 },
-        { geniusAmount: 9876543210123, promiseDays: 1000,  shareRate: 99999999, tolerance: 0.01 },
-        { geniusAmount: 98765432101234, promiseDays: 90,  shareRate: 88889999999, tolerance: 0.01 },
-        { geniusAmount: 98765432101234, promiseDays: 4444,  shareRate: 777788889999999, tolerance: 0.01 },
+        { geniusAmount: 100, promiseDays: 90,  shareRate: 20000, tolerance: 0.001 },
+        { geniusAmount: 200, promiseDays: 900,  shareRate: 20000, tolerance: 0.001 },
+        { geniusAmount: 123456789, promiseDays: 490,  shareRate: 20000, tolerance: 0.001 },
+        { geniusAmount: 123456789, promiseDays: 4444,  shareRate: 20000, tolerance: 0.001 },
+        { geniusAmount: 123456789, promiseDays: 290,  shareRate: 20000, tolerance: 0.001 },
+        { geniusAmount: 123456789, promiseDays: 490,  shareRate: 9999999, tolerance: 0.001 },
+        { geniusAmount: 123456789, promiseDays: 1234,  shareRate: 9999999, tolerance: 0.001 },
+        { geniusAmount: 9876543210123, promiseDays: 1000,  shareRate: 99999999, tolerance: 0.001 },
+        { geniusAmount: 98765432101234, promiseDays: 90,  shareRate: 88889999999, tolerance: 0.001 },
+        { geniusAmount: 98765432101234, promiseDays: 4444,  shareRate: 777788889999999, tolerance: 0.001 },
     ];
-
-    testCases.forEach(({ geniusAmount, promiseDays, tolerance }) => {
-        it(`APPROXIMATIONS -- should convert geniusAmount ${geniusAmount} to rewards and back within a tolerance of ${tolerance}`, async function () {
-            const geniusAmountBN = ethers.BigNumber.from(geniusAmount);
-            const effectiveGenius = calculator.calculateEffectiveGenius(geniusAmountBN, promiseDays);
-            const originalGenius = calculator.approximateGenius(effectiveGenius, promiseDays);
-
-            // Use BigNumber methods for comparison
-            const difference = originalGenius.sub(geniusAmountBN).abs();
-            const percentageDifference = difference.mul(100).div(geniusAmountBN);
-
-            // Convert the final result to a number for comparison with the tolerance
-            expect(percentageDifference.toNumber() / 100).to.be.lessThanOrEqual(tolerance);
-        });
-    });
 
     testCases.forEach(({ geniusAmount, promiseDays, shareRate, tolerance }) => {
         it(`OFF CHAIN CALC - should convert geniusAmount ${geniusAmount} to rewardShares and back within a tolerance of ${tolerance}`, async function () {
             const geniusAmountBN = ethers.BigNumber.from(geniusAmount);
             const shareRateBN = ethers.BigNumber.from(shareRate);
 
+            // calculate reward shares
             const calculatedRewardShares = calculator.calculateRewardShares(geniusAmountBN, promiseDays, shareRateBN);
+            // calculate back to original genius
             const calculatedOriginalGenius = calculator.calculateGeniusFromRewardShares(calculatedRewardShares, promiseDays, shareRateBN);
-            const effectiveGenius = calculator.calculateEffectiveGenius(geniusAmountBN, promiseDays);
-            const calculatedOriginalGeniusSimple = calculator.calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays)
+//            const calculatedOriginalGenius = calculator.rewardSharesToEffectiveGenius(ethers.BigNumber.from(calculatedRewardShares), shareRateBN);
 
+
+            // calculate difference
             const difference = calculatedOriginalGenius.sub(geniusAmountBN).abs();
             const percentageDifference = difference.mul(100).div(geniusAmountBN);
 
             expect(percentageDifference.toNumber() / 100).to.be.lessThanOrEqual(tolerance);
+
         });
     });
 
@@ -87,8 +76,19 @@ describe('GeniusCalculator', function () {
                                   packedNewGeniusMiner, addr1.address, geniusAmount);
             const rewardSharesReceived = retData.rewardShares;
 
-            expect(rewardSharesReceived).to.be.closeTo(calculatedRewardShares,5);
+            expect(rewardSharesReceived, "reward shares mismatch").to.be.closeTo(calculatedRewardShares,5);
             // TODO -- original genius?
+
+            // calculate back to original genius
+            const calculatedOriginalGenius = calculator.calculateGeniusFromRewardShares(rewardSharesReceived, promiseDays, shareRateActual);
+//            expect(geniusAmountBN, "genius mismatch").to.be.closeTo(calculatedOriginalGenius,5);
+
+
+            // calculate difference
+            const difference = calculatedOriginalGenius.sub(geniusAmountBN).abs();
+            const percentageDifference = difference.mul(100).div(geniusAmountBN);
+
+            expect(percentageDifference.toNumber() / 100).to.be.lessThanOrEqual(tolerance);
         });
     });
 });
