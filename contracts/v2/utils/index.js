@@ -5,7 +5,8 @@ const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GEN
         GENIUS_LAUNCH_TIME, PHI, PHI_CALCULATED, PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4, PHI_POW_PHI, GENIUS_PRECISION,
         GENFT_READY_BLOCKS, SUMMARY_REWARD_1_DAY, SUMMARY_REWARD_10_DAYS, SUMMARY_REWARD_100_DAYS,
         SUMMARY_REWARD_1000_DAYS, SUMMARY_REWARD_TOTAL_MOD_10, SUMMARY_REWARD_TOTAL_MOD_100, CALENDAR_MAX_PPS,
-        PPS_EXTRA_PRECISION, PHI_NPOW_3, SUMMARY_REWARD_TOTAL_MOD_1000, GENIUS_RATIO, MAX_DAILY_INFLATION}
+        PPS_EXTRA_PRECISION, PHI_NPOW_3, SUMMARY_REWARD_TOTAL_MOD_1000, GENIUS_RATIO, MAX_DAILY_INFLATION,
+        PHI__TO__GENIUS_PRECISION }
         = require("./constants.js");
 const { BigNumber } = require("ethers");
 const { OwnerCappedDistGenius } = require("./structures.js")
@@ -321,7 +322,7 @@ class CalendarDaySummarizer {
         // Return the results object.
         return {
             minted: reserveSupply - initialReserveSupply,
-            shareRateInc: shareRateInc,
+            shareRateInc: shareRateInc.div(PHI__TO__GENIUS_PRECISION),
             numPeriods: n,
             premiumLevel: t.premium,
             perf: performanceOverNDays

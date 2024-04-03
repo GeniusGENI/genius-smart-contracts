@@ -293,7 +293,6 @@ describe("Calendar Contract", function () {
 
                     const daysToAdvance = 7;
                     await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
-
                 });
 
                 miningCalculationsResults.forEach(({ input, expectedOutput }, index) => {
