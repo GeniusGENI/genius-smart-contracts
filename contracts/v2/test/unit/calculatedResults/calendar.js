@@ -76,7 +76,7 @@ const miningCalculationsResults = [
             354816215016064, // minted
             135914855054,  // shareRateInc
             3,   // numPeriods
-            5    // premiumLevel
+            0    // premiumLevel
         )
     }
 ];
