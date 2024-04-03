@@ -10,7 +10,7 @@ const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCal
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares,
-      CalendarDaySummarizer
+      CalendarDaySummarizer, getCurrentBlockTimestamp, currentGeniusDayGivenTempo
       } = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
@@ -304,16 +304,21 @@ describe("Calendar Contract", function () {
                         const t = await calendar.today();
                         const lastDay = t.daySummaries;
 
+                        const tempo = await calendar.getTempo();
+                        const {timestamp} = await getCurrentBlockTimestamp(ethers);
+                        const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
+
                         const lastDaySummary = await calendar.forDay(lastDay);
 
     //                    console.log({shares});
     //                    console.log({t});
+                        // TODO -- understand why newInflation uses packed.reserveSupply on a loop
 
-                        const calculatedResults = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, input.maxWork)
-                        console.log("calculatedResults");
-                        console.log(calculatedResults);
+                        const n = geniusDay > lastDay + input.maxWork ? input.maxWork : geniusDay - lastDay;
 
+                        const calculatedResults = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, n)
                         const simulatedReturn = await calendar.connect(addr1).callStatic.miningCalculations(input);
+                        console.log({calculatedResults});
                         console.log({simulatedReturn});
 
     //                    await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch`)

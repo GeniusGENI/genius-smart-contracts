@@ -73,9 +73,9 @@ const miningCalculationsResults = [
             reserveSupply: 0
         },
         expectedOutput: new CalendarResults(
-            100, // minted
-            10,  // shareRateInc
-            1,   // numPeriods
+            354816215016064, // minted
+            135914855054,  // shareRateInc
+            3,   // numPeriods
             5    // premiumLevel
         )
     }

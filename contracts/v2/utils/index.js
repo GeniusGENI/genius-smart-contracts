@@ -280,8 +280,9 @@ class CalendarDaySummarizer {
         let reserveSupply = initialReserveSupply;
         let performanceOverNDays = [];
         let shareRateInc = ethers.BigNumber.from('0');
+        let minted = 0;
 
-        console.log("\n\n************************\n IN JS FUNCTION:  calculateInflationAndPerformanceOverNDays ");
+//        console.log("\n\n************************\n IN JS FUNCTION:  calculateInflationAndPerformanceOverNDays ");
         for (let day = 0; day < n; day++) {
             let localGeniusDay = t.daySummaries + day;
 
@@ -289,9 +290,11 @@ class CalendarDaySummarizer {
 //            console.log("shares: ", shares);
 //            console.log("t: ", t);
 
-            let dailyPerf = this.calculateInflationAndPerformance(reserveSupply, shares, t);
+            let res = this.calculateInflationAndPerformance(reserveSupply, shares, t);
+            let dailyPerf = res.perf;
+            minted += res.newInflation;
+
             shareRateInc = shareRateInc.add(this.PHI.mul( Math.floor(localGeniusDay / 360) + 1));
-            console.log("shareRateInc: ", shareRateInc);
 
             // Decrease premium every 90 days.
             if (localGeniusDay % 90 === 0) {
@@ -300,11 +303,12 @@ class CalendarDaySummarizer {
             }
 
             // Update the reserve supply for the next day.
+            const previousReserveSupply = reserveSupply;
             reserveSupply = reserveSupply.add(reserveSupply.mul(this.GENIUS_RATIO).div(this.PHI_PRECISION));
 
             // Limit the reserve supply increase to MAX_DAILY_INFLATION.
-            if (reserveSupply.sub(initialReserveSupply).gt(this.MAX_DAILY_INFLATION)) {
-                reserveSupply = initialReserveSupply.add(this.MAX_DAILY_INFLATION);
+            if (reserveSupply.sub(previousReserveSupply).gt(this.MAX_DAILY_INFLATION)) {
+                reserveSupply = previousReserveSupply.add(this.MAX_DAILY_INFLATION);
             }
 
             // add pending
@@ -352,7 +356,10 @@ class CalendarDaySummarizer {
             basic: this.calculatePps(false, localGeniusDay, newInflation, t.revenue, shares.advanced, shares.basic)
         };
 
-        return perf;
+        return {
+            perf: perf,
+            newInflation: newInflation
+        };
     }
 
     /**

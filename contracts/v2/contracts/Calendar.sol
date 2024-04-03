@@ -1587,6 +1587,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             do {
                 // Overflow not possible:
                 // max value = (2^88 - 1) * 10^27 --> 177.69 bits
+                // TODO -- why is this packed.reserveSupply? over a loop -- doesn't it change?
                 unchecked {
                     newInflation = packed.reserveSupply * GENIUS_RATIO
                         / PHI_PRECISION;
@@ -1595,6 +1596,8 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 if (newInflation > MAX_DAILY_INFLATION) {
                     newInflation = MAX_DAILY_INFLATION;
                 }
+
+                console.log("newInflation:", newInflation);
 
                 // TODO -- create bulk minter to avoid multiple CCCs
                 if (packed.mintNft != 0) {
@@ -1707,15 +1710,12 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                     // summarize is limited to the max amount of Genius Days.
                     // log2((phi*10^27 * ((2^24-1) / 360 + 1)) * (2^24-1)) ~ 129
                     shareRateInc += PHI * (localGeniusDay / 360 + 1);
-                    console.log("(IN DO LOOP) shareRateInc: ", shareRateInc );
                     ++localGeniusDay;
                     ++i;
                 }
             } while(i < packed.maxWork);
             // ^-- for (uint256 i = 0; i < packed.maxWork; i++)
 
-
-            console.log("(AFTER DO LOOP) shareRateInc: ", shareRateInc );
             // We divide by 10**18 at the end because PHI is at 27 precision,
             // and we need to scale down to GENIUS_PRECISION :) 27 - 18 = 9
             // decimals for the share rate.
