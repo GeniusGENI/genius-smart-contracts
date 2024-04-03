@@ -1593,6 +1593,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                         / PHI_PRECISION;
                 }
 
+                // cap newInflation at MAX_DAILY_INFLATION
                 if (newInflation > MAX_DAILY_INFLATION) {
                     newInflation = MAX_DAILY_INFLATION;
                 }
@@ -1625,14 +1626,14 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                     basic: uint128(calculatePps(false, localGeniusDay, newInflation,
                         t.revenue, shares.advanced, shares.basic))
                 });
+                forDay[localGeniusDay] = perf;
 
                 console.log("\n");
 //                console.log("currentGeniusDay: ", currentGeniusDay());
 //                console.log("localGeniusDay: ", localGeniusDay );
-//                console.log("perf advanced: ", perf.advanced );
-//                console.log("perf basic: ", perf.basic );
+                console.log("perf advanced: ", perf.advanced );
+                console.log("perf basic: ", perf.basic );
 
-                forDay[localGeniusDay] = perf;
 
 // TODO: since we are already calculating the basic/adv PPS, will it make sense to save
 // those values to storage?  Alternatively, we can re-calculate them again; however, if
@@ -1652,6 +1653,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
 // TODO: JOHNATHAN: should we even log the advPps and basicPps?  We can save more gas
 // for the end user by not logging that data (and the UI can grab the data from the
 // contract state...)
+// TODO -- or only emit one event
                 emit New1daySummary(
                     packed.summarizer,
                     uint24(localGeniusDay),
@@ -1659,6 +1661,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                     uint112(perf.basic)
                 );
 
+                // TODO -- "Stack Too Deep" is fixed by viaIR compiler setting
                 // NOTE: these logs were broken up because of Stack Too Deep :(
                 emit PerformanceDay(
                     uint24(localGeniusDay),
@@ -1681,22 +1684,19 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
 
                 // STEP ___________: reset daily count variables
 
-                // TODO -- I think we can removed the redundent outer if  "if (shares.advancedPending != 0 || shares.basicPending != 0) {"
-                if (shares.advancedPending != 0 || shares.basicPending != 0) {
-                    if (shares.advancedPending != 0) {
-                        unchecked {
-                            shares.advanced += shares.advancedPending;
-                        }
-                        shares.advancedPending = 0;
-                    }
+                  if (shares.advancedPending != 0) {
+                      unchecked {
+                          shares.advanced += shares.advancedPending;
+                      }
+                      shares.advancedPending = 0;
+                  }
 
-                    if (shares.basicPending != 0) {
-                        unchecked {
-                            shares.basic += shares.basicPending;
-                        }
-                        shares.basicPending = 0;
-                    }
-                }
+                  if (shares.basicPending != 0) {
+                      unchecked {
+                          shares.basic += shares.basicPending;
+                      }
+                      shares.basicPending = 0;
+                  }
 
                 // Avoid an unnecessary update (write) operation
                 if (t.revenue != 0) {
@@ -2415,6 +2415,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             } // end if _advShares == 0 / else
         }
 
+        // TODO -- this is not a new step, as it is either Basic or advanced not one then the other
         // STEP 3: calculate the Performance Per Share for Basic Miners
         else {
             // The Basic Mining policy

@@ -353,6 +353,31 @@ describe("Calendar Contract", function () {
                 });
             }); // end "miningCalculations Calculations "
 
+            it("maxwork 1,1 has same effect as 2", async function () {
+                let input = new PackedCalendarSummarize(1, nullAddress, 1000, 2, 1,0);
+
+                const simulatedReturnTwoDay = await calendar.connect(addr1).callStatic.miningCalculations(input);
+
+                input.maxWork = 1;
+                const simulatedReturnOneDayA = await calendar.connect(addr1).callStatic.miningCalculations(input);
+                await calendar.connect(addr1).miningCalculations(input);
+                const simulatedReturnOneDayB = await calendar.connect(addr1).callStatic.miningCalculations(input);
+
+                console.log({simulatedReturnOneDayA});
+                console.log({simulatedReturnOneDayB});
+                console.log({simulatedReturnTwoDay});
+                await expect(simulatedReturnOneDayA.minted.add(simulatedReturnOneDayB.minted), "minted mismatch")
+                            .to.be.equal(simulatedReturnTwoDay.minted);
+                await expect(simulatedReturnOneDayA.shareRateInc.add(simulatedReturnOneDayB.shareRateInc), "shareRateInc mismatch")
+                            .to.be.equal(simulatedReturnTwoDay.shareRateInc);
+                await expect(simulatedReturnOneDayA.numPeriods.add(simulatedReturnOneDayB.numPeriods), "numPeriods mismatch")
+                            .to.be.equal(simulatedReturnTwoDay.numPeriods);
+                await expect(simulatedReturnOneDayA.premiumLevel, "premiumLevel mismatch")
+                            .to.be.equal(simulatedReturnTwoDay.premiumLevel);
+                await expect(simulatedReturnOneDayA.premiumLevel, "premiumLevel mismatch")
+                            .to.be.equal(simulatedReturnOneDayB.premiumLevel);
+            });
+
             it("reverts with ENo1daySummaryWork if all day calcs already done", async function () {
                 await expect(calendar.miningCalculations(myInput)).to.be.revertedWith("ENo1daySummaryWork");
             });
