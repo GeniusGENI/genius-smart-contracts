@@ -284,7 +284,7 @@ class CalendarDaySummarizer {
 
 //        console.log("\n\n************************\n IN JS FUNCTION:  calculateInflationAndPerformanceOverNDays ");
         for (let day = 0; day < n; day++) {
-            let localGeniusDay = t.daySummaries + day;
+            let localGeniusDay = t.daySummaries;
 
 //            console.log("reserveSupply: ", reserveSupply);
 //            console.log("shares: ", shares);
@@ -318,9 +318,13 @@ class CalendarDaySummarizer {
             shares.basicPending = 0;
 
             performanceOverNDays.push(dailyPerf);
+//            console.log("t: ");
+//            console.log(t)
+
+            t.daySummaries += 1;
         }
 
-        console.log("^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n");
+//        console.log("^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n");
 
 
         // Return the results object.
@@ -356,6 +360,9 @@ class CalendarDaySummarizer {
             basic: this.calculatePps(false, localGeniusDay, newInflation, t.revenue, shares.advanced, shares.basic)
         };
 
+//        console.log("OFF CONTRACT perf values");
+//        console.log("perf: ", perf);
+
         return {
             perf: perf,
             newInflation: newInflation
@@ -375,8 +382,14 @@ class CalendarDaySummarizer {
      */
     calculatePps(_policy, _dayIndex, _minted, _revenue, _advShares, _basicShares) {
         if (_dayIndex === 0) {
-            return 0;
+            return BigNumber.from(0);
         }
+
+        // Convert parameters to BigNumber if they are not already
+        _minted = BigNumber.from(_minted);
+        _revenue = BigNumber.from(_revenue);
+        _advShares = BigNumber.from(_advShares);
+        _basicShares = BigNumber.from(_basicShares);
 
         let summaryRewards;
         if (_dayIndex % 1000 === 0) {
@@ -389,49 +402,46 @@ class CalendarDaySummarizer {
             summaryRewards = this.SUMMARY_REWARD_1_DAY;
         }
 
-        let pps = 0;
+        let pps = BigNumber.from(0);
         if (_policy) {
-            if (_advShares == 0) {
-                return 0;
+            if (_advShares.isZero()) {
+                return BigNumber.from(0);
             } else {
-                let basicPerformance = 0;
-                if (_basicShares != 0) {
-                    basicPerformance = (_minted - summaryRewards)
-                        * Math.min(
-                            this.PHI_NPOW_3,
-                            this.PHI_NPOW_3 * _basicShares / _advShares
-                        ) / this.PHI_PRECISION;
+                let basicPerformance = BigNumber.from(0);
+                if (!_basicShares.isZero()) {
+                    basicPerformance = _minted.sub(summaryRewards)
+                        .mul(this.PHI_NPOW_3.min(
+                            this.PHI_NPOW_3.mul(_basicShares).div(_advShares)
+                        )).div(this.PHI_PRECISION);
                 }
 
-                pps = (_minted + _revenue - summaryRewards - basicPerformance)
-                    * this.PPS_EXTRA_PRECISION * this.SHARE_PRECISION / _advShares;
+                pps = _minted.add(_revenue).sub(summaryRewards).sub(basicPerformance)
+                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION).div(_advShares);
             }
         } else {
-            if (_basicShares == 0) {
-                return 0;
-            } else if (_advShares == 0) {
-                pps = (_minted - summaryRewards)
-                    * this.PPS_EXTRA_PRECISION
-                    * this.SHARE_PRECISION
-                    / _basicShares;
+            if (_basicShares.isZero()) {
+                return BigNumber.from(0);
+            } else if (_advShares.isZero()) {
+                pps = _minted.sub(summaryRewards)
+                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION)
+                    .div(_basicShares);
             } else {
-                pps = (_minted - summaryRewards)
-                    * Math.min(
-                        this.PHI_NPOW_3,
-                        this.PHI_NPOW_3 * _basicShares / _advShares
-                    ) / this.PHI_PRECISION
-                    * this.PPS_EXTRA_PRECISION
-                    * this.SHARE_PRECISION
-                    / _basicShares;
+                pps = _minted.sub(summaryRewards)
+                    .mul(this.PHI_NPOW_3.min(
+                        this.PHI_NPOW_3.mul(_basicShares).div(_advShares)
+                    )).div(this.PHI_PRECISION)
+                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION)
+                    .div(_basicShares);
             }
         }
 
-        if (pps > this.CALENDAR_MAX_PPS) {
+        if (pps.gt(this.CALENDAR_MAX_PPS)) {
             pps = this.CALENDAR_MAX_PPS;
         }
 
         return pps;
     }
+
 }
 
 module.exports = {

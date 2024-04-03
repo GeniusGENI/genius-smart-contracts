@@ -1573,7 +1573,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 shares = _v2miners.shareSummary();
             }
 
-            console.log("\n\nIN CONTRACT");
+//            console.log("\n\nIN CONTRACT");
 //            console.log("reserveSupply: ", packed.reserveSupply );
 //            console.log("adv shares: ", shares.advanced );
 //            console.log("basic shares: ", shares.basic );
@@ -1588,6 +1588,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 // Overflow not possible:
                 // max value = (2^88 - 1) * 10^27 --> 177.69 bits
                 // TODO -- why is this packed.reserveSupply? over a loop -- doesn't it change?
+                // TODO -- this should be accumulated
                 unchecked {
                     newInflation = packed.reserveSupply * GENIUS_RATIO
                         / PHI_PRECISION;
@@ -1598,7 +1599,8 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                     newInflation = MAX_DAILY_INFLATION;
                 }
 
-                console.log("newInflation:", newInflation);
+                // TODO -- review overflows, consider making this unchecked
+                packed.reserveSupply += uint88(newInflation);
 
                 // TODO -- create bulk minter to avoid multiple CCCs
                 if (packed.mintNft != 0) {
@@ -1614,7 +1616,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                     }
                 }
 
-                // Write the Performance Per Share to storage
+                // Calculate the Performance Per Share
                 PerformanceStorage memory perf = PerformanceStorage({
                     advanced: uint128(calculatePps(true, localGeniusDay, newInflation,
 // TODO: update dailyPenalties to hold the revenue amount ;x where do we store that???
@@ -1626,13 +1628,20 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                     basic: uint128(calculatePps(false, localGeniusDay, newInflation,
                         t.revenue, shares.advanced, shares.basic))
                 });
+
+                // Write the Performance Per Share to storage
                 forDay[localGeniusDay] = perf;
 
-                console.log("\n");
+//                console.log("IN CONTRACT perf values");
+
+
+//                console.log("\n");
 //                console.log("currentGeniusDay: ", currentGeniusDay());
 //                console.log("localGeniusDay: ", localGeniusDay );
-                console.log("perf advanced: ", perf.advanced );
-                console.log("perf basic: ", perf.basic );
+//                console.log("i: ", i);
+//                console.log("localGeniusDay: ", localGeniusDay);
+//                console.log("perf advanced: ", perf.advanced );
+//                console.log("perf basic: ", perf.basic );
 
 
 // TODO: since we are already calculating the basic/adv PPS, will it make sense to save
@@ -1653,7 +1662,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
 // TODO: JOHNATHAN: should we even log the advPps and basicPps?  We can save more gas
 // for the end user by not logging that data (and the UI can grab the data from the
 // contract state...)
-// TODO -- or only emit one event
                 emit New1daySummary(
                     packed.summarizer,
                     uint24(localGeniusDay),
@@ -1735,6 +1743,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
 //      1. = CalendarResults({ ... }); ?
 //      or...
 //      2. results.minted = ..., results.shareRateInc = ... etc. ?
+// TODO -- results.minted seems like it should be an accumulated amount of newInflation
             results.minted = uint128(newInflation);
             results.shareRateInc = uint64(shareRateInc);
             results.numPeriods = uint32(packed.maxWork);
@@ -2304,6 +2313,14 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
         // STEP 1: calculate the tokens that were minted to the Genius Supply
         // for this day.  These are the tokens that were sent to the owner of
         // the Miner's wallet, directly.
+//        console.log("IN CONTRACT calculatePps values");
+//        console.log(_policy);
+//        console.log(_dayIndex);
+//        console.log(_minted);
+//        console.log(_revenue);
+//        console.log(_advShares);
+//        console.log(_basicShares);
+
         if (_dayIndex == 0) {
             // Neither policy performed on Day 0
             return 0;
