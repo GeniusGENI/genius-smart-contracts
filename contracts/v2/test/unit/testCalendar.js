@@ -250,7 +250,6 @@ describe("Calendar Contract", function () {
 
 // TODO -- calculations test-cases are based on historical results -- needs review
         describe('miningCalculations Function', function () {
-//            const firstCase = miningCalculationsResults[0];
             const calendarDaySummarizer = new CalendarDaySummarizer();
 
             let myInput = {
@@ -263,7 +262,6 @@ describe("Calendar Contract", function () {
             };
 
             describe('miningCalculations Calculations', function () {
-                // TODO -- create basic, advanced miners
                 let g_share_init, g_basicShare_init;
                 beforeEach(async function () {
                     // create basic miner
@@ -355,10 +353,6 @@ describe("Calendar Contract", function () {
                             await expect(tBefore.daySummaries + n)
                                         .to.be.equal(tAfter.daySummaries);
                         });
-
-            /// TODO -- v2miners has share rate increased
-            //// _v2miners.increaseShareRate(results.shareRateInc);
-
 
                         it('pendingShares moved to active on miners contract', async function () {
                             // call miningCalculations for real
