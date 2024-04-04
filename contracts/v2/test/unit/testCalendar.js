@@ -281,7 +281,7 @@ describe("Calendar Contract", function () {
             /// TODO:  localGeniusDay increases by 1
             // what about day(?)summaries?
 
-            describe('miningCalculations Calculations ', function () {
+            describe('miningCalculations Calculations', function () {
                 // TODO -- create basic, advanced miners
                 beforeEach(async function () {
                     // create a miner
@@ -291,9 +291,6 @@ describe("Calendar Contract", function () {
                     const daysToAdvance = 7;
                     await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
                 });
-
-
-
 
                 miningCalculationsResults.forEach(({ input, expectedOutput }, index) => {
                     describe(`miningCalculationsResults Test case ${index + 1}`, function () {
@@ -322,9 +319,8 @@ describe("Calendar Contract", function () {
                         });
 
                         it('should generate correct output for test cases', async function () {
-// TODO -- add back minted test
-    //                        await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch in test case`)
-    //                              .to.equal(expectedOutput.minted.toString());
+                            await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch in test case`)
+                                  .to.equal(expectedOutput.minted.toString());
                             await expect(simulatedReturn.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch in test case`)
                                   .to.equal(expectedOutput.shareRateInc.toString());
                             await expect(simulatedReturn.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch in test case`)
@@ -334,9 +330,8 @@ describe("Calendar Contract", function () {
                         });
 
                         it('should generate correct output for off-chain cases', async function () {
-// TODO -- add back minted test
-//                            await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch in off-chain calcs`)
-//                                  .to.equal(calculatedResults.minted.toString());
+                            await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch in off-chain calcs`)
+                                  .to.equal(calculatedResults.minted.toString());
                             await expect(simulatedReturn.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch in off-chain calcs`)
                                   .to.equal(calculatedResults.shareRateInc.toString());
                             await expect(simulatedReturn.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch in off-chain calcs`)
@@ -345,7 +340,7 @@ describe("Calendar Contract", function () {
                                   .to.equal(calculatedResults.premiumLevel.toString());
                         });
 
-                        it('should generate correct perfomance data versus off-chain calcs', async function () {
+                        it('should generate correct performance data versus off-chain calcs', async function () {
                             // call miningCalculations for real
                             await calendar.connect(addr1).miningCalculations(input);
 
@@ -360,6 +355,21 @@ describe("Calendar Contract", function () {
                             await expect(newestForDay.basic, "calculatedResults basic mismatch")
                                         .to.be.equal(lastDayPerfCalculated.basic);
                         });
+
+                        it('today.daySummaries increases by work done', async function () {
+                            const tBefore = new TodayStorage(...await calendar.today());
+
+                            // call miningCalculations for real
+                            await calendar.connect(addr1).miningCalculations(input);
+
+                            // get final TodayStorage
+                            const tAfter = new TodayStorage(...await calendar.today());
+
+                            await expect(tBefore.daySummaries + n)
+                                        .to.be.equal(tAfter.daySummaries);
+                        });
+
+
                     });
                 }); // end "miningCalculationsResults Test case"
             }); // end "miningCalculations Calculations "
@@ -374,9 +384,6 @@ describe("Calendar Contract", function () {
                 await calendar.connect(addr1).miningCalculations(input);
                 const simulatedReturnOneDayB = await calendar.connect(addr1).callStatic.miningCalculations(input);
 
-//                console.log({simulatedReturnOneDayA});
-//                console.log({simulatedReturnOneDayB});
-//                console.log({simulatedReturnTwoDay});
                 await expect(simulatedReturnOneDayA.minted.add(simulatedReturnOneDayB.minted), "minted mismatch")
                             .to.be.equal(simulatedReturnTwoDay.minted);
                 await expect(simulatedReturnOneDayA.shareRateInc.add(simulatedReturnOneDayB.shareRateInc), "shareRateInc mismatch")
@@ -427,37 +434,25 @@ describe("Calendar Contract", function () {
                 await expect(numPeriods).to.be.equal(daysToAdvance);
             });
 
-// TODO -- update w/ real data
-            describe("calculates correctly", function () {
-                // Dummy values for testing.
-                const dummyMintNft = 1;
-                const dummySummarizerAddress = "0x71C7656EC7ab88b098defB751B7401B5f6d8976F";
-                const dummyMiningSupply = 1000;
-                const dummyMaxWork = 500;
-                const dummyPeriod = 1;
-                const dummyReserveSupply = 200;
-                const dummyLocalGeniusDay = 1;
-                const dummyShares = { advanced: 300, basic: 200 };
-                const dummyRevenue = 100;
+            it("revenue reduced to 0", async function () {
+                // increase rev with dev function
+                const initRevenue = 10030;
 
-                // Initialize the classes with dummy values.
-                const packed = new PackedCalendarSummarize(dummyMintNft, dummySummarizerAddress, dummyMiningSupply, dummyMaxWork, dummyPeriod, dummyReserveSupply);
+                // test that t.revenue shows value
+                let t = new TodayStorage(...await calendar.today());
+                await expect(t.revenue).to.be.equal(initRevenue); // assuming previous was 0
 
-                it("should calculate inflation and performance correctly", function () {
-                    // Assuming forDay is a global array to store the performance metrics for each day.
-                    global.forDay = [];
+                // advance blockchain
+                const daysToAdvance = 7;
+                await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
 
-                    const perf = calendarDaySummarizer.calculateInflationAndPerformance(packed, dummyMiningSupply, dummyReserveSupply, dummyLocalGeniusDay, dummyShares, { revenue: dummyRevenue });
+                // do calculations
+                await calendar.connect(addr1).miningCalculations(myInput);
 
-                    console.log({perf})
-
-//                    const perf = forDay[dummyLocalGeniusDay];
-                    expect(0, "not implemented").to.be.equal(1);
-                    expect(perf.basic, "basic not implemented").to.be.equal(1);
-                    expect(perf.advanced, "advanced not implemented").to.be.equal(1);
-                });
+                // test t.revenue shows 0 value
+                t = new TodayStorage(...await calendar.today());
+                await expect(t.revenue).to.be.equal(0);
             });
-
 
             describe('Emits events correctly', function () {
                 const dummyMintNft = 1;
@@ -569,8 +564,6 @@ describe("Calendar Contract", function () {
                     expect(event.args.rarity, 'Mint event "rarity" mismatch').to.equal(22);
                     expect(event.args.variety, 'Mint event "variety" mismatch').to.equal(33);
                 });
-
-
             }); // end "Emits events correctly"
         });  // end "miningCalculations Calculations"
 
