@@ -269,18 +269,17 @@ describe("Calendar Contract", function () {
             //// if (localGeniusDay % 90 == 0) {
             ////     _decreasePremium(t);
             //// }
-            /// TODO:  emitted New1daySummary event
-            /// TODO:  emitted PerformanceDay event
             /// TODO:  premium decreases every 90x days
             /// TODO:  today.revenue becomes 0
-            /// TODO:  shareRateInc increase: both in 'do' loop and after
-            //// do: shareRateInc += PHI * (localGeniusDay / 360 + 1);
-            //// after: shareRateInc /= PHI__TO__GENIUS_PRECISION;
+
             /// TODO -- pending shares activated
             ////_v2miners.activatePendingShares();
+
             /// TODO -- v2miners has share rate increased
             //// _v2miners.increaseShareRate(results.shareRateInc);
+
             /// TODO:  localGeniusDay increases by 1
+            // what about day(?)summaries?
 
             describe('miningCalculations Calculations ', function () {
                 // TODO -- create basic, advanced miners
