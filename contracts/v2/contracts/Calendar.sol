@@ -1573,11 +1573,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 shares = _v2miners.shareSummary();
             }
 
-//            console.log("\n\nIN CONTRACT");
-//            console.log("reserveSupply: ", packed.reserveSupply );
-//            console.log("adv shares: ", shares.advanced );
-//            console.log("basic shares: ", shares.basic );
-
             uint256 newInflation;
             uint256 shareRateInc;
             // although it's tempting to remove `i`, we'll need it with this do/
@@ -1631,18 +1626,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
 
                 // Write the Performance Per Share to storage
                 forDay[localGeniusDay] = perf;
-
-//                console.log("IN CONTRACT perf values");
-
-
-//                console.log("\n");
-//                console.log("currentGeniusDay: ", currentGeniusDay());
-//                console.log("localGeniusDay: ", localGeniusDay );
-//                console.log("i: ", i);
-//                console.log("localGeniusDay: ", localGeniusDay);
-//                console.log("perf advanced: ", perf.advanced );
-//                console.log("perf basic: ", perf.basic );
-
 
 // TODO: since we are already calculating the basic/adv PPS, will it make sense to save
 // those values to storage?  Alternatively, we can re-calculate them again; however, if
@@ -2313,14 +2296,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
         // STEP 1: calculate the tokens that were minted to the Genius Supply
         // for this day.  These are the tokens that were sent to the owner of
         // the Miner's wallet, directly.
-//        console.log("IN CONTRACT calculatePps values");
-//        console.log(_policy);
-//        console.log(_dayIndex);
-//        console.log(_minted);
-//        console.log(_revenue);
-//        console.log(_advShares);
-//        console.log(_basicShares);
-
         if (_dayIndex == 0) {
             // Neither policy performed on Day 0
             return 0;

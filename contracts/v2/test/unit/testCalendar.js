@@ -252,6 +252,8 @@ describe("Calendar Contract", function () {
 // TODO -- calculations test-cases are based on historical results -- needs review
         describe('miningCalculations Function', function () {
 //            const firstCase = miningCalculationsResults[0];
+            const calendarDaySummarizer = new CalendarDaySummarizer();
+
             let myInput = {
                 mintNft: 1,
                 summarizer: '0x0000000000000000000000000000000000000000',
@@ -262,8 +264,6 @@ describe("Calendar Contract", function () {
             };
 
             // TODO -- for each day we want to check:
-            /// TODO: next forDay is updated:
-            //// forDay[localGeniusDay] = perf;
             /// TODO: premium decreased conditionally
             //// if (localGeniusDay % 90 == 0) {
             ////     _decreasePremium(t);
@@ -282,8 +282,6 @@ describe("Calendar Contract", function () {
             /// TODO:  localGeniusDay increases by 1
 
             describe('miningCalculations Calculations ', function () {
-                const calendarDaySummarizer = new CalendarDaySummarizer();
-
                 // TODO -- create basic, advanced miners
                 beforeEach(async function () {
                     // create a miner
@@ -362,68 +360,8 @@ describe("Calendar Contract", function () {
                             await expect(newestForDay.basic, "calculatedResults basic mismatch")
                                         .to.be.equal(lastDayPerfCalculated.basic);
                         });
-
-                        // Add more it tests as needed
                     });
-                });
-
-
-// TODO -- remove. Converted this to describe
-//                miningCalculationsResults.forEach(({ input, expectedOutput }, index) => {
-//                    it(`miningCalculationsResults Test case ${index + 1}: should return correct CalendarResults`, async function () {
-////                        console.log(`\n\nminingCalculationsResults Test case ${index + 1}`);
-//                        // initial setup
-//                        const reserveSupply = await genius.entireSupply(); // same as reserveSupply
-//                        const shares = new ShareSummary(... await miners.shareSummary());
-//                        const t = new TodayStorage(... await calendar.today());
-//                        const lastDay = t.daySummaries;
-//
-//                        const tempo = await calendar.getTempo();
-//                        const {timestamp} = await getCurrentBlockTimestamp(ethers);
-//                        const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
-//                        const lastDaySummary = await calendar.forDay(lastDay);
-//                        const n = geniusDay > lastDay + input.maxWork ? input.maxWork : geniusDay - lastDay;
-//
-//                        const calculatedResults = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, n)
-//                        const simulatedReturn = await calendar.connect(addr1).callStatic.miningCalculations(input);
-//
-//                        // check against test-case values
-//                        // TODO -- add back in
-////                        await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch in test case`)
-////                              .to.equal(expectedOutput.minted.toString());
-//                        await expect(simulatedReturn.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch in test case`)
-//                              .to.equal(expectedOutput.shareRateInc.toString());
-//                        await expect(simulatedReturn.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch in test case`)
-//                              .to.equal(expectedOutput.numPeriods.toString());
-//                        await expect(simulatedReturn.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch in test case`)
-//                              .to.equal(expectedOutput.premiumLevel.toString());
-//
-//                        // check against offchain calculation
-//                        // TODO -- add back in
-//                        await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch in off-chain calcs`)
-//                              .to.equal(calculatedResults.minted.toString());
-//                        await expect(simulatedReturn.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch in off-chain calcs`)
-//                              .to.equal(calculatedResults.shareRateInc.toString());
-//                        await expect(simulatedReturn.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch in off-chain calcs`)
-//                              .to.equal(calculatedResults.numPeriods.toString());
-//                        await expect(simulatedReturn.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch in off-chain calcs`)
-//                              .to.equal(calculatedResults.premiumLevel.toString());
-//
-//                        // call miningCalculations for real
-//                        await calendar.connect(addr1).miningCalculations(input);
-//
-//                        // get data for last day work done on
-//                        const myDay = lastDay + n - 1;
-//                        const newestForDay = new PerformanceStorage(...await calendar.forDay(myDay));
-//                        const {perf} = calculatedResults;
-//                        const lastDayPerfCalculated = perf[myDay];
-//
-//                        await expect(newestForDay.advanced, "calculatedResults advanced mismatch")
-//                                    .to.be.equal(lastDayPerfCalculated.advanced);
-//                        await expect(newestForDay.basic, "calculatedResults basic mismatch")
-//                                    .to.be.equal(lastDayPerfCalculated.basic);
-//                    });
-//                });
+                }); // end "miningCalculationsResults Test case"
             }); // end "miningCalculations Calculations "
 
             it("maxwork 1,1 has same effect as 2", async function () {
@@ -492,8 +430,8 @@ describe("Calendar Contract", function () {
 // TODO -- update w/ real data
             describe("calculates correctly", function () {
                 // Dummy values for testing.
-                const dummyMintNft = true;
-                const dummySummarizerAddress = "0x1234567890abcdef"; // Assuming summarizer is an address.
+                const dummyMintNft = 1;
+                const dummySummarizerAddress = "0x71C7656EC7ab88b098defB751B7401B5f6d8976F";
                 const dummyMiningSupply = 1000;
                 const dummyMaxWork = 500;
                 const dummyPeriod = 1;
@@ -503,14 +441,13 @@ describe("Calendar Contract", function () {
                 const dummyRevenue = 100;
 
                 // Initialize the classes with dummy values.
-                const summarizer = new CalendarDaySummarizer();
                 const packed = new PackedCalendarSummarize(dummyMintNft, dummySummarizerAddress, dummyMiningSupply, dummyMaxWork, dummyPeriod, dummyReserveSupply);
 
                 it("should calculate inflation and performance correctly", function () {
                     // Assuming forDay is a global array to store the performance metrics for each day.
                     global.forDay = [];
 
-                    const perf = summarizer.calculateInflationAndPerformance(packed, dummyMiningSupply, dummyReserveSupply, dummyLocalGeniusDay, dummyShares, { revenue: dummyRevenue });
+                    const perf = calendarDaySummarizer.calculateInflationAndPerformance(packed, dummyMiningSupply, dummyReserveSupply, dummyLocalGeniusDay, dummyShares, { revenue: dummyRevenue });
 
                     console.log({perf})
 
@@ -519,6 +456,97 @@ describe("Calendar Contract", function () {
                     expect(perf.basic, "basic not implemented").to.be.equal(1);
                     expect(perf.advanced, "advanced not implemented").to.be.equal(1);
                 });
+            });
+
+
+            describe('Emits events correctly', function () {
+                const dummyMintNft = 1;
+                const dummySummarizerAddress = "0x71C7656EC7ab88b098defB751B7401B5f6d8976F";
+                const dummyMiningSupply = 1000;
+                const dummyMaxWork = 1;
+                const dummyPeriod = 1;
+                const dummyReserveSupply = 200;
+
+                // Initialize the classes with dummy values.
+                const packed = new PackedCalendarSummarize(dummyMintNft, dummySummarizerAddress, dummyMiningSupply, dummyMaxWork, dummyPeriod, dummyReserveSupply);
+
+                let calculatedResults;
+
+                beforeEach(async function () {
+                    // initial setup
+                    reserveSupply = await genius.entireSupply();
+                    shares = new ShareSummary(...await miners.shareSummary());
+                    t = new TodayStorage(...await calendar.today());
+                    lastDay = t.daySummaries;
+
+                    tempo = await calendar.getTempo();
+                    timestamp = (await getCurrentBlockTimestamp(ethers)).timestamp;
+                    geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
+                    lastDaySummary = await calendar.forDay(lastDay);
+                    n = geniusDay > lastDay + packed.maxWork ? packed.maxWork : geniusDay - lastDay;
+
+                    calculatedResults = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, n);
+
+                    // create a miner
+                    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
+
+                    // advance time
+                    const daysToAdvance = 7;
+                    await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
+                });
+
+                it('should emit New1daySummary event', async function () {
+                    // Call the function that should emit the event
+                    console.log({packed});
+                    const tx = await calendar.connect(addr1).miningCalculations(packed);
+
+                    const ret = await tx.wait();
+                    console.log(ret.events);
+
+                    console.log({calculatedResults});
+                    const {perf} = calculatedResults;
+                    console.log({perf});
+                    console.log({lastDay})
+
+
+                    const expectedAdvPps = calculatedResults.perf[lastDay].advanced;
+                    const expectedBasicPps = calculatedResults.perf[lastDay].basic;
+
+                    console.log({expectedAdvPps})
+                    console.log({expectedBasicPps})
+
+//                    const expectedAdvPps = perf[lastDay].advanced;
+//                    const expectedBasicPps = perf[lastDay].basic;
+
+                    // Check if the New1daySummary event was emitted with the expected values
+                    await expect(tx)
+                        .to.emit(calendar, 'New1daySummary')
+                        .withArgs(dummySummarizerAddress, lastDay, expectedAdvPps, expectedBasicPps);
+                });
+
+                it('should emit PerformanceDay event', async function () {
+                    // Call the function that should emit the event
+                    const tx = await calendar.connect(addr1).miningCalculations(packed);
+
+                    const expectedAdvShares = calculatedResults.perf[n].advanced;
+                    const expectedBasicShares = calculatedResults.perf[n].basic;
+
+
+                    // Check if the PerformanceDay event was emitted with the expected values
+                    await expect(tx)
+                        .to.emit(calendar, 'PerformanceDay')
+                        .withArgs(
+                            lastDay,
+                            calculatedResults.minted,
+                            calculatedResults.revenue,
+                            expectedAdvShares,
+                            expectedBasicShares,
+                            expectedAdvMining, // uint88(uint256(packed.miningSupply) - shares.basicMining),
+                            expectedBasicMining // uint88(shares.basicMining)
+                        );
+                });
+
+                // Add more tests as needed
             });
         });  // end "miningCalculations Calculations"
 
