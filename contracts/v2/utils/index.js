@@ -265,6 +265,7 @@ class CalendarDaySummarizer {
         this.CALENDAR_MAX_PPS = CALENDAR_MAX_PPS;
         this.GENIUS_RATIO = GENIUS_RATIO;
         this.MAX_DAILY_INFLATION = MAX_DAILY_INFLATION;
+        this.PHI__TO__GENIUS_PRECISION = PHI__TO__GENIUS_PRECISION;
     }
 
 
@@ -278,59 +279,42 @@ class CalendarDaySummarizer {
      */
     calculateInflationAndPerformanceOverNDays(initialReserveSupply, shares, t, n) {
         let reserveSupply = initialReserveSupply;
-        let performanceOverNDays = [];
+        let performanceOverNDays = {}; // Change to an object
         let shareRateInc = ethers.BigNumber.from('0');
         let minted = 0;
 
-//        console.log("\n\n************************\n IN JS FUNCTION:  calculateInflationAndPerformanceOverNDays ");
         for (let day = 0; day < n; day++) {
-            let localGeniusDay = t.daySummaries;
-
-//            console.log("reserveSupply: ", reserveSupply);
-//            console.log("shares: ", shares);
-//            console.log("t: ", t);
-
+            let localGeniusDay = parseInt(t.daySummaries);
             let res = this.calculateInflationAndPerformance(reserveSupply, shares, t);
             let dailyPerf = res.perf;
             minted += res.newInflation;
 
-            shareRateInc = shareRateInc.add(this.PHI.mul( Math.floor(localGeniusDay / 360) + 1));
+            shareRateInc = shareRateInc.add(this.PHI.mul(Math.floor(localGeniusDay / 360) + 1));
 
-            // Decrease premium every 90 days.
             if (localGeniusDay % 90 === 0) {
-                // todo -- force big numbers
-                t.premium = t.premium * this.PHI_NPOW_1 / this.PHI_PRECISION;
+                t.premium = t.premium.mul(this.PHI_NPOW_1).div(this.PHI_PRECISION);
             }
 
-            // Update the reserve supply for the next day.
             const previousReserveSupply = reserveSupply;
             reserveSupply = reserveSupply.add(reserveSupply.mul(this.GENIUS_RATIO).div(this.PHI_PRECISION));
 
-            // Limit the reserve supply increase to MAX_DAILY_INFLATION.
             if (reserveSupply.sub(previousReserveSupply).gt(this.MAX_DAILY_INFLATION)) {
                 reserveSupply = previousReserveSupply.add(this.MAX_DAILY_INFLATION);
             }
 
-            // add pending
             shares.advanced = shares.advanced.add(shares.advancedPending);
             shares.basic = shares.basic.add(shares.basicPending);
-            shares.advancedPending = 0;
-            shares.basicPending = 0;
+            shares.advancedPending = ethers.BigNumber.from(0);
+            shares.basicPending = ethers.BigNumber.from(0);
 
-            performanceOverNDays.push(dailyPerf);
-//            console.log("t: ");
-//            console.log(t)
+            performanceOverNDays[localGeniusDay] = dailyPerf; // Store performance with the day as the key
 
             t.daySummaries += 1;
         }
 
-//        console.log("^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n");
-
-
-        // Return the results object.
         return {
-            minted: reserveSupply - initialReserveSupply,
-            shareRateInc: shareRateInc.div(PHI__TO__GENIUS_PRECISION),
+            minted: reserveSupply.sub(initialReserveSupply),
+            shareRateInc: shareRateInc.div(this.PHI__TO__GENIUS_PRECISION),
             numPeriods: n,
             premiumLevel: t.premium,
             perf: performanceOverNDays

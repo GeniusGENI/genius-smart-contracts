@@ -249,6 +249,7 @@ describe("Calendar Contract", function () {
 
 // TODO -- replace faux miningCalculationsResults with real data
 // TODO -- check changes in ecosystem
+// TODO -- calculations test-cases are based on historical results -- needs review
         describe('miningCalculations Function', function () {
 //            const firstCase = miningCalculationsResults[0];
             let myInput = {
@@ -286,91 +287,143 @@ describe("Calendar Contract", function () {
                 // TODO -- create basic, advanced miners
                 beforeEach(async function () {
                     // create a miner
-                    // TODO --- better to have various scenarios?
-                    console.log("before creating miner");
                     await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address,0);
-                    console.log("after creating miner");
 
+                    // advance time
                     const daysToAdvance = 7;
                     await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
                 });
 
+
+
+
                 miningCalculationsResults.forEach(({ input, expectedOutput }, index) => {
-                    it(`miningCalculationsResults Test case ${index + 1}: should return correct CalendarResults`, async function () {
-                        console.log(`\n\nminingCalculationsResults Test case ${index + 1}`);
-    //                    const result = await calendar.miningCalculations(input);
-                        const reserveSupply = await genius.entireSupply(); // same as reserveSupply
-                        const shares = new ShareSummary(... await miners.shareSummary());
-                        const t = new TodayStorage(... await calendar.today());
-                        const lastDay = t.daySummaries;
+                    describe(`miningCalculationsResults Test case ${index + 1}`, function () {
+                        let reserveSupply, shares, t, lastDay, tempo, timestamp, geniusDay, lastDaySummary, n, calculatedResults, simulatedReturn, myDay, newestForDay, perf, lastDayPerfCalculated;
 
-                        const tempo = await calendar.getTempo();
-                        const {timestamp} = await getCurrentBlockTimestamp(ethers);
-                        const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
+                        beforeEach(async function () {
+                            // initial setup
+                            reserveSupply = await genius.entireSupply();
+                            shares = new ShareSummary(...await miners.shareSummary());
+                            t = new TodayStorage(...await calendar.today());
+                            lastDay = t.daySummaries;
 
-                        const lastDaySummary = await calendar.forDay(lastDay);
+                            tempo = await calendar.getTempo();
+                            timestamp = (await getCurrentBlockTimestamp(ethers)).timestamp;
+                            geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
+                            lastDaySummary = await calendar.forDay(lastDay);
+                            n = geniusDay > lastDay + input.maxWork ? input.maxWork : geniusDay - lastDay;
 
-    //                    console.log({shares});
-    //                    console.log({t});
+                            calculatedResults = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, n);
+                            simulatedReturn = await calendar.connect(addr1).callStatic.miningCalculations(input);
 
-                        const n = geniusDay > lastDay + input.maxWork ? input.maxWork : geniusDay - lastDay;
+                            myDay = lastDay + n - 1;
+                            newestForDay = new PerformanceStorage(...await calendar.forDay(myDay));
+                            perf = calculatedResults.perf;
+                            lastDayPerfCalculated = perf[myDay];
+                        });
 
+                        it('should generate correct output for test cases', async function () {
+// TODO -- add back minted test
+    //                        await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch in test case`)
+    //                              .to.equal(expectedOutput.minted.toString());
+                            await expect(simulatedReturn.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch in test case`)
+                                  .to.equal(expectedOutput.shareRateInc.toString());
+                            await expect(simulatedReturn.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch in test case`)
+                                  .to.equal(expectedOutput.numPeriods.toString());
+                            await expect(simulatedReturn.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch in test case`)
+                                  .to.equal(expectedOutput.premiumLevel.toString());
+                        });
 
+                        it('should generate correct output for off-chain cases', async function () {
+// TODO -- add back minted test
+//                            await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch in off-chain calcs`)
+//                                  .to.equal(calculatedResults.minted.toString());
+                            await expect(simulatedReturn.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch in off-chain calcs`)
+                                  .to.equal(calculatedResults.shareRateInc.toString());
+                            await expect(simulatedReturn.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch in off-chain calcs`)
+                                  .to.equal(calculatedResults.numPeriods.toString());
+                            await expect(simulatedReturn.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch in off-chain calcs`)
+                                  .to.equal(calculatedResults.premiumLevel.toString());
+                        });
 
-                        const calculatedResults = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, n)
-                        const simulatedReturn = await calendar.connect(addr1).callStatic.miningCalculations(input);
+                        it('should generate correct perfomance data versus off-chain calcs', async function () {
+                            // call miningCalculations for real
+                            await calendar.connect(addr1).miningCalculations(input);
 
-                        console.log(`\ngeniusDay: ${geniusDay}, lastDay: ${lastDay}, n: ${n}`)
-                        console.log("calculatedResults");
-                        console.log(calculatedResults);
-                        console.log({simulatedReturn});
+                            // get data for last day work done on
+                            const myDay = lastDay + n - 1;
+                            const newestForDay = new PerformanceStorage(...await calendar.forDay(myDay));
+                            const {perf} = calculatedResults;
+                            const lastDayPerfCalculated = perf[myDay];
 
-                        // check against test-case values
-                        // TODO -- add back in
-//                        await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch in test case`)
-//                              .to.equal(expectedOutput.minted.toString());
-                        await expect(simulatedReturn.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch in test case`)
-                              .to.equal(expectedOutput.shareRateInc.toString());
-                        await expect(simulatedReturn.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch in test case`)
-                              .to.equal(expectedOutput.numPeriods.toString());
-                        await expect(simulatedReturn.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch in test case`)
-                              .to.equal(expectedOutput.premiumLevel.toString());
+                            await expect(newestForDay.advanced, "calculatedResults advanced mismatch")
+                                        .to.be.equal(lastDayPerfCalculated.advanced);
+                            await expect(newestForDay.basic, "calculatedResults basic mismatch")
+                                        .to.be.equal(lastDayPerfCalculated.basic);
+                        });
 
-                        // check against offchain calculation
-                        // TODO -- add back in
-//                        await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch in off-chain calcs`)
-//                              .to.equal(calculatedResults.minted.toString());
-                        await expect(simulatedReturn.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch in off-chain calcs`)
-                              .to.equal(calculatedResults.shareRateInc.toString());
-                        await expect(simulatedReturn.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch in off-chain calcs`)
-                              .to.equal(calculatedResults.numPeriods.toString());
-                        await expect(simulatedReturn.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch in off-chain calcs`)
-                              .to.equal(calculatedResults.premiumLevel.toString());
-
-
-                        console.log("\n\n---------------------\nResults")
-                        // call
-                        await calendar.connect(addr1).miningCalculations(input);
-
-                        const myDay = lastDay + parseInt(input.maxWork) - 1;
-//                        console.log({myDay})
-                        const newestForDay = new PerformanceStorage(...await calendar
-                                                                   .forDay(myDay));
-                        console.log({newestForDay})
-
-//                        const myDayV2 = lastDay + 1;
-//                        console.log({myDayV2})
-//                        const newestForDayV2 = new PerformanceStorage(...await calendar.forDay(myDayV2));
-//                        console.log({newestForDayV2})
-
-
-                        // TODO -- make this into a dictionary. It is an array now and having errors
-                        const {perf} = calculatedResults;
-                        console.log({perf});
-                        await expect(newestForDay.advanced, "calculatedResults advanced mismatch").to.be.equal(perf.advanced);
-                        await expect(newestForDay.basic, "calculatedResults basic mismatch").to.be.equal(perf.basic);
+                        // Add more it tests as needed
                     });
                 });
+
+
+// TODO -- remove. Converted this to describe
+//                miningCalculationsResults.forEach(({ input, expectedOutput }, index) => {
+//                    it(`miningCalculationsResults Test case ${index + 1}: should return correct CalendarResults`, async function () {
+////                        console.log(`\n\nminingCalculationsResults Test case ${index + 1}`);
+//                        // initial setup
+//                        const reserveSupply = await genius.entireSupply(); // same as reserveSupply
+//                        const shares = new ShareSummary(... await miners.shareSummary());
+//                        const t = new TodayStorage(... await calendar.today());
+//                        const lastDay = t.daySummaries;
+//
+//                        const tempo = await calendar.getTempo();
+//                        const {timestamp} = await getCurrentBlockTimestamp(ethers);
+//                        const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
+//                        const lastDaySummary = await calendar.forDay(lastDay);
+//                        const n = geniusDay > lastDay + input.maxWork ? input.maxWork : geniusDay - lastDay;
+//
+//                        const calculatedResults = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, n)
+//                        const simulatedReturn = await calendar.connect(addr1).callStatic.miningCalculations(input);
+//
+//                        // check against test-case values
+//                        // TODO -- add back in
+////                        await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch in test case`)
+////                              .to.equal(expectedOutput.minted.toString());
+//                        await expect(simulatedReturn.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch in test case`)
+//                              .to.equal(expectedOutput.shareRateInc.toString());
+//                        await expect(simulatedReturn.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch in test case`)
+//                              .to.equal(expectedOutput.numPeriods.toString());
+//                        await expect(simulatedReturn.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch in test case`)
+//                              .to.equal(expectedOutput.premiumLevel.toString());
+//
+//                        // check against offchain calculation
+//                        // TODO -- add back in
+//                        await expect(simulatedReturn.minted.toString(), `Test case ${index + 1}: minted value mismatch in off-chain calcs`)
+//                              .to.equal(calculatedResults.minted.toString());
+//                        await expect(simulatedReturn.shareRateInc.toString(), `Test case ${index + 1}: shareRateInc value mismatch in off-chain calcs`)
+//                              .to.equal(calculatedResults.shareRateInc.toString());
+//                        await expect(simulatedReturn.numPeriods.toString(), `Test case ${index + 1}: numPeriods value mismatch in off-chain calcs`)
+//                              .to.equal(calculatedResults.numPeriods.toString());
+//                        await expect(simulatedReturn.premiumLevel.toString(), `Test case ${index + 1}: premiumLevel value mismatch in off-chain calcs`)
+//                              .to.equal(calculatedResults.premiumLevel.toString());
+//
+//                        // call miningCalculations for real
+//                        await calendar.connect(addr1).miningCalculations(input);
+//
+//                        // get data for last day work done on
+//                        const myDay = lastDay + n - 1;
+//                        const newestForDay = new PerformanceStorage(...await calendar.forDay(myDay));
+//                        const {perf} = calculatedResults;
+//                        const lastDayPerfCalculated = perf[myDay];
+//
+//                        await expect(newestForDay.advanced, "calculatedResults advanced mismatch")
+//                                    .to.be.equal(lastDayPerfCalculated.advanced);
+//                        await expect(newestForDay.basic, "calculatedResults basic mismatch")
+//                                    .to.be.equal(lastDayPerfCalculated.basic);
+//                    });
+//                });
             }); // end "miningCalculations Calculations "
 
             it("maxwork 1,1 has same effect as 2", async function () {
@@ -383,9 +436,9 @@ describe("Calendar Contract", function () {
                 await calendar.connect(addr1).miningCalculations(input);
                 const simulatedReturnOneDayB = await calendar.connect(addr1).callStatic.miningCalculations(input);
 
-                console.log({simulatedReturnOneDayA});
-                console.log({simulatedReturnOneDayB});
-                console.log({simulatedReturnTwoDay});
+//                console.log({simulatedReturnOneDayA});
+//                console.log({simulatedReturnOneDayB});
+//                console.log({simulatedReturnTwoDay});
                 await expect(simulatedReturnOneDayA.minted.add(simulatedReturnOneDayB.minted), "minted mismatch")
                             .to.be.equal(simulatedReturnTwoDay.minted);
                 await expect(simulatedReturnOneDayA.shareRateInc.add(simulatedReturnOneDayB.shareRateInc), "shareRateInc mismatch")
