@@ -248,8 +248,6 @@ describe("Calendar Contract", function () {
             } // end for loop
         }); // end "endMining Function"
 
-// TODO -- replace faux miningCalculationsResults with real data
-// TODO -- check changes in ecosystem
 // TODO -- calculations test-cases are based on historical results -- needs review
         describe('miningCalculations Function', function () {
 //            const firstCase = miningCalculationsResults[0];
@@ -264,22 +262,11 @@ describe("Calendar Contract", function () {
                 reserveSupply: 500
             };
 
-            // TODO -- for each day we want to check:
-            /// TODO: premium decreased conditionally
-            //// if (localGeniusDay % 90 == 0) {
-            ////     _decreasePremium(t);
-            //// }
-            /// TODO:  premium decreases every 90x days
-            /// TODO:  today.revenue becomes 0
-
             /// TODO -- pending shares activated
             ////_v2miners.activatePendingShares();
 
             /// TODO -- v2miners has share rate increased
             //// _v2miners.increaseShareRate(results.shareRateInc);
-
-            /// TODO:  localGeniusDay increases by 1
-            // what about day(?)summaries?
 
             describe('miningCalculations Calculations', function () {
                 // TODO -- create basic, advanced miners
@@ -432,6 +419,59 @@ describe("Calendar Contract", function () {
                        .miningCalculations(tempInput);
 
                 await expect(numPeriods).to.be.equal(daysToAdvance);
+            });
+
+// TODO -- switch to rewards contract when contract is ready
+// TODO -- review, test actual expectations of  how premium should increase
+// TODO -- _increasePremium does not increase by much in this scenario. weight returns 1
+            it("premium decreases on 90th days", async function () {
+                let t = new TodayStorage(...await calendar.today());
+
+                // end mining to add premium
+//                const minerKey = 0;
+//                await rewards.endMining(minerKey, 0, 0);
+                // prep data for dev call to endMining
+                const minerEnd = new MinerEnd();
+                minerEnd.promiseDays = 4444;
+                minerEnd.servedDays = 1444;
+                minerEnd.shares = 9999;
+                const packedCalendarEndMining = new PackedCalendarEndMining(nullAddress, t.daySummaries, 0, 0, 0)
+
+                // end the miner to increase the premium
+                await calendar.endMining(packedCalendarEndMining, minerEnd);
+
+                t = new TodayStorage(...await calendar.today());
+
+                await expect(t.premium, "premium should not be zero").to.not.be.equal(0);
+
+                // calculate days to calculate before 90th day
+                const daysToCalc = t.daySummaries % 90 ? 90 - t.daySummaries % 90 : 0;
+
+                // advance blockchain
+                const daysToAdvance = 100;
+                await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
+
+                // do work until 90th day
+                const tempInput = {...myInput};
+
+                // do calculations before 90th day
+                if (daysToCalc){
+                    tempInput.maxWork = daysToCalc;
+                    await calendar.connect(addr1).miningCalculations(tempInput);
+                }
+
+                // get t value before 90th day mining
+                t = new TodayStorage(...await calendar.today());
+
+                // mine 90th day
+                tempInput.maxWork = 1;
+                await calendar.connect(addr1).miningCalculations(tempInput);
+
+                // get values after 90th day mining
+                const tFinal = new TodayStorage(...await calendar.today());
+
+                // expect premium to have decreased
+                await expect(tFinal.premium < t.premium, "premium should decrease").to.be.true;
             });
 
             it("revenue reduced to 0", async function () {
