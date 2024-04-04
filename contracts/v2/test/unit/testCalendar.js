@@ -544,14 +544,14 @@ describe("Calendar Contract", function () {
                     // Check each argument of the event
                     expect(event.args.index, 'PerformanceDay event index mismatch').to.equal(lastDay);
                     expect(event.args.minted, 'PerformanceDay event minted mismatch').to.equal(calculatedResults.minted);
-                    expect(event.args.revenue, 'PerformanceDay event revenue mismatch').to.equal(calculatedResults.revenue);
+                    expect(event.args.revenue, 'PerformanceDay event revenue mismatch').to.equal(t.revenue);
                     expect(event.args.advShares, 'PerformanceDay event advShares mismatch').to.equal(advShares);
                     expect(event.args.basicShares, 'PerformanceDay event basicShares mismatch').to.equal(basicShares);
                     expect(event.args.advMining, 'PerformanceDay event advMining mismatch').to.equal(advMining);
                     expect(event.args.basicMining, 'PerformanceDay event basicMining mismatch').to.equal(basicMining);
                 });
 
-                // TODO -- add nft event
+                // TODO -- add nft mint event to contract
                 it('should emit NFT creation event with correct values', async function () {
                     // Call the function that should emit the event
                     const tx = await calendar.connect(addr1).miningCalculations(packed);
