@@ -52,6 +52,7 @@ describe("Calendar Contract", function () {
         auctions = myContracts.v2.auctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
         rewards = myContracts.v2.rewardsContractV2;
+        nftContract = myContracts.v2.genftContractV2;
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -465,14 +466,22 @@ describe("Calendar Contract", function () {
                 const dummyMiningSupply = 1000;
                 const dummyMaxWork = 1;
                 const dummyPeriod = 1;
-                const dummyReserveSupply = 200;
+                const dummyReserveSupply = 0;
 
                 // Initialize the classes with dummy values.
                 const packed = new PackedCalendarSummarize(dummyMintNft, dummySummarizerAddress, dummyMiningSupply, dummyMaxWork, dummyPeriod, dummyReserveSupply);
 
-                let calculatedResults;
+                let reserveSupply, shares, t, lastDay, tempo, timestamp, geniusDay, lastDaySummary, n, calculatedResults, simulatedReturn, myDay, newestForDay, perf, lastDayPerfCalculated;
+
 
                 beforeEach(async function () {
+                    // create a miner
+                    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
+
+                    // advance time
+                    const daysToAdvance = 7;
+                    await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
+
                     // initial setup
                     reserveSupply = await genius.entireSupply();
                     shares = new ShareSummary(...await miners.shareSummary());
@@ -487,67 +496,83 @@ describe("Calendar Contract", function () {
 
                     calculatedResults = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, n);
 
-                    // create a miner
-                    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address, 0);
-
-                    // advance time
-                    const daysToAdvance = 7;
-                    await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
                 });
 
-                it('should emit New1daySummary event', async function () {
+                it('should emit New1daySummary event with correct values', async function () {
                     // Call the function that should emit the event
-                    console.log({packed});
                     const tx = await calendar.connect(addr1).miningCalculations(packed);
 
-                    const ret = await tx.wait();
-                    console.log(ret.events);
+                    // Get the event from the transaction
+                    const receipt = await tx.wait();
+                    const event = receipt.events.find(e => e.event === 'New1daySummary');
 
-                    console.log({calculatedResults});
-                    const {perf} = calculatedResults;
-                    console.log({perf});
-                    console.log({lastDay})
-
+                    // Check if the event exists
+                    expect(event, 'New1daySummary event not emitted').to.not.be.undefined;
 
                     const expectedAdvPps = calculatedResults.perf[lastDay].advanced;
                     const expectedBasicPps = calculatedResults.perf[lastDay].basic;
 
-                    console.log({expectedAdvPps})
-                    console.log({expectedBasicPps})
-
-//                    const expectedAdvPps = perf[lastDay].advanced;
-//                    const expectedBasicPps = perf[lastDay].basic;
-
-                    // Check if the New1daySummary event was emitted with the expected values
-                    await expect(tx)
-                        .to.emit(calendar, 'New1daySummary')
-                        .withArgs(dummySummarizerAddress, lastDay, expectedAdvPps, expectedBasicPps);
+                    // Check each argument of the event
+                    expect(event.args.beneficiary, 'New1daySummary event "beneficiary" mismatch').to.equal(dummySummarizerAddress);
+                    expect(event.args.index, 'New1daySummary event "index" mismatch').to.equal(lastDay);
+                    expect(event.args.advPps, 'New1daySummary event "advPps" mismatch').to.equal(expectedAdvPps);
+                    expect(event.args.basicPps, 'New1daySummary event "basicPps" mismatch').to.equal(expectedBasicPps);
                 });
 
-                it('should emit PerformanceDay event', async function () {
+
+                it('should emit PerformanceDay event with correct values', async function () {
                     // Call the function that should emit the event
                     const tx = await calendar.connect(addr1).miningCalculations(packed);
 
-                    const expectedAdvShares = calculatedResults.perf[n].advanced;
-                    const expectedBasicShares = calculatedResults.perf[n].basic;
+                    const advShares = calculatedResults.perf[lastDay].advanced;
+                    const basicShares = calculatedResults.perf[lastDay].basic;
+                    const shares = new ShareSummary(... await miners.shareSummary());
+                    const basicMining = shares.basicMining;
+                    const miningSupply = await genius.miningSupply();
+                    const advMining = miningSupply.sub(basicMining);
 
+                    // Get the event from the transaction
+                    const receipt = await tx.wait();
+                    const event = receipt.events.find(e => e.event === 'PerformanceDay');
 
-                    // Check if the PerformanceDay event was emitted with the expected values
-                    await expect(tx)
-                        .to.emit(calendar, 'PerformanceDay')
-                        .withArgs(
-                            lastDay,
-                            calculatedResults.minted,
-                            calculatedResults.revenue,
-                            expectedAdvShares,
-                            expectedBasicShares,
-                            expectedAdvMining, // uint88(uint256(packed.miningSupply) - shares.basicMining),
-                            expectedBasicMining // uint88(shares.basicMining)
-                        );
+                    // Check if the event exists
+                    expect(event, 'PerformanceDay event not emitted').to.not.be.undefined;
+
+                    console.log(event.args);
+                    console.log({calculatedResults})
+
+                    // Check each argument of the event
+                    expect(event.args.index, 'PerformanceDay event index mismatch').to.equal(lastDay);
+                    expect(event.args.minted, 'PerformanceDay event minted mismatch').to.equal(calculatedResults.minted);
+                    expect(event.args.revenue, 'PerformanceDay event revenue mismatch').to.equal(calculatedResults.revenue);
+                    expect(event.args.advShares, 'PerformanceDay event advShares mismatch').to.equal(advShares);
+                    expect(event.args.basicShares, 'PerformanceDay event basicShares mismatch').to.equal(basicShares);
+                    expect(event.args.advMining, 'PerformanceDay event advMining mismatch').to.equal(advMining);
+                    expect(event.args.basicMining, 'PerformanceDay event basicMining mismatch').to.equal(basicMining);
                 });
 
-                // Add more tests as needed
-            });
+                // TODO -- add nft event
+                it('should emit NFT creation event with correct values', async function () {
+                    // Call the function that should emit the event
+                    const tx = await calendar.connect(addr1).miningCalculations(packed);
+
+                    // Get the event from the transaction
+                    const receipt = await tx.wait();
+                    const event = receipt.events.find(e => e.event === 'Mint');
+
+                    // Check if the event exists
+                    expect(event, 'Mint event not emitted').to.not.be.undefined;
+
+                    // Check each argument of the event
+                    expect(event.args.to, 'Mint event "to" address mismatch').to.equal(addr1.address);
+                    expect(event.args.tokenId, 'Mint event "tokenId" mismatch').to.equal(0);
+                    expect(event.args.quantity, 'Mint event "quantity" mismatch').to.equal(1);
+                    expect(event.args.rarity, 'Mint event "rarity" mismatch').to.equal(22);
+                    expect(event.args.variety, 'Mint event "variety" mismatch').to.equal(33);
+                });
+
+
+            }); // end "Emits events correctly"
         });  // end "miningCalculations Calculations"
 
 
