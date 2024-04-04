@@ -1,3 +1,5 @@
+const { BigNumber } = require('ethers');
+
 class PackedNewGeniusMiner {
     constructor(token, amount, beneficiary, flags, promiseDays, unused1, coAccess, unused2) {
         this.token = token;
@@ -200,10 +202,40 @@ class CalendarResults {
     }
 }
 
+class ValidatedNumbers {
+    _validateInput(input, max, name) {
+        if (input.lt(0) || input.gt(max)) {
+            throw new Error(`${name} (${input}) must be a number between 0 and ${max}`);
+        }
+        return input;
+    }
+
+    _formatNumber(num) {
+        return num.toLocaleString('en-US', { maximumFractionDigits: 0 });
+    }
+}
+
+class AdvShareStorage extends ValidatedNumbers {
+    constructor(amount, pending, rate) {
+        super();
+        this.amount = this._validateInput(BigNumber.from(amount), BigNumber.from(2).pow(96).sub(1), 'amount');
+        this.pending = this._validateInput(BigNumber.from(pending), BigNumber.from(2).pow(96).sub(1), 'pending');
+        this.rate = this._validateInput(BigNumber.from(rate), BigNumber.from(2).pow(64).sub(1), 'rate');
+    }
+}
+
+class BasicShareStorage extends ValidatedNumbers {
+    constructor(amount, pending, mining) {
+        super();
+        this.amount = this._validateInput(BigNumber.from(amount), BigNumber.from(2).pow(88).sub(1), 'amount');
+        this.pending = this._validateInput(BigNumber.from(pending), BigNumber.from(2).pow(80).sub(1), 'pending');
+        this.mining = this._validateInput(BigNumber.from(mining), BigNumber.from(2).pow(88).sub(1), 'mining');
+    }
+}
 
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
-                   PackedTotalPps, CalendarResults
+                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage
                  };

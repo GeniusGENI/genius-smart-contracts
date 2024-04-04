@@ -4,7 +4,7 @@
 // Coverage Tests: npx hardhat coverage
 
 const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCalendarSummarize,
-        PerformanceStorage, PackedTotalPps, PackedNewGeniusMiner, CalendarResults
+        PerformanceStorage, PackedTotalPps, PackedNewGeniusMiner, CalendarResults, AdvShareStorage, BasicShareStorage
       }
        = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
@@ -262,21 +262,21 @@ describe("Calendar Contract", function () {
                 reserveSupply: 500
             };
 
-            /// TODO -- pending shares activated
-            ////_v2miners.activatePendingShares();
-
-            /// TODO -- v2miners has share rate increased
-            //// _v2miners.increaseShareRate(results.shareRateInc);
-
             describe('miningCalculations Calculations', function () {
                 // TODO -- create basic, advanced miners
+                let g_share_init, g_basicShare_init;
                 beforeEach(async function () {
-                    // create a miner
+                    // create basic miner
                     await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address,0);
+
+                    // TODO -- create advanced miner
 
                     // advance time
                     const daysToAdvance = 7;
                     await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
+
+                    g_share_init = new AdvShareStorage(... await miners.g_share());
+                    g_basicShare_init = new BasicShareStorage(... await miners.g_basicShare());
                 });
 
                 miningCalculationsResults.forEach(({ input, expectedOutput }, index) => {
@@ -356,6 +356,44 @@ describe("Calendar Contract", function () {
                                         .to.be.equal(tAfter.daySummaries);
                         });
 
+            /// TODO -- v2miners has share rate increased
+            //// _v2miners.increaseShareRate(results.shareRateInc);
+
+
+                        it('pendingShares moved to active on miners contract', async function () {
+                            // call miningCalculations for real
+                            await calendar.connect(addr1).miningCalculations(input);
+
+                            // get values after miningCalculations
+                            const g_share_fin = new AdvShareStorage(... await miners.g_share());
+                            const g_basicShare_fin = new BasicShareStorage(... await miners.g_basicShare());
+
+                            console.log({g_share_fin})
+
+                            await expect(g_share_fin.amount, "advanced pending should now be in amount")
+                                        .to.be.equal(g_share_init.amount.add(g_share_init.pending));
+                            await expect(g_share_fin.pending, "advanced pending should now be 0")
+                                        .to.be.equal(0);
+                            await expect(g_basicShare_fin.amount, "basic pending should now be in amount")
+                                        .to.be.equal(g_basicShare_init.amount.add(g_basicShare_init.pending));
+                            await expect(g_basicShare_fin.pending, "basic pending should now be 0")
+                                        .to.be.equal(0);
+                        });
+
+                        it('g_share.rate on miners contract increases by shareRateInc', async function () {
+                            // call miningCalculations for real
+                            await calendar.connect(addr1).miningCalculations(input);
+
+                            // get values after miningCalculations
+                            const g_share_fin = new AdvShareStorage(... await miners.g_share());
+
+                            const expectedRate = g_share_init.rate.add(simulatedReturn.shareRateInc)
+                            const expectedRateCalc = g_share_init.rate.add(calculatedResults.shareRateInc)
+                            await expect(g_share_fin.rate, "expected rate mismatch from on-chain calcs")
+                                        .to.be.equal(expectedRate);
+                            await expect(g_share_fin.rate, "expected rate mismatch from off-chain calcs")
+                                        .to.be.equal(expectedRateCalc);
+                        });
 
                     });
                 }); // end "miningCalculationsResults Test case"
