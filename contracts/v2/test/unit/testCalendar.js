@@ -847,18 +847,19 @@ describe("Calendar Contract", function () {
 //                }
             });
 
-            // TODO -- do this once and mark DONE and date it
             describe("Comprehensive Testing", function () {
-                this.skip();
                 it("Async Comprehensive Testing single test", async function () {
-                    const bufferSize = 100; // Set your desired buffer size
+//                    this.skip();
+                    const bufferSize = 500; // Set your desired buffer size
                     let batchPromises = [];
                     let completedTests = 0;
                     const UPPER_RANGE = 4445;
-                    const totalTests = UPPER_RANGE*UPPER_RANGE;
+                    const totalTests = (UPPER_RANGE - 1) * (3 * UPPER_RANGE ) / 2;
+
+                    let startTime = Date.now(); // Record the start time
 
                     for (let i = 1; i < UPPER_RANGE; i++) {
-                        for (let j = i; j < UPPER_RANGE*2; j++) {
+                        for (let j = i; j < UPPER_RANGE * 2; j++) {
                             // Set input, output
                             let input = { startDay: i, lastDayServed: j, policy: 0 };
                             let expectedOutput = j - i + 1;
@@ -869,7 +870,18 @@ describe("Calendar Contract", function () {
                                 expect(pps, `test input ${input} mismatch with pps`).to.equal(expectedOutput);
                                 completedTests++;
                                 if (completedTests % bufferSize === 0 || completedTests === totalTests) {
-                                    console.log(`${completedTests} out of ${totalTests} completed. ${(completedTests*100/totalTests).toFixed(4)} % complete.`);
+                                    let currentTime = Date.now();
+                                    let elapsedTime = (currentTime - startTime) / 1000; // Elapsed time in seconds
+                                    let avgTimePerTest = elapsedTime / completedTests;
+                                    let estimatedRemainingTime = avgTimePerTest * (totalTests - completedTests);
+
+                                    // Convert seconds to days, hours, minutes, and seconds
+                                    let days = Math.floor(estimatedRemainingTime / 86400);
+                                    let hours = Math.floor((estimatedRemainingTime % 86400) / 3600);
+                                    let minutes = Math.floor((estimatedRemainingTime % 3600) / 60);
+                                    let seconds = Math.floor(estimatedRemainingTime % 60);
+
+                                    console.log(`${completedTests} out of ${totalTests} completed. ${(completedTests * 100 / totalTests).toFixed(4)}% complete. Estimated time remaining: ${days} days, ${hours} hours, ${minutes} minutes, ${seconds} seconds.`);
                                 }
                             })());
 
@@ -885,7 +897,7 @@ describe("Calendar Contract", function () {
                     if (batchPromises.length > 0) {
                         await Promise.all(batchPromises);
                     }
-                });
+                }).timeout(0); // Disable timeout for this test;
             }); // end "Comprehensive Testing"
 
             // test cases
