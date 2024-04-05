@@ -487,6 +487,7 @@ describe("Calendar Contract", function () {
                        .miningCalculations(tempInput);
 
                 // TODO -- review if this should include the last day or if we are off by 1
+                //// notes made in code around unchecked assignment of packed.maxWork
                 await expect(numPeriods).to.be.equal(n);
             });
 
@@ -564,17 +565,23 @@ describe("Calendar Contract", function () {
             });
 
             // TODO -- test for long gap causes gas error??
+            // TODO -- run this and make not of when overflow -- may not cause error
+            // TODO -- the issue we are concerned about is the supply overflowing  -- packed.reserveSupply
+            // TODO -- this overflow check may happen outside of the contract, like in Genius.sol
             it("1000 years before overflow", async function () {
                 const daysToAdvance = 365*1000;
                 await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
                 const tempInput = {...myInput};
-                tempInput.maxWork = 100; // 1000?
+                tempInput.maxWork = 10; // 1000?
 
                 const t = new TodayStorage(...await calendar.today());
                 const lastDay = t.daySummaries;
 
 
                 for(let i = lastDay; i< daysToAdvance; i+=tempInput.maxWork ){
+                    console.log('i (days): ', i);
+                    console.log('years: ', i/365);
+
                     await calendar.connect(addr1).miningCalculations(tempInput);
                 }
             });

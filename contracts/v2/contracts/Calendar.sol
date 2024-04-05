@@ -2641,5 +2641,4 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             emit PremiumDecrease(t.premium);
         }
     }
-
 }
