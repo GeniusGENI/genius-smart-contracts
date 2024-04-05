@@ -850,7 +850,7 @@ describe("Calendar Contract", function () {
             describe("Comprehensive Testing", function () {
                 it("Async Comprehensive Testing single test", async function () {
 //                    this.skip();
-                    const bufferSize = 500; // Set your desired buffer size
+                    const bufferSize = 100; // Set your desired buffer size
                     let batchPromises = [];
                     let completedTests = 0;
                     const UPPER_RANGE = 4445;
