@@ -246,26 +246,26 @@ describe("Calendar Contract", function () {
             });
         }); // end "newMiner Function"
 
+// TODO -- review this as it is not working as expected
         describe("endMining Function", function () {
-
-//            const packedCalendarEndMining = new PackedCalendarEndMining(nullAddress, 0, 0, 0, 0);
-//            let minerEnd = new MinerEnd();
-            let packed  = {... packedNewGeniusMiner};
-            packed.promiseDays = 90;
-            let minerKey;
+//            console.log({packedNewGeniusMiner})
+//            let packed  = {... packedNewGeniusMiner};
+//            packed.promiseDays = promiseDays;
+            let minerKey, packed;
+            const promiseDays = 300;
 
             const nameAndTime = [
                 {
                     name: "early",
-                    time: packed.promiseDays - 10
+                    time: promiseDays - 10
                 },
                 {
                     name: "on-time",
-                    time: packed.promiseDays
+                    time: promiseDays
                 },
                 {
                     name: "beyond grace",
-                    time: packed.promiseDays + 10
+                    time: promiseDays + 10
                 },
             ]
 
@@ -273,17 +273,23 @@ describe("Calendar Contract", function () {
                 describe(`${name}`, function () {
                     // TODO -- confirm time is working as expected to do async nature
                     beforeEach(async function () {
-                        // get miner key
-                        let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address,0);
-                        console.log({simulatedReturn})
-                        minerKey = simulatedReturn.minerKey;
-                        // create miner
-                        await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address,0);
+                        let packed  = {... packedNewGeniusMiner};
+                        packed.promiseDays = promiseDays;
 
-                        // TODO -- review
+                        // get miner key
+                        let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packed, addr1.address,0);
+//    minerKey: BigNumber { value: "0" },
+//    rewardShares: BigNumber { value: "1576771330082135768" }
+                        minerKey = simulatedReturn.minerKey;
+
+                        // create miner
+                        await miners.connect(addr1).newGeniusMiner(packed, addr1.address,0);
+
+                        // advice time
                         let timeToAdvance = time * 86400;
                         await advanceBlockchainTime(ethers.provider, timeToAdvance);
 
+                        // simulate result of rewards.endMining
                         simulatedReturn = await rewards.connect(addr1).callStatic.endMining(minerKey, 0,0);
                         console.log("endMining results: ")
                         console.log({simulatedReturn});
@@ -295,10 +301,8 @@ describe("Calendar Contract", function () {
 //                    packedCalendarEndMining = new PackedCalendarEndMining(addr1.address, lastDayServed, cgd, 0, 0)
 
 
-                    if (time < packed.promiseDays){
-
+                    if (time < promiseDays){
                         it("RewardSummary returned correctly", async function () {
-
 //                            const rewardSummary = await calendar.endMining(packedCalendarEndMining, minerEnd);
                             await expect(0, "not implemented").to.be.equal(1);
                         });
@@ -311,9 +315,7 @@ describe("Calendar Contract", function () {
                     else if (false) {
                         // beyond the grace period of 6 days
                     }
-
                     else {
-
                         it("RewardSummary returned correctly", async function () {
 //                            const rewardSummary = await calendar.endMining(packedCalendarEndMining, minerEnd);
                             await expect(0, "not implemented").to.be.equal(1);
@@ -324,6 +326,7 @@ describe("Calendar Contract", function () {
                             await expect(0, "not implemented").to.be.equal(1);
                         });
                     }
+
 
                     it("Same result w/ and w/o miningCalculations before", async function () {
                         // get simulated result of endMining
