@@ -848,6 +848,21 @@ describe("Calendar Contract", function () {
 //                }
             });
 
+//    { input: { startDay: 1, lastDayServed: 3, policy: 0 }, expectedOutput: 3 },
+
+        // TODO -- do this once and mark DONE and date it
+        describe("Comprehensive Testing", function () {
+            for(let i=1;i<4445;i++){
+                for(let j=i; j<8890;j++){
+                    let input = { startDay: i, lastDayServed: j, policy: 0 };
+                    let expectedOutput = j - i + 1,
+                    it(`Test Case ${input}: should calculate the correct PPS of ${expectedOutput}`, async function () {
+                        const pps = await calendar.totalPps(input);
+                        expect(pps, `test index ${index}`).to.equal(expectedOutput);
+                    });
+                }
+            }
+        }); // end "Comprehensive Testing"
 
             totalPpsResults.forEach(({ input, expectedOutput }, index) => {
                 it(`Test Case ${index + 1}: should calculate the correct PPS`, async function () {
