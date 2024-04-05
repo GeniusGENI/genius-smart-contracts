@@ -19,6 +19,10 @@ const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, ca
 
 //const { parse } = require("../../utils");
 
+// TODO -- lingering questions/concerns
+/// because of the interconnectedness of the contracts, it is hard to know what is happening where
+/// and what is supposed to be happening. It will be good to thoroughly review expectations.
+
 
 require('dotenv').config();
 

@@ -675,7 +675,6 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         // STEP 1: save the premium level, as we will be reporting that to the
         // Miners contract.
-        // TODO -- today is not used here
         TodayStorage memory t = today;
 
         // STEP 2: increase the Miner population
@@ -721,6 +720,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         rewardSummary.premiumLevel = t.premium;
 // TODO: update... Isn't the PPS now a different base?  Like an extra precision?
 // UPDATE IT!
+// TODO -- accumulator could be used here instead of summing
         rewardSummary.rewards = miner.shares
 // TODO: if overflow is not possible, then unchecked {}
 // TODO: rename this to _minerTotalPerformance (it's less ambiguous)
@@ -865,9 +865,6 @@ contract Calendar is GeniusCore, WeightedByShares {
 // Does this help on gas???
         TodayStorage memory t = today;
 
-        if (currentGeniusDay() <= t.daySummaries) {
-            revert ENo1daySummaryWork();
-        }
         results = _summarizeGeniusDay(t, packed, _v2miners.shareSummary());
 
 // TODO: pass the mining variables ;x well, since we don't have them... set them to
@@ -1538,12 +1535,18 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
         // call the Calendar contract functions are doing it for the incentive.
         // The intention is for Miners to pay less in gas.
 
+        uint256 cgd = currentGeniusDay();
+
+        if (cgd <= t.daySummaries) {
+            revert ENo1daySummaryWork();
+        }
+
         // TODO -- what if this isn't true? Return nothing?
         // externally function filters for this not being true, raises error
-        if (currentGeniusDay() > t.daySummaries) {
+        else if (cgd > t.daySummaries) {
             // Gas: this becomes a "warm" read and is +100 gas instead of +2100
             uint256 localGeniusDay = t.daySummaries;
-            uint256 cgd = currentGeniusDay();
+//            uint256 cgd = currentGeniusDay();
 
             // if maxWork invalid, set it to maximum possible work
 // TODO -- should this be:
