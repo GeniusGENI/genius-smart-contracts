@@ -1535,6 +1535,8 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
         // call the Calendar contract functions are doing it for the incentive.
         // The intention is for Miners to pay less in gas.
 
+        // TODO -- it is more gas efficient to rewrite currentGeniusDay here, as it is likely treated as a ccc
+        /// it was implemented and tested, but removed because currentGeniusDay() is dev mode
         uint256 cgd = currentGeniusDay();
 
         if (cgd <= t.daySummaries) {
@@ -1544,9 +1546,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
         // TODO -- what if this isn't true? Return nothing?
         // externally function filters for this not being true, raises error
         else if (cgd > t.daySummaries) {
-            // Gas: this becomes a "warm" read and is +100 gas instead of +2100
             uint256 localGeniusDay = t.daySummaries;
-//            uint256 cgd = currentGeniusDay();
 
             // if maxWork invalid, set it to maximum possible work
 // TODO -- should this be:
