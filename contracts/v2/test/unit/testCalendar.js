@@ -193,17 +193,53 @@ describe("Calendar Contract", function () {
 
         describe("calendar.newMiner Function", function () {
             const mintNft = false;
+            let populationBefore, simulatedReturn;
 
             beforeEach(async function () {
+                populationBefore = await calendar.totalPopulation();
+                simulatedReturn = await calendar.connect(addr1).callStatic.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
+            });
+
+            it("population incremented by 1", async function () {
                 await calendar.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
+                populationAfter = await calendar.totalPopulation();
+                await expect(populationAfter).to.be.equal(populationBefore.add(1));
             });
 
-            it("population updated correctly", async function () {
+            // Extensive testing for this in WeightedByShares Unit tests
+            it("_sharesPopulation updated correctly", async function () {
+                this.skip();
+                await calendar.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
                 await expect(0, "not implemented").to.be.equal(1);
             });
 
+
+            // _summarizeGeniusDay (which returns CalendarResults) is tested more thoroughly in miningCalculations
             it("CalendarResults returned correctly", async function () {
-                await expect(0, "not implemented").to.be.equal(1);
+                // initial setup
+                const calendarDaySummarizer = new CalendarDaySummarizer();
+                const reserveSupply = await genius.entireSupply();
+                const shares = new ShareSummary(...await miners.shareSummary());
+                const t = new TodayStorage(...await calendar.today());
+
+                // calculate n
+                const lastDay = t.daySummaries;
+                const tempo = await calendar.getTempo();
+                const timestamp = (await getCurrentBlockTimestamp(ethers)).timestamp;
+                const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
+                const maxWork = 0;
+                const n =  geniusDay - lastDay;
+
+                calculatedResults = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, n);
+
+                await expect(simulatedReturn.minted.toString(), `minted value mismatch in off-chain calcs`)
+                      .to.equal(calculatedResults.minted.toString());
+                await expect(simulatedReturn.shareRateInc.toString(), `shareRateInc value mismatch in off-chain calcs`)
+                      .to.equal(calculatedResults.shareRateInc.toString());
+                await expect(simulatedReturn.numPeriods.toString(), `numPeriods value mismatch in off-chain calcs`)
+                      .to.equal(calculatedResults.numPeriods.toString());
+                await expect(simulatedReturn.premiumLevel.toString(), `premiumLevel value mismatch in off-chain calcs`)
+                      .to.equal(calculatedResults.premiumLevel.toString());
             });
         }); // end "newMiner Function"
 
