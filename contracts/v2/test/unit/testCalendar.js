@@ -839,7 +839,6 @@ describe("Calendar Contract", function () {
         });  // end "calculatePps Calculations"
 
 
-// TODO -- consider ranges outside of calculation
 // TODO -- new calculations done by stagePeriods may affect other tests, consider
         describe("TotalPPS Calculation DEV", function () {
             before(async function () {
@@ -848,25 +847,50 @@ describe("Calendar Contract", function () {
 //                }
             });
 
-//    { input: { startDay: 1, lastDayServed: 3, policy: 0 }, expectedOutput: 3 },
+            // TODO -- do this once and mark DONE and date it
+            describe("Comprehensive Testing", function () {
+                this.skip();
+                it("Async Comprehensive Testing single test", async function () {
+                    const bufferSize = 100; // Set your desired buffer size
+                    let batchPromises = [];
+                    let completedTests = 0;
+                    const UPPER_RANGE = 4445;
+                    const totalTests = UPPER_RANGE*UPPER_RANGE;
 
-        // TODO -- do this once and mark DONE and date it
-        describe("Comprehensive Testing", function () {
-            for(let i=1;i<4445;i++){
-                for(let j=i; j<8890;j++){
-                    let input = { startDay: i, lastDayServed: j, policy: 0 };
-                    let expectedOutput = j - i + 1,
-                    it(`Test Case ${input}: should calculate the correct PPS of ${expectedOutput}`, async function () {
-                        const pps = await calendar.totalPps(input);
-                        expect(pps, `test index ${index}`).to.equal(expectedOutput);
-                    });
-                }
-            }
-        }); // end "Comprehensive Testing"
+                    for (let i = 1; i < UPPER_RANGE; i++) {
+                        for (let j = i; j < UPPER_RANGE*2; j++) {
+                            // Set input, output
+                            let input = { startDay: i, lastDayServed: j, policy: 0 };
+                            let expectedOutput = j - i + 1;
 
+                            // Add the test promise to the batch
+                            batchPromises.push((async () => {
+                                const pps = await calendar.totalPps(input);
+                                expect(pps, `test input ${input} mismatch with pps`).to.equal(expectedOutput);
+                                completedTests++;
+                                if (completedTests % bufferSize === 0 || completedTests === totalTests) {
+                                    console.log(`${completedTests} out of ${totalTests} completed. ${(completedTests*100/totalTests).toFixed(4)} % complete.`);
+                                }
+                            })());
+
+                            // If the buffer is full, wait for all promises in the batch to resolve
+                            if (batchPromises.length >= bufferSize) {
+                                await Promise.all(batchPromises);
+                                batchPromises = []; // Reset the batch
+                            }
+                        }
+                    }
+
+                    // Wait for any remaining promises in the last batch
+                    if (batchPromises.length > 0) {
+                        await Promise.all(batchPromises);
+                    }
+                });
+            }); // end "Comprehensive Testing"
+
+            // test cases
             totalPpsResults.forEach(({ input, expectedOutput }, index) => {
                 it(`Test Case ${index + 1}: should calculate the correct PPS`, async function () {
-//                    console.log({input})
                     const pps = await calendar.totalPps(input);
                     expect(pps, `test index ${index}`).to.equal(expectedOutput);
                 });
@@ -1036,26 +1060,6 @@ describe("Calendar Contract", function () {
             await expect(allZero, "all values should be zero").to.be.equal(true);
         });
     }); // end "snapshot array getters"
-
-
-    describe("totalPps Function", function () {
-//        const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
-//    function totalPps(LibGenius.PackedTotalPps calldata packed)
-        const packedTotalPps = new PackedTotalPps(0, 0, 0);
-        it("totalPps ...", async function () {
-            await expect(0, "test not implemented").to.be.equal(1);
-//            await expect(calendar.totalPps(packedTotalPps)).to.be.revertedWith("EUnauthorized");
-        });
-    }); // end "totalPps Function"
-
-    describe("Total PPS Calculation", function () {
-        totalPpsResults.forEach(({ input, expectedOutput }, index) => {
-            it(`Test Case ${index + 1}: should calculate the correct PPS`, async function () {
-                const pps = await calendar.totalPps(input);
-                expect(pps, `test index ${index}`).to.equal(expectedOutput);
-            });
-        });
-    });  // end "Total PPS Calculation"
 }); // // end "Calendar Contract"
 
 
