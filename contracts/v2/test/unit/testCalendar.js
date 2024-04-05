@@ -468,28 +468,42 @@ describe("Calendar Contract", function () {
                 await expect(numPeriods, "numPeriods should equal daysToAdvance").to.be.equal(n);
             });
 
-            // this tests potential attack vector of first loop of do loop
-            it("maxWork=0 gets changed to do all actual max", async function () {
-//                await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
-                // setup
-                const tempInput = {...myInput};
-                tempInput.maxWork = 0;
+            describe('maxWork=0', function () {
+                let numPeriods, tempInput, geniusDay, n;
+                beforeEach(async function () {
+                    // setup
+                    tempInput = {...myInput};
+                    tempInput.maxWork = 0;
 
-                const t = new TodayStorage(...await calendar.today());
-                const lastDay = t.daySummaries;
+                    const t = new TodayStorage(...await calendar.today());
+                    const lastDay = t.daySummaries;
 
-                const tempo = await calendar.getTempo();
-                const timestamp = (await getCurrentBlockTimestamp(ethers)).timestamp;
-                const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
-                const n = geniusDay - lastDay;
+                    const tempo = await calendar.getTempo();
+                    const timestamp = (await getCurrentBlockTimestamp(ethers)).timestamp;
+                    geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
+                    n = geniusDay - lastDay;
 
-                const {numPeriods} = await calendar.connect(addr1).callStatic
-                       .miningCalculations(tempInput);
+                    const simulatedReturn = await calendar.connect(addr1).callStatic
+                           .miningCalculations(tempInput);
+                    numPeriods = simulatedReturn.numPeriods;
+                });
 
-                // TODO -- review if this should include the last day or if we are off by 1
-                //// notes made in code around unchecked assignment of packed.maxWork
-                await expect(numPeriods).to.be.equal(n);
+                it("maxWork set to maxPossible and numPeriods updates correspondingly", async function () {
+                    // TODO -- review if this should include the last day or if we are off by 1
+                    //// notes made in code around unchecked assignment of packed.maxWork
+                    await expect(numPeriods, "num periods should equal n").to.be.equal(n);
+                });
+
+                it("cgd equal t.daySummaries", async function () {
+                    // actual call to miningCalculations
+                    await calendar.connect(addr1).miningCalculations(tempInput);
+
+                    const tFinal = new TodayStorage(...await calendar.today());
+                    await expect(tFinal.daySummaries, "day summaries should equal genius day").to.be.equal(geniusDay);
+                });
+
             });
+
 
 // TODO -- switch to rewards contract when contract is ready
 // TODO -- review, test actual expectations of  how premium should increase
@@ -994,8 +1008,6 @@ describe("Calendar Contract", function () {
         });
     }); // end "totalPps Function"
 
-
-
     describe("Total PPS Calculation", function () {
         totalPpsResults.forEach(({ input, expectedOutput }, index) => {
             it(`Test Case ${index + 1}: should calculate the correct PPS`, async function () {
@@ -1004,37 +1016,6 @@ describe("Calendar Contract", function () {
             });
         });
     });  // end "Total PPS Calculation"
-
-
-// TODO -- review as not sure what is going on here. I think it is just sandbox for now
-// Functionality tests
-  it("Should test miner", async () => {
-//    await genius.newGeniusMiner(parse("1000", 9), false, 1);
-//    await miners.newGeniusMiner(hre.ethers.utils.parseUnits('100', 9), false, 100);
-    let amount = packedNewGeniusMiner.amount;
-
-    const shareSummary = await miners.shareSummary();
-
-    simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, nullAddress, amount);
-    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, amount);
-
-    const amountGenius = packedNewGeniusMiner.amount;
-    const promiseDays = packedNewGeniusMiner.promiseDays;
-    const effectiveGenius = calculateEffectiveGenius(amountGenius, promiseDays);
-
-    const shareRate = await miners.shareRate();
-    const rewardShares = calculateRewardShares(amountGenius, promiseDays, shareRate);
-
-//    await network.provider.send("evm_increaseTime", [9 * 86400]);
-//    await network.provider.send("evm_mine");
-
-    await advanceBlockchainTime(ethers.provider, 9*86400);
-
-//        function endMining(uint256 minerKey, bool benevolence, bool mintNft)
-//    let tx = await rewards.endMining(mineryKey, true, false);
-  });
-
-
 }); // // end "Calendar Contract"
 
 
