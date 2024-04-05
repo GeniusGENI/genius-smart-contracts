@@ -721,6 +721,8 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: update... Isn't the PPS now a different base?  Like an extra precision?
 // UPDATE IT!
 // TODO -- accumulator could be used here instead of summing
+
+// TODO -- do we know that these values have already been calculated?
         rewardSummary.rewards = miner.shares
 // TODO: if overflow is not possible, then unchecked {}
 // TODO: rename this to _minerTotalPerformance (it's less ambiguous)
@@ -736,57 +738,57 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         // if the miner is ending early OR the miner is ending beyond the grace period...
         unchecked {
-        if (
-            miner.servedDays < miner.promiseDays
-            || miner.startDay + miner.promiseDays + 6 < packed.cgd
-        ) {
-            _summarizeAllPeriods(t, packed);
+            if (
+                miner.servedDays < miner.promiseDays
+                || miner.startDay + miner.promiseDays + 6 < packed.cgd
+            ) {
+                _summarizeAllPeriods(t, packed);
 
-            // Calculate the premiums for ending early or late.
-            rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
-                cgd: uint24(packed.cgd),
-                totalRewards: uint88(rewardSummary.rewards),
-// TODO: this is 1 read from storage =X  I do not believe we can get around it...
-// but if there's a way... let's discuss!
-                premiumLevel: uint32(t.premium),//premiumLevel),
-                unused: 0
-            }));
-        }
+                // Calculate the premiums for ending early or late.
+                rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
+                    cgd: uint24(packed.cgd),
+                    totalRewards: uint88(rewardSummary.rewards),
+    // TODO: this is 1 read from storage =X  I do not believe we can get around it...
+    // but if there's a way... let's discuss!
+                    premiumLevel: uint32(t.premium),//premiumLevel),
+                    unused: 0
+                }));
+            }
 
-        // Else the miner is ending on time
-        else {
-            // NOTE: when the miner ends "on-time", we won't catch-up and
-            // summarize every single day, 10-day, 100-day, and 1,000-day
-            // period summary.  Instead, since the owner of the miner was a
-            // "good end user" and did the "good thing" by ending on-time, we
-            // will only summarize the days and periods that enclose the days
-            // served.
-            //
-            // Therefore, we must do this before we calculate the Total PPS and
-            // rewards:
-            //
-            // 1) summarize all single-day summaries: only summarize the served
-            //    days that have not yet been summarized.
+            // Else the miner is ending on time
+            else {
+                // NOTE: when the miner ends "on-time", we won't catch-up and
+                // summarize every single day, 10-day, 100-day, and 1,000-day
+                // period summary.  Instead, since the owner of the miner was a
+                // "good end user" and did the "good thing" by ending on-time, we
+                // will only summarize the days and periods that enclose the days
+                // served.
+                //
+                // Therefore, we must do this before we calculate the Total PPS and
+                // rewards:
+                //
+                // 1) summarize all single-day summaries: only summarize the served
+                //    days that have not yet been summarized.
 
-            // NOTE: lastSummarizedDay = today.daySummaries - 1
+                // NOTE: lastSummarizedDay = today.daySummaries - 1
 
-// TODO: gas optimization: will be save any more than 4 bytes if we cache today's
-// daySummaries?  Also, allocating that memory does not guarantee that we will save
-// gas unless we are able to know whether or not the condition (below) is true.
-//
-// Seems like the UI can help us save gas by informing us whether or not to cache
-// this value.  However, is the 4 pips of gas ever going to be cumulative and worth
-// the efforts?
+    // TODO: gas optimization: will be save any more than 4 bytes if we cache today's
+    // daySummaries?  Also, allocating that memory does not guarantee that we will save
+    // gas unless we are able to know whether or not the condition (below) is true.
+    //
+    // Seems like the UI can help us save gas by informing us whether or not to cache
+    // this value.  However, is the 4 pips of gas ever going to be cumulative and worth
+    // the efforts?
 
-// TODO: gas optimization: it's possible we only need to pass the packed.lastDayServed
-// (LAST DAY SERVED) here :)
-// TODO: it looks like this functionality actually belongs in the Calendar...:)
-// implement it here instead.
+    // TODO: gas optimization: it's possible we only need to pass the packed.lastDayServed
+    // (LAST DAY SERVED) here :)
+    // TODO: it looks like this functionality actually belongs in the Calendar...:)
+    // implement it here instead.
 
-            _summarizeServedPeriods(t, packed, miner);
-//            _summarizeServedPeriods(packed.msgSender, miner.startDay,
-//                miner.promiseDays, packed.mintNft);
-        }
+                _summarizeServedPeriods(t, packed, miner);
+    //            _summarizeServedPeriods(packed.msgSender, miner.startDay,
+    //                miner.promiseDays, packed.mintNft);
+            } // end else
         } // end unchecked
 
         return rewardSummary;

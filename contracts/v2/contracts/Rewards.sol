@@ -407,11 +407,13 @@ contract Rewards is GeniusCore {
         //      - Miner.eraStart = untilCollectDay
     }
 
+
+    // TODO -- return statement was added for testing purposes on Calendar.sol tests
     /**
      * @dev Ends Mining
      */
     function endMining(uint256 minerKey, bool benevolence, bool mintNft)
-        external nonReentrant
+        external  nonReentrant returns(LibGenius.RewardSummary memory rewardSummary)
     {
         LibGenius.MinerEnd memory miner = _v2miners.endMinerData(msg.sender, minerKey);
         uint256 cgd = currentGeniusDay();

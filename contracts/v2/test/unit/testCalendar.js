@@ -20,8 +20,11 @@ const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, ca
 //const { parse } = require("../../utils");
 
 // TODO -- lingering questions/concerns
-/// because of the interconnectedness of the contracts, it is hard to know what is happening where
+/// 1. because of the interconnectedness of the contracts, it is hard to know what is happening where
 /// and what is supposed to be happening. It will be good to thoroughly review expectations.
+//
+/// 2. In endMining, I'm not sure if the days are fully calculated before they are summed.
+/// TODO -- make a test for this ^^^, comparing both scenarios
 
 
 require('dotenv').config();
@@ -244,52 +247,102 @@ describe("Calendar Contract", function () {
         }); // end "newMiner Function"
 
         describe("endMining Function", function () {
-            const packedCalendarEndMining = new PackedCalendarEndMining(nullAddress, 0, 0, 0, 0);
-            let minerEnd = new MinerEnd();
-            let daysElapsed = 0;
 
-            minerEnd.promiseDays = 90;
+//            const packedCalendarEndMining = new PackedCalendarEndMining(nullAddress, 0, 0, 0, 0);
+//            let minerEnd = new MinerEnd();
+            let packed  = {... packedNewGeniusMiner};
+            packed.promiseDays = 90;
+            let minerKey;
+
             const nameAndTime = [
                 {
                     name: "early",
-                    time: minerEnd.promiseDays - 10
+                    time: packed.promiseDays - 10
                 },
                 {
                     name: "on-time",
-                    time: minerEnd.promiseDays
+                    time: packed.promiseDays
                 },
                 {
                     name: "beyond grace",
-                    time: minerEnd.promiseDays + 10
+                    time: packed.promiseDays + 10
                 },
             ]
 
             for (const {name, time} of nameAndTime) {
                 describe(`${name}`, function () {
                     // TODO -- confirm time is working as expected to do async nature
-                    before(async function () {
-                        let timeToAdvance = (time - daysElapsed) * 86400;
-                        daysElapsed += time;
+                    beforeEach(async function () {
+                        // get miner key
+                        let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packedNewGeniusMiner, addr1.address,0);
+                        console.log({simulatedReturn})
+                        minerKey = simulatedReturn.minerKey;
+                        // create miner
+                        await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address,0);
+
+                        // TODO -- review
+                        let timeToAdvance = time * 86400;
                         await advanceBlockchainTime(ethers.provider, timeToAdvance);
+
+                        simulatedReturn = await rewards.connect(addr1).callStatic.endMining(minerKey, 0,0);
+                        console.log("endMining results: ")
+                        console.log({simulatedReturn});
                     });
 
-                    it("RewardSummary returned correctly", async function () {
-                        const rewardSummary = await calendar.endMining(packedCalendarEndMining, minerEnd);
+
+//                    function endMinerData(address owner, uint256 minerKey) external view returns(LibGenius.MinerEnd memory) {
+//                    minerEnd = await miners.endMinerData(addr1.address, minerKey);
+//                    packedCalendarEndMining = new PackedCalendarEndMining(addr1.address, lastDayServed, cgd, 0, 0)
+
+
+                    if (time < packed.promiseDays){
+
+                        it("RewardSummary returned correctly", async function () {
+
+//                            const rewardSummary = await calendar.endMining(packedCalendarEndMining, minerEnd);
+                            await expect(0, "not implemented").to.be.equal(1);
+                        });
+
+                        it("premium increases when miners end early", async function () {
+//                            await calendar.endMining(packedCalendarEndMining, minerEnd);
+                            await expect(0, "not implemented").to.be.equal(1);
+                        });
+                    }
+                    else if (false) {
+                        // beyond the grace period of 6 days
+                    }
+
+                    else {
+
+                        it("RewardSummary returned correctly", async function () {
+//                            const rewardSummary = await calendar.endMining(packedCalendarEndMining, minerEnd);
+                            await expect(0, "not implemented").to.be.equal(1);
+                        });
+
+                        it("premium same when miners on time", async function () {
+//                            await calendar.endMining(packedCalendarEndMining, minerEnd);
+                            await expect(0, "not implemented").to.be.equal(1);
+                        });
+                    }
+
+                    it("Same result w/ and w/o miningCalculations before", async function () {
+                        // get simulated result of endMining
+                        const simulatedReturnNoMiningCalcs = await rewards.connect(addr1).callStatic.endMining(minerKey, 0,0);
+
+                        // mine all available days
+                        let input = new PackedCalendarSummarize(1, nullAddress, 1000, 0, 1,0);
+                        await calendar.connect(addr1).miningCalculations(input);
+
+                        // get simulated result of endMining
+                        const simulatedReturnMiningCalcs = await rewards.connect(addr1).callStatic.endMining(minerKey, 0,0);
+
+                        console.log({simulatedReturnNoMiningCalcs})
+                        console.log({simulatedReturnMiningCalcs})
+
                         await expect(0, "not implemented").to.be.equal(1);
                     });
 
-                    if (daysElapsed < minerEnd.promiseDays){
-                        it("premium increases when miners end early", async function () {
-                            await calendar.endMining(packedCalendarEndMining, minerEnd);
-                            await expect(0, "not implemented").to.be.equal(1);
-                        });
-                    }
-                    else {
-                        it("premium same when miners on time", async function () {
-                            await calendar.endMining(packedCalendarEndMining, minerEnd);
-                            await expect(0, "not implemented").to.be.equal(1);
-                        });
-                    }
+
                 }); // end "nameAndTime"
             } // end for loop
         }); // end "endMining Function"
@@ -779,7 +832,7 @@ describe("Calendar Contract", function () {
         // all this tests is how many units of the given type were created
         describe('makeGeniusSummary Calculations', function () {
             // TODO -- add back in
-            console.log("skipping this test");
+            console.log("skipping 'makeGeniusSummary Calculations' test");
             return;
 
             let minerKey;
