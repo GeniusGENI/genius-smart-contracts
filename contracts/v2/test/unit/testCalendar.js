@@ -599,11 +599,27 @@ describe("Calendar Contract", function () {
                     console.log('years: ', i/365);
 
                     await calendar.connect(addr1).miningCalculations(tempInput);
-                    let reserveSupply = await genius.entireSupply();
-                    console.log({reserveSupply});
-                    // TODO -- test this doesn't overflow
-                    await expect(MAX_SUPPLY.gte(reserveSupply)).to.be.equal(true);
+                    let entireSupply = await genius.entireSupply(); // same as reserveSupply
+                    // TODO -- this is staying the same -- CONFIRM, as seems incorrect
+                    console.log({entireSupply});
+                    await expect(MAX_SUPPLY.gte(entireSupply)).to.be.equal(true);
                 }
+            });
+
+            // TODO -- confirm
+            it("entireSupply increases (by...?)", async function () {
+                const tempInput = {...myInput};
+                tempInput.maxWork = 10; // 1000?
+                let entireSupplyInit = await genius.entireSupply(); // same as reserveSupply
+
+                await calendar.connect(addr1).miningCalculations(tempInput);
+
+                let entireSupplyFinal = await genius.entireSupply(); // same as reserveSupply
+
+                await expect(entireSupplyFinal.gt(entireSupplyInit), "entireSupply should increase").to.be.equal(true);
+                await expect(entireSupplyFinal, "not implemented -- entireSupply should increase by x")
+                            .to.be.equal(entireSupplyInit.add(-2451093));
+
             });
 
             describe('Emits events correctly', function () {
