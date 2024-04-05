@@ -1601,7 +1601,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 }
 
                 // TODO -- review overflows, consider making this unchecked
-                // TODO -- at some point, this will overflow
+                // TODO -- at some point, this seems like it will overflow
                 packed.reserveSupply += uint88(newInflation);
 
                 // TODO -- create bulk minter to avoid multiple CCCs
@@ -2415,7 +2415,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             } // end if _advShares == 0 / else
         }
 
-        // TODO -- this is not a new step, as it is either Basic or advanced not one then the other
+        // TODO -- Rename Step, as this is not a new step, as it is either Basic or advanced not one then the other
         // STEP 3: calculate the Performance Per Share for Basic Miners
         else {
             // The Basic Mining policy
