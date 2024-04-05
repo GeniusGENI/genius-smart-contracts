@@ -397,7 +397,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         // The number of days that have been summarized.  The index of the last
         // Summarized day / period is this stored value minus 1.
 
-// TODO: create test cases on the expectations outlined in the below comment(s)
         // NOTE: when all available periods have been summarized, the "Current
         // Genius Day" is at least the summary count.  For the most recent
         // Genius Day, regardless of the number of summaries built, use

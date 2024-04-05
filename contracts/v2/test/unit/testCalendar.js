@@ -583,7 +583,7 @@ describe("Calendar Contract", function () {
             // TODO -- the issue we are concerned about is the supply overflowing  -- packed.reserveSupply
             // TODO -- this overflow check may happen outside of the contract, like in Genius.sol
             it("1000 years before overflow", async function () {
-                this.skip();
+//                this.skip();
                 const daysToAdvance = 365*1000;
                 await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
                 const tempInput = {...myInput};
@@ -591,13 +591,18 @@ describe("Calendar Contract", function () {
 
                 const t = new TodayStorage(...await calendar.today());
                 const lastDay = t.daySummaries;
-
+                //2^87-1, but capped at 2**86
+                const MAX_SUPPLY = ethers.BigNumber.from("2").pow(86);
 
                 for(let i = lastDay; i< daysToAdvance; i+=tempInput.maxWork ){
                     console.log('i (days): ', i);
                     console.log('years: ', i/365);
 
                     await calendar.connect(addr1).miningCalculations(tempInput);
+                    let reserveSupply = await genius.entireSupply();
+                    console.log({reserveSupply});
+                    // TODO -- test this doesn't overflow
+                    await expect(MAX_SUPPLY.gte(reserveSupply)).to.be.equal(true);
                 }
             });
 
