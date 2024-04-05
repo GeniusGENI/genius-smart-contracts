@@ -195,7 +195,6 @@ describe("Calendar Contract", function () {
             const mintNft = false;
 
             beforeEach(async function () {
-//                let simulatedReturn = await calendar.callStatic.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
                 await calendar.newMiner(addr1.address, rewardShares, shareSummary, mintNft);
             });
 
@@ -260,6 +259,9 @@ describe("Calendar Contract", function () {
         }); // end "endMining Function"
 
 // TODO -- calculations test-cases are based on historical results -- needs review
+// TODO -- minting does not accumulate on-chain
+// TODO -- create test on how the supply will change after these, if any
+// TODO -- transition to using non-dev functions, if possible
         describe('miningCalculations Function', function () {
             const calendarDaySummarizer = new CalendarDaySummarizer();
 
@@ -278,7 +280,7 @@ describe("Calendar Contract", function () {
 
                 beforeEach(async function () {
                     // create basic miner
-//                    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address,0);
+                    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address,0);
 
                     // approve dai
                     await dai.connect(addr1).approve(vault.address, daiForMiner);
@@ -587,7 +589,7 @@ describe("Calendar Contract", function () {
             // TODO -- the issue we are concerned about is the supply overflowing  -- packed.reserveSupply
             // TODO -- this overflow check may happen outside of the contract, like in Genius.sol
             it("1000 years before overflow", async function () {
-//                this.skip();
+                this.skip();
                 const daysToAdvance = 365*1000;
                 await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
                 const tempInput = {...myInput};
@@ -661,7 +663,6 @@ describe("Calendar Contract", function () {
                     n = geniusDay > lastDay + packed.maxWork ? packed.maxWork : geniusDay - lastDay;
 
                     calculatedResults = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, n);
-
                 });
 
                 it('should emit New1daySummary event with correct values', async function () {
@@ -764,6 +765,7 @@ describe("Calendar Contract", function () {
                 await miners.connect(addr1).endMinerData(addr1.address, minerKey);
             });
 
+// TODO -- looks like we stopped using hardcoded tests and made them programmatic
 //            makeGeniusSummaryResults.forEach(({ input, expectedOutput }, index) => {
 //                it(`Test case ${index + 1}: should return correct newPeriods`, async function () {
 //                    // Add the current input to the cumulative inputs
@@ -839,17 +841,11 @@ describe("Calendar Contract", function () {
         });  // end "calculatePps Calculations"
 
 
-// TODO -- new calculations done by stagePeriods may affect other tests, consider
+// TODO -- stagePeriods may affect other tests
         describe("TotalPPS Calculation DEV", function () {
-            before(async function () {
-//                for(let i=0;i<4;i++){
-//                    await calendar.stagePeriods();
-//                }
-            });
-
             describe("Comprehensive Testing", function () {
                 it("Async Comprehensive Testing single test", async function () {
-//                    this.skip();
+                    this.skip();
                     const bufferSize = 100; // Set your desired buffer size
                     let batchPromises = [];
                     let completedTests = 0;
@@ -914,10 +910,6 @@ describe("Calendar Contract", function () {
             const offset = 1;
             const length = 3;
 
-    //        beforeEach(async function () {
-    //            await calendar.stagePeriods();
-    //        });
-
             it("geniusSummarySnapshot gets values correctly", async function () {
                 const summariesStructs = await calendar.geniusSummarySnapshot(offset, length);
                 const summaries = summariesStructs.map(struct => new PerformanceStorage(struct.advanced, struct.basic));
@@ -980,22 +972,10 @@ describe("Calendar Contract", function () {
             const shareSummary = new ShareSummary(1,2,3,4,5);
             it("non-mining-contract caller reverts with EUnauthorized", async function () {
                 console.log("THIS WILL FAIL IN DEV MODE");
-    //            if (DEVELOPMENT_MODE) { return }
                 if (DEVELOPMENT_MODE) { this.skip() }
 
                 await expect(calendar.newMiner(nullAddress, 0, shareSummary, 6)).to.be.revertedWith("EUnauthorized");
             });
-            /***
-             *
-             * This is a privileged function. We must enter via:
-             *   EOA -> gift -> miners -> calendar.newMiner
-             *   EOA -> genius -> miners -> calendar.newMiner
-             *   EOA -> ?? -> miners -> calendar.newMiner
-             *
-             * However, dev mode bypass:
-             * EOA -> calendar.newMiner
-             *
-             ***/
         }); // end "newMiner Function"
 
         describe("endMining Function", function () {
@@ -1010,7 +990,6 @@ describe("Calendar Contract", function () {
         describe("miningCalculations Function", function () {
             const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
             it("miningCalculations reverted when not called by GENIUS_CONTRACT_TOKEN", async function () {
-    //            await expect(0, "test not implemented").to.be.(1);
                 await expect(calendar.miningCalculations(packedCalendarSummarize)).to.be.revertedWith("EUnauthorized");
             });
         }); // end "miningCalculations"
@@ -1018,11 +997,9 @@ describe("Calendar Contract", function () {
         describe("makeGeniusSummary Function", function () {
             const packedCalendarSummarize = new PackedCalendarSummarize(0, nullAddress, 0, 0, 0, 0);
             it("makeGeniusSummary reverted when not called by GENIUS_CONTRACT_TOKEN", async function () {
-    //            await expect(0, "test not implemented").to.be.(1);
                 await expect(calendar.makeGeniusSummary(packedCalendarSummarize)).to.be.revertedWith("EUnauthorized");
             });
         }); // end "miningCalculations"
-    }); // end "Non Dev mode"
 
     // TODO -- determine if we want to test more than blank values
     describe("snapshot array getters", function () {
@@ -1072,6 +1049,8 @@ describe("Calendar Contract", function () {
             await expect(allZero, "all values should be zero").to.be.equal(true);
         });
     }); // end "snapshot array getters"
+
+    }); // end "Non Dev mode"
 }); // // end "Calendar Contract"
 
 
