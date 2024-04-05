@@ -73,7 +73,7 @@ const miningCalculationsResults = [
             reserveSupply: 0
         },
         expectedOutput: new CalendarResults(
-            354816215016064, // minted
+            357009114048730, // minted
             135914855054,  // shareRateInc
             3,   // numPeriods
             0    // premiumLevel
@@ -90,7 +90,7 @@ const miningCalculationsResults = [
             reserveSupply: 0
         },
         expectedOutput: new CalendarResults(
-            828095386924975, // minted
+            833213308944144, // minted
             317134661794,  // shareRateInc
             7,   // numPeriods
             0    // premiumLevel
@@ -106,7 +106,7 @@ const miningCalculationsResults = [
             reserveSupply: 0
         },
         expectedOutput: new CalendarResults(
-            828095386924975, // minted
+            833213308944144, // minted
             317134661794,  // shareRateInc
             7,   // numPeriods
             0   // premiumLevel
@@ -122,7 +122,7 @@ const miningCalculationsResults = [
             reserveSupply: 0
         },
         expectedOutput: new CalendarResults(
-            591428534270364, // minted
+            595083771536625, // minted
             226524758424,  // shareRateInc
             5,   // numPeriods
             0   // premiumLevel

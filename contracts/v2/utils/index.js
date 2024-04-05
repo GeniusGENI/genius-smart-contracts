@@ -387,6 +387,7 @@ class CalendarDaySummarizer {
         }
 
         let pps = BigNumber.from(0);
+        // advanced shares
         if (_policy) {
             if (_advShares.isZero()) {
                 return BigNumber.from(0);
@@ -402,6 +403,7 @@ class CalendarDaySummarizer {
                 pps = _minted.add(_revenue).sub(summaryRewards).sub(basicPerformance)
                     .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION).div(_advShares);
             }
+        // basic shares
         } else {
             if (_basicShares.isZero()) {
                 return BigNumber.from(0);

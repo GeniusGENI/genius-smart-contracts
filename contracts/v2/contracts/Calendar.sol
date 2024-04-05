@@ -1547,6 +1547,12 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             uint256 cgd = currentGeniusDay();
 
             // if maxWork invalid, set it to maximum possible work
+// TODO -- should this be:
+///                    packed.maxWork = uint16(cgd - localGeniusDay) + 1;
+// TODO -- should we be able to calculate the forDay of the current genius day?
+/// we have conflicting math. The below unchecked assignment of packed.maxWork
+/// will only permit calculations of forDay up to the day before currentGeniusDay()
+/// however, the if statement allows t.daySummaries equal to currentGeniusDay
             unchecked {
                 if (packed.maxWork == 0 || packed.maxWork > cgd - localGeniusDay) {
                     packed.maxWork = uint16(cgd - localGeniusDay);
@@ -1559,7 +1565,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             // function, then grab them from the Genius contract directly, here.
             if (packed.reserveSupply == 0) {
                 IERC1618.SupplyAccounting memory s = _v2genius.supply();
-                // TODO -- review if  packed.miningSupply is used -- doesn't look like it
                 packed.miningSupply = uint88(s.mining);
                 packed.reserveSupply = calculateReserveSupply(s);
             }
@@ -1582,8 +1587,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             do {
                 // Overflow not possible:
                 // max value = (2^88 - 1) * 10^27 --> 177.69 bits
-                // TODO -- why is this packed.reserveSupply? over a loop -- doesn't it change?
-                // TODO -- this should be accumulated
                 unchecked {
                     newInflation = packed.reserveSupply * GENIUS_RATIO
                         / PHI_PRECISION;
@@ -1595,6 +1598,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 }
 
                 // TODO -- review overflows, consider making this unchecked
+                // TODO -- at some point, this will overflow
                 packed.reserveSupply += uint88(newInflation);
 
                 // TODO -- create bulk minter to avoid multiple CCCs
@@ -1675,19 +1679,19 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
 
                 // STEP ___________: reset daily count variables
 
-                  if (shares.advancedPending != 0) {
-                      unchecked {
-                          shares.advanced += shares.advancedPending;
-                      }
-                      shares.advancedPending = 0;
-                  }
+                if (shares.advancedPending != 0) {
+                    unchecked {
+                        shares.advanced += shares.advancedPending;
+                    }
+                    shares.advancedPending = 0;
+                }
 
-                  if (shares.basicPending != 0) {
-                      unchecked {
-                          shares.basic += shares.basicPending;
-                      }
-                      shares.basicPending = 0;
-                  }
+                if (shares.basicPending != 0) {
+                    unchecked {
+                        shares.basic += shares.basicPending;
+                    }
+                    shares.basicPending = 0;
+                }
 
                 // Avoid an unnecessary update (write) operation
                 if (t.revenue != 0) {
@@ -1747,7 +1751,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 _v2miners.activatePendingShares();
                 _v2miners.increaseShareRate(results.shareRateInc);
             }
-
             unchecked {
                 if (packed.maxWork > 1) {
                     today.daySummaries += uint32(packed.maxWork);
@@ -1758,6 +1761,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             } // end unchecked
         } // end if (currentGeniusDay() > t.daySummaries)
 // TODO: ^-- for solidity's sake, do we still need to set shareRateInc = 0 ?
+/// <reply> for what purpose? I don't see a benefit of shareRateInc = 0
     }
 
     /**
@@ -1997,6 +2001,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
         PackedCalendarSummarize memory packed
     ) internal returns(uint256) {
         uint256 maxSummaries;
+        // TODO -- replace today with "t"
         unchecked {
             maxSummaries = today.daySummaries / 1000;
         }

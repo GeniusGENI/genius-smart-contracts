@@ -35,8 +35,11 @@ describe("Calendar Contract", function () {
     let gift, miners, genius, calendar, auctions;
     let owner, addr1, addr2, addrs;
     let snapshotId, snapshotIdBeforeStage, amountForMiner, packedNewGeniusMiner;
-    let shareRate, rewardShares, shareSummary;
+    let shareRate, rewardShares, shareSummary, packedMintNft, daiForMiner;
     const nullAddress = '0x0000000000000000000000000000000000000000';
+
+    const collAuctionFlags = 49152;
+    const geniusAuctionFlags = 32768;
 
     before(async function () {
         // get addresses from ethers
@@ -53,6 +56,8 @@ describe("Calendar Contract", function () {
         calendar = myContracts.v2.calendarContractV2;
         rewards = myContracts.v2.rewardsContractV2;
         nftContract = myContracts.v2.genftContractV2;
+        vault = myContracts.v2.vaultContractV2;
+        dai = myContracts.v2.daiContract;
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -67,6 +72,10 @@ describe("Calendar Contract", function () {
         }
         // adv
 
+        const daiBal = await dai.balanceOf(owner.address);
+        await dai.transfer(addr1.address, daiBal.div(4));
+        daiForMiner = daiBal.div(100);
+
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
         let bal = await genius.balanceOf(addr1.address);
@@ -75,7 +84,7 @@ describe("Calendar Contract", function () {
             genius.address, // token address
             amountForMiner,            // amount (uint96)
             addr1.address,  // beneficiary address
-            32768,                // flags (uint16)
+            geniusAuctionFlags,   // flags (uint16)
             4444,              // promiseDays (uint16)
             0,                // unused1 (uint64)
             nullAddress,     // coAccess address
@@ -85,6 +94,7 @@ describe("Calendar Contract", function () {
         shareRate = await miners.shareRate();
         rewardShares = calculateRewardShares(packedNewGeniusMiner.amount, packedNewGeniusMiner.promiseDays, shareRate);
         shareSummary = await miners.shareSummary();
+//        packedMintNft = new PackedMintNft(123456, 1, 789012, 34567, 0);
 
 
     }); // end before
@@ -264,9 +274,17 @@ describe("Calendar Contract", function () {
 
                 beforeEach(async function () {
                     // create basic miner
-                    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address,0);
+//                    await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, addr1.address,0);
 
-                    // TODO -- create advanced miner
+                    // approve dai
+                    await dai.connect(addr1).approve(vault.address, daiForMiner);
+
+                    // create miner through vault
+                    let advPacked = {... packedNewGeniusMiner};
+                    advPacked.flags = collAuctionFlags;
+                    advPacked.amount = daiForMiner;
+                    advPacked.token = dai.address;
+                    tx = await vault.connect(addr1).issueGeniusCredit(advPacked);
 
                     // advance time
                     await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
@@ -411,15 +429,6 @@ describe("Calendar Contract", function () {
                             .to.be.equal(simulatedReturnOneDayB.premiumLevel);
             });
 
-            it("reverts with ENo1daySummaryWork if all day calcs already done", async function () {
-                const tempInput = {...myInput};
-                tempInput.maxWork = 0;
-                await calendar.miningCalculations(tempInput);
-
-                tempInput.maxWork = 1;
-                await expect(calendar.miningCalculations(tempInput)).to.be.revertedWith("ENo1daySummaryWork");
-            });
-
             it("reverts with DevInvalidPeriod if period does not equal 1", async function () {
                 const periods = [2,10,15,25,100,110, 1000];
                 periods.forEach(async (period) => {
@@ -427,6 +436,15 @@ describe("Calendar Contract", function () {
                     tempInput.periods = period;
                     await expect(calendar.miningCalculations(tempInput)).to.be.revertedWith(`DevInvalidPeriod(${period})`);
                 });
+            });
+
+            it("reverts with ENo1daySummaryWork if all day calcs already done", async function () {
+                const tempInput = {...myInput};
+                tempInput.maxWork = 0;
+                await calendar.miningCalculations(tempInput);
+
+                tempInput.maxWork = 1;
+                await expect(calendar.miningCalculations(tempInput)).to.be.revertedWith("ENo1daySummaryWork");
             });
 
             it("maxWork too high gets limited by availability", async function () {
@@ -543,6 +561,22 @@ describe("Calendar Contract", function () {
                 // test t.revenue shows 0 value
                 t = new TodayStorage(...await calendar.today());
                 await expect(t.revenue).to.be.equal(0);
+            });
+
+            // TODO -- test for long gap causes gas error??
+            it("1000 years before overflow", async function () {
+                const daysToAdvance = 365*1000;
+                await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
+                const tempInput = {...myInput};
+                tempInput.maxWork = 100; // 1000?
+
+                const t = new TodayStorage(...await calendar.today());
+                const lastDay = t.daySummaries;
+
+
+                for(let i = lastDay; i< daysToAdvance; i+=tempInput.maxWork ){
+                    await calendar.connect(addr1).miningCalculations(tempInput);
+                }
             });
 
             describe('Emits events correctly', function () {
