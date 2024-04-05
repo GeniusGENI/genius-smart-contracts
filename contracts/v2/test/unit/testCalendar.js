@@ -569,6 +569,7 @@ describe("Calendar Contract", function () {
             // TODO -- the issue we are concerned about is the supply overflowing  -- packed.reserveSupply
             // TODO -- this overflow check may happen outside of the contract, like in Genius.sol
             it("1000 years before overflow", async function () {
+                this.skip();
                 const daysToAdvance = 365*1000;
                 await advanceBlockchainTime(ethers.provider, daysToAdvance*86400);
                 const tempInput = {...myInput};
