@@ -710,6 +710,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         LibGenius.MinerEnd calldata miner
     ) external returns(LibGenius.RewardSummary memory) {
         // TODO -- remove DEVELOPMENT_MODE
+        // TODO -- it looks like this function is called by REWARDS CONTRACT -- NO MINERS
         if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();
         }

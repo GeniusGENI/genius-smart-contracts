@@ -283,6 +283,9 @@ class CalendarDaySummarizer {
         let shareRateInc = ethers.BigNumber.from('0');
         let minted = 0;
 
+        // force to big number
+        t.premium = BigNumber.from(t.premium);
+
         for (let day = 0; day < n; day++) {
             let localGeniusDay = parseInt(t.daySummaries);
             let res = this.calculateInflationAndPerformance(reserveSupply, shares, t);

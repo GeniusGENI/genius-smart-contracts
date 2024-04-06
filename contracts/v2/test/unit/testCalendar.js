@@ -46,7 +46,7 @@ describe("Calendar Contract", function () {
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
     const collAuctionFlags = 49152;
-    const geniusAuctionFlags = 32768;
+    const geniusAuctionFlags = 32768; // TODO -- I am assuming this is a basic miner flag
 
     before(async function () {
         // get addresses from ethers
@@ -275,7 +275,6 @@ describe("Calendar Contract", function () {
                     beforeEach(async function () {
                         let packed  = {... packedNewGeniusMiner};
                         packed.promiseDays = promiseDays;
-
                         // get miner key
                         let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packed, addr1.address,0);
 //    minerKey: BigNumber { value: "0" },
@@ -293,6 +292,29 @@ describe("Calendar Contract", function () {
                         simulatedReturn = await rewards.connect(addr1).callStatic.endMining(minerKey, 0,0);
                         console.log("endMining results: ")
                         console.log({simulatedReturn});
+
+
+
+                        // prep calculatedResults
+                        const reserveSupply = await genius.entireSupply();
+                        const shares = new ShareSummary(...await miners.shareSummary());
+                        const t = new TodayStorage(...await calendar.today());
+                        const lastDay = t.daySummaries;
+
+                        const tempo = await calendar.getTempo();
+                        const timestamp = (await getCurrentBlockTimestamp(ethers)).timestamp;
+                        const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
+                        const lastDaySummary = await calendar.forDay(lastDay);
+                        const n = geniusDay - lastDay;
+
+                        const calendarDaySummarizer = new CalendarDaySummarizer();
+                        calculatedResults = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, n);
+
+//                        console.log({calculatedResults});
+
+
+
+
                     });
 
 
@@ -301,10 +323,18 @@ describe("Calendar Contract", function () {
 //                    packedCalendarEndMining = new PackedCalendarEndMining(addr1.address, lastDayServed, cgd, 0, 0)
 
 
+// TODO -- we need to adjust these for neatness and for the differing length (one does all promise days one does all available days)
+/// and add the penalties to the premium + anything else
                     if (time < promiseDays){
                         it("RewardSummary returned correctly", async function () {
-//                            const rewardSummary = await calendar.endMining(packedCalendarEndMining, minerEnd);
-                            await expect(0, "not implemented").to.be.equal(1);
+                            await expect(simulatedReturn.minted.toString(), `minted value mismatch in off-chain calcs`)
+                                  .to.equal(calculatedResults.minted.toString());
+                            await expect(simulatedReturn.shareRateInc.toString(), `shareRateInc value mismatch in off-chain calcs`)
+                                  .to.equal(calculatedResults.shareRateInc.toString());
+                            await expect(simulatedReturn.numPeriods.toString(), `numPeriods value mismatch in off-chain calcs`)
+                                  .to.equal(calculatedResults.numPeriods.toString());
+                            await expect(simulatedReturn.premiumLevel.toString(), `premiumLevel value mismatch in off-chain calcs`)
+                                  .to.equal(calculatedResults.premiumLevel.toString());
                         });
 
                         it("premium increases when miners end early", async function () {
@@ -317,12 +347,17 @@ describe("Calendar Contract", function () {
                     }
                     else {
                         it("RewardSummary returned correctly", async function () {
-//                            const rewardSummary = await calendar.endMining(packedCalendarEndMining, minerEnd);
-                            await expect(0, "not implemented").to.be.equal(1);
+                            await expect(simulatedReturn.minted.toString(), `minted value mismatch in off-chain calcs`)
+                                  .to.equal(calculatedResults.minted.toString());
+                            await expect(simulatedReturn.shareRateInc.toString(), `shareRateInc value mismatch in off-chain calcs`)
+                                  .to.equal(calculatedResults.shareRateInc.toString());
+                            await expect(simulatedReturn.numPeriods.toString(), `numPeriods value mismatch in off-chain calcs`)
+                                  .to.equal(calculatedResults.numPeriods.toString());
+                            await expect(simulatedReturn.premiumLevel.toString(), `premiumLevel value mismatch in off-chain calcs`)
+                                  .to.equal(calculatedResults.premiumLevel.toString());
                         });
 
                         it("premium same when miners on time", async function () {
-//                            await calendar.endMining(packedCalendarEndMining, minerEnd);
                             await expect(0, "not implemented").to.be.equal(1);
                         });
                     }
@@ -342,13 +377,23 @@ describe("Calendar Contract", function () {
                         console.log({simulatedReturnNoMiningCalcs})
                         console.log({simulatedReturnMiningCalcs})
 
-                        await expect(0, "not implemented").to.be.equal(1);
+
+                        await expect(simulatedReturnNoMiningCalcs.minted.toString(), `minted value mismatch in off-chain calcs`)
+                              .to.equal(simulatedReturnMiningCalcs.minted.toString());
+                        await expect(simulatedReturnNoMiningCalcs.shareRateInc.toString(), `shareRateInc value mismatch in off-chain calcs`)
+                              .to.equal(simulatedReturnMiningCalcs.shareRateInc.toString());
+                        await expect(simulatedReturnNoMiningCalcs.numPeriods.toString(), `numPeriods value mismatch in off-chain calcs`)
+                              .to.equal(simulatedReturnMiningCalcs.numPeriods.toString());
+                        await expect(simulatedReturnNoMiningCalcs.premiumLevel.toString(), `premiumLevel value mismatch in off-chain calcs`)
+                              .to.equal(simulatedReturnMiningCalcs.premiumLevel.toString());
                     });
-
-
-                }); // end "nameAndTime"
-            } // end for loop
+                }); // end describe "nameAndTime"
+            } // end for loop of name and time
         }); // end "endMining Function"
+
+
+
+
 
 // TODO -- calculations test-cases are based on historical results -- needs review
 // TODO -- minting does not accumulate on-chain
