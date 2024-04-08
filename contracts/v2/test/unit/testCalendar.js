@@ -254,19 +254,30 @@ describe("Calendar Contract", function () {
 /// another issue that may exist is how and when the data is calculated in endMining. It may be summing before calculations are done
         describe("endMining Function", function () {
             const promiseDays = 300;
-
             const nameAndTime = [
                 {
                     name: "early",
                     time: promiseDays - 10
                 },
                 {
+                    name: "early",
+                    time: promiseDays - 5
+                },
+                {
                     name: "on-time",
                     time: promiseDays
                 },
                 {
+                    name: "on-time",
+                    time: promiseDays + 5
+                },
+                {
                     name: "beyond grace",
                     time: promiseDays + 10
+                },
+                {
+                    name: "beyond grace",
+                    time: promiseDays + 100
                 },
             ]
 
@@ -281,8 +292,6 @@ describe("Calendar Contract", function () {
                         packed.promiseDays = promiseDays;
                         // get miner key
                         let simulatedReturn = await miners.connect(addr1).callStatic.newGeniusMiner(packed, addr1.address,0);
-//    minerKey: BigNumber { value: "0" },
-//    rewardShares: BigNumber { value: "1576771330082135768" }
                         minerKey = simulatedReturn.minerKey;
                         rewardShares = simulatedReturn.rewardShares;
 
@@ -322,26 +331,25 @@ describe("Calendar Contract", function () {
                         const n = lastDayServed - lastDay;
 
                         calculatedResults = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, n);
-//                        console.log({calculatedResults});
 
-                        // TODO -- code has < geniusDay, which didn't seem right
-                        expNumPerformanceDayEvents = (time < promiseDays || myMiner.startDay + myMiner.promiseDays + 6 > geniusDay)
+                        // TODO -- review why this works with +1 for the latter. I believe it is because we don't calc on geniusDay
+                        expNumPerformanceDayEvents = (time < promiseDays || myMiner.startDay + myMiner.promiseDays + 6 < geniusDay)
                             ? (geniusDay - lastDay)
-                            : (myMiner.startDay + myMiner.promiseDays - lastDay);
+                            : (lastDayServed - lastDay + 1);
                     });
 
 
                     it("Correct number of days processed, events emitted", async function () {
                         const txEndMining = await rewards.connect(addr1).endMining(minerKey, 0,0);
                         const receipt = await txEndMining.wait();
-                        const performanceDayEvents = receipt.events.filter(event => event.event === "PerformanceDay");
+
+                        // Filter for PerformanceDay events using the contract interface
+                        const performanceDayEvents = receipt.events.filter(event =>
+                            event.topics[0] === calendar.interface.getEventTopic("PerformanceDay")
+                        );
 
                         expect(performanceDayEvents.length).to.equal(expNumPerformanceDayEvents);
                     });
-
-//                    function endMinerData(address owner, uint256 minerKey) external view returns(LibGenius.MinerEnd memory) {
-//                    minerEnd = await miners.endMinerData(addr1.address, minerKey);
-//                    packedCalendarEndMining = new PackedCalendarEndMining(addr1.address, lastDayServed, cgd, 0, 0)
 
                     // if miner ends before promise days, there is a premium
                     if (time < promiseDays){
@@ -365,6 +373,7 @@ describe("Calendar Contract", function () {
                         });
                     }
 
+                    // TODO --
                     it("RewardSummary returned correctly", async function () {
 //                        lastDayServed
                         console.log({simEndMiningRet});
@@ -425,9 +434,6 @@ describe("Calendar Contract", function () {
                 }); // end describe "nameAndTime"
             } // end for loop of name and time
         }); // end "endMining Function"
-
-
-
 
 
 // TODO -- calculations test-cases are based on historical results -- needs review

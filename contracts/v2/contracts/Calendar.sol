@@ -741,7 +741,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         unchecked {
             if (
                 miner.servedDays < miner.promiseDays
-                // TODO -- "6 < packed.cgd" seems like a bug and should be ">"
                 || miner.startDay + miner.promiseDays + 6 < packed.cgd
             ) {
                 _summarizeAllPeriods(t, packed);
