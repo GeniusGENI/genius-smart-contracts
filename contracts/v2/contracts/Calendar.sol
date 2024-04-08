@@ -6,6 +6,8 @@ import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
 import "./WeightedByShares.sol";
 
+// TODO -- keep the old base 10 system, but implement a fib-based storage system on top of it
+
 /*******************************************************************************
  *
  * Genius Calendar
