@@ -684,6 +684,11 @@ abstract contract WeightedByShares {
             uint256 i;
             do {
                 unchecked {
+// TODO: it looks like it'll be better not to "sload" so many times.
+// So then how about just load once into memory and put the value into
+// {_oomPopulation} as a 2nd parameter?
+//
+// TODO: and make sure this is updated in the WeightedByGenius contract.
                     underOrders += _oomPopulation(i);//, _figure);
                     ++i;
                 }
@@ -746,10 +751,17 @@ abstract contract WeightedByShares {
 // TODO: is this a percentile precision number... therefore, do we need to update
 // the {_weight}'s numbers?
 
-//
-//        // Else: total population == 0
+        // Else: total population == 0
+        // Considering that this contract is a "migration" from a prior contract
+        // with an existing population, this condition will likely never be met.
+        // However, on the off-chance that it is, the ecosystem will not be
+        // significant enough for it to matter whether its percentile is 0 or
+        // 50.
+// TODO: deployment
+// Should this be uncommented?  Talk about the trade-offs considering the
+// comment, above.
 //        else {
-//            perc = 0;
+//            perc = 50;
 //        }
     }
 
@@ -824,16 +836,26 @@ abstract contract WeightedByShares {
             default { y1 := 1997660    y2 := 1998894 }
 
             // Saves 24 bytes of contract space by writing out this big formula
-            weight := div(
-                add(
-                    y1,
-                    div(
-                        mul(sub(y2, y1), sub(_perc, x1)),
-                        sub(x2, x1)
-                    )
-                ),
-                PERCENTILE_PRECISION
+            weight := add(
+                y1,
+                div(
+                    mul(sub(y2, y1), sub(_perc, x1)),
+                    sub(x2, x1)
+                )
             )
+            // No need to divide by a precision.  These numbers are already
+            // used for the precision that they will become: PREMIUM_PRECISION
+
+//            weight := div(
+//                add(
+//                    y1,
+//                    div(
+//                        mul(sub(y2, y1), sub(_perc, x1)),
+//                        sub(x2, x1)
+//                    )
+//                ),
+//                PERCENTILE_PRECISION
+//            )
         }
 
 //        if (0 <= _perc && _perc < 5) {
