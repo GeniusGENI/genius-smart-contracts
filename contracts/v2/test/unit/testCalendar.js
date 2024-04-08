@@ -361,23 +361,40 @@ describe("Calendar Contract", function () {
                         // Review that premium doesn't change elsewhere
                         it("premium increases when miners end early", async function () {
                             const expectedWeight = await calendar.shareWeight(rewardShares);
-                            await expect(t.premium.add(expectedWeight)).to.be.equal(simulatedReturn.premiumLevel);
+                            await expect(t.premium.add(expectedWeight)).to.be.equal(simEndMiningRet.premiumLevel);
                         });
-
-
                     }
 
                     it("RewardSummary returned correctly", async function () {
-                        await expect(simEndMiningRet.minted.toString(), `minted value mismatch in off-chain calcs`)
-                              .to.equal(calculatedResults.minted.toString());
-                        await expect(simEndMiningRet.shareRateInc.toString(), `shareRateInc value mismatch in off-chain calcs`)
-                              .to.equal(calculatedResults.shareRateInc.toString());
-                        await expect(simEndMiningRet.numPeriods.toString(), `numPeriods value mismatch in off-chain calcs`)
-                              .to.equal(calculatedResults.numPeriods.toString());
-                        await expect(simEndMiningRet.premiumLevel.toString(), `premiumLevel value mismatch in off-chain calcs`)
-                              .to.equal(calculatedResults.premiumLevel.toString());
-                    });
+//                        lastDayServed
+                        console.log({simEndMiningRet});
+//                        console.log({calculatedResults}); // 10336
+                        console.log({lastDayServed});
+                        const expRewards = -1;
+                        const expPremium = -1;
+                        const expectedGeniusPremium = -1;
+                        const expectedRewardsPremium = -1;
+                        const expectedPremiumLevel = -1;
 
+                        let myShares = new PerformanceStorage();
+                        Object.values(calculatedResults.perf).forEach(perf => {
+                            myShares.advanced = myShares.advanced.add(perf.advanced);
+                            myShares.basic = myShares.basic.add(perf.basic);
+                        });
+
+                        console.log({myShares});
+
+                        await expect(simEndMiningRet.rewards.toString(), `rewards value mismatch in off-chain calcs`)
+                              .to.equal(expRewards.toString());
+                        await expect(simEndMiningRet.premium.toString(), `premium value mismatch in off-chain calcs`)
+                              .to.equal(expPremium.toString());
+                        await expect(simEndMiningRet.geniusPremium.toString(), `geniusPremium value mismatch in off-chain calcs`)
+                              .to.equal(expectedGeniusPremium.toString());
+                        await expect(simEndMiningRet.rewardsPremium.toString(), `rewardsPremium value mismatch in off-chain calcs`)
+                              .to.equal(expectedRewardsPremium.toString());
+                        await expect(simEndMiningRet.premiumLevel.toString(), `premiumLevel value mismatch in off-chain calcs`)
+                              .to.equal(expectedPremiumLevel.toString());
+                    });
 
                     it("Same result w/ and w/o miningCalculations before", async function () {
                         // get simulated result of endMining

@@ -179,9 +179,9 @@ class PackedCalendarSummarize {
 }
 
 class PerformanceStorage {
-    constructor(advanced, basic) {
-        this.advanced = advanced;
-        this.basic = basic;
+    constructor(advanced=0, basic=0) {
+        this.advanced = BigNumber.from(advanced);
+        this.basic = BigNumber.from(basic);
     }
 }
 
