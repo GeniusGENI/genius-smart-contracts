@@ -234,8 +234,25 @@ class BasicShareStorage extends ValidatedNumbers {
 }
 
 
+class RewardSummary {
+    constructor(rewards, premium, geniusPremium, rewardsPremium, premiumLevel) {
+        // Assuming the values are capped at uint88, we will ensure they don't exceed the limit
+        const MAX_UINT88 = BigInt("0xFFFFFFFFFFFFFFFFFFFF"); // Equivalent to 2^88 - 1
+
+        this.rewards = BigInt(rewards);
+        this.premium = BigInt(premium);
+        this.geniusPremium = BigInt(geniusPremium);
+        this.rewardsPremium = BigInt(rewardsPremium);
+        this.premiumLevel = BigInt(premiumLevel);
+
+        if (this.rewards > MAX_UINT88 || this.premium > MAX_UINT88 || this.geniusPremium > MAX_UINT88 || this.rewardsPremium > MAX_UINT88 || this.premiumLevel > MAX_UINT88) {
+            throw new Error("Value exceeds uint88 limit");
+        }
+    }
+}
+
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
-                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage
+                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, RewardSummary
                  };

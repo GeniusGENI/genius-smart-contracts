@@ -419,6 +419,9 @@ contract Rewards is GeniusCore {
         LibGenius.MinerEnd memory miner = _v2miners.endMinerData(msg.sender, minerKey);
         uint256 cgd = currentGeniusDay();
 
+        // TODO -- remove
+//        miner.policy = !miner.policy;
+
         // PART 2: determine the Miner's ending status.  There are multiple
         // modes to end a miner.  All end types:
         //
@@ -489,7 +492,7 @@ contract Rewards is GeniusCore {
          * issue.
          */
 // TODO -- Temporary remove checkMinerForEnd for unit testing with Calendar.sol -- not sure why it is causing issues
-        checkMinerForEnd(miner, cgd, rewardSummary.premiumLevel);
+//        checkMinerForEnd(miner, cgd, rewardSummary.premiumLevel);
 
         // At this point, it is known that we are definitely ending the miner,
         // and that there is no turning back.

@@ -741,6 +741,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         unchecked {
             if (
                 miner.servedDays < miner.promiseDays
+                // TODO -- "6 < packed.cgd" seems like a bug and should be ">"
                 || miner.startDay + miner.promiseDays + 6 < packed.cgd
             ) {
                 _summarizeAllPeriods(t, packed);
@@ -2117,6 +2118,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
 // Note that any summaries that are fetched (and have not yet been created) will
 // result in 0 PPS for the Miner.
 
+// TODO -- consider combining functionality with _summariseAllPeriods as there is much overlap
     /**
      * @notice use this for Miners that are Ending Normally!
      * @dev Runs the summary calculations for all periods served by the Miner.
