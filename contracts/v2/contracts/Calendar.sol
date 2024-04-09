@@ -187,6 +187,17 @@ uint256 constant PHI__TO__GENIUS_PRECISION = 10 ** 18;
  */
 uint32 constant MAX_PREMIUM_LEVEL = type(uint32).max;
 
+/**
+ * @notice The first 18 Fibonacci numbers, used as step sizes for data storage.
+ * @dev Using Fibonacci numbers as step sizes allows for efficient data aggregation
+ * and retrieval by leveraging the properties of the Fibonacci sequence.
+ * The sequence starts with 1, 2 (instead of the traditional 1, 1) to better align with
+ * the use case of storing performance data. The largest step size is 4181, which is
+ * the 18th Fibonacci number, and is chosen to fit within a uint16 data type.
+ */
+uint16[] constant stepSizes = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181];
+
+
 /*******************************************************************************
  *
  *
@@ -489,6 +500,23 @@ contract Calendar is GeniusCore, WeightedByShares {
         public genius100DaySummaryStore;
     mapping(uint256 => v1_Genius1000DaySummaryStore)
         public genius1000DaySummaryStore;
+
+    // Fibonacci Mappings
+    /**
+     * @notice Mapping from step size to day to PerformanceStorage, storing aggregated performance data.
+     * @dev This mapping allows for efficient retrieval of aggregated performance data based on
+     * the step size and day. For example, `performanceData[13][26]` stores the aggregated
+     * performance data for days 14 to 26 using step size 13.
+     */
+    mapping(uint16 => mapping(uint256 => PerformanceStorage)) public performanceData;
+
+    /**
+     * @notice Mapping to store the count of summaries for each step size.
+     * @dev This mapping can be used to track how many summaries have been aggregated for each step size.
+     * For example, `summaryCounts[13]` would be 1 if only thirteen days have been summarized using step size 13.
+     */
+    mapping(uint256 => uint256) public summaryCounts;
+
 
     /***************************************************************************
      *

@@ -55,6 +55,7 @@ const beginCollateral = async (stabilityPoolContract, collateralToBegin) => {
   }
 }
 
+// Note: this currently doesn't have two separate attributes for advanced and basic, but can function as that
 class FibonacciStorage {
   constructor(initialArray = null) {
     this.stepSizes = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181];
@@ -71,19 +72,23 @@ class FibonacciStorage {
     this.fillArrays();
   }
 
-  fillArrays() {
-    this.stepSizes.forEach((stepSize, index) => {
-      if (stepSize !== 1) { // Skip the first step size since it's already initialized
-        const maxIndex = Math.floor(10000 / stepSize);
-        this.PpsStorage[stepSize] = new Array(maxIndex + 1).fill(0);
-        for (let i = 0; i <= maxIndex; i++) {
-          // For simplicity, each storage slot is filled with its step size,
-          // assuming each day contributes '1' to the sum.
-          this.PpsStorage[stepSize][i] = stepSize * (i + 1);
-        }
-      }
-    });
-  }
+    fillArrays() {
+        this.stepSizes.forEach((stepSize, index) => {
+            if (stepSize !== 1) { // Skip the first step size since it's already initialized
+                const maxIndex = Math.floor(10000 / stepSize);
+                this.PpsStorage[stepSize] = new Array(maxIndex + 1).fill(0);
+                for (let i = 0; i <= maxIndex; i++) {
+                    if (stepSize === 2) {
+                        this.PpsStorage[stepSize][i] = 2 * this.PpsStorage[1][i * stepSize];
+                    } else {
+                        const prevStep1 = this.stepSizes[index - 1];
+                        const prevStep2 = this.stepSizes[index - 2];
+                        this.PpsStorage[stepSize][i] = this.PpsStorage[prevStep1][i] + this.PpsStorage[prevStep2][i];
+                    }
+                }
+            }
+        });
+    }
 
   addUp(start, end) {
     let totalSum = 0;
