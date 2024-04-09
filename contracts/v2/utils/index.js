@@ -55,10 +55,80 @@ const beginCollateral = async (stabilityPoolContract, collateralToBegin) => {
   }
 }
 
+class FibonacciStorage {
+  constructor(initialArray = null) {
+    this.stepSizes = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181];
+    this.PpsStorage = {};
+
+    // Initialize PpsStorage with the initial array for step size 1, if provided
+    if (initialArray) {
+      this.PpsStorage[1] = initialArray;
+    } else {
+      this.PpsStorage[1] = new Array(10000).fill(1);
+    }
+
+    // Fill in the other step sizes
+    this.fillArrays();
+  }
+
+  fillArrays() {
+    this.stepSizes.forEach((stepSize, index) => {
+      if (stepSize !== 1) { // Skip the first step size since it's already initialized
+        const maxIndex = Math.floor(10000 / stepSize);
+        this.PpsStorage[stepSize] = new Array(maxIndex + 1).fill(0);
+        for (let i = 0; i <= maxIndex; i++) {
+          // For simplicity, each storage slot is filled with its step size,
+          // assuming each day contributes '1' to the sum.
+          this.PpsStorage[stepSize][i] = stepSize * (i + 1);
+        }
+      }
+    });
+  }
+
+  addUp(start, end) {
+    let totalSum = 0;
+    let remainingDays = end - start + 1;
+    const path = {};
+
+    while (remainingDays > 0) {
+      let selectedStepSize = null;
+      for (let i = this.stepSizes.length - 1; i >= 0; i--) {
+        const stepSize = this.stepSizes[i];
+        if (remainingDays >= stepSize) {
+          selectedStepSize = stepSize;
+          break;
+        }
+      }
+
+      if (selectedStepSize !== null) {
+        const index = Math.floor((start - 1) / selectedStepSize);
+        totalSum += selectedStepSize; // Simplification for demonstration
+        start += selectedStepSize;
+        remainingDays -= selectedStepSize;
+
+        if (!path[selectedStepSize]) {
+          path[selectedStepSize] = [];
+        }
+        path[selectedStepSize].push(index);
+      }
+    }
+
+//    // Print the path
+//    Object.keys(path).forEach((stepSize) => {
+//      console.log(`PpsStorageStepSize${stepSize}: [${path[stepSize].join(', ')}]`);
+//    });
+
+    // Return both the total sum and the path
+    return { totalSum, path };
+  }
+}
+
+
 module.exports = {
   format,
   parse,
   randomAddress,
   genMTree,
-  beginCollateral
+  beginCollateral,
+  FibonacciStorage
 };
