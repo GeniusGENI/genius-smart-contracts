@@ -1,7 +1,8 @@
 const { expect } = require('chai');
 const {FibonacciStorage} = require('../../utils/index'); // Adjust the path as needed
-const extractTestCases = require('./extractTestCases');
-const additionalTestCases = extractTestCases();
+const {extractTestCases} = require('./extractTestCases');
+
+const excelTestCases = extractTestCases();
 
 const testCases = [
   {
@@ -57,10 +58,11 @@ const testCases = [
       1: [2438]
     }
   }
-].concat(additionalTestCases);
+]
 
 
 describe('FibonacciStorage', function () {
+  // hardcoded testCases which test the full path
   testCases.forEach(({ start, end, expectedSum, expectedPath }) => {
     it(`should add up from ${start} to ${end} correctly`, function () {
       const fibonacciStorage = new FibonacciStorage();
@@ -69,4 +71,22 @@ describe('FibonacciStorage', function () {
       expect(path).to.deep.equal(expectedPath);
     });
   });
+
+  // test cases from Excel which only test number in each stored stepSize
+  excelTestCases.forEach(({ start, end, expectedSum, expectedPathTotals }) => {
+    it(`should add up from ${start} to ${end} correctly`, function () {
+      const fibonacciStorage = new FibonacciStorage();
+      const { totalSum, path } = fibonacciStorage.addUp(start, end);
+      expect(totalSum).to.equal(expectedSum);
+
+      const convertedPathTotals = Object.keys(path).reduce((acc, key) => {
+        acc[key] = [path[key].length]; // Store the count of elements in each array
+        return acc;
+      }, {});
+      expect(convertedPathTotals).to.deep.equal(expectedPathTotals);
+//      expect(path).to.deep.equal(expectedPath);
+    });
+  });
+
+
 });

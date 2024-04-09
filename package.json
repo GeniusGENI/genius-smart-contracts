@@ -44,12 +44,9 @@
     "deploy-mainnet-bsc": "npx hardhat run scripts/deploy-mainnet-bsc.js --network bsc",
     "deploy-mainnet-polygon": "npx hardhat run scripts/deploy-mainnet-polygon.js --network polygon",
     "deploy-mainnet-avax": "npx hardhat run scripts/deploy-mainnet-avax.js --network avax",
-
     "predeploy-localhost-v2": "node contracts/v2/scripts/helpers/apply-deploy-config.js hardhat",
     "deploy-localhost-v2": "yarn hardhat run contracts/v2/scripts/deploy-localhost.js --network localhost",
-
     "increment-days": "yarn hardhat increment-days --network localhost --days",
-
     "test:j": "npx hardhat test contracts/v2/test/j/v2/*.spec.js"
   },
   "keywords": [],
@@ -69,10 +66,12 @@
   },
   "dependencies": {
     "@openzeppelin/contracts": "4.6.0",
+    "all": "^0.0.0",
     "dotenv": "^16.0.2",
     "hardhat-prettier": "^0.0.1",
     "keccak256": "^1.0.6",
     "lowdb": "^1.0.0",
-    "merkletreejs": "^0.2.32"
+    "merkletreejs": "^0.2.32",
+    "xlsx": "^0.18.5"
   }
 }
