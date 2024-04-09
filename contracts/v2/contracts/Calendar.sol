@@ -30,6 +30,7 @@ import "./WeightedByShares.sol";
 
 // There are not enough summaries to create a multi-day summary
 error ENotEnoughSummaries();
+error EInvalidStepSize(uint256 stepSize);
 
 /*******************************************************************************
  *
@@ -1166,6 +1167,52 @@ contract Calendar is GeniusCore, WeightedByShares {
         }
     }
 
+// TODO -- optimize
+// Fibonacci data storage
+/**
+     * @notice Retrieves a snapshot of performance data for a given step size, offset, and length.
+     * @dev This function returns an array of PerformanceStorage structs containing the performance
+     * data for the specified range. The function requires that the step size is valid, as defined
+     * by the isValidStepSize function.
+     * @param stepSize The step size for which to retrieve the performance data.
+     * @param offset The starting index of the snapshot.
+     * @param length The number of data points to include in the snapshot.
+     * @return summaries An array of PerformanceStorage structs containing the performance data.
+     */
+    function geniusSnapshot(uint16 stepSize, uint256 offset, uint256 length)
+        external view returns (PerformanceStorage[] memory summaries)
+    {
+        require(isValidStepSize(stepSize), "Invalid step size");
+        if (!isValidStepSize(stepSize)){
+            revert EInvalidStepSize(stepSize);
+        }
+        if (length > 0) {
+            summaries = new PerformanceStorage[](length);
+            for (uint256 i = 0; i < length; ++i) {
+                summaries[i] = performanceData[stepSize][offset + i];
+            }
+        }
+    }
+
+// TODO -- optimize
+// TODO -- consider saving "18" as constant
+// Fibonacci data storage
+    /**
+     * @dev Checks if a given step size is valid (i.e., present in the stepSizes array).
+     * @param stepSize The step size to check.
+     * @return bool True if the step size is valid, false otherwise.
+     */
+    function isValidStepSize(uint16 stepSize) private view returns (bool) {
+        uint16[18] memory myStepSizes = stepSizes;
+        for (uint256 i = 0; i < 18; i++) {
+            if (myStepSizes[i] == stepSize) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+
     /**
      * @dev EXTERNAL VIEW, return share data snapshot
      */
@@ -1455,6 +1502,9 @@ contract Calendar is GeniusCore, WeightedByShares {
                         t.revenue, shares.advanced, shares.basic))
                 });
                 forDay[localGeniusDay] = perf;
+
+                // Fibonacci data storage
+                performanceData[1][localGeniusDay] = perf;
 
 // TODO: since we are already calculating the basic/adv PPS, will it make sense to save
 // those values to storage?  Alternatively, we can re-calculate them again; however, if
@@ -2127,51 +2177,51 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
 
-// TODO -- optimize
-/**
- * @notice Summarizes performance data for all periods up to the specified end day.
- * @dev This function aggregates performance data for each step size in the `stepSizes` array,
- * starting from the period after the last summarized period for each step size. It updates
- * the `performanceData` mapping with the aggregated data and the `summaryCounts` mapping with
- * the new count of summarized periods for each step size. The aggregation logic differs for
- * step size 2 (doubling the values from the previous step size) and for other step sizes
- * (summing the values from the previous two step sizes).
- * @param endDay The last day to be summarized.
- */
-function _summarizeAllPeriodsThrough(
-    uint256 endDay
-) internal {
+    // TODO -- optimize
+    /**
+     * @notice Summarizes performance data for all periods up to the specified end day.
+     * @dev This function aggregates performance data for each step size in the `stepSizes` array,
+     * starting from the period after the last summarized period for each step size. It updates
+     * the `performanceData` mapping with the aggregated data and the `summaryCounts` mapping with
+     * the new count of summarized periods for each step size. The aggregation logic differs for
+     * step size 2 (doubling the values from the previous step size) and for other step sizes
+     * (summing the values from the previous two step sizes).
+     * @param endDay The last day to be summarized.
+     */
+    function _summarizeAllPeriodsThrough(
+        uint256 endDay
+    ) internal {
 
-    uint256 cgd = currentGeniusDay();
-    if (cgd < endDay) {
-        endDay = cgd;
-    }
-
-    for (uint256 i = 1; i < stepSizes.length; i++) { // Start from i = 1 to skip step size 1
-        uint16 stepSize = stepSizes[i];
-        uint256 periods = endDay / stepSize;
-        uint256 startPeriod = summaryCounts[stepSize]; // Start from the period after the last summarized period
-
-        for (uint256 j = startPeriod; j < periods; j++) {
-            uint128 advancedSum = 0;
-            uint128 basicSum = 0;
-
-            if (stepSize == 2) {
-                advancedSum = performanceData[1][j * stepSize].advanced * 2;
-                basicSum = performanceData[1][j * stepSize].basic * 2;
-            } else {
-                uint16 prevStep1 = stepSizes[i - 1];
-                uint16 prevStep2 = stepSizes[i - 2];
-                advancedSum = performanceData[prevStep1][j + 1].advanced + performanceData[prevStep2][j + 1].advanced;
-                basicSum = performanceData[prevStep1][j + 1].basic + performanceData[prevStep2][j + 1].basic;
-            }
-
-            performanceData[stepSize][j + 1] = PerformanceStorage(advancedSum, basicSum);
+        uint256 cgd = currentGeniusDay();
+        if (cgd < endDay) {
+            endDay = cgd;
         }
 
-        summaryCounts[stepSize] = periods;
+        for (uint256 i = 1; i < stepSizes.length; i++) { // Start from i = 1 to skip step size 1
+            uint16 stepSize = stepSizes[i];
+            uint256 periods = endDay / stepSize;
+            uint256 startPeriod = summaryCounts[stepSize]; // Start from the period after the last summarized period
+
+            for (uint256 j = startPeriod; j < periods; j++) {
+                uint128 advancedSum = 0;
+                uint128 basicSum = 0;
+
+                if (stepSize == 2) {
+                    advancedSum = performanceData[1][j * stepSize].advanced * 2;
+                    basicSum = performanceData[1][j * stepSize].basic * 2;
+                } else {
+                    uint16 prevStep1 = stepSizes[i - 1];
+                    uint16 prevStep2 = stepSizes[i - 2];
+                    advancedSum = performanceData[prevStep1][j + 1].advanced + performanceData[prevStep2][j + 1].advanced;
+                    basicSum = performanceData[prevStep1][j + 1].basic + performanceData[prevStep2][j + 1].basic;
+                }
+
+                performanceData[stepSize][j + 1] = PerformanceStorage(advancedSum, basicSum);
+            }
+
+            summaryCounts[stepSize] = periods;
+        }
     }
-}
 
 
 
