@@ -187,16 +187,6 @@ uint256 constant PHI__TO__GENIUS_PRECISION = 10 ** 18;
  */
 uint32 constant MAX_PREMIUM_LEVEL = type(uint32).max;
 
-/**
- * @notice The first 18 Fibonacci numbers, used as step sizes for data storage.
- * @dev Using Fibonacci numbers as step sizes allows for efficient data aggregation
- * and retrieval by leveraging the properties of the Fibonacci sequence.
- * The sequence starts with 1, 2 (instead of the traditional 1, 1) to better align with
- * the use case of storing performance data. The largest step size is 4181, which is
- * the 18th Fibonacci number, and is chosen to fit within a uint16 data type.
- */
-uint16[] constant stepSizes = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181];
-
 
 /*******************************************************************************
  *
@@ -219,6 +209,19 @@ contract Calendar is GeniusCore, WeightedByShares {
         // entirely due to the new summary day format :|  incentivize the crowd
         // to create these instead of the deployer?
     }
+
+/**
+ * @notice The first 18 Fibonacci numbers, used as step sizes for data storage.
+ * @dev Using Fibonacci numbers as step sizes allows for efficient data aggregation
+ * and retrieval by leveraging the properties of the Fibonacci sequence.
+ * The sequence starts with 1, 2 (instead of the traditional 1, 1) to better align with
+ * the use case of storing performance data. The largest step size is 4181, which is
+ * the 18th Fibonacci number, and is chosen to fit within a uint16 data type.
+ */
+    uint16[18] public stepSizes = [
+        1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181
+    ];
+
 
     /***************************************************************************
      *
@@ -2122,6 +2125,55 @@ contract Calendar is GeniusCore, WeightedByShares {
             _summarize1000days(t, params);
         }
     }
+
+
+// TODO -- optimize
+/**
+ * @notice Summarizes performance data for all periods up to the specified end day.
+ * @dev This function aggregates performance data for each step size in the `stepSizes` array,
+ * starting from the period after the last summarized period for each step size. It updates
+ * the `performanceData` mapping with the aggregated data and the `summaryCounts` mapping with
+ * the new count of summarized periods for each step size. The aggregation logic differs for
+ * step size 2 (doubling the values from the previous step size) and for other step sizes
+ * (summing the values from the previous two step sizes).
+ * @param endDay The last day to be summarized.
+ */
+function _summarizeAllPeriodsThrough(
+    uint256 endDay
+) internal {
+
+    uint256 cgd = currentGeniusDay();
+    if (cgd < endDay) {
+        endDay = cgd;
+    }
+
+    for (uint256 i = 1; i < stepSizes.length; i++) { // Start from i = 1 to skip step size 1
+        uint16 stepSize = stepSizes[i];
+        uint256 periods = endDay / stepSize;
+        uint256 startPeriod = summaryCounts[stepSize]; // Start from the period after the last summarized period
+
+        for (uint256 j = startPeriod; j < periods; j++) {
+            uint128 advancedSum = 0;
+            uint128 basicSum = 0;
+
+            if (stepSize == 2) {
+                advancedSum = performanceData[1][j * stepSize].advanced * 2;
+                basicSum = performanceData[1][j * stepSize].basic * 2;
+            } else {
+                uint16 prevStep1 = stepSizes[i - 1];
+                uint16 prevStep2 = stepSizes[i - 2];
+                advancedSum = performanceData[prevStep1][j + 1].advanced + performanceData[prevStep2][j + 1].advanced;
+                basicSum = performanceData[prevStep1][j + 1].basic + performanceData[prevStep2][j + 1].basic;
+            }
+
+            performanceData[stepSize][j + 1] = PerformanceStorage(advancedSum, basicSum);
+        }
+
+        summaryCounts[stepSize] = periods;
+    }
+}
+
+
 
     /**
      * @dev Calculates the Performance Per Share, depending on many variables!
