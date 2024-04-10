@@ -2232,6 +2232,17 @@ contract Calendar is GeniusCore, WeightedByShares {
 
 
 
+    // TODO -- optimize
+    // Fibonacci Storage
+    /**
+     * @notice Calculates and summarizes performance data up to the specified end day.
+     * @dev This function calculates the geniusDay up to min(endDay, currentGeniusDay),
+     * and then continues to make summaries for the rest of the Fibonacci storage system.
+     * calling this with endDay= currentGeniusDay (or above) will do all the calculations.
+     * @param t A `TodayStorage` instance containing the current state.
+     * @param packed A `PackedCalendarEndMining` instance containing parameters for the summarization.
+     * @param endDay The last day to be summarized.
+     */
     function _calculateAndSummarizeAllPeriodsThrough(
         TodayStorage memory t,
         PackedCalendarEndMining memory packed,
@@ -2272,6 +2283,8 @@ contract Calendar is GeniusCore, WeightedByShares {
                     uint32(_summarizeGeniusDay(t, params, shares).numPeriods);
             }
         }
+
+        _summarizeAllPeriodsThrough(endDay);
     }
 
 
