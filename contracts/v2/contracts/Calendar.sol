@@ -327,6 +327,20 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint128 basicPps
     );
 
+    // Fibonacci Storage
+    /**
+     * @dev Event emitted when a new PPS summary is added to the Fibonacci Storage.
+     * The event includes the step size, beneficiary address, index, and the advanced
+     * and basic performance points (PPS) for the period.
+     */
+    event NewPpsSummary(
+        uint16 indexed stepSize,
+        address indexed beneficiary,
+        uint256 indexed index,
+        uint128 advancedPps,
+        uint128 basicPps
+    );
+
     event PremiumIncrease(uint32 newLevel);
     event PremiumDecrease(uint32 newLevel);
 
@@ -2348,7 +2362,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             }
         }
 
-        _summarizeAllPeriodsThrough(endDay);
+        _summarizeAllPeriodsThrough(endDay, params.mintNft, packed.msgSender);
     }
 
 
@@ -2363,10 +2377,11 @@ contract Calendar is GeniusCore, WeightedByShares {
      * for other step sizes (summing the values from the previous two step sizes).
      * @param stepSize The step size for which to summarize the data.
      * @param endDay The last day to be summarized.
-     * @param mint Whether to mint an NFT for this period.
+     * @param mintNft true: mint to nftReceiver; false, no mint.
+     * @param nftReceiver address to mint nft to.
      * @return periodsWorked The number of periods worked during the aggregation.
      */
-    function _summarizePeriodThrough(uint16 stepSize, uint256 endDay, bool mint) internal returns (uint256 periodsWorked) {
+    function _summarizePeriodThrough(uint16 stepSize, uint256 endDay, bool mintNft, address nftReceiver) internal returns (uint256 periodsWorked) {
         uint256 periods = endDay / stepSize;
         uint256 startPeriod = summaryCounts[stepSize];
         uint256 cgd = currentGeniusDay();
@@ -2377,30 +2392,34 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint16[TOTAL_STEP_SIZES] memory myStepSizes = stepSizes;
 
         for (uint256 j = startPeriod; j < periods; j++) {
-            uint128 advancedSum = 0;
-            uint128 basicSum = 0;
+            uint128 advancedPps = 0;
+            uint128 basicPps = 0;
 
             if (stepSize == 2) {
-                advancedSum = performanceData[1][j * stepSize].advanced * 2;
-                basicSum = performanceData[1][j * stepSize].basic * 2;
+                advancedPps = performanceData[1][j * stepSize].advanced * 2;
+                basicPps = performanceData[1][j * stepSize].basic * 2;
             } else {
-                uint16 prevStep1 = myStepSizes[stepSize - 2]; // myStepSizes is 0-indexed
-                uint16 prevStep2 = myStepSizes[stepSize - 3];
-                advancedSum = performanceData[prevStep1][j + 1].advanced + performanceData[prevStep2][j + 1].advanced;
-                basicSum = performanceData[prevStep1][j + 1].basic + performanceData[prevStep2][j + 1].basic;
+                uint16 prevStep1 = myStepSizes[stepSize - 1]; // myStepSizes is 0-indexed
+                uint16 prevStep2 = myStepSizes[stepSize - 2];
+                advancedPps = performanceData[prevStep1][j + 1].advanced + performanceData[prevStep2][j + 1].advanced;
+                basicPps = performanceData[prevStep1][j + 1].basic + performanceData[prevStep2][j + 1].basic;
             }
 
-            performanceData[stepSize][j + 1] = PerformanceStorage(advancedSum, basicSum);
+            // update performanceData mapping
+            performanceData[stepSize][j + 1] = PerformanceStorage(advancedPps, basicPps);
+
+            // Emit the PpsSummary event with the placeholder variables
+            emit NewPpsSummary(stepSize, nftReceiver, j+1, advancedSum, basicPps);
+
         }
 
-        if (mint) {
-            // TODO -- Bulk mint NFT
+        if (mintNft) {
+            // TODO -- Bulk mint NFT to nftReceiver
         }
-
-        // TODO -- (bulk) emit event
 
         periodsWorked = periods - startPeriod;
         summaryCounts[stepSize] += periodsWorked; // Update summaryCounts here
+
         return periodsWorked;
     }
 
@@ -2412,12 +2431,14 @@ contract Calendar is GeniusCore, WeightedByShares {
      * the performance data. It also updates the `summaryCounts` mapping with the new count of
      * summarized periods for each step size.
      * @param endDay The last day to be summarized.
+     * @param mintNft true: mint to nftReceiver; false, no mint.
+     * @param nftReceiver address to mint nft to.
      */
-    function _summarizeAllPeriodsThrough(uint256 endDay) internal {
+    function _summarizeAllPeriodsThrough(uint256 endDay, bool mintNft, address nftReceiver) internal {
         uint16[TOTAL_STEP_SIZES] memory myStepSizes = stepSizes;
         for (uint256 i = 1; i < myStepSizes.length; i++) {
             uint16 stepSize = myStepSizes[i];
-            _summarizePeriodThrough(stepSize, endDay, false);
+            _summarizePeriodThrough(stepSize, endDay, mintNft, nftReceiver);
         }
     }
 
@@ -2469,6 +2490,10 @@ contract Calendar is GeniusCore, WeightedByShares {
                 summaryRewards = SUMMARY_REWARD_1_DAY;
             }
         }
+
+        // TODO -- Calculate Summary Rewards for Fibonacci Storage
+        // Fibonacci Storage
+        // summaryRewards =
 
         // STEP 2: calculate the Performance Per Share for Advanced Miners
         if (_policy) {

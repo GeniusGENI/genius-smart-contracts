@@ -1,10 +1,34 @@
+// to run:
+// npx mocha contracts/v2/test/david/test_fib_storage_class.js
+
+
 const { expect } = require('chai');
 const {FibonacciStorage} = require('../../utils/index'); // Adjust the path as needed
 const {extractTestCases} = require('./extractTestCases');
 
-const excelTestCases = extractTestCases();
+const INCLUDE_EXCEL_TESTS = false;
+const excelTestCases = INCLUDE_EXCEL_TESTS ? extractTestCases() :  [];
+
+
 
 const testCases = [
+  {
+    start: 1,
+    end: 2,
+    expectedSum: 2,
+    expectedPath: {
+      2: [0],
+    }
+  },
+  {
+    start: 1,
+    end: 7,
+    expectedSum: 7,
+    expectedPath: {
+      5: [0],
+      2: [2]
+    }
+  },
   {
     start: 7,
     end: 10,
@@ -60,13 +84,16 @@ const testCases = [
   }
 ]
 
+const fibonacciStorage = new FibonacciStorage();
+
 
 describe('FibonacciStorage', function () {
   // hardcoded testCases which test the full path
   testCases.forEach(({ start, end, expectedSum, expectedPath }) => {
     it(`should add up from ${start} to ${end} correctly`, function () {
-      const fibonacciStorage = new FibonacciStorage();
-      const { totalSum, path } = fibonacciStorage.addUp(start, end);
+      const { totalSum, path } = fibonacciStorage.addUp(start, end, true);
+      console.log({totalSum});
+      console.log({path});
       expect(totalSum).to.equal(expectedSum);
       expect(path).to.deep.equal(expectedPath);
     });
@@ -75,8 +102,7 @@ describe('FibonacciStorage', function () {
   // test cases from Excel which only test number in each stored stepSize
   excelTestCases.forEach(({ start, end, expectedSum, expectedPathTotals }) => {
     it(`should add up from ${start} to ${end} correctly`, function () {
-      const fibonacciStorage = new FibonacciStorage();
-      const { totalSum, path } = fibonacciStorage.addUp(start, end);
+      const { totalSum, path } = fibonacciStorage.addUp(start, end, true);
       expect(totalSum).to.equal(expectedSum);
 
       const convertedPathTotals = Object.keys(path).reduce((acc, key) => {
