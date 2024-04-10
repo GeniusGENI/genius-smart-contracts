@@ -188,6 +188,8 @@ uint256 constant PHI__TO__GENIUS_PRECISION = 10 ** 18;
  */
 uint32 constant MAX_PREMIUM_LEVEL = type(uint32).max;
 
+// Fibonacci
+uint8 constant TOTAL_STEP_SIZES = 18;
 
 /*******************************************************************************
  *
@@ -219,7 +221,7 @@ contract Calendar is GeniusCore, WeightedByShares {
  * the use case of storing performance data. The largest step size is 4181, which is
  * the 18th Fibonacci number, and is chosen to fit within a uint16 data type.
  */
-    uint16[18] public stepSizes = [
+    uint16[TOTAL_STEP_SIZES] public stepSizes = [
         1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181
     ];
 
@@ -848,6 +850,9 @@ contract Calendar is GeniusCore, WeightedByShares {
         ) {
             _summarizeAllPeriods(t, packed);
 
+            // Fibonacci Storage
+            _summarizeAllPeriodsThrough(type(uint256).max);
+
             // Calculate the premiums for ending early or late.
             if (miner.data.eraStart == 0) {
                 rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
@@ -1195,7 +1200,6 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
 // TODO -- optimize
-// TODO -- consider saving "18" as constant
 // Fibonacci data storage
     /**
      * @dev Checks if a given step size is valid (i.e., present in the stepSizes array).
@@ -1203,8 +1207,8 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @return bool True if the step size is valid, false otherwise.
      */
     function isValidStepSize(uint16 stepSize) private view returns (bool) {
-        uint16[18] memory myStepSizes = stepSizes;
-        for (uint256 i = 0; i < 18; i++) {
+        uint16[TOTAL_STEP_SIZES] memory myStepSizes = stepSizes;
+        for (uint256 i = 0; i < TOTAL_STEP_SIZES; i++) {
             if (myStepSizes[i] == stepSize) {
                 return true;
             }
@@ -2177,19 +2181,63 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
 
-    // TODO -- optimize
-    /**
-     * @notice Summarizes performance data for all periods up to the specified end day.
-     * @dev This function aggregates performance data for each step size in the `stepSizes` array,
-     * starting from the period after the last summarized period for each step size. It updates
-     * the `performanceData` mapping with the aggregated data and the `summaryCounts` mapping with
-     * the new count of summarized periods for each step size. The aggregation logic differs for
-     * step size 2 (doubling the values from the previous step size) and for other step sizes
-     * (summing the values from the previous two step sizes).
-     * @param endDay The last day to be summarized.
-     */
-    function _summarizeAllPeriodsThrough(
+//    // TODO -- optimize
+//    /**
+//     * @notice Summarizes performance data for all periods up to the specified end day.
+//     * @dev This function aggregates performance data for each step size in the `stepSizes` array,
+//     * starting from the period after the last summarized period for each step size. It updates
+//     * the `performanceData` mapping with the aggregated data and the `summaryCounts` mapping with
+//     * the new count of summarized periods for each step size. The aggregation logic differs for
+//     * step size 2 (doubling the values from the previous step size) and for other step sizes
+//     * (summing the values from the previous two step sizes).
+//     * @param endDay The last day to be summarized.
+//     */
+//    function _summarizeAllPeriodsThrough(
+//        uint256 endDay
+//    ) internal {
+//
+//        uint256 cgd = currentGeniusDay();
+//        if (cgd < endDay) {
+//            endDay = cgd;
+//        }
+//
+//        for (uint256 i = 1; i < stepSizes.length; i++) { // Start from i = 1 to skip step size 1
+//            uint16 stepSize = stepSizes[i];
+//            uint256 periods = endDay / stepSize;
+//            uint256 startPeriod = summaryCounts[stepSize]; // Start from the period after the last summarized period
+//
+//            for (uint256 j = startPeriod; j < periods; j++) {
+//                uint128 advancedSum = 0;
+//                uint128 basicSum = 0;
+//
+//                if (stepSize == 2) {
+//                    advancedSum = performanceData[1][j * stepSize].advanced * 2;
+//                    basicSum = performanceData[1][j * stepSize].basic * 2;
+//                } else {
+//                    uint16 prevStep1 = stepSizes[i - 1];
+//                    uint16 prevStep2 = stepSizes[i - 2];
+//                    advancedSum = performanceData[prevStep1][j + 1].advanced + performanceData[prevStep2][j + 1].advanced;
+//                    basicSum = performanceData[prevStep1][j + 1].basic + performanceData[prevStep2][j + 1].basic;
+//                }
+//
+//                performanceData[stepSize][j + 1] = PerformanceStorage(advancedSum, basicSum);
+//            }
+//
+//            // TODO -- bulk mint NFT
+//            // TODO -- bulk emit
+//
+//            summaryCounts[stepSize] = periods;
+//        }
+//    }
+
+
+
+    function _calculateAndSummarizeAllPeriodsThrough(
+        TodayStorage memory t,
+        PackedCalendarEndMining memory packed,
         uint256 endDay
+//        address beneficiary,
+//        bool mintNft
     ) internal {
 
         uint256 cgd = currentGeniusDay();
@@ -2197,31 +2245,107 @@ contract Calendar is GeniusCore, WeightedByShares {
             endDay = cgd;
         }
 
-        for (uint256 i = 1; i < stepSizes.length; i++) { // Start from i = 1 to skip step size 1
-            uint16 stepSize = stepSizes[i];
-            uint256 periods = endDay / stepSize;
-            uint256 startPeriod = summaryCounts[stepSize]; // Start from the period after the last summarized period
+        LibGenius.PackedCalendarSummarize memory params
+            = LibGenius.PackedCalendarSummarize({
+                mintNft: packed.mintNft ? 1 : 0,
+                summarizer: packed.msgSender,
+                // This will be set later within the final internal function
+                miningSupply: 0,
+                maxWork: 0,
+                period: 1,
+                // Setting to 0 will force the internal summarize functionality to
+                // load this data.
+                reserveSupply: 0 // calculateReserveSupply(s)
+            });
 
-            for (uint256 j = startPeriod; j < periods; j++) {
-                uint128 advancedSum = 0;
-                uint128 basicSum = 0;
+        uint256 daySummaries = summaryCounts[1];
 
-                if (stepSize == 2) {
-                    advancedSum = performanceData[1][j * stepSize].advanced * 2;
-                    basicSum = performanceData[1][j * stepSize].basic * 2;
-                } else {
-                    uint16 prevStep1 = stepSizes[i - 1];
-                    uint16 prevStep2 = stepSizes[i - 2];
-                    advancedSum = performanceData[prevStep1][j + 1].advanced + performanceData[prevStep2][j + 1].advanced;
-                    basicSum = performanceData[prevStep1][j + 1].basic + performanceData[prevStep2][j + 1].basic;
-                }
-
-                performanceData[stepSize][j + 1] = PerformanceStorage(advancedSum, basicSum);
+        // Setting this to a blank ShareSummary will ultimately have the final
+        // internal function load this data.  There is no need to load this data
+        // here--it would be redundant.
+        LibGenius.ShareSummary memory shares;
+        if (daySummaries < endDay) {
+            unchecked {
+                // TODO -- review off by one possibility
+                params.maxWork = endDay - daySummaries + 1;
+                summaryCounts[1] +=
+                    uint32(_summarizeGeniusDay(t, params, shares).numPeriods);
             }
-
-            summaryCounts[stepSize] = periods;
         }
     }
+
+
+
+    // TODO -- optimize
+    // Fibonacci Storage
+    /**
+     * @notice Summarizes performance data for a single period up to the specified end day for a given step size.
+     * @dev This function aggregates performance data for the given step size, starting from the period
+     * after the last summarized period. It updates the `performanceData` mapping with the aggregated data.
+     * The aggregation logic differs for step size 2 (doubling the values from the previous step size) and
+     * for other step sizes (summing the values from the previous two step sizes).
+     * @param stepSize The step size for which to summarize the data.
+     * @param endDay The last day to be summarized.
+     * @param mint Whether to mint an NFT for this period.
+     * @return periodsWorked The number of periods worked during the aggregation.
+     */
+    function _summarizePeriodThrough(uint16 stepSize, uint256 endDay, bool mint) internal returns (uint256 periodsWorked) {
+        uint256 periods = endDay / stepSize;
+        uint256 startPeriod = summaryCounts[stepSize];
+        uint256 cgd = currentGeniusDay();
+        if (cgd < endDay) {
+            endDay = cgd;
+        }
+
+        for (uint256 j = startPeriod; j < periods; j++) {
+            uint128 advancedSum = 0;
+            uint128 basicSum = 0;
+
+            if (stepSize == 2) {
+                advancedSum = performanceData[1][j * stepSize].advanced * 2;
+                basicSum = performanceData[1][j * stepSize].basic * 2;
+            } else {
+                uint16 prevStep1 = stepSizes[stepSize - 2]; // stepSizes is 0-indexed
+                uint16 prevStep2 = stepSizes[stepSize - 3];
+                advancedSum = performanceData[prevStep1][j + 1].advanced + performanceData[prevStep2][j + 1].advanced;
+                basicSum = performanceData[prevStep1][j + 1].basic + performanceData[prevStep2][j + 1].basic;
+            }
+
+            performanceData[stepSize][j + 1] = PerformanceStorage(advancedSum, basicSum);
+        }
+
+        if (mint) {
+            // TODO -- Bulk mint NFT
+        }
+
+        // TODO -- (bulk) emit event
+
+        periodsWorked = periods - startPeriod;
+        summaryCounts[stepSize] += periodsWorked; // Update summaryCounts here
+        return periodsWorked;
+    }
+
+    // TODO -- optimize
+    // Fibonacci Storage
+    /**
+     * @notice Summarizes performance data for all periods up to the specified end day.
+     * @dev This function iterates over each step size and calls _summarizePeriodThrough to aggregate
+     * the performance data. It also updates the `summaryCounts` mapping with the new count of
+     * summarized periods for each step size.
+     * @param endDay The last day to be summarized.
+     */
+    function _summarizeAllPeriodsThrough(uint256 endDay) internal {
+//        uint256 cgd = currentGeniusDay();
+//        if (cgd < endDay) {
+//            endDay = cgd;
+//        }
+
+        for (uint256 i = 1; i < stepSizes.length; i++) {
+            uint16 stepSize = stepSizes[i];
+            _summarizePeriodThrough(stepSize, endDay, false);
+        }
+    }
+
 
 
 
