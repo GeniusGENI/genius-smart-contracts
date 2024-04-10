@@ -2267,7 +2267,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         if (daySummaries < endDay) {
             unchecked {
                 // TODO -- review off by one possibility
-                params.maxWork = endDay - daySummaries + 1;
+                params.maxWork = uint16(endDay - daySummaries + 1);
                 summaryCounts[1] +=
                     uint32(_summarizeGeniusDay(t, params, shares).numPeriods);
             }
