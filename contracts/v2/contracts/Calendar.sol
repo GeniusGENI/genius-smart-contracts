@@ -677,6 +677,17 @@ contract Calendar is GeniusCore, WeightedByShares {
             unused: 0
         }));
 
+        // this also calculates the day summaries redundantly
+        // use _summarizeAllPeriodsThrough to do no day calcs
+        // Fibonacci Storage
+        _calculateAndSummarizeAllPeriodsThrough(t, PackedCalendarEndMining({
+            msgSender: beneficiary,
+            lastDayServed: uint24(last),
+            cgd: uint24(currentGeniusDay()),
+            mintNft: mintNft == 0 ? false : true,
+            unused: 0
+        }), type(uint256).max);
+
         // STEP 2: calculate the full amount of rewards--and the proper revenue
         // split--gained from the Exiled Supply.
 // TODO: gas optimization
@@ -723,6 +734,17 @@ contract Calendar is GeniusCore, WeightedByShares {
             mintNft: mintNft,
             unused: 0
         }));
+
+        // this also calculates the day summaries redundantly
+        // use _summarizeAllPeriodsThrough to do no day calcs
+        // Fibonacci Storage
+        _calculateAndSummarizeAllPeriodsThrough(t, PackedCalendarEndMining({
+            msgSender: caller,
+            lastDayServed: uint24(miner.startDay + miner.promiseDays - 1),
+            cgd: uint24(currentGeniusDay()),
+            mintNft: mintNft,
+            unused: 0
+        }), type(uint256).max);
 
         // STEP 2: with a forced shutdown, we are decreasing the mining
         // population.
@@ -850,8 +872,10 @@ contract Calendar is GeniusCore, WeightedByShares {
         ) {
             _summarizeAllPeriods(t, packed);
 
+            // this also calculates the day summaries redundantly
+            // use _summarizeAllPeriodsThrough to do no day calcs
             // Fibonacci Storage
-            _summarizeAllPeriodsThrough(type(uint256).max);
+            _calculateAndSummarizeAllPeriodsThrough(t, packed, type(uint256).max);
 
             // Calculate the premiums for ending early or late.
             if (miner.data.eraStart == 0) {
@@ -906,6 +930,10 @@ contract Calendar is GeniusCore, WeightedByShares {
 // implement it here instead.
 
             _summarizeServedPeriods(t, packed);
+            // this also calculates the day summaries redundantly
+            // use _summarizeAllPeriodsThrough to do no day calcs
+            // Fibonacci Storage
+            _calculateAndSummarizeAllPeriodsThrough(t, packed, packed.lastDayServed);
         }
         } // end unchecked
 
@@ -1273,6 +1301,22 @@ contract Calendar is GeniusCore, WeightedByShares {
         pps = _totalPps(packed.startDay, packed.lastDayServed, packed.policy);
     }
 
+    // Fibonacci Storage
+    /**
+     * @notice Fetches the Total PPS for a given range of Genius Days
+     * @param packed parameters:
+     *      - uint64 startDay
+     *      - uint64 lastDayServed
+     *      - uint128 policy
+     * @return pps the total Performance Per Share for this policy's range
+     */
+    function totalPpsFib(LibGenius.PackedTotalPps calldata packed)
+        external view returns(uint256 pps)
+    {
+        pps = _totalPps(packed.startDay, packed.lastDayServed, packed.policy);
+    }
+
+
     function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
         internal view returns(uint256 pps)
     {
@@ -1412,6 +1456,49 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      **************************************************************************/
 
+    // Fibonacci Storage
+    // TODO -- optimize
+    /**
+     * @notice Calculates the total performance points (PPS) between the specified start and end days.
+     * @dev This function iterates through the available step sizes to efficiently calculate the sum
+     * of performance data for the given range. It uses the performanceData mapping to retrieve the
+     * stored values for each step size. The policy parameter determines whether to sum basic or advanced
+     * performance data.
+     * @param startDay The starting day for the calculation.
+     * @param lastDayServed The ending day for the calculation.
+     * @param policy The policy to determine which type of performance data to sum (0 for basic, 1 for advanced).
+     * @return pps The total sum of performance points for the specified range and policy.
+     */
+    function _totalPpsFib(uint256 startDay, uint256 lastDayServed, uint256 policy)
+        internal view returns (uint256 pps)
+    {
+        uint256 remainingDays = lastDayServed - startDay + 1;
+
+
+        uint16[TOTAL_STEP_SIZES] memory myStepSizes = stepSizes;
+        while (remainingDays > 0) {
+            uint16 selectedStepSize = 0;
+            for (uint256 i = myStepSizes.length - 1; i > 0; i--) { // Start from i > 0 to skip step size 1
+                uint16 stepSize = myStepSizes[i];
+                if (remainingDays >= stepSize) {
+                    selectedStepSize = stepSize;
+                    break;
+                }
+            }
+
+            if (selectedStepSize != 0) {
+                uint256 index = (startDay - 1) / selectedStepSize;
+                PerformanceStorage storage data = performanceData[selectedStepSize][index + 1];
+                pps += (policy == 1) ? data.advanced : data.basic;
+                startDay += selectedStepSize;
+                remainingDays -= selectedStepSize;
+            }
+        }
+
+        return pps;
+    }
+
+
     /**
      * @dev internal function to store and summarize genius day accounting
      * @param t cached "today" data that must be written to storage
@@ -1507,7 +1594,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                 });
                 forDay[localGeniusDay] = perf;
 
-                // Fibonacci data storage
+                // Fibonacci Storage
                 performanceData[1][localGeniusDay] = perf;
 
 // TODO: since we are already calculating the basic/adv PPS, will it make sense to save
@@ -1639,6 +1726,8 @@ contract Calendar is GeniusCore, WeightedByShares {
                 else {
                     ++today.daySummaries;
                 }
+                // Fibonacci Storage
+                summaryCounts[1] += today.daySummaries;
             } // end unchecked
         } // end if (currentGeniusDay() > t.daySummaries)
 // TODO: ^-- for solidity's sake, do we still need to set shareRateInc = 0 ?
@@ -2181,55 +2270,31 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
 
-//    // TODO -- optimize
-//    /**
-//     * @notice Summarizes performance data for all periods up to the specified end day.
-//     * @dev This function aggregates performance data for each step size in the `stepSizes` array,
-//     * starting from the period after the last summarized period for each step size. It updates
-//     * the `performanceData` mapping with the aggregated data and the `summaryCounts` mapping with
-//     * the new count of summarized periods for each step size. The aggregation logic differs for
-//     * step size 2 (doubling the values from the previous step size) and for other step sizes
-//     * (summing the values from the previous two step sizes).
-//     * @param endDay The last day to be summarized.
-//     */
-//    function _summarizeAllPeriodsThrough(
-//        uint256 endDay
-//    ) internal {
-//
-//        uint256 cgd = currentGeniusDay();
-//        if (cgd < endDay) {
-//            endDay = cgd;
-//        }
-//
-//        for (uint256 i = 1; i < stepSizes.length; i++) { // Start from i = 1 to skip step size 1
-//            uint16 stepSize = stepSizes[i];
-//            uint256 periods = endDay / stepSize;
-//            uint256 startPeriod = summaryCounts[stepSize]; // Start from the period after the last summarized period
-//
-//            for (uint256 j = startPeriod; j < periods; j++) {
-//                uint128 advancedSum = 0;
-//                uint128 basicSum = 0;
-//
-//                if (stepSize == 2) {
-//                    advancedSum = performanceData[1][j * stepSize].advanced * 2;
-//                    basicSum = performanceData[1][j * stepSize].basic * 2;
-//                } else {
-//                    uint16 prevStep1 = stepSizes[i - 1];
-//                    uint16 prevStep2 = stepSizes[i - 2];
-//                    advancedSum = performanceData[prevStep1][j + 1].advanced + performanceData[prevStep2][j + 1].advanced;
-//                    basicSum = performanceData[prevStep1][j + 1].basic + performanceData[prevStep2][j + 1].basic;
-//                }
-//
-//                performanceData[stepSize][j + 1] = PerformanceStorage(advancedSum, basicSum);
-//            }
-//
-//            // TODO -- bulk mint NFT
-//            // TODO -- bulk emit
-//
-//            summaryCounts[stepSize] = periods;
-//        }
-//    }
 
+    /**
+     * @notice Calculates and summarizes performance data up to the specified end day.
+     * @dev This function calculates the geniusDay up to min(endDay, currentGeniusDay),
+     * and then continues to make summaries for the rest of the Fibonacci storage system.
+     * calling this with endDay= currentGeniusDay (or above) will do all the calculations.
+     * @param _beneficiary  // TODO -- add details. Receiver of NFTs
+     * @param _mintNft true to mint nft for each period summarized.
+     * @param endDay The last day to be summarized.
+     */
+    function calculateAndSummarizeAllPeriodsThrough(address _beneficiary, bool _mintNft, uint256 endDay) external {
+// TODO: do we need to gate this? ;x  This is currently only used by Rewards; however,
+// we may want to gate it... OR we may want to save the gas by not involving msg.sender
+// TODO: reentrancy guard?  (Are any external NON-GENIUS contracts even being called?)
+        TodayStorage memory t = today;
+        _calculateAndSummarizeAllPeriodsThrough(t, PackedCalendarEndMining({
+            msgSender: _beneficiary,
+            // Unused
+            lastDayServed: 0,
+            // Also unused
+            cgd: 0, // uint24(currentGeniusDay()),
+            mintNft: _mintNft,
+            unused: 0
+        }),  endDay);
+    }
 
 
     // TODO -- optimize
@@ -2279,8 +2344,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             unchecked {
                 // TODO -- review off by one possibility
                 params.maxWork = uint16(endDay - daySummaries + 1);
-                summaryCounts[1] +=
-                    uint32(_summarizeGeniusDay(t, params, shares).numPeriods);
+                _summarizeGeniusDay(t, params, shares);
             }
         }
 
@@ -2310,6 +2374,8 @@ contract Calendar is GeniusCore, WeightedByShares {
             endDay = cgd;
         }
 
+        uint16[TOTAL_STEP_SIZES] memory myStepSizes = stepSizes;
+
         for (uint256 j = startPeriod; j < periods; j++) {
             uint128 advancedSum = 0;
             uint128 basicSum = 0;
@@ -2318,8 +2384,8 @@ contract Calendar is GeniusCore, WeightedByShares {
                 advancedSum = performanceData[1][j * stepSize].advanced * 2;
                 basicSum = performanceData[1][j * stepSize].basic * 2;
             } else {
-                uint16 prevStep1 = stepSizes[stepSize - 2]; // stepSizes is 0-indexed
-                uint16 prevStep2 = stepSizes[stepSize - 3];
+                uint16 prevStep1 = myStepSizes[stepSize - 2]; // myStepSizes is 0-indexed
+                uint16 prevStep2 = myStepSizes[stepSize - 3];
                 advancedSum = performanceData[prevStep1][j + 1].advanced + performanceData[prevStep2][j + 1].advanced;
                 basicSum = performanceData[prevStep1][j + 1].basic + performanceData[prevStep2][j + 1].basic;
             }
@@ -2348,13 +2414,9 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @param endDay The last day to be summarized.
      */
     function _summarizeAllPeriodsThrough(uint256 endDay) internal {
-//        uint256 cgd = currentGeniusDay();
-//        if (cgd < endDay) {
-//            endDay = cgd;
-//        }
-
-        for (uint256 i = 1; i < stepSizes.length; i++) {
-            uint16 stepSize = stepSizes[i];
+        uint16[TOTAL_STEP_SIZES] memory myStepSizes = stepSizes;
+        for (uint256 i = 1; i < myStepSizes.length; i++) {
+            uint16 stepSize = myStepSizes[i];
             _summarizePeriodThrough(stepSize, endDay, false);
         }
     }
