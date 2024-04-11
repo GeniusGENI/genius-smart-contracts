@@ -221,9 +221,9 @@ contract Calendar is GeniusCore, WeightedByShares {
  * the use case of storing performance data. The largest step size is 4181, which is
  * the 18th Fibonacci number, and is chosen to fit within a uint16 data type.
  */
-    uint16[TOTAL_STEP_SIZES] public stepSizes = [
-        1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181
-    ];
+//    uint16[TOTAL_STEP_SIZES] public stepSizes = [
+//        1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181
+//    ];
 
 
     /***************************************************************************
@@ -528,7 +528,7 @@ contract Calendar is GeniusCore, WeightedByShares {
      * the step size and day. For example, `performanceData[13][26]` stores the aggregated
      * performance data for days 14 to 26 using step size 13.
      */
-    mapping(uint16 => mapping(uint256 => PerformanceStorage)) public performanceData;
+    mapping(uint256 => mapping(uint256 => PerformanceStorage)) public performanceData;
 
     /**
      * @notice Mapping to store the count of summaries for each step size.
@@ -692,9 +692,9 @@ contract Calendar is GeniusCore, WeightedByShares {
         }));
 
         // this also calculates the day summaries redundantly
-        // use _summarizeAllPeriodsThrough to do no day calcs
+        // use _summarizeAllFibPeriodsThrough to do no day calcs
         // Fibonacci Storage
-        _calculateAndSummarizeAllPeriodsThrough(t, PackedCalendarEndMining({
+        _calculateAndSummarizeAllFibPeriodsThrough(t, PackedCalendarEndMining({
             msgSender: beneficiary,
             lastDayServed: uint24(last),
             cgd: uint24(currentGeniusDay()),
@@ -750,9 +750,9 @@ contract Calendar is GeniusCore, WeightedByShares {
         }));
 
         // this also calculates the day summaries redundantly
-        // use _summarizeAllPeriodsThrough to do no day calcs
+        // use _summarizeAllFibPeriodsThrough to do no day calcs
         // Fibonacci Storage
-        _calculateAndSummarizeAllPeriodsThrough(t, PackedCalendarEndMining({
+        _calculateAndSummarizeAllFibPeriodsThrough(t, PackedCalendarEndMining({
             msgSender: caller,
             lastDayServed: uint24(miner.startDay + miner.promiseDays - 1),
             cgd: uint24(currentGeniusDay()),
@@ -887,9 +887,9 @@ contract Calendar is GeniusCore, WeightedByShares {
             _summarizeAllPeriods(t, packed);
 
             // this also calculates the day summaries redundantly
-            // use _summarizeAllPeriodsThrough to do no day calcs
+            // use _summarizeAllFibPeriodsThrough to do no day calcs
             // Fibonacci Storage
-            _calculateAndSummarizeAllPeriodsThrough(t, packed, type(uint256).max);
+            _calculateAndSummarizeAllFibPeriodsThrough(t, packed, type(uint256).max);
 
             // Calculate the premiums for ending early or late.
             if (miner.data.eraStart == 0) {
@@ -945,9 +945,9 @@ contract Calendar is GeniusCore, WeightedByShares {
 
             _summarizeServedPeriods(t, packed);
             // this also calculates the day summaries redundantly
-            // use _summarizeAllPeriodsThrough to do no day calcs
+            // use _summarizeAllFibPeriodsThrough to do no day calcs
             // Fibonacci Storage
-            _calculateAndSummarizeAllPeriodsThrough(t, packed, packed.lastDayServed);
+            _calculateAndSummarizeAllFibPeriodsThrough(t, packed, packed.lastDayServed);
         }
         } // end unchecked
 
@@ -1226,7 +1226,7 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @param length The number of data points to include in the snapshot.
      * @return summaries An array of PerformanceStorage structs containing the performance data.
      */
-    function geniusSnapshot(uint16 stepSize, uint256 offset, uint256 length)
+    function geniusFibSnapshot(uint16 stepSize, uint256 offset, uint256 length)
         external view returns (PerformanceStorage[] memory summaries)
     {
         require(isValidStepSize(stepSize), "Invalid step size");
@@ -1249,9 +1249,11 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @return bool True if the step size is valid, false otherwise.
      */
     function isValidStepSize(uint16 stepSize) private view returns (bool) {
-        uint16[TOTAL_STEP_SIZES] memory myStepSizes = stepSizes;
+        uint256[TOTAL_STEP_SIZES] memory stepSizes = [
+            uint256(1), 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181
+        ];
         for (uint256 i = 0; i < TOTAL_STEP_SIZES; i++) {
-            if (myStepSizes[i] == stepSize) {
+            if (stepSizes[i] == stepSize) {
                 return true;
             }
         }
@@ -1487,13 +1489,13 @@ contract Calendar is GeniusCore, WeightedByShares {
         internal view returns (uint256 pps)
     {
         uint256 remainingDays = lastDayServed - startDay + 1;
-
-
-        uint16[TOTAL_STEP_SIZES] memory myStepSizes = stepSizes;
+        uint256[TOTAL_STEP_SIZES] memory stepSizes = [
+            uint256(1), 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181
+        ];
         while (remainingDays > 0) {
-            uint16 selectedStepSize = 0;
-            for (uint256 i = myStepSizes.length - 1; i > 0; i--) { // Start from i > 0 to skip step size 1
-                uint16 stepSize = myStepSizes[i];
+            uint256 selectedStepSize = 0;
+            for (uint256 i = stepSizes.length - 1; i > 0; i--) { // Start from i > 0 to skip step size 1
+                uint256 stepSize = stepSizes[i];
                 if (remainingDays >= stepSize) {
                     selectedStepSize = stepSize;
                     break;
@@ -2294,12 +2296,12 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @param _mintNft true to mint nft for each period summarized.
      * @param endDay The last day to be summarized.
      */
-    function calculateAndSummarizeAllPeriodsThrough(address _beneficiary, bool _mintNft, uint256 endDay) external {
+    function calculateAndSummarizeAllFibPeriodsThrough(address _beneficiary, bool _mintNft, uint256 endDay) external {
 // TODO: do we need to gate this? ;x  This is currently only used by Rewards; however,
 // we may want to gate it... OR we may want to save the gas by not involving msg.sender
 // TODO: reentrancy guard?  (Are any external NON-GENIUS contracts even being called?)
         TodayStorage memory t = today;
-        _calculateAndSummarizeAllPeriodsThrough(t, PackedCalendarEndMining({
+        _calculateAndSummarizeAllFibPeriodsThrough(t, PackedCalendarEndMining({
             msgSender: _beneficiary,
             // Unused
             lastDayServed: 0,
@@ -2322,7 +2324,7 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @param packed A `PackedCalendarEndMining` instance containing parameters for the summarization.
      * @param endDay The last day to be summarized.
      */
-    function _calculateAndSummarizeAllPeriodsThrough(
+    function _calculateAndSummarizeAllFibPeriodsThrough(
         TodayStorage memory t,
         PackedCalendarEndMining memory packed,
         uint256 endDay
@@ -2362,7 +2364,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             }
         }
 
-        _summarizeAllPeriodsThrough(endDay, params.mintNft, packed.msgSender);
+        _summarizeAllFibPeriodsThrough(endDay, params.mintNft == 1 ? true: false, packed.msgSender);
     }
 
 
@@ -2381,43 +2383,46 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @param nftReceiver address to mint nft to.
      * @return periodsWorked The number of periods worked during the aggregation.
      */
-    function _summarizePeriodThrough(uint16 stepSizeIndex, uint256 endDay, bool mintNft, address nftReceiver) internal returns (uint256 periodsWorked) {
-        uint256 periods = endDay / stepSize;
-        uint256 startPeriod = nextSummaryIndex[stepSize];
+    function _summarizeFibPeriodThrough(uint16 stepSizeIndex, uint256 endDay, bool mintNft, address nftReceiver) internal returns (uint256 periodsWorked) {
         uint256 cgd = currentGeniusDay();
         if (cgd < endDay) {
             endDay = cgd;
         }
 
-        uint16[TOTAL_STEP_SIZES] memory myStepSizes = stepSizes;
-        uint256 stepSize = myStepSizes[stepSizeIndex];
+        uint256[TOTAL_STEP_SIZES] memory stepSizes = [
+            uint256(1), 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181
+        ];
+        uint256 stepSize = stepSizes[stepSizeIndex];
+//        uint256 periods = endDay / stepSize;
+        uint256 startPeriod = nextSummaryIndex[stepSize];
 
-        for (uint256 j = startPeriod; j < periods; j++) {
-            uint128 advancedPps = 0;
-            uint128 basicPps = 0;
+        for (uint256 j = startPeriod; j < (endDay / stepSize); j++) {
+//            uint128 advancedPps = 0;
+//            uint128 basicPps = 0;
+            PerformanceStorage memory myPps;
 
             if (stepSize == 2) {
-                advancedPps = performanceData[1][j].advanced * 2;
-                basicPps = performanceData[1][j].basic * 2;
+                myPps.advanced = performanceData[1][j].advanced * 2;
+                myPps.basic = performanceData[1][j].basic * 2;
             } else {
-                uint16 prevStep1 = myStepSizes[stepSizeIndex - 1][j]; // myStepSizes is 0-indexed
-                uint16 prevStep2 = myStepSizes[stepSizeIndex - 2][j];
-                advancedPps = performanceData[prevStep1].advanced + performanceData[prevStep2].advanced;
-                basicPps = performanceData[prevStep1].basic + performanceData[prevStep2].basic;
+                myPps.advanced = performanceData[stepSizes[stepSizeIndex - 1]][j].advanced
+                            + performanceData[stepSizes[stepSizeIndex - 2]][j].advanced;
+                myPps.basic = performanceData[stepSizes[stepSizeIndex - 1]][j].basic
+                         + performanceData[stepSizes[stepSizeIndex - 2]][j].basic;
             }
 
             // update performanceData mapping
-            performanceData[stepSize][j] = PerformanceStorage(advancedPps, basicPps);
+            performanceData[stepSize][j] = myPps;
 
             // Emit the PpsSummary event with the placeholder variables
-            emit FibPpsSummary(stepSize, nftReceiver, j+1, advancedSum, basicPps);
+            emit FibPpsSummary(uint16(stepSize), nftReceiver, j+1, myPps.advanced, myPps.basic);
         }
 
         if (mintNft) {
             // TODO -- Bulk mint NFT to nftReceiver
         }
 
-        periodsWorked = periods - startPeriod;
+        periodsWorked = (endDay / stepSize) - startPeriod;
         nextSummaryIndex[stepSize] += periodsWorked; // Update nextSummaryIndex here
 
         return periodsWorked;
@@ -2427,18 +2432,21 @@ contract Calendar is GeniusCore, WeightedByShares {
     // Fibonacci Storage
     /**
      * @notice Summarizes performance data for all periods up to the specified end day.
-     * @dev This function iterates over each step size and calls _summarizePeriodThrough to aggregate
+     * @dev This function iterates over each step size and calls _summarizeFibPeriodThrough to aggregate
      * the performance data. It also updates the `nextSummaryIndex` mapping with the new count of
      * summarized periods for each step size.
      * @param endDay The last day to be summarized.
      * @param mintNft true: mint to nftReceiver; false, no mint.
      * @param nftReceiver address to mint nft to.
      */
-    function _summarizeAllPeriodsThrough(uint256 endDay, bool mintNft, address nftReceiver) internal {
-        uint16[TOTAL_STEP_SIZES] memory myStepSizes = stepSizes;
-        for (uint256 i = 1; i < myStepSizes.length; i++) {
-            uint16 stepSize = myStepSizes[i];
-            _summarizePeriodThrough(i, endDay, mintNft, nftReceiver);
+    function _summarizeAllFibPeriodsThrough(uint256 endDay, bool mintNft, address nftReceiver) internal {
+        uint256[TOTAL_STEP_SIZES] memory stepSizes = [
+            uint256(1), 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181
+        ];
+
+        for (uint256 i = 1; i < stepSizes.length; i++) {
+            uint256 stepSize = stepSizes[i];
+            _summarizeFibPeriodThrough(uint16(i), endDay, mintNft, nftReceiver);
         }
     }
 
@@ -2659,6 +2667,224 @@ contract Calendar is GeniusCore, WeightedByShares {
         }
     }
 
+
+    /**
+     * @dev Calculates the Performance Per Share, depending on many variables!
+     * @param _policy true if the Mining policy is Advanced
+     * @param _dayIndex is the Genius Day (starting with 0)
+     * @param _minted is the *gross* amount of Genius minted for this `dayIndex`
+     * @param _revenue is the revenue earned by the Genius Economy for `dayIndex`
+     * @param _advShares Advanced Genius Shares that were mining
+     * @param _basicShares Basic Genius Shares that were mining
+     * @return pps (Performance Per Share) is a PPS_PRECISION number
+     */
+    function calculatePpsFib(
+// TODO: gas optimization: set policy to uint
+        bool _policy,
+        uint256 _dayIndex,
+        uint256 _minted,
+        uint256 _revenue,
+        uint256 _advShares,
+        uint256 _basicShares
+// TODO: wait, shouldn't this be 'internal' ?  Well, we can give this function
+// to the DAPP if contract space permits.
+    ) public pure returns(uint256 pps) {
+        // STEP 1: calculate the tokens that were minted to the Genius Supply
+        // for this day.  These are the tokens that were sent to the owner of
+        // the Miner's wallet, directly.
+        if (_dayIndex == 0) {
+            // Neither policy performed on Day 0
+            return 0;
+        }
+
+        uint256 summaryRewards;
+        unchecked {
+//            // Overflow from Modulus is not possible since we are using uint256
+//            if (_dayIndex % 1000 == 0) {
+//                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_1000;
+//            }
+//            else if (_dayIndex % 100 == 0) {
+//                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_100;
+//            }
+//            else if (_dayIndex % 10 == 0) {
+//                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_10;
+//            }
+//            else {
+//                summaryRewards = SUMMARY_REWARD_1_DAY;
+//            }
+        // TODO -- Calculate Summary Rewards for Fibonacci Storage
+        // Fibonacci Storage
+        // summaryRewards =
+
+        }
+
+
+        // STEP 2: calculate the Performance Per Share for Advanced Miners
+        if (_policy) {
+            // The Advanced Mining Policy
+            if (_advShares == 0) {
+                return 0;
+            }
+            else {
+                // Calculate the total tokens paid out to Basic Miners.  We must
+                // make this calculation whether the PPS we're calculating is
+                // for Basic Mining (obviously) or Advanced Mining.
+                uint256 basicPerformance;
+                if (_basicShares != 0) {
+                    /**
+                     *  (Day Summary Inflation - Daily Incentive)
+                     *      * MIN(
+                     *          φ^-3,
+                     *          φ^-3 * Total Basic Shares Actively Mining
+                     *              / Total Advanced Shares Actively Mining)
+                     */
+
+                    // Overflow not possible.  Check the notes within the last
+                    // 'else' scope of this entire function.
+                    unchecked {
+                        basicPerformance = (_minted - summaryRewards)
+                            * _min(
+                                PHI_NPOW_3,
+                                PHI_NPOW_3 * _basicShares / _advShares)
+                            / PHI_PRECISION;
+                    }
+
+                    // NOTE: the maximum value of the total Basic Mining
+                    // Performance is...
+                    // max value = (2^64 - 1 - 10000) * PHI_NPOW_3 / 10^27
+                    //
+                    // For theoretical sake, we'll break the rules and assume
+                    // that Basic Miners receive the entire New Inflation
+                    // minus the summary rewards.
+
+                    // Therefore, the maximum performance for Basic Miners is
+                    // = 2^64 - 1 - 10000
+                    // Or: 18.44 * 10^18 (64 bits)
+
+                    // When we calculate the Advanced Miners' performance,
+                    // here is the best possible chance of overflowing:
+                    // adv performance = (2^64 - 1) + revenue - summaryRewards
+                    //      - (2^64 - 1 - summaryRewards)
+                    // OR:
+                    //      - (2^64 - 1) + summaryRewards
+                    // The maximum Basic Performance --^
+                    //
+                    // This evaluates to the same value as `revenue`, a positive
+                    // or 0 number.
+
+                    // THEREFORE, OVERFLOW DUE TO THE VALUE OF THE BASIC MINER
+                    // PERFORMANCE IS NOT POSSIBLE.
+                }
+
+                // Advanced PPS is the Advanced Performance divided by the
+                // number of Advanced Shares.  The actual performance amount
+                // is required to have extra precision.
+
+                // Overflow not possible.
+                // max value = (max minted + max revenue - rewards - basic)
+                // Evaluates to: 2^64 - 1 + 2^88 - 1 - 10k - 0
+                // Or: 3.1 * 10^26 (barely over 88 bits)
+                //      * PPS_EXTRA_PRECISION (101.28 bits)
+                //      * SHARE_PRECISION (161.08 bits)
+                //      / _advShares (minimum value of 1 -- still 161.08 bits!)
+                //
+                // Also, if Basic Performance is the largest it can become,
+                // theoretically (150 bits), then we do risk this number going
+                // below zero.
+
+// TODO: research:
+// need more research on PPS -- with the 'extra precision' (currently at 4) we
+// must ensure that the payout amount does not get too large.  It appears that
+// the amount can be greater than 160 bits, but this also requires there to be
+// a very small number of issued shares.  Alternatively, I believe a system cap
+// of PPS is acceptable, because this will only affect Miners if there is a
+// small population.  And this small population encourages others to "join in"
+// and get great pay :)
+                unchecked {
+                    pps = (
+                        _minted + _revenue - summaryRewards - basicPerformance
+                    ) * PPS_EXTRA_PRECISION * SHARE_PRECISION / _advShares;
+                }
+            } // end if _advShares == 0 / else
+        }
+
+        // STEP 3: calculate the Performance Per Share for Basic Miners
+        else {
+            // The Basic Mining policy
+            if (_basicShares == 0) {
+                // No need to set pps to 0 -- just return 0!
+                return 0;
+            }
+            else if (_advShares == 0) {
+                // This Basic Miners will earn everything left over from the
+                // rewards summary.  ANY AMOUNT OF REVENUE EARNED FOR THE DAY
+                // CANNOT BE CAPTURED BY ADVANCED MINERS, and therefore, it will
+                // remain in the Exiled Supply, indefinitely! :D
+
+                // Overflow not possible.
+                // max value = (2^64 - 1) * 10^4 * 10^18 (137.08 bits)
+                //      / (minimum basic shares = 1) (137.08 bits)
+                unchecked {
+                    pps = (_minted - summaryRewards)
+                        * PPS_EXTRA_PRECISION
+                        * SHARE_PRECISION
+                        / _basicShares;
+                }
+            }
+            else {
+                // The Basic Miners can only earn a maximum of PHI_NPOW_3 of the
+                // remaining performance after the rewards summary has been
+                // taken by the Miner who summarized the day.
+
+                // Overflow not possible.  Although, the value gets extremely
+                // close to the possibility of overflowing!  Here's the math:
+                // 88
+                // max value = (max minted - 10k) * (PHI_NPOW_3 * maxBasicShares
+                //      / minAdvancedShares)
+                //      / PHI_PRECISION
+                //      * PPS_EXTRA_PRECISION
+                //      * SHARE_PRECISION
+                //      / _basicShares
+                //
+                // max value = (2^64 - 1) * (10^26.4 * (2^88 - 1) / 1)
+                // Evaluates to: ~1.4 * 10^72, or 239.69 bits!
+                //      / PHI_PRECISION (150 bits)
+                //      * PPS_EXTRA_PRECISION (163.29 bits)
+                //      * SHARE_PRECISION (223.08 bits!)
+                //      / _basicShares (135.08 bits)
+                //
+                // ^-- NOTE!  Please exercise best practices when changing the
+                // value of any constant :)  Such as searching the entire code-
+                // base for where that constant is used and checking for over-
+                // flows!
+
+                // NOTE: this formula intentionally loses precision by dividing
+                // by PHI_PRECISION.  After this operation, the performance is
+                // calculated to the nearest Genito, and then the following
+                // operations scale up to then divide those Genitos among a
+                // population of Basic Miners (by their Share amounts).
+                unchecked {
+                    pps = (_minted - summaryRewards)
+                        * _min(
+                            PHI_NPOW_3,
+                            PHI_NPOW_3 * _basicShares / _advShares)
+                        / PHI_PRECISION
+                        * PPS_EXTRA_PRECISION
+                        * SHARE_PRECISION
+                        / _basicShares;
+
+                }
+            } // end if _basicShares == 0 / else if _advShares == 0 / else
+        } // end if policy / else
+
+        // This is only done because it is theoretically possible.
+        if (pps > CALENDAR_MAX_PPS) {
+            pps = CALENDAR_MAX_PPS;
+        }
+    }
+
+
+
     /***************************************************************************
      *
      * PRIVATE FUNCTIONALITY -- Abstract Contracts ONLY!!!
@@ -2812,5 +3038,4 @@ contract Calendar is GeniusCore, WeightedByShares {
             emit PremiumDecrease(t.premium);
         }
     }
-
 }
