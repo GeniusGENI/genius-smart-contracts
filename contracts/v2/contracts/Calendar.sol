@@ -333,7 +333,7 @@ contract Calendar is GeniusCore, WeightedByShares {
      * The event includes the step size, beneficiary address, index, and the advanced
      * and basic performance points (PPS) for the period.
      */
-    event NewPpsSummary(
+    event FibPpsSummary(
         uint16 indexed stepSize,
         address indexed beneficiary,
         uint256 indexed index,
@@ -2410,7 +2410,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             performanceData[stepSize][j] = PerformanceStorage(advancedPps, basicPps);
 
             // Emit the PpsSummary event with the placeholder variables
-            emit NewPpsSummary(stepSize, nftReceiver, j+1, advancedSum, basicPps);
+            emit FibPpsSummary(stepSize, nftReceiver, j+1, advancedSum, basicPps);
         }
 
         if (mintNft) {
