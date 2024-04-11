@@ -84,10 +84,11 @@ const testCases = [
   }
 ]
 
-const fibonacciStorage = new FibonacciStorage();
 
 
-describe('FibonacciStorage', function () {
+describe('FibonacciStorage all ones', function () {
+  const fibonacciStorage = new FibonacciStorage();
+
   // hardcoded testCases which test the full path
   testCases.forEach(({ start, end, expectedSum, expectedPath }) => {
     it(`should add up from ${start} to ${end} correctly`, function () {
@@ -113,6 +114,32 @@ describe('FibonacciStorage', function () {
 //      expect(path).to.deep.equal(expectedPath);
     });
   });
+});
+
+
+
+describe('FibonacciStorage increasing value ones', function () {
+    let array = new Array(10000);
+    for (let i = 0; i <= 10000; i++) {
+        array[i] = { advanced: i, basic: i };
+    }
+
+  const fibonacciStorage = new FibonacciStorage(array);
+
+  // hardcoded testCases which test the full path
+  testCases.forEach(({ start, end, expectedSum, expectedPath }) => {
+    it(`should add up from ${start} to ${end} correctly`, function () {
+      expectedSum = end*(end+1)/2 - (start-1)*(start)/2
+      console.log({expectedSum});
+      const { totalSum, path } = fibonacciStorage.addUp(start, end, true);
+      console.log({totalSum});
+      console.log({path});
+      expect(totalSum).to.equal(expectedSum);
+      expect(path).to.deep.equal(expectedPath);
+    });
+  });
+
+
 
 
 });

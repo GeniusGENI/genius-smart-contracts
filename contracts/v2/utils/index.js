@@ -132,6 +132,11 @@ const beginCollateral = async (stabilityPoolContract, collateralToBegin) => {
 //  }
 //}
 
+// TODO -- fillArrays() is not efficient
+// TODO -- addUp does not work. The original function, now removed, was too simple
+/// Consider reviewing the existing _totalPps function in Calendar.sol in the unit-test branch and expanding it to fib numbers
+/// TODO -- Update the solidity code _summarizePeriodThrough and _totalPpsFib with solidity code that matches the below functions
+
 class FibonacciStorage {
     constructor(initialArray = null) {
         this.stepSizes = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181];
@@ -150,67 +155,117 @@ class FibonacciStorage {
         }
 
         this.fillArrays();
+
+        console.log("this is PpsStorage[2]")
+        for (let i = 0; i < 5; i++) {
+            console.log(this.PpsStorage[2][i]);
+        }
     }
+    // This method works, but is much more brute force than we need.
+fillArrays() {
+    this.stepSizes.forEach((stepSize, index) => {
+        if (stepSize !== 1) { // Skip the first step size since it's already initialized
+            const maxIndex = Math.floor(10000 / stepSize);
+            this.PpsStorage[stepSize] = new Array(maxIndex).fill({ advanced: 0, basic: 0 });
+            for (let i = 0; i < maxIndex; i++) {
+                let start = i * stepSize;
+                let end = (i + 1) * stepSize - 1;
 
+                // Initialize sums for the current range
+                let advancedSum = 0;
+                let basicSum = 0;
 
-    fillArrays() {
-        this.stepSizes.forEach((stepSize, index) => {
-            if (stepSize !== 1) { // Skip the first step size since it's already initialized
-                const maxIndex = Math.floor(10000 / stepSize);
-                this.PpsStorage[stepSize] = new Array(maxIndex + 1).fill({ advanced: 0, basic: 0 });
-                for (let i = 0; i <= maxIndex; i++) {
-                    if (stepSize === 2) {
-                        this.PpsStorage[stepSize][i] = {
-                            advanced: 2 * this.PpsStorage[1][i].advanced,
-                            basic: 2 * this.PpsStorage[1][i].basic
-                        };
-                    } else {
-                        const prevStep1 = this.stepSizes[index - 1];
-                        const prevStep2 = this.stepSizes[index - 2];
-                        this.PpsStorage[stepSize][i] = {
-                            advanced: this.PpsStorage[prevStep1][i].advanced + this.PpsStorage[prevStep2][i].advanced,
-                            basic: this.PpsStorage[prevStep1][i].basic + this.PpsStorage[prevStep2][i].basic
-                        };
-                    }
+                // Sum the values from PpsStorage[1] for the current range
+                for (let j = start; j <= end; j++) {
+                    advancedSum += this.PpsStorage[1][j].advanced;
+                    basicSum += this.PpsStorage[1][j].basic;
                 }
+
+                // Store the sums in PpsStorage for the current step size and range
+                this.PpsStorage[stepSize][i] = { advanced: advancedSum, basic: basicSum };
             }
-        });
-    }
+        }
+    });
+}
+
+
+
+//
+//    addUp(start, end, isBasicPolicy) {
+//        let totalSum = 0;
+//        let remainingDays = end - start + 1;
+//        const path = {};
+//
+//        while (remainingDays > 0) {
+//            let selectedStepSize = null;
+//            for (let i = this.stepSizes.length - 1; i >= 0; i--) {
+//                const stepSize = this.stepSizes[i];
+//                if (remainingDays >= stepSize) {
+//                    selectedStepSize = stepSize;
+//                    break;
+//                }
+//            }
+//
+//            if (selectedStepSize !== null) {
+//                const index = Math.floor((start - 1) / selectedStepSize);
+//                const data = this.PpsStorage[selectedStepSize][index];
+//                totalSum += (isBasicPolicy === 1) ? data.basic : data.advanced;
+//                start += selectedStepSize;
+//                remainingDays -= selectedStepSize;
+//
+//                // Add the index to the path for the selected step size
+//                if (!path[selectedStepSize]) {
+//                    path[selectedStepSize] = [];
+//                }
+//                path[selectedStepSize].push(index);
+//            }
+//        }
+//
+//        // Return both the total sum and the path
+//        return { totalSum, path };
+//    }
 
     addUp(start, end, isBasicPolicy) {
         let totalSum = 0;
-        let remainingDays = end - start + 1;
-        const path = {};
+        let currentIndex = start - 1; // Adjust for zero-based indexing
 
-        while (remainingDays > 0) {
-            let selectedStepSize = null;
-            for (let i = this.stepSizes.length - 1; i >= 0; i--) {
-                const stepSize = this.stepSizes[i];
-                if (remainingDays >= stepSize) {
-                    selectedStepSize = stepSize;
-                    break;
+        while (currentIndex < end) {
+            // Find the largest Fibonacci step size that fits into the remaining range
+            let selectedStepSize = this.stepSizes.find(stepSize => (currentIndex + stepSize) <= end);
+
+            if (selectedStepSize) {
+                // Calculate the index in PpsStorage for the selected step size
+                let index = Math.floor(currentIndex / selectedStepSize);
+
+                // Handle the middle subrange if the start is not aligned with the segment
+                if (currentIndex % selectedStepSize !== 0) {
+                    // Calculate the sum for the partial segment
+                    let partialSum = 0;
+                    for (let i = currentIndex; i < (index + 1) * selectedStepSize && i < end; i++) {
+                        partialSum += (isBasicPolicy === 1) ? this.PpsStorage[1][i].basic : this.PpsStorage[1][i].advanced;
+                    }
+                    totalSum += partialSum;
+                    currentIndex = (index + 1) * selectedStepSize;
                 }
-            }
 
-            if (selectedStepSize !== null) {
-                const index = Math.floor((start - 1) / selectedStepSize);
-                const data = this.PpsStorage[selectedStepSize][index];
+                // Handle full segments
+                while (currentIndex + selectedStepSize <= end) {
+                    // Retrieve the sum for the selected step size and index
+                    const data = this.PpsStorage[selectedStepSize][index];
+                    totalSum += (isBasicPolicy === 1) ? data.basic : data.advanced;
+                    currentIndex += selectedStepSize;
+                    index++;
+                }
+            } else {
+                // If no step size fits, use individual values from PpsStorage[1]
+                const data = this.PpsStorage[1][currentIndex];
                 totalSum += (isBasicPolicy === 1) ? data.basic : data.advanced;
-                start += selectedStepSize;
-                remainingDays -= selectedStepSize;
-
-                // Add the index to the path for the selected step size
-                if (!path[selectedStepSize]) {
-                    path[selectedStepSize] = [];
-                }
-                path[selectedStepSize].push(index);
+                currentIndex++;
             }
         }
 
-        // Return both the total sum and the path
-        return { totalSum, path };
+        return totalSum;
     }
-
 }
 
 

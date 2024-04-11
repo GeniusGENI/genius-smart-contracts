@@ -533,9 +533,9 @@ contract Calendar is GeniusCore, WeightedByShares {
     /**
      * @notice Mapping to store the count of summaries for each step size.
      * @dev This mapping can be used to track how many summaries have been aggregated for each step size.
-     * For example, `summaryCounts[13]` would be 1 if only thirteen days have been summarized using step size 13.
+     * For example, `nextSummaryIndex[13]` would be 0 if only thirteen days have been summarized using step size 13.
      */
-    mapping(uint256 => uint256) public summaryCounts;
+    mapping(uint256 => uint256) public nextSummaryIndex;
 
 
     /***************************************************************************
@@ -1741,7 +1741,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                     ++today.daySummaries;
                 }
                 // Fibonacci Storage
-                summaryCounts[1] += today.daySummaries;
+                nextSummaryIndex[1] += today.daySummaries;
             } // end unchecked
         } // end if (currentGeniusDay() > t.daySummaries)
 // TODO: ^-- for solidity's sake, do we still need to set shareRateInc = 0 ?
@@ -2348,7 +2348,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                 reserveSupply: 0 // calculateReserveSupply(s)
             });
 
-        uint256 daySummaries = summaryCounts[1];
+        uint256 daySummaries = nextSummaryIndex[1];
 
         // Setting this to a blank ShareSummary will ultimately have the final
         // internal function load this data.  There is no need to load this data
@@ -2375,42 +2375,42 @@ contract Calendar is GeniusCore, WeightedByShares {
      * after the last summarized period. It updates the `performanceData` mapping with the aggregated data.
      * The aggregation logic differs for step size 2 (doubling the values from the previous step size) and
      * for other step sizes (summing the values from the previous two step sizes).
-     * @param stepSize The step size for which to summarize the data.
+     * @param stepSizeIndex The stepSize index for which to summarize the data.
      * @param endDay The last day to be summarized.
      * @param mintNft true: mint to nftReceiver; false, no mint.
      * @param nftReceiver address to mint nft to.
      * @return periodsWorked The number of periods worked during the aggregation.
      */
-    function _summarizePeriodThrough(uint16 stepSize, uint256 endDay, bool mintNft, address nftReceiver) internal returns (uint256 periodsWorked) {
+    function _summarizePeriodThrough(uint16 stepSizeIndex, uint256 endDay, bool mintNft, address nftReceiver) internal returns (uint256 periodsWorked) {
         uint256 periods = endDay / stepSize;
-        uint256 startPeriod = summaryCounts[stepSize];
+        uint256 startPeriod = nextSummaryIndex[stepSize];
         uint256 cgd = currentGeniusDay();
         if (cgd < endDay) {
             endDay = cgd;
         }
 
         uint16[TOTAL_STEP_SIZES] memory myStepSizes = stepSizes;
+        uint256 stepSize = myStepSizes[stepSizeIndex];
 
         for (uint256 j = startPeriod; j < periods; j++) {
             uint128 advancedPps = 0;
             uint128 basicPps = 0;
 
             if (stepSize == 2) {
-                advancedPps = performanceData[1][j * stepSize].advanced * 2;
-                basicPps = performanceData[1][j * stepSize].basic * 2;
+                advancedPps = performanceData[1][j].advanced * 2;
+                basicPps = performanceData[1][j].basic * 2;
             } else {
-                uint16 prevStep1 = myStepSizes[stepSize - 1]; // myStepSizes is 0-indexed
-                uint16 prevStep2 = myStepSizes[stepSize - 2];
-                advancedPps = performanceData[prevStep1][j + 1].advanced + performanceData[prevStep2][j + 1].advanced;
-                basicPps = performanceData[prevStep1][j + 1].basic + performanceData[prevStep2][j + 1].basic;
+                uint16 prevStep1 = myStepSizes[stepSizeIndex - 1][j]; // myStepSizes is 0-indexed
+                uint16 prevStep2 = myStepSizes[stepSizeIndex - 2][j];
+                advancedPps = performanceData[prevStep1].advanced + performanceData[prevStep2].advanced;
+                basicPps = performanceData[prevStep1].basic + performanceData[prevStep2].basic;
             }
 
             // update performanceData mapping
-            performanceData[stepSize][j + 1] = PerformanceStorage(advancedPps, basicPps);
+            performanceData[stepSize][j] = PerformanceStorage(advancedPps, basicPps);
 
             // Emit the PpsSummary event with the placeholder variables
             emit NewPpsSummary(stepSize, nftReceiver, j+1, advancedSum, basicPps);
-
         }
 
         if (mintNft) {
@@ -2418,7 +2418,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         }
 
         periodsWorked = periods - startPeriod;
-        summaryCounts[stepSize] += periodsWorked; // Update summaryCounts here
+        nextSummaryIndex[stepSize] += periodsWorked; // Update nextSummaryIndex here
 
         return periodsWorked;
     }
@@ -2428,7 +2428,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     /**
      * @notice Summarizes performance data for all periods up to the specified end day.
      * @dev This function iterates over each step size and calls _summarizePeriodThrough to aggregate
-     * the performance data. It also updates the `summaryCounts` mapping with the new count of
+     * the performance data. It also updates the `nextSummaryIndex` mapping with the new count of
      * summarized periods for each step size.
      * @param endDay The last day to be summarized.
      * @param mintNft true: mint to nftReceiver; false, no mint.
@@ -2438,7 +2438,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint16[TOTAL_STEP_SIZES] memory myStepSizes = stepSizes;
         for (uint256 i = 1; i < myStepSizes.length; i++) {
             uint16 stepSize = myStepSizes[i];
-            _summarizePeriodThrough(stepSize, endDay, mintNft, nftReceiver);
+            _summarizePeriodThrough(i, endDay, mintNft, nftReceiver);
         }
     }
 
