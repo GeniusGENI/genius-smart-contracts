@@ -694,13 +694,13 @@ contract Calendar is GeniusCore, WeightedByShares {
         // this also calculates the day summaries redundantly
         // use _summarizeAllFibPeriodsThrough to do no day calcs
         // Fibonacci Storage
-        _calculateAndSummarizeAllFibPeriodsThrough(t, PackedCalendarEndMining({
-            msgSender: beneficiary,
-            lastDayServed: uint24(last),
-            cgd: uint24(currentGeniusDay()),
-            mintNft: mintNft == 0 ? false : true,
-            unused: 0
-        }), type(uint256).max);
+//        _calculateAndSummarizeAllFibPeriodsThrough(t, PackedCalendarEndMining({
+//            msgSender: beneficiary,
+//            lastDayServed: uint24(last),
+//            cgd: uint24(currentGeniusDay()),
+//            mintNft: mintNft == 0 ? false : true,
+//            unused: 0
+//        }), type(uint256).max);
 
         // STEP 2: calculate the full amount of rewards--and the proper revenue
         // split--gained from the Exiled Supply.
@@ -752,13 +752,13 @@ contract Calendar is GeniusCore, WeightedByShares {
         // this also calculates the day summaries redundantly
         // use _summarizeAllFibPeriodsThrough to do no day calcs
         // Fibonacci Storage
-        _calculateAndSummarizeAllFibPeriodsThrough(t, PackedCalendarEndMining({
-            msgSender: caller,
-            lastDayServed: uint24(miner.startDay + miner.promiseDays - 1),
-            cgd: uint24(currentGeniusDay()),
-            mintNft: mintNft,
-            unused: 0
-        }), type(uint256).max);
+//        _calculateAndSummarizeAllFibPeriodsThrough(t, PackedCalendarEndMining({
+//            msgSender: caller,
+//            lastDayServed: uint24(miner.startDay + miner.promiseDays - 1),
+//            cgd: uint24(currentGeniusDay()),
+//            mintNft: mintNft,
+//            unused: 0
+//        }), type(uint256).max);
 
         // STEP 2: with a forced shutdown, we are decreasing the mining
         // population.
@@ -889,7 +889,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             // this also calculates the day summaries redundantly
             // use _summarizeAllFibPeriodsThrough to do no day calcs
             // Fibonacci Storage
-            _calculateAndSummarizeAllFibPeriodsThrough(t, packed, type(uint256).max);
+//            _calculateAndSummarizeAllFibPeriodsThrough(t, packed, type(uint256).max);
 
             // Calculate the premiums for ending early or late.
             if (miner.data.eraStart == 0) {
@@ -947,7 +947,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             // this also calculates the day summaries redundantly
             // use _summarizeAllFibPeriodsThrough to do no day calcs
             // Fibonacci Storage
-            _calculateAndSummarizeAllFibPeriodsThrough(t, packed, packed.lastDayServed);
+//            _calculateAndSummarizeAllFibPeriodsThrough(t, packed, packed.lastDayServed);
         }
         } // end unchecked
 
@@ -1611,7 +1611,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                 forDay[localGeniusDay] = perf;
 
                 // Fibonacci Storage
-                performanceData[1][localGeniusDay] = perf;
+//                performanceData[1][localGeniusDay] = perf;
 
 // TODO: since we are already calculating the basic/adv PPS, will it make sense to save
 // those values to storage?  Alternatively, we can re-calculate them again; however, if
