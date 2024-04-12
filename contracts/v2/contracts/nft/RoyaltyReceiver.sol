@@ -28,6 +28,17 @@ struct Miner {
     uint96 debtIssueRate;
 }
 
+struct EcosystemContracts {
+    address calendarAddress;
+    address geniAddress;
+    address genftControllerAddress;
+    address stabilityAddress;
+    address minersAddress;
+    address penaltyAddress;
+    address approvalAddress;
+}
+
+
 interface IMiners {
     // The locked contract version for POB.  For the unlocked version, use the
     // dynamic calling method (function signature).
@@ -128,6 +139,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
     IMiners public minersContract;
     IStability public stabilityContract;
 
+    // TODO -- I don't think there is a benefit to restricting the mapping to uint40 instead of 256
     /**
      * RRC Subscriber: these users can claim the revenue opportunities.
      * address  the subscriber's account (msg.sender)
@@ -135,6 +147,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
      */
     mapping(address => uint40) public subscription;
     // The (default) cost to subscribe to this contract's revenue features.
+    // TODO -- these values can be stored in smaller containers
     uint256 public subWeeklyBurnCost = 2;
     uint256 public subMonthlyBurnCost = 7;
 
@@ -147,6 +160,15 @@ contract RoyaltyReceiver is ReentrancyGuard {
     // Once the upgrade is applied, this flag will prevent the contract from
     // being upgraded again.
     bool public contractLocked;
+
+    /////////////
+    // Events //
+    ////////////
+
+    event ContractAddressesUpdated(EcosystemContracts contracts);
+
+
+
 
     /**
      * @dev Fallback function must be declared as external
@@ -183,6 +205,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
             revert ErrorNullAddress();
         }
 
+        // TODO -- consider if we want to save the addresses as addresses. They can always converted
+        /// from the interface via address(calendarContract)
         calendarAddress = _calendarAddress;
         genftControllerAddress = _genftControllerAddress;
         geniAddress = _geniAddress;
@@ -195,29 +219,39 @@ contract RoyaltyReceiver is ReentrancyGuard {
         geniContract = IGenius(_geniAddress);
         minersContract = IMiners(_minersAddress);
         stabilityContract = IStability(_stabilityAddress);
+
     }
 
+    // TODO -- consider one function that updates a settings structure, saving gas
+    /// when more than one value needs to be updated at a time
+    // Note -- when updating both, separately, update the monthly first if increasing
+    /// and the weekly first if decreasing
+    /// @notice Set the weekly burn cost in GENFT tokens.
+    /// @param _amount The amount of GENFT tokens to set as the weekly burn cost.
+    /// @dev Reverts if the caller is not the grantor, the amount is zero, or the amount is greater than or equal to the monthly burn cost.
     function setWeeklyBurnCost(uint256 _amount) external {
         if (msg.sender != geniContract.oaGrantor()) {
             revert ErrorNotAllowed();
         }
-
-        if (_amount == 0) {
+        else if (_amount == 0) {
             // alert the Grantor that the cost must be at least 1 GENFT.
             revert ErrorBurnAmountInvalid();
         }
-
-        if (_amount >= subMonthlyBurnCost) {
+        else if (_amount >= subMonthlyBurnCost) {
             revert ErrorBurnAmountInvalid();
         }
         subWeeklyBurnCost = _amount;
     }
 
+    /// @notice Set the monthly burn cost in GENFT tokens.
+    /// @param _amount The amount of GENFT tokens to set as the monthly burn cost.
+    /// @dev Reverts if the caller is not the grantor, or the amount is less than or equal to the weekly burn cost.
     function setMonthlyBurnCost(uint256 _amount) external {
         if (msg.sender != geniContract.oaGrantor()) {
             revert ErrorNotAllowed();
         }
-        if (_amount <= subWeeklyBurnCost) {
+        // no need to check for 0 because subWeeklyBurnCost will always be above 0
+        else if (_amount <= subWeeklyBurnCost) {
             // alert the Grantor that the Monthly cost must greater than the
             // Weekly burn cost.
             revert ErrorBurnAmountInvalid();
@@ -225,23 +259,67 @@ contract RoyaltyReceiver is ReentrancyGuard {
         subMonthlyBurnCost = _amount;
     }
 
-    /**
-     * @dev  Check for EVIDENCE that the contract address is a Genius contract.
-     */
-    function _checkForGenius(address contractAddressToCheck) private view {
-        try IGenius(contractAddressToCheck).PHI() returns (uint256 phi) {
-            if (phi == 0) {
+
+//    /// @notice Checks if the contract at a given address is a Genius contract by verifying a specific method output.
+//    /// @param contractAddressToCheck The address of the contract to check.
+//    /// @dev Tries to call the `PHI` function on the contract at `contractAddressToCheck` and reverts with `ErrorInvalidGenius` if the function call fails or returns zero.
+//    /// This serves as EVIDENCE that the contract address is a Genius contract.
+//    function _checkForGenius(address contractAddressToCheck) private view {
+//        try IGenius(contractAddressToCheck).PHI() returns (uint256 phi) {
+//            if (phi == 0) {
+//                revert ErrorInvalidGenius();
+//            }
+//        }
+//        catch {
+//            revert ErrorInvalidGenius();
+//        }
+//    }
+
+    /// @notice Checks each contract in a list to determine if they are Genius contracts by verifying a specific method output.
+    /// @param _contracts ecosystem contracts.
+    /// @dev Iterates over an array of addresses, trying to call the `PHI` function on each contract.
+    /// Each call must not fail and must return a non-zero value, otherwise, reverts with `ErrorInvalidGenius`.
+    /// This serves as EVIDENCE that each contract address in the list is a Genius contract.
+//    function _checkForGenius(address[] memory contractAddressesToCheck) private view {
+//        uint256 length = contractAddressesToCheck.length;
+//        for (uint256 i = 0; i < length; ) {
+//            try IGenius(contractAddressesToCheck[i]).PHI() returns (uint256 phi) {
+//                if (phi == 0) {
+//                    revert ErrorInvalidGenius();
+//                }
+//            } catch {
+//                revert ErrorInvalidGenius();
+//            }
+//            unchecked { ++i; }
+//        }
+//    }
+        function _checkForGenius(EcosystemContracts memory _contracts) private view {
+            if (!_isValidGeniusContract(_contracts.calendarAddress) ||
+                !_isValidGeniusContract(_contracts.geniAddress) ||
+                !_isValidGeniusContract(_contracts.genftControllerAddress) ||
+                !_isValidGeniusContract(_contracts.stabilityAddress) ||
+                !_isValidGeniusContract(_contracts.minersAddress) ||
+                !_isValidGeniusContract(_contracts.penaltyAddress) ||
+                !_isValidGeniusContract(_contracts.approvalAddress)) {
                 revert ErrorInvalidGenius();
             }
         }
-        catch {
-            revert ErrorInvalidGenius();
-        }
-    }
 
-    /**
-     * @dev  locks contract's ability to be upgraded by the Grantor.
-     */
+        function _isValidGeniusContract(address _contractAddress) private view returns (bool) {
+            try IGenius(_contractAddress).PHI() returns (uint256 phi) {
+                // TODO -- this could check against the actual PHI value,
+                /// however, if precision changes, this would be an issue
+                return phi != 0;
+            } catch {
+                return false;
+            }
+        }
+
+
+
+
+    /// @notice Locks the contract to prevent further upgrades.
+    /// @dev Reverts if the caller is not the grantor. Sets `contractLocked` to true.
     function lockContract() external {
         if (msg.sender != geniContract.oaGrantor()) {
             revert ErrorNotAllowed();
@@ -249,26 +327,19 @@ contract RoyaltyReceiver is ReentrancyGuard {
         contractLocked = true;
     }
 
+    // TODO -- @dev says one chance, but is it?
     /**
+     *
+     * @notice Upgrades the contract by setting new contract addresses.
      * @dev  Allows the Grantor one chance to change/update the contract
-     *       addresses.  This will be only for a future upgrade.
-     * @param  _geniAddress  Genius ERC20 contract
-     * @param  _genftControllerAddress  The GENFT Controller contract
-     * @param  _stabilityAddress  Genius "Stability Pool" (Collateral Vault)
-     *                            contract.
-     * @param  _minersAddress  Genius Miners contract
-     * @param  _penaltyAddress  Penalty calculations and voting weight contract
-     * @param  _approvalAddress  Approved to spend RRC's GENI for upgrades
+     *       addresses.  This will be only for a future upgrade. Reverts
+     *       if the contract is already locked, the caller is not the grantor,
+     *       any of the new addresses match the old ones, or if `_approvalAddress`
+     *       is zero. Verifies each new contract has Genius-specific functionality.
+     *       Approves a token transfer for the upgrade.
+     * @param  _contracts Ecosystem contracts
      */
-    function upgrade(
-        address _calendarAddress,
-        address _geniAddress,
-        address _genftControllerAddress,
-        address _stabilityAddress,
-        address _minersAddress,
-        address _penaltyAddress,
-        address _approvalAddress
-    ) external {
+    function upgrade(EcosystemContracts memory _contracts) external {
         // STEP 0: enforce that this function can only be called once.
         if (contractLocked) {
             revert ErrorAlreadyUpgraded();
@@ -276,9 +347,22 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // STEP 1: only the Genius Grantor (of the current Genius contract) can
         // call this.
-        if (msg.sender != geniContract.oaGrantor()) {
+        else if (msg.sender != geniContract.oaGrantor()) {
             revert ErrorNotAllowed();
         }
+        // When upgrading, these contracts *must* have a new contract address
+        else if (
+            _contracts.calendarAddress == calendarAddress ||
+            _contracts.geniAddress == geniAddress ||
+            _contracts.genftControllerAddress == genftControllerAddress ||
+            _contracts.stabilityAddress == stabilityAddress ||
+            _contracts.minersAddress == minersAddress ||
+            _contracts.penaltyAddress == penaltyAddress ||
+            _contracts.approvalAddress == address(0)
+        ) {
+            revert ErrorInvalidGenius();
+        }
+
 
         // STEP 2: verify all contracts.  They must have Genius-specific
         // functionality to pass verification.
@@ -286,45 +370,32 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // Also, none of the new contract addresses can be equal to the prior
         // contract addresses.  Mixing old contracts with new contracts will
         // simply not function properly will the upgrade.
-        _checkForGenius(_calendarAddress);
-        _checkForGenius(_geniAddress);
-        _checkForGenius(_genftControllerAddress);
-        _checkForGenius(_stabilityAddress);
-        _checkForGenius(_minersAddress);
-        _checkForGenius(_penaltyAddress);
-        _checkForGenius(_approvalAddress);
+        // TODO -- check for non-equality
+
+        _checkForGenius(_contracts);
 
         // STEP 3: approve upgrade contract to spend 1 Quadrillion of the
         // current Genius token (prior to calling this function) for this
         // contract.
-        IERC20(geniAddress).approve(_approvalAddress, 10**24);
-
-        // When upgrading, these contracts *must* have a new contract address
-        if (
-            _calendarAddress == calendarAddress ||
-            _geniAddress == geniAddress ||
-            _genftControllerAddress == genftControllerAddress ||
-            _stabilityAddress == stabilityAddress ||
-            _minersAddress == minersAddress ||
-            _penaltyAddress == penaltyAddress ||
-            _approvalAddress == address(0)
-        ) {
-            revert ErrorInvalidGenius();
-        }
+        IERC20(_contracts.geniAddress).approve(_contracts.approvalAddress, 10**24);
 
         // STEP 4: update contracts to their upgraded version
-        calendarAddress = _calendarAddress;
-        genftControllerAddress = _genftControllerAddress;
-        geniAddress = _geniAddress;
-        minersAddress = _minersAddress;
-        penaltyAddress = _penaltyAddress;
-        stabilityAddress = _stabilityAddress;
+        // upgrade addresses
+        calendarAddress = _contracts.calendarAddress;
+        genftControllerAddress = _contracts.genftControllerAddress;
+        geniAddress = _contracts.geniAddress;
+        minersAddress = _contracts.minersAddress;
+        penaltyAddress = _contracts.penaltyAddress;
+        stabilityAddress = _contracts.stabilityAddress;
 
-        calendarContract = ICalendar(_calendarAddress);
-        genftControllerContract = IGenftController(_genftControllerAddress);
-        geniContract = IGenius(_geniAddress);
-        minersContract = IMiners(_minersAddress);
-        stabilityContract = IStability(_stabilityAddress);
+        calendarContract = ICalendar(_contracts.calendarAddress);
+        genftControllerContract = IGenftController(_contracts.genftControllerAddress);
+        geniContract = IGenius(_contracts.geniAddress);
+        minersContract = IMiners(_contracts.minersAddress);
+        stabilityContract = IStability(_contracts.stabilityAddress);
+
+        // Emit the event after successfully updating all addresses
+        emit ContractAddressesUpdated(_contracts);
     }
 
     /**
