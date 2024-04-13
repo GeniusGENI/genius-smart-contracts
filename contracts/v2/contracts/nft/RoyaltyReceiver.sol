@@ -9,8 +9,9 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
+import {LibGenius} from "../LibGenius.sol";
 
-struct Miner {
+    struct Miner {
     // Slow 1: 256 bits
     bool policy;
     bool auctioned;
@@ -107,6 +108,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
     error ErrorNoSubscription();
     error ErrorExpiredSubscription();
     error ErrorBurnAmountInvalid();
+    error ErrorInvalidNFTAndAmounts();
 
     // Constants
     uint256 internal constant PHI = 1618033988749894848204586834;
@@ -459,13 +461,29 @@ contract RoyaltyReceiver is ReentrancyGuard {
         uint256[] calldata amounts
     ) external editionIsCurrent(edition) {
         uint256 tokensToBurn;
-        for (uint256 i = 0; i < amounts.length; ) {
-            unchecked {
-            tokensToBurn += amounts[i];
-            i++;
-            }
+        // TODO -- require len of genftIds and amounts to be equal
+
+        uint256 numGenftIds = genftIds.length;
+        uint256 numAmounts = amounts.length;
+        if (numGenftIds != numAmounts || numGenftIds == 0 ){
+            revert ErrorInvalidNFTAndAmounts();
         }
 
+        while (numAmounts > 0){
+            unchecked{--numAmounts;}
+            // this is not unchecked because we don't control amounts and it is not constrained
+            // TODO review if these can be unchecked because of other constraints
+            tokensToBurn += amounts[numAmounts];
+        }
+
+//        for (uint256 i = 0; i < amounts.length; ) {
+//            unchecked {
+//            tokensToBurn += amounts[i];
+//            i++;
+//            }
+//        }
+
+        // TODO -- review for clarity
         // STEP 1: ensure the proper amount of GENFTs is selected
         // We need to revert if the amount of tokens to burn is 0, 1, 3, 5.
         //
@@ -481,6 +499,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // 'burn' can be greater than 7 because the user is allowed to burn more
         // GENFTs for the sake of burning.
 
+        // TODO -- review math below after clarifications from above comments
         if (
             (tokensToBurn < subMonthlyBurnCost
                 && tokensToBurn % subWeeklyBurnCost != 0)
@@ -492,9 +511,11 @@ contract RoyaltyReceiver is ReentrancyGuard {
             revert ErrorBurnAmountInvalid();
         }
 
-        // STEP 2: if the subscription is not already setup, then set it up!
-        if (subscription[msg.sender] < block.timestamp) {
-            subscription[msg.sender] = uint40(block.timestamp);
+        // STEP 2: create a base subscriptionTime if previous subscription expired or never created
+        // cache subscription[msg.sender] for gas saving purposes
+        uint256 subscriptionTime = subscription[msg.sender];
+        if (subscriptionTime < block.timestamp) {
+            subscriptionTime = uint40(block.timestamp);
         }
 
         // STEP 3: add the subscription time for the subscriber.  Here, we will
@@ -504,20 +525,30 @@ contract RoyaltyReceiver is ReentrancyGuard {
         unchecked {
         if (tokensToBurn >= subMonthlyBurnCost) {
             // Subscribe the user for 1 month
-            subscription[msg.sender] += 30 days;
+            subscriptionTime += 30 days;
         }
+        // TODO -- there seems to be some scenarios where the math of these two may not make sense
+        /// in other words, the below statement will sometimes be higher then the above
+        /// what are we trying to achieve? Do we want a maxIncrease of 30 days?
         else {
             // Subscribe the user for either 1, 2, etc. weeks
-            subscription[msg.sender] += uint40(
+            subscriptionTime += uint40(
                 7 days * tokensToBurn / subWeeklyBurnCost);
             // ^-- + 7 days * burn / (weekly cost)
         }
         } // end unchecked
 
+        // store to state
+        subscription[msg.sender] = subscriptionTime;
+
         // Finally: accept the payment :)
         IGenftAbstract(edition).burnBatch(msg.sender, genftIds, amounts);
     }
 
+
+    // TODO -- msg.sender should not be used if we expect these to be called by a another contract
+    /// consider adding an address parameter
+    // TODO -- review functions that use this for reentrancy-attacks vectors
     /**
      * @dev    Pay the EOA an amount of native tokens as a reward.  Before
      *         calling this function, check that the 'reward' is greater than
@@ -548,8 +579,9 @@ contract RoyaltyReceiver is ReentrancyGuard {
      * @return  bool  always true -- will revert if false
      */
     function _checkUserSubscription() private view returns (bool) {
-        if (block.timestamp > subscription[msg.sender]) {
-            if (subscription[msg.sender] == 0) {
+        uint256 mySubscription = subscription[msg.sender];
+        if (block.timestamp > mySubscription) {
+            if (mySubscription == 0) {
                 revert ErrorNoSubscription();
             }
             // The subscription has expired
@@ -559,6 +591,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
         return true;
     }
 
+    // TODO -- Question: why does each contract seem to have an endMiner function?
+    /// It seems like there should be only one way to end the miner and support functions
     /**
      * @dev  End a collateral miner, current miner index increased.  The msg
      *       sender receives a reward of the collateral (or all) of their choice
@@ -590,7 +624,10 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
             // if the next miner to end is within the 7-day grace period, require
             // that the msg.sender is subscribed in order to call this function.
+            // TODO -- make "7" into a constant and declare it elsewhere, in LibGenius or top of this function
             if (currentGeniusDay < miner.startDay + miner.promiseDays + 7) {
+                // TODO -- _checkUserSubscription never returns false -- it only reverts
+                /// so reconsider the logic of the below statement, which will ALWAYS result in subscribed= true;
                 subscribed = _checkUserSubscription();
             }
             else {
@@ -600,12 +637,16 @@ contract RoyaltyReceiver is ReentrancyGuard {
             }
 
             // STEP 1A: end the miner
+            // TODO -- there is currently no endMiner function in genius
+            /// review if revert happens
             geniContract.endMiner(nextMinerToEnd, true, false);
-            unchecked { nextMinerToEnd++; }
+            unchecked { ++nextMinerToEnd; }
 
             // STEP 1B: handle the GENFT "burn payment" -- depending on how many
             // token rewards were claimed.  The msg.sender will not receive a reward
             // if they did not specify any tokens OR if they have not subscribed!
+            // TODO -- review logic of subscribed, which is never false
+            // TODO -- contradictory directions with "Step 1". Do we end the miner or not if not subscribed?
             if (totalTargetedTokens == 0 || !subscribed) {
                 return;
             }
@@ -617,10 +658,13 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // more tokens than necessary.
         {
             uint256 tokensToBurn;
+            uint256 amountLength = amounts.length;
             for (uint256 i = 0; i < amounts.length; ) {
+                // TODO review if "+= amounts[i]" can be  unchecked, ie it is already constrained
+                // since it only hurts the user if it overflows, i think we can keep it
                 unchecked {
-                tokensToBurn += amounts[i];
-                i++;
+                    tokensToBurn += amounts[i];
+                    ++i;
                 }
             }
 
@@ -642,12 +686,17 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // NOTE: the tokens must have a balance of at least 7 of the smallest
         // units in order for the EOA to receive any reward.
 
+        // TODO -- to pay out 14.6% of the balance seems enormously huge
+        /// Shouldn't this number be constrained to the balance of a particular miner?
+        /// Attack vector examples: I create 10 minimal miners, let them go beyond 7 days, then call
+        /// this.endMiner() to drain most of the rewards from the entire contract
         for (uint256 i = 0; i < totalTargetedTokens; ) {
             uint256 balance = targetTokens[i] == address(0)
                 ? address(this).balance
                 : IERC20(targetTokens[i]).balanceOf(address(this));
+            // TODO -- consider making this 7 a constant state variable and put in LibGenius
             if (balance < 7) {
-                unchecked { i++; }
+                unchecked { ++i; }
                 continue;
             }
 
@@ -664,7 +713,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
                 IERC20(targetTokens[i]).transfer(msg.sender, reward);
             }
 
-            unchecked { i++; }
+            unchecked { ++i; }
         }
     }
 
@@ -685,6 +734,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         _checkUserSubscription();
 
         // First: burn the GENFT token
+        // TODO -- there is no confirmation of ownership. This allows Alice to burn Bob's tokens.
         unchecked {
             IGenftAbstract(edition).burn(msg.sender, genft, 1);
         }
@@ -705,6 +755,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         unchecked {
             reward = balance * PHI_10_PERC / PHI_PRECISION;
+
+            // TODO -- is there a reason the reward isn't counted in the geniCreditAmount for genius?
             geniCreditAmount = token != geniAddress
                 ? _calcGeniusDebtToIssue(token, balance - reward)
                 : balance;
@@ -730,28 +782,37 @@ contract RoyaltyReceiver is ReentrancyGuard {
             revert ErrorNotEnoughWeight();
         }
 
+        // TODO -- naming this Scenario 1 does not seem right as having scenario 1 does not exclude scenario 2.
+        // However, because it has a return at the end, it seems like a scenario
         // Scenario 1: Issue Genius Credit.
         // This will revert if the Collateral Vault is no-longer accepting the
         // token to issue credit or if there are any other issues.
         if (token != geniAddress) {
             // If this is NOT the native token and we cannot approve the ERC20
-            if (
-                token != address(0) &&
-                !IERC20(token).approve(address(stabilityContract), balance)
-            ) {
-                revert ErrorApproval();
-            }
+//            if (
+//                token != address(0) &&
+//                !IERC20(token).approve(address(stabilityContract), balance)
+//            ) {
+//                revert ErrorApproval();
+//            }
 
             if (token == address(0)) {
+                // TODO -- consider have "90" a constant in LibGenius
                 stabilityContract.issueGeniusDebt{ value: balance }(
                     token, balance, 90, false
                 );
             }
             else {
+                if (
+                    !IERC20(token).approve(address(stabilityContract), balance)
+                ) {
+                    revert ErrorApproval();
+                }
+
                 stabilityContract.issueGeniusDebt(token, balance, 90, false);
             }
 
-            unchecked { totalMiners++; }
+            unchecked { ++totalMiners; }
             return;
         }
 
@@ -822,11 +883,15 @@ contract RoyaltyReceiver is ReentrancyGuard {
         view
         returns (uint256)
     {
+        // TODO -- we are getting a ton of variables from external contracts
+        // create a multicall but not use contract.call -- not efficient
+
         uint256 rSupply = geniContract.reserveSupply();
         uint256 localMaxSystemDebt = stabilityContract.maxSystemDebt(rSupply);
         uint256 rate = stabilityContract.issueRate(token);
         uint256 totalIssuedGenitos = stabilityContract.totalIssuedGenitos();
         uint256 maxTxDebt = stabilityContract.maxTxDebt(rSupply);
+
         uint256 geniusDebtAmount = amount * GENIUS_PRECISION / rate;
 
         unchecked {
