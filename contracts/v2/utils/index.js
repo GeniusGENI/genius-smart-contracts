@@ -367,6 +367,44 @@ class GeniusCalculator {
 } // end genius class
 
 
+/**
+ * Extracts share data and flags from a bigNumber. Bits:
+ *
+ *   | bit 88 | bit 87 | bit 86   | bit 85	    | bit 84  	      | bit 83 ... bit 1  |
+ *   | Policy | Credit | Released | CO Access   | Beneficiary     | Amount            |
+ *
+ * @param {BigInt|string} shareData - The big number, either as a BigInt or a string that can be parsed as BigInt,
+ *                                    representing the encoded shares and flags.
+ * @returns {Object} An object containing the shares amount and boolean values for each flag.
+*/
+const getSharesFlags = (shareData) => {
+  // Ensure shareData is a BigInt, even if passed as a string
+  const bigNumber = typeof shareData === 'string' ? BigInt(shareData) : shareData;
+
+  // Extract flags
+  const flags = bigNumber >> BigInt(83); // Shift right by 83 bits to position the flags in the least significant bits
+
+  // Extract shares
+  const shares = bigNumber & (BigInt(1) << BigInt(83)) - BigInt(1); // Mask the first 83 bits to get the shares
+
+  // Decode each flag
+  const policy = (flags >> BigInt(4)) & BigInt(1);
+  const credit = (flags >> BigInt(3)) & BigInt(1);
+  const released = (flags >> BigInt(2)) & BigInt(1);
+  const coAccess = (flags >> BigInt(1)) & BigInt(1);
+  const beneficiary = flags & BigInt(1);
+
+  return {
+    shares,
+    beneficiary: Boolean(beneficiary),
+    coAccess: Boolean(coAccess),
+    released: Boolean(released),
+    credit: Boolean(credit),
+    policy: Boolean(policy)
+  };
+};
+
+
 module.exports = {
   format,
   parse,
@@ -382,5 +420,6 @@ module.exports = {
   ownerCappedDistGenius,
   calculateRewardShares,
   calculateEffectiveGenius,
-  GeniusCalculator
+  GeniusCalculator,
+  getSharesFlags
 };
