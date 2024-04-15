@@ -123,71 +123,138 @@ describe('Miner Flags', function () {
 
                 const encodedFlags = minerFlags.encodeFlags();
 
-                // Detailed logging
-//                console.log(`Test #${testIndex}:`);
-//                console.log(`Random flags = ${randomFlags.toString(2).padStart(16, '0')}`);
-//                console.log(`Encoded flags = ${encodedFlags.toString(2).padStart(16, '0')}`);
-//                console.log(`Flag settings: ${JSON.stringify(minerFlags)}`);
-
                 expect(encodedFlags).to.equal(randomFlags, `Mismatch for random configuration: ${randomFlags.toString(2).padStart(16, '0')}`);
             });
         }
     });
 
-        it(`Test Flags on Genius Miner`, async function () {
-            const minerFlags = new MinerFlags();
-            await genius.connect(addr1).mintFree();
-            const geniusAmount = 123456789;
-            const promiseDays = 1122;
+    describe('Test Flags on Genius Miner for all configurations', function () {
+        // Loop over all 64 possible configurations of the 6 flags
+        for (let i = 0; i < 16; i++) {
+            it(`Test scenario #${i} with flag configuration: ${i.toString(2).padStart(6, '0')}`, async function () {
+                const minerFlags = new MinerFlags();
+                await genius.connect(addr1).mintFree();
+                const geniusAmount = 123456789;
+                const promiseDays = 1122;
 
-            // assign specific properties for miner Flags
-            minerFlags.era = false;
-            minerFlags.exodus = false;
-            minerFlags.reserved = false;
-            minerFlags.lemClaim = false;
-            minerFlags.noTx = true;
-            minerFlags.ruAccess = false;
-            minerFlags.auction = false;
-            minerFlags.guaranteed = false;
-            minerFlags.mintNft = false; // TODO -- this shows up on the share flags
-            minerFlags.beneficiary = false;
-            minerFlags.coAccess = false;
-            minerFlags.released = false;
-            minerFlags.credit = false;
-            minerFlags.policy = false;
+                // assign specific properties for miner Flags
+                minerFlags.era = false;
+                minerFlags.exodus = false;
+                minerFlags.reserved = false;
+                minerFlags.lemClaim = false;
+                minerFlags.noTx = true;
+                minerFlags.ruAccess = false;
+                minerFlags.auction = false;
+                minerFlags.guaranteed = false;
 
-            let packedNewGeniusMiner = new PackedNewGeniusMiner(
-                genius.address, // token address
-                geniusAmount,            // amount (uint96)
-                addr2.address,  // beneficiary address
-                minerFlags.encodeFlags(), // flags (uint16)
-                promiseDays,              // promiseDays (uint16)
-                0,                // unused1 (uint64)
-                NULL_ADDRESS,     // coAccess address
-                0                 // unused2 (uint96)
-            );
+                // the six flags we are testing
+                minerFlags.mintNft = Boolean(i & (1 << 0));
+                minerFlags.beneficiary = Boolean(i & (1 << 1));
+                minerFlags.coAccess = Boolean(i & (1 << 2));
+                minerFlags.released = false // must be false
+                minerFlags.credit = false; // must be false
+                minerFlags.policy = Boolean(i & (1 << 5));
 
-            const tx = await miners.connect(addr1).newGeniusMiner(
-                                  packedNewGeniusMiner, addr1.address, geniusAmount);
-            const rec = await tx.wait();
+                const encodedFlags = minerFlags.encodeFlags();
 
-            // Find the 'MinerNew' event in the transaction receipt
-            const event = rec.events.find(e => e.event === 'MinerNew');
+                let packedNewGeniusMiner = new PackedNewGeniusMiner(
+                    genius.address, // token address
+                    geniusAmount,            // amount (uint96)
+                    addr2.address,  // beneficiary address
+                    encodedFlags, // flags (uint16)
+                    promiseDays,              // promiseDays (uint16)
+                    0,                // unused1 (uint64)
+                    NULL_ADDRESS,     // coAccess address
+                    0                 // unused2 (uint96)
+                );
 
-            // Assert that the event was found
-            expect(event, "Event 'MinerNew' was not emitted").to.not.be.undefined;
+                // mine transaction and get receipt
+                const tx = await miners.connect(addr1).newGeniusMiner(
+                                      packedNewGeniusMiner, addr1.address, geniusAmount);
+                const rec = await tx.wait();
+
+                // Find the 'MinerNew' event in the transaction receipt
+                const event = rec.events.find(e => e.event === 'MinerNew');
+                expect(event, "Event 'MinerNew' was not emitted").to.not.be.undefined;
+
+                // get expected share flags
+                const {shareFlags} = event.args;
+                const expShareFlags = constructShareFlags(minerFlags);
+                const shiftedEncodedFlags = encodedFlags >> 8;
+
+                // check for shareFlags against reconstruction of flags from minerFlags
+                expect(shareFlags, "expShareFlags mismatch").to.equal(expShareFlags);
+
+                // check for shareFlags against bit shift of minerFlags
+                expect(shareFlags, "shiftedEncodedFlags mismatch").to.equal(shiftedEncodedFlags);
+            });
+        }
+    });
 
 
-//            console.log(event.args);
-            // get expected share flags
-            const {shareFlags} = event.args;
-            console.log(shareFlags);
-            const expShareFlags = constructShareFlags(minerFlags);
-            console.log({expShareFlags});
-            console.log(`Encoded flags = ${minerFlags.encodeFlags().toString(2).padStart(16, '0')}`);
+    // TODO -- convert to collateral miner
+    describe('Test Flags on Collateral Genius Miner for all configurations', function () {
+        // Loop over all 64 possible configurations of the 6 flags
+        for (let i = 0; i < 16; i++) {
+            it(`Test scenario #${i} with flag configuration: ${i.toString(2).padStart(6, '0')}`, async function () {
+                const minerFlags = new MinerFlags();
+                await genius.connect(addr1).mintFree();
+                const geniusAmount = 123456789;
+                const promiseDays = 1122;
+
+                // assign specific properties for miner Flags
+                minerFlags.era = false;
+                minerFlags.exodus = false;
+                minerFlags.reserved = false;
+                minerFlags.lemClaim = false;
+                minerFlags.noTx = true;
+                minerFlags.ruAccess = false;
+                minerFlags.auction = false;
+                minerFlags.guaranteed = false;
+
+                // the six flags we are testing
+                minerFlags.mintNft = Boolean(i & (1 << 0));
+                minerFlags.beneficiary = Boolean(i & (1 << 1));
+                minerFlags.coAccess = Boolean(i & (1 << 2));
+                minerFlags.released = false // must be false
+                minerFlags.credit = false; // must be false
+                minerFlags.policy = Boolean(i & (1 << 5));
+
+                const encodedFlags = minerFlags.encodeFlags();
+
+                let packedNewGeniusMiner = new PackedNewGeniusMiner(
+                    genius.address, // token address
+                    geniusAmount,            // amount (uint96)
+                    addr2.address,  // beneficiary address
+                    encodedFlags, // flags (uint16)
+                    promiseDays,              // promiseDays (uint16)
+                    0,                // unused1 (uint64)
+                    NULL_ADDRESS,     // coAccess address
+                    0                 // unused2 (uint96)
+                );
+
+                // mine transaction and get receipt
+                const tx = await miners.connect(addr1).newGeniusMiner(
+                                      packedNewGeniusMiner, addr1.address, geniusAmount);
+                const rec = await tx.wait();
+
+                // Find the 'MinerNew' event in the transaction receipt
+                const event = rec.events.find(e => e.event === 'MinerNew');
+                expect(event, "Event 'MinerNew' was not emitted").to.not.be.undefined;
+
+                // get expected share flags
+                const {shareFlags} = event.args;
+                const expShareFlags = constructShareFlags(minerFlags);
+                const shiftedEncodedFlags = encodedFlags >> 8;
+
+                // check for shareFlags against reconstruction of flags from minerFlags
+                expect(shareFlags, "expShareFlags mismatch").to.equal(expShareFlags);
+
+                // check for shareFlags against bit shift of minerFlags
+                expect(shareFlags, "shiftedEncodedFlags mismatch").to.equal(shiftedEncodedFlags);
+            });
+        }
+    });
 
 
-            // check for shareFlags
-            expect(shareFlags, "flags mismatch").to.equal(expShareFlags);
-        });
 });
