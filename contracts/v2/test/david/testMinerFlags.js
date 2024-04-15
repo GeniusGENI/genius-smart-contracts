@@ -5,7 +5,7 @@ const { GeniusCalculator, getSharesFlags, constructShareFlags } = require('../..
 const { NULL_ADDRESS } = require('../../utils/constants');
 const { deploy, deployAll } = require("../../utils/deployment")
 
-describe('GeniusCalculator', function () {
+describe('Miner Flags', function () {
     let calculator, genius, miners;
     let owner, addr1, addr2, addrs;
 
@@ -122,69 +122,66 @@ describe('GeniusCalculator', function () {
                 const encodedFlags = minerFlags.encodeFlags();
 
                 // Detailed logging
-                console.log(`Test #${testIndex}:`);
-                console.log(`Random flags = ${randomFlags.toString(2).padStart(16, '0')}`);
-                console.log(`Encoded flags = ${encodedFlags.toString(2).padStart(16, '0')}`);
-                console.log(`Flag settings: ${JSON.stringify(minerFlags)}`);
+//                console.log(`Test #${testIndex}:`);
+//                console.log(`Random flags = ${randomFlags.toString(2).padStart(16, '0')}`);
+//                console.log(`Encoded flags = ${encodedFlags.toString(2).padStart(16, '0')}`);
+//                console.log(`Flag settings: ${JSON.stringify(minerFlags)}`);
 
                 expect(encodedFlags).to.equal(randomFlags, `Mismatch for random configuration: ${randomFlags.toString(2).padStart(16, '0')}`);
             });
         }
     });
 
+        it(`Test Flags on Genius Miner`, async function () {
+            const minerFlags = new MinerFlags();
+            await genius.connect(addr1).mintFree();
+            const geniusAmount = 123456789;
+            const promiseDays = 1122;
 
-//    testCases.forEach(({ geniusAmount, promiseDays, shareRate, tolerance }) => {
-//        it(`OFF CHAIN CALC - should convert geniusAmount ${geniusAmount} to rewardShares and back within a tolerance of ${tolerance}`, async function () {
-//            const geniusAmountBN = ethers.BigNumber.from(geniusAmount);
-//            const shareRateBN = ethers.BigNumber.from(shareRate);
-//
-//            // calculate reward shares
-//            const calculatedRewardShares = calculator.calculateRewardShares(geniusAmountBN, promiseDays, shareRateBN);
-//            // calculate back to original genius
-//            const calculatedOriginalGenius = calculator.calculateGeniusFromRewardShares(calculatedRewardShares, promiseDays, shareRateBN);
-//
-//            // calculate difference
-//            const difference = calculatedOriginalGenius.sub(geniusAmountBN).abs();
-//            const percentageDifference = difference.mul(100).div(geniusAmountBN);
-//
-//            expect(percentageDifference.toNumber() / 100).to.be.lessThanOrEqual(tolerance);
-//
-//        });
-//    });
-//
-//        it(`Genius Miner`, async function () {
-//            const geniusAmountBN = ethers.BigNumber.from(geniusAmount);
-//            await genius.connect(addr1).mintFree();
-//
-//            let packedNewGeniusMiner = new PackedNewGeniusMiner(
-//                genius.address, // token address
-//                geniusAmount,            // amount (uint96)
-//                addr1.address,  // beneficiary address
-//                32768,                // flags (uint16)
-//                promiseDays,              // promiseDays (uint16)
-//                0,                // unused1 (uint64)
-//                NULL_ADDRESS,     // coAccess address
-//                0                 // unused2 (uint96)
-//            );
-//
-//            const shareRateActual = await miners.shareRate();
-//            const calculatedRewardShares = calculator.calculateRewardShares(geniusAmountBN, promiseDays, shareRateActual);
-//            const retData = await miners.connect(addr1).callStatic.newGeniusMiner(
-//                                  packedNewGeniusMiner, addr1.address, geniusAmount);
-//            const rewardSharesReceived = retData.rewardShares;
-//
-//            expect(rewardSharesReceived, "reward shares mismatch").to.be.closeTo(calculatedRewardShares,5);
-//
-//            // calculate back to original genius
-//            const calculatedOriginalGenius = calculator.calculateGeniusFromRewardShares(rewardSharesReceived, promiseDays, shareRateActual);
-//
-//
-//            // calculate difference
-//            const difference = calculatedOriginalGenius.sub(geniusAmountBN).abs();
-//            const percentageDifference = difference.mul(100).div(geniusAmountBN);
-//
-//            expect(percentageDifference.toNumber() / 100).to.be.lessThanOrEqual(tolerance);
-//        });
-//
-//
+            // assign specific properties for miner Flags
+            minerFlags.era = false;
+            minerFlags.exodus = false;
+            minerFlags.reserved = false;
+            minerFlags.lemClaim = false;
+            minerFlags.noTx = true;
+            minerFlags.ruAccess = false;
+            minerFlags.auction = false;
+            minerFlags.guaranteed = false;
+            minerFlags.mintNft = true;
+            minerFlags.beneficiary = false;
+            minerFlags.coAccess = false;
+            minerFlags.released = false;
+            minerFlags.credit = false;
+            minerFlags.policy = true;
+
+            let packedNewGeniusMiner = new PackedNewGeniusMiner(
+                genius.address, // token address
+                geniusAmount,            // amount (uint96)
+                addr2.address,  // beneficiary address
+                minerFlags.encodeFlags(), // flags (uint16)
+                promiseDays,              // promiseDays (uint16)
+                0,                // unused1 (uint64)
+                NULL_ADDRESS,     // coAccess address
+                0                 // unused2 (uint96)
+            );
+
+            const tx = await miners.connect(addr1).newGeniusMiner(
+                                  packedNewGeniusMiner, addr1.address, geniusAmount);
+            const rec = await tx.wait();
+
+            // Find the 'MinerNew' event in the transaction receipt
+            const event = rec.events.find(e => e.event === 'MinerNew');
+
+            // Assert that the event was found
+            expect(event, "Event 'MinerNew' was not emitted").to.not.be.undefined;
+
+
+            console.log(event.args);
+            // get expected share flags
+            const expShareFlags = constructShareFlags(minerFlags);
+            console.log({expShareFlags});
+
+            // check for shareFlags
+            expect(event.args.shareFlags, "flags mismatch").to.equal(expShareFlags);
+        });
 });

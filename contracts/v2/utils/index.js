@@ -423,6 +423,8 @@ const constructShareFlags = (flags) => {
   if (flags.coAccess) shareFlags |= (1 << 1);    // Bit 1
   if (flags.beneficiary) shareFlags |= 1;        // Bit 0 (least significant)
 
+  // TODO -- review why this is
+  shareFlags <<= 3;
   return shareFlags;
 };
 
