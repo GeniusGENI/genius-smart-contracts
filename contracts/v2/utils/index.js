@@ -432,8 +432,6 @@ const constructShareFlags = (flags) => {
 };
 
 
-
-
 module.exports = {
   format,
   parse,
