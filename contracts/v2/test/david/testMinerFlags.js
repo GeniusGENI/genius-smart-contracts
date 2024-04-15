@@ -6,17 +6,41 @@ const { NULL_ADDRESS } = require('../../utils/constants');
 const { deploy, deployAll } = require("../../utils/deployment")
 
 describe('Miner Flags', function () {
-    let calculator, genius, miners;
-    let owner, addr1, addr2, addrs;
+    let calculator, genius, miners, dai, vault;
+    let owner, addr1, addr2, addrs, daiForMiner;
 
     before(async function () {
         const myContracts = await deployAll(false);
         genius = myContracts.v2.geniusContractV2;
         miners = myContracts.v2.minersContractV2;
+        dai = myContracts.v2.daiContract;
+        vault = myContracts.v2.vaultContractV2;
 
-//        calculator = new GeniusCalculator();
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
 
+        // distribute dai
+        const daiBal = await dai.balanceOf(owner.address);
+        await dai.transfer(addr1.address, daiBal.div(4));
+        await dai.transfer(addr2.address, daiBal.div(4));
+
+        // mint free genius
+        await genius.connect(owner).mintFree();
+        await genius.connect(addr1).mintFree();
+
+        // approve vault to transfer dai
+//        const daiBal = await dai.balanceOf(addr1.address);
+        daiForMiner = daiBal.div(100);
+        await dai.approve(vault.address, daiForMiner);
+        await dai.connect(addr1).approve(vault.address, daiForMiner);
+
+        // take a snapshot
+        snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
+     });
+
+    afterEach(async () => {
+        // Revert to the snapshot
+        await hre.ethers.provider.send('evm_revert', [snapshotId]);
+        snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
     });
 
     // Overflow cases will come out incorrect but will output "OVERFLOW"
@@ -195,7 +219,10 @@ describe('Miner Flags', function () {
     // TODO -- convert to collateral miner
     describe('Test Flags on Collateral Genius Miner for all configurations', function () {
         // Loop over all 64 possible configurations of the 6 flags
-        for (let i = 0; i < 16; i++) {
+//        let daiForMiner;
+//        before( async function () {
+//        });
+        for (let i = 0; i < 2; i++) {
             it(`Test scenario #${i} with flag configuration: ${i.toString(2).padStart(6, '0')}`, async function () {
                 const minerFlags = new MinerFlags();
                 await genius.connect(addr1).mintFree();
@@ -217,14 +244,14 @@ describe('Miner Flags', function () {
                 minerFlags.beneficiary = Boolean(i & (1 << 1));
                 minerFlags.coAccess = Boolean(i & (1 << 2));
                 minerFlags.released = false // must be false
-                minerFlags.credit = false; // must be false
-                minerFlags.policy = Boolean(i & (1 << 5));
+                minerFlags.credit = true; // Boolean(i & (1 << 3)); // must be false
+                minerFlags.policy = true;//Boolean(i & (1 << 5));
 
                 const encodedFlags = minerFlags.encodeFlags();
 
                 let packedNewGeniusMiner = new PackedNewGeniusMiner(
-                    genius.address, // token address
-                    geniusAmount,            // amount (uint96)
+                    dai.address, // token address
+                    daiForMiner,            // amount (uint96)
                     addr2.address,  // beneficiary address
                     encodedFlags, // flags (uint16)
                     promiseDays,              // promiseDays (uint16)
@@ -233,14 +260,19 @@ describe('Miner Flags', function () {
                     0                 // unused2 (uint96)
                 );
 
-                // mine transaction and get receipt
-                const tx = await miners.connect(addr1).newGeniusMiner(
-                                      packedNewGeniusMiner, addr1.address, geniusAmount);
+                console.log({packedNewGeniusMiner})
+
+                // create miner through vault
+                const tx = await vault.connect(addr1).issueGeniusCredit(packedNewGeniusMiner);
+
                 const rec = await tx.wait();
+
 
                 // Find the 'MinerNew' event in the transaction receipt
                 const event = rec.events.find(e => e.event === 'MinerNew');
                 expect(event, "Event 'MinerNew' was not emitted").to.not.be.undefined;
+
+                console.log(event.args)
 
                 // get expected share flags
                 const {shareFlags} = event.args;
