@@ -1,7 +1,7 @@
 const { expect } = require('chai');
 const { ethers } = require('hardhat');
-const { PackedNewGeniusMiner  } = require('../../utils/structures.js');
-const { GeniusCalculator, getSharesFlags } = require('../../utils/index');
+const { PackedNewGeniusMiner, MinerFlags  } = require('../../utils/structures.js');
+const { GeniusCalculator, getSharesFlags, constructShareFlags } = require('../../utils/index');
 const { NULL_ADDRESS } = require('../../utils/constants');
 const { deploy, deployAll } = require("../../utils/deployment")
 
@@ -68,6 +68,71 @@ describe('GeniusCalculator', function () {
         }
     });
 
+
+    // This is a simpler tests for the 5 flags
+    describe('constructShareFlags Function Tests', function () {
+        // Loop over all 32 possible combinations of the 5 flags
+        for (let i = 0; i < 32; i++) {
+            it(`Test scenario #${i} with flag configuration: ${i.toString(2).padStart(5, '0')}`, function () {
+                // Construct flag object based on the bits in i
+                const flags = {
+                    policy: Boolean(i & (1 << 4)),       // Bit 4
+                    credit: Boolean(i & (1 << 3)),       // Bit 3
+                    released: Boolean(i & (1 << 2)),     // Bit 2
+                    coAccess: Boolean(i & (1 << 1)),     // Bit 1
+                    beneficiary: Boolean(i & 1)          // Bit 0
+                };
+
+                const expectedFlagsBigInt = i;  // The expected result is simply the number i
+                const constructedFlags = constructShareFlags(flags);
+
+                // Check if constructed BigInt matches expected BigInt
+                expect(constructedFlags).to.equal(expectedFlagsBigInt, `Mismatch for configuration: ${i.toString(2).padStart(5, '0')}`);
+            });
+        }
+    });
+
+    // This takes a 100 random possibilities and tests them. 16 flags.
+    describe('MinerFlags Class Tests', function () {
+        for (let testIndex = 0; testIndex < 100; testIndex++) {
+            it(`Random test scenario #${testIndex}`, function () {
+                let randomFlags = Math.floor(Math.random() * 65536);
+
+                // Explicitly clear bits 9, 10
+                randomFlags &= ~( (1 << 9) | (1 << 10));
+
+                const minerFlags = new MinerFlags();
+                // Set each flag based on its bit position
+                minerFlags.era = Boolean(randomFlags & (1 << 0));
+                minerFlags.exodus = Boolean(randomFlags & (1 << 1));
+                minerFlags.reserved = Boolean(randomFlags & (1 << 2));
+                minerFlags.lemClaim = Boolean(randomFlags & (1 << 3));
+                minerFlags.noTx = Boolean(randomFlags & (1 << 4));
+                minerFlags.ruAccess = Boolean(randomFlags & (1 << 5));
+                minerFlags.auction = Boolean(randomFlags & (1 << 6));
+                minerFlags.guaranteed = Boolean(randomFlags & (1 << 7));
+                minerFlags.mintNft = Boolean(randomFlags & (1 << 8));
+                // Make sure to handle all defined flags
+                minerFlags.beneficiary = Boolean(randomFlags & (1 << 11));
+                minerFlags.coAccess = Boolean(randomFlags & (1 << 12));
+                minerFlags.released = Boolean(randomFlags & (1 << 13));
+                minerFlags.credit = Boolean(randomFlags & (1 << 14));
+                minerFlags.policy = Boolean(randomFlags & (1 << 15));
+
+                const encodedFlags = minerFlags.encodeFlags();
+
+                // Detailed logging
+                console.log(`Test #${testIndex}:`);
+                console.log(`Random flags = ${randomFlags.toString(2).padStart(16, '0')}`);
+                console.log(`Encoded flags = ${encodedFlags.toString(2).padStart(16, '0')}`);
+                console.log(`Flag settings: ${JSON.stringify(minerFlags)}`);
+
+                expect(encodedFlags).to.equal(randomFlags, `Mismatch for random configuration: ${randomFlags.toString(2).padStart(16, '0')}`);
+            });
+        }
+    });
+
+
 //    testCases.forEach(({ geniusAmount, promiseDays, shareRate, tolerance }) => {
 //        it(`OFF CHAIN CALC - should convert geniusAmount ${geniusAmount} to rewardShares and back within a tolerance of ${tolerance}`, async function () {
 //            const geniusAmountBN = ethers.BigNumber.from(geniusAmount);
@@ -87,8 +152,7 @@ describe('GeniusCalculator', function () {
 //        });
 //    });
 //
-//    testCases.forEach(({ geniusAmount, promiseDays, shareRate, tolerance }) => {
-//        it(`CONTRACT RESULT COMPARISON -- should convert geniusAmount ${geniusAmount} to rewardShares and match contract`, async function () {
+//        it(`Genius Miner`, async function () {
 //            const geniusAmountBN = ethers.BigNumber.from(geniusAmount);
 //            await genius.connect(addr1).mintFree();
 //
@@ -121,7 +185,6 @@ describe('GeniusCalculator', function () {
 //
 //            expect(percentageDifference.toNumber() / 100).to.be.lessThanOrEqual(tolerance);
 //        });
-//    });
 //
 //
 });

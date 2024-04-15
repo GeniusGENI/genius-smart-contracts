@@ -405,6 +405,30 @@ const getSharesFlags = (shareData) => {
 };
 
 
+/**
+ * Constructs the shareFlags integer from the given boolean flags.
+ * Each flag is represented as one of the 5 least significant bits, with the order
+ * from most significant to least significant: Policy, Credit, Released, CO Access, Beneficiary.
+ *
+ * @param {Object} flags - An object containing boolean values for each flag.
+ * @returns {number} The integer representing the encoded 5-bit share flags.
+ */
+const constructShareFlags = (flags) => {
+  let shareFlags = 0;
+
+  // Set each flag in its bit position using bitwise OR (|)
+  if (flags.policy) shareFlags |= (1 << 4);      // Bit 4 (most significant)
+  if (flags.credit) shareFlags |= (1 << 3);      // Bit 3
+  if (flags.released) shareFlags |= (1 << 2);    // Bit 2
+  if (flags.coAccess) shareFlags |= (1 << 1);    // Bit 1
+  if (flags.beneficiary) shareFlags |= 1;        // Bit 0 (least significant)
+
+  return shareFlags;
+};
+
+
+
+
 module.exports = {
   format,
   parse,
@@ -421,5 +445,6 @@ module.exports = {
   calculateRewardShares,
   calculateEffectiveGenius,
   GeniusCalculator,
-  getSharesFlags
+  getSharesFlags,
+  constructShareFlags
 };
