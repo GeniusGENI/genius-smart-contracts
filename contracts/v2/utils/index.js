@@ -367,6 +367,7 @@ class GeniusCalculator {
 } // end genius class
 
 
+// TODO -- I'm not  sure this is accurate. Docs conflict w/ smart contracts.
 /**
  * Extracts share data and flags from a bigNumber. Bits:
  *
@@ -382,20 +383,23 @@ const getSharesFlags = (shareData) => {
   const bigNumber = typeof shareData === 'string' ? BigInt(shareData) : shareData;
 
   // Extract flags
-  const flags = bigNumber >> BigInt(83); // Shift right by 83 bits to position the flags in the least significant bits
+  const flags = Number(bigNumber >> BigInt(80));  // Extract flags and convert to a standard integer
 
   // Extract shares
-  const shares = bigNumber & (BigInt(1) << BigInt(83)) - BigInt(1); // Mask the first 83 bits to get the shares
+  const shares = bigNumber & (BigInt(1) << BigInt(80)) - BigInt(1); // Mask the first 83 bits to get the shares
 
   // Decode each flag
-  const policy = (flags >> BigInt(4)) & BigInt(1);
-  const credit = (flags >> BigInt(3)) & BigInt(1);
-  const released = (flags >> BigInt(2)) & BigInt(1);
-  const coAccess = (flags >> BigInt(1)) & BigInt(1);
-  const beneficiary = flags & BigInt(1);
+  const policy = (flags >> 7) & 1;
+  const credit = (flags >> 6) & 1;
+  const released = (flags >> 5) & 1;
+  const coAccess = (flags >> 4) & 1;
+  const beneficiary = (flags >> 3) & 1;
+  const mintNft = (flags >> 0) & 1;
+
 
   return {
     shares,
+    mintNft: Boolean(mintNft),
     beneficiary: Boolean(beneficiary),
     coAccess: Boolean(coAccess),
     released: Boolean(released),
@@ -417,14 +421,13 @@ const constructShareFlags = (flags) => {
   let shareFlags = 0;
 
   // Set each flag in its bit position using bitwise OR (|)
-  if (flags.policy) shareFlags |= (1 << 4);      // Bit 4 (most significant)
-  if (flags.credit) shareFlags |= (1 << 3);      // Bit 3
-  if (flags.released) shareFlags |= (1 << 2);    // Bit 2
-  if (flags.coAccess) shareFlags |= (1 << 1);    // Bit 1
-  if (flags.beneficiary) shareFlags |= 1;        // Bit 0 (least significant)
+  if (flags.policy) shareFlags |= (1 << 7);        // Bit 7 (most significant)
+  if (flags.credit) shareFlags |= (1 << 6);        // Bit 6
+  if (flags.released) shareFlags |= (1 << 5);      // Bit 5
+  if (flags.coAccess) shareFlags |= (1 << 4);      // Bit 4
+  if (flags.beneficiary) shareFlags |= (1 << 3);   // Bit 3
+  if (flags.mintNft) shareFlags |= (1 << 0);       // Bit 0 (least significant)
 
-  // TODO -- review why this is
-  shareFlags <<= 3;
   return shareFlags;
 };
 
