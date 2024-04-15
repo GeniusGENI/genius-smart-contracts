@@ -222,7 +222,7 @@ describe('Miner Flags', function () {
 //        let daiForMiner;
 //        before( async function () {
 //        });
-        for (let i = 0; i < 2; i++) {
+        for (let i = 0; i < 8; i++) {
             it(`Test scenario #${i} with flag configuration: ${i.toString(2).padStart(6, '0')}`, async function () {
                 const minerFlags = new MinerFlags();
                 await genius.connect(addr1).mintFree();
@@ -244,7 +244,7 @@ describe('Miner Flags', function () {
                 minerFlags.beneficiary = Boolean(i & (1 << 1));
                 minerFlags.coAccess = Boolean(i & (1 << 2));
                 minerFlags.released = false // must be false
-                minerFlags.credit = true; // Boolean(i & (1 << 3)); // must be false
+                minerFlags.credit = true; // Boolean(i & (1 << 3)); // must be true
                 minerFlags.policy = true;//Boolean(i & (1 << 5));
 
                 const encodedFlags = minerFlags.encodeFlags();
@@ -260,19 +260,20 @@ describe('Miner Flags', function () {
                     0                 // unused2 (uint96)
                 );
 
-                console.log({packedNewGeniusMiner})
-
                 // create miner through vault
                 const tx = await vault.connect(addr1).issueGeniusCredit(packedNewGeniusMiner);
-
                 const rec = await tx.wait();
 
+                // get the event by filtering by the definition in miners contract
+                const iface = new ethers.utils.Interface(miners.interface.format(ethers.utils.FormatTypes.json));
+                const log = rec.logs.find(log => log.address === miners.address);
+                const event = iface.parseLog(log);
 
-                // Find the 'MinerNew' event in the transaction receipt
-                const event = rec.events.find(e => e.event === 'MinerNew');
+                // expect event to be emitted
                 expect(event, "Event 'MinerNew' was not emitted").to.not.be.undefined;
 
-                console.log(event.args)
+                // get event args
+                const eventArgs = event.args;
 
                 // get expected share flags
                 const {shareFlags} = event.args;
