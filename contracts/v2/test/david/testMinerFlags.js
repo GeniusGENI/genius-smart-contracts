@@ -196,6 +196,7 @@ describe('Miner Flags', function () {
                 );
 
                 // mine transaction and get receipt
+                const shareRate = await miners.shareRate();
                 const tx = await miners.connect(addr1).newGeniusMiner(
                                       packedNewGeniusMiner, addr1.address, geniusAmount);
                 const rec = await tx.wait();
@@ -216,7 +217,6 @@ describe('Miner Flags', function () {
                 expect(shareFlags, "shiftedEncodedFlags mismatch").to.equal(shiftedEncodedFlags);
 
                 // get expected Genius
-                const shareRate = await miners.shareRate();
                 const expectedShares = geniusCalculator.calculateRewardShares(geniusAmount, promiseDays, shareRate);
 
                 console.log({expectedShares});
@@ -271,6 +271,13 @@ describe('Miner Flags', function () {
                     0                 // unused2 (uint96)
                 );
 
+
+                // get expected Genius
+                const shareRate = await miners.shareRate();
+                const dPrice = await vault.price(dai.address);
+                const geniusEquiv = ethers.BigNumber.from(10).pow(9).mul(daiForMiner).div(dPrice);
+                const expectedShares = geniusCalculator.calculateRewardShares(geniusEquiv, promiseDays, shareRate);
+
                 // create miner through vault
                 const tx = await vault.connect(addr1).issueGeniusCredit(packedNewGeniusMiner);
                 const rec = await tx.wait();
@@ -294,12 +301,6 @@ describe('Miner Flags', function () {
                 // check for shareFlags against reconstruction of flags from minerFlags
                 expect(shareFlags, "expShareFlags mismatch").to.equal(expShareFlags);
 
-
-                // get expected Genius
-                const shareRate = await miners.shareRate();
-                const dPrice = await vault.price(dai.address);
-                const geniusEquiv = ethers.BigNumber.from(10).pow(9).mul(daiForMiner).div(dPrice);
-                const expectedShares = geniusCalculator.calculateRewardShares(geniusEquiv, promiseDays, shareRate);
 
                 console.log({dPrice});
                 console.log({daiForMiner});
