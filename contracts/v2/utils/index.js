@@ -327,7 +327,6 @@ class GeniusCalculator {
         return rewardShares.mul(shareRate).div(SHARE_PRECISION);
     }
 
-
     /**
      * Calculates the original genius amount from the reward shares, the number of promise days, and the share rate.
      *
@@ -366,13 +365,12 @@ class GeniusCalculator {
     }
 } // end genius class
 
-
 // TODO -- I'm not  sure this is accurate. Docs conflict w/ smart contracts.
 /**
  * Extracts share data and flags from a bigNumber. Bits:
  *
- *   | bit 88 | bit 87 | bit 86   | bit 85	    | bit 84  	      | bit 83 ... bit 1  |
- *   | Policy | Credit | Released | CO Access   | Beneficiary     | Amount            |
+ *   | bit 88 | bit 87 | bit 86   | bit 85    | bit 84      | bit 82 - 83 | bit 81  | bit 80 ... bit 1  |
+ *   | Policy | Credit | Released | CO Access | Beneficiary | Reserved    | mintNft | Shares            |
  *
  * @param {BigInt|string} shareData - The big number, either as a BigInt or a string that can be parsed as BigInt,
  *                                    representing the encoded shares and flags.
@@ -395,7 +393,6 @@ const getSharesFlags = (shareData) => {
   const coAccess = (flags >> 4) & 1;
   const beneficiary = (flags >> 3) & 1;
   const mintNft = (flags >> 0) & 1;
-
 
   return {
     shares,

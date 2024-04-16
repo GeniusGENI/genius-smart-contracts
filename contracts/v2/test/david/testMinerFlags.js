@@ -202,7 +202,7 @@ describe('Miner Flags', function () {
                 expect(event, "Event 'MinerNew' was not emitted").to.not.be.undefined;
 
                 // get expected share flags
-                const {shareFlags} = event.args;
+                const {shareFlags, shares} = event.args;
                 const expShareFlags = constructShareFlags(minerFlags);
                 const shiftedEncodedFlags = encodedFlags >> 8;
 
@@ -211,6 +211,10 @@ describe('Miner Flags', function () {
 
                 // check for shareFlags against bit shift of minerFlags
                 expect(shareFlags, "shiftedEncodedFlags mismatch").to.equal(shiftedEncodedFlags);
+
+                const expectedShares = null;
+                // check shares against input value
+                expect(shares, "shares mismatch").to.equal(expectedShares);
             });
         }
     });
@@ -218,10 +222,6 @@ describe('Miner Flags', function () {
 
     // TODO -- convert to collateral miner
     describe('Test Flags on Collateral Genius Miner for all configurations', function () {
-        // Loop over all 64 possible configurations of the 6 flags
-//        let daiForMiner;
-//        before( async function () {
-//        });
         for (let i = 0; i < 8; i++) {
             it(`Test scenario #${i} with flag configuration: ${i.toString(2).padStart(6, '0')}`, async function () {
                 const minerFlags = new MinerFlags();
@@ -276,15 +276,21 @@ describe('Miner Flags', function () {
                 const eventArgs = event.args;
 
                 // get expected share flags
-                const {shareFlags} = event.args;
+                const {shares, shareFlags} = event.args;
                 const expShareFlags = constructShareFlags(minerFlags);
                 const shiftedEncodedFlags = encodedFlags >> 8;
 
                 // check for shareFlags against reconstruction of flags from minerFlags
                 expect(shareFlags, "expShareFlags mismatch").to.equal(expShareFlags);
 
-                // check for shareFlags against bit shift of minerFlags
-                expect(shareFlags, "shiftedEncodedFlags mismatch").to.equal(shiftedEncodedFlags);
+//                const expectedShares = null;
+
+                // get expected Genius
+                const dPrice = await vault.price(dai.address);
+                const expectedShares = ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(dPrice);
+
+                // check shares against input value
+                expect(shares, "shares mismatch").to.equal(expectedShares);
             });
         }
     });
