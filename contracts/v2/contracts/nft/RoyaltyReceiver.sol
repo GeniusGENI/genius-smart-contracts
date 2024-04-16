@@ -2,7 +2,7 @@
 // Genius is NOT LICENSED FOR COPYING.
 // This Royalty Receiver Contract is NOT LICENSED FOR COPYING.
 // (C) 2023. All Rights Reserved.
-pragma solidity 0.8.4;
+pragma solidity 0.8.23;
 
 import "./GeniusAccessor.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -39,6 +39,10 @@ struct EcosystemContracts {
     address approvalAddress;
 }
 
+struct Settings {
+    uint128 subWeeklyBurnCost;
+    uint128 subMonthlyBurnCost;
+}
 
 interface IMiners {
     // The locked contract version for POB.  For the unlocked version, use the
@@ -54,6 +58,7 @@ interface IMiners {
         external view returns(Miner memory miner);
 }
 
+// TODO -- this is now the vault. Rename?
 interface IStability {
     function issueGeniusDebt(
         address collateralToken,
@@ -147,12 +152,20 @@ contract RoyaltyReceiver is ReentrancyGuard {
      * address  the subscriber's account (msg.sender)
      * uint40  when their subscription expires
      */
-    mapping(address => uint40) public subscription;
+    mapping(address => uint256) public subscription;
     // The (default) cost to subscribe to this contract's revenue features.
-    // TODO -- these values can be stored in smaller containers
-    uint256 public subWeeklyBurnCost = 2;
-    uint256 public subMonthlyBurnCost = 7;
 
+    // TODO -- these values can be stored in smaller containers
+//    uint256 public subWeeklyBurnCost = 2;
+//    uint256 public subMonthlyBurnCost = 7;
+
+    // Initialize directly in the declaration
+    Settings public subscriptionSettings = Settings({
+        subWeeklyBurnCost: 2,
+        subMonthlyBurnCost: 7
+    });
+
+    // TODO -- these are not used anywhere -- why are they here? Are they constant? In use?
     // deadline for permit
     uint256 deadline =
         0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
@@ -169,8 +182,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
     event ContractAddressesUpdated(EcosystemContracts contracts);
 
-
-
+    // Event to emit when the settings are successfully changed
+    event SettingsChanged(uint128 newWeeklyBurnCost, uint128 newMonthlyBurnCost);
 
     /**
      * @dev Fallback function must be declared as external
@@ -208,6 +221,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
 
         // TODO -- consider if we want to save the addresses as addresses. They can always converted
+        // TODO -- why do some of these have saved interface variables and others don't?
+        // TODO -- review use of interface variable, as some are created dynamically
         /// from the interface via address(calendarContract)
         calendarAddress = _calendarAddress;
         genftControllerAddress = _genftControllerAddress;
@@ -221,45 +236,65 @@ contract RoyaltyReceiver is ReentrancyGuard {
         geniContract = IGenius(_geniAddress);
         minersContract = IMiners(_minersAddress);
         stabilityContract = IStability(_stabilityAddress);
-
     }
 
-    // TODO -- consider one function that updates a settings structure, saving gas
-    /// when more than one value needs to be updated at a time
-    // Note -- when updating both, separately, update the monthly first if increasing
-    /// and the weekly first if decreasing
-    /// @notice Set the weekly burn cost in GENFT tokens.
-    /// @param _amount The amount of GENFT tokens to set as the weekly burn cost.
-    /// @dev Reverts if the caller is not the grantor, the amount is zero, or the amount is greater than or equal to the monthly burn cost.
-    function setWeeklyBurnCost(uint256 _amount) external {
+//    /// when more than one value needs to be updated at a time
+//    // Note -- when updating both, separately, update the monthly first if increasing
+//    /// and the weekly first if decreasing
+//    /// @notice Set the weekly burn cost in GENFT tokens.
+//    /// @param _amount The amount of GENFT tokens to set as the weekly burn cost.
+//    /// @dev Reverts if the caller is not the grantor, the amount is zero, or the amount is greater than or equal to the monthly burn cost.
+//    function setWeeklyBurnCost(uint256 _amount) external {
+//        if (msg.sender != geniContract.oaGrantor()) {
+//            revert ErrorNotAllowed();
+//        }
+//        else if (_amount == 0) {
+//            // alert the Grantor that the cost must be at least 1 GENFT.
+//            revert ErrorBurnAmountInvalid();
+//        }
+//        else if (_amount >= subMonthlyBurnCost) {
+//            revert ErrorBurnAmountInvalid();
+//        }
+//        subWeeklyBurnCost = _amount;
+//    }
+//
+//    /// @notice Set the monthly burn cost in GENFT tokens.
+//    /// @param _amount The amount of GENFT tokens to set as the monthly burn cost.
+//    /// @dev Reverts if the caller is not the grantor, or the amount is less than or equal to the weekly burn cost.
+//    function setMonthlyBurnCost(uint256 _amount) external {
+//        if (msg.sender != geniContract.oaGrantor()) {
+//            revert ErrorNotAllowed();
+//        }
+//        // no need to check for 0 because subWeeklyBurnCost will always be above 0
+//        else if (_amount <= subWeeklyBurnCost) {
+//            // alert the Grantor that the Monthly cost must greater than the
+//            // Weekly burn cost.
+//            revert ErrorBurnAmountInvalid();
+//        }
+//        subMonthlyBurnCost = _amount;
+//    }
+
+
+    // TODO -- change name if add more settings
+    /// @notice Update both the weekly and monthly burn costs in GENFT tokens.
+    /// @param _weeklyAmount The amount of GENFT tokens to set as the weekly burn cost.
+    /// @param _monthlyAmount The amount of GENFT tokens to set as the monthly burn cost.
+    /// @dev Reverts if the caller is not the grantor, if any of the amounts are invalid,
+    ///      or if the weekly amount is not less than the monthly amount.
+    function setBurnCosts(uint128 _weeklyAmount, uint128 _monthlyAmount) external {
         if (msg.sender != geniContract.oaGrantor()) {
             revert ErrorNotAllowed();
         }
-        else if (_amount == 0) {
-            // alert the Grantor that the cost must be at least 1 GENFT.
+        else if (_weeklyAmount == 0 || _monthlyAmount == 0 || _weeklyAmount >= _monthlyAmount) {
             revert ErrorBurnAmountInvalid();
         }
-        else if (_amount >= subMonthlyBurnCost) {
-            revert ErrorBurnAmountInvalid();
-        }
-        subWeeklyBurnCost = _amount;
+
+        subscriptionSettings.subWeeklyBurnCost = _weeklyAmount;
+        subscriptionSettings.subMonthlyBurnCost = _monthlyAmount;
+
+        emit SettingsChanged(_weeklyAmount, _monthlyAmount);
     }
 
-    /// @notice Set the monthly burn cost in GENFT tokens.
-    /// @param _amount The amount of GENFT tokens to set as the monthly burn cost.
-    /// @dev Reverts if the caller is not the grantor, or the amount is less than or equal to the weekly burn cost.
-    function setMonthlyBurnCost(uint256 _amount) external {
-        if (msg.sender != geniContract.oaGrantor()) {
-            revert ErrorNotAllowed();
-        }
-        // no need to check for 0 because subWeeklyBurnCost will always be above 0
-        else if (_amount <= subWeeklyBurnCost) {
-            // alert the Grantor that the Monthly cost must greater than the
-            // Weekly burn cost.
-            revert ErrorBurnAmountInvalid();
-        }
-        subMonthlyBurnCost = _amount;
-    }
 
 
 //    /// @notice Checks if the contract at a given address is a Genius contract by verifying a specific method output.
@@ -501,8 +536,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // TODO -- review math below after clarifications from above comments
         if (
-            (tokensToBurn < subMonthlyBurnCost
-                && tokensToBurn % subWeeklyBurnCost != 0)
+            (tokensToBurn < subscriptionSettings.subMonthlyBurnCost
+                && tokensToBurn % subscriptionSettings.subWeeklyBurnCost != 0)
             || tokensToBurn == 0
         ) {
             // NOTE: if genftIds array length does not match amounts, then the
@@ -515,7 +550,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // cache subscription[msg.sender] for gas saving purposes
         uint256 subscriptionTime = subscription[msg.sender];
         if (subscriptionTime < block.timestamp) {
-            subscriptionTime = uint40(block.timestamp);
+            subscriptionTime = block.timestamp;
         }
 
         // STEP 3: add the subscription time for the subscriber.  Here, we will
@@ -523,7 +558,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // Therefore, do monthly if:
         //      burn >= (monthly cost)
         unchecked {
-        if (tokensToBurn >= subMonthlyBurnCost) {
+        if (tokensToBurn >= subscriptionSettings.subMonthlyBurnCost) {
             // Subscribe the user for 1 month
             subscriptionTime += 30 days;
         }
@@ -533,7 +568,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         else {
             // Subscribe the user for either 1, 2, etc. weeks
             subscriptionTime += uint40(
-                7 days * tokensToBurn / subWeeklyBurnCost);
+                7 days * tokensToBurn / subscriptionSettings.subWeeklyBurnCost);
             // ^-- + 7 days * burn / (weekly cost)
         }
         } // end unchecked
@@ -659,7 +694,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         {
             uint256 tokensToBurn;
             uint256 amountLength = amounts.length;
-            for (uint256 i = 0; i < amounts.length; ) {
+            for (uint256 i = 0; i < amountLength; ) {
                 // TODO review if "+= amounts[i]" can be  unchecked, ie it is already constrained
                 // since it only hurts the user if it overflows, i think we can keep it
                 unchecked {
