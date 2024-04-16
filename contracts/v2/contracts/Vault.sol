@@ -716,6 +716,7 @@ contract Vault is GeniusCore, WeightedByGenius {
     {
         // TODO -- determine if this is gated or not
         return (
+            // TODO -- confirm accuracy of replacement
             0, // TODO -- implement/replace maxSystemDebt(_rSupply)
             _issueRate(
                 creditAccounting[_token],
@@ -723,7 +724,9 @@ contract Vault is GeniusCore, WeightedByGenius {
                 totalCredit,
                 _token
             ),
-            0, // TODO -- implement/replace totalIssuedGenitos(),
+            // TODO -- confirm accuracy of replacement
+            totalCredit.issued, // TODO -- implement/replace totalIssuedGenitos(),
+            // TODO -- confirm accuracy of replacement
             0 // TODO -- implement/replace maxTxDebt(_rSupply)
         );
     }
