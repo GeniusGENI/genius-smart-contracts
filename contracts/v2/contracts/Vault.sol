@@ -695,6 +695,39 @@ contract Vault is GeniusCore, WeightedByGenius {
      *
      **************************************************************************/
 
+    // TODO -- the functions here do not exist, but they were expected by RoyaltyReceiver.sol. Implement.
+    /// @dev This function provides a consolidated view of various metrics related to system stability for a specific royalty receiver.
+    /// @param _rSupply The reference supply amount used to calculate certain stability metrics.
+    /// @param _token The address of the token for which to fetch the issuance rate.
+    /// @return localMaxSystemDebt The maximum allowable system debt based on the reference supply.
+    /// @return rate The current issuance rate of the token.
+    /// @return totalIssuedGenitos The total number of Genitos issued within the system.
+    /// @return maxTxDebt The maximum transaction debt allowable for the given reference supply.
+    /// @notice This function is designed to provide crucial stability metrics in one call to support efficient decision-making processes for royalty receivers.
+    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
+        external
+        view
+        returns (
+            uint256 localMaxSystemDebt,
+            uint256 rate,
+            uint256 totalIssuedGenitos,
+            uint256 maxTxDebt
+        )
+    {
+        // TODO -- determine if this is gated or not
+        return (
+            0, // TODO -- implement/replace maxSystemDebt(_rSupply)
+            _issueRate(
+                creditAccounting[_token],
+                creditRate[_token],
+                totalCredit,
+                _token
+            ),
+            0, // TODO -- implement/replace totalIssuedGenitos(),
+            0 // TODO -- implement/replace maxTxDebt(_rSupply)
+        );
+    }
+
     /**
      * @dev Used by the Rewards contract when performing a Forced Shutdown
      */

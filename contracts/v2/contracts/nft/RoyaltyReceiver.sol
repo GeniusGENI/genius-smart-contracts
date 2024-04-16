@@ -78,6 +78,16 @@ interface IStability {
     function claimRefund() external;
 
     function expireOwnRefund() external;
+
+    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
+    external
+    view
+    returns (
+        uint256 localMaxSystemDebt,
+        uint256 rate,
+        uint256 totalIssuedGenitos,
+        uint256 maxTxDebt
+    );
 }
 
 interface IPenalty {
@@ -146,7 +156,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
     IMiners public minersContract;
     IStability public stabilityContract;
 
-    // TODO -- I don't think there is a benefit to restricting the mapping to uint40 instead of 256
     /**
      * RRC Subscriber: these users can claim the revenue opportunities.
      * address  the subscriber's account (msg.sender)
@@ -154,10 +163,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
      */
     mapping(address => uint256) public subscription;
     // The (default) cost to subscribe to this contract's revenue features.
-
-    // TODO -- these values can be stored in smaller containers
-//    uint256 public subWeeklyBurnCost = 2;
-//    uint256 public subMonthlyBurnCost = 7;
 
     // Initialize directly in the declaration
     Settings public subscriptionSettings = Settings({
@@ -238,43 +243,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         stabilityContract = IStability(_stabilityAddress);
     }
 
-//    /// when more than one value needs to be updated at a time
-//    // Note -- when updating both, separately, update the monthly first if increasing
-//    /// and the weekly first if decreasing
-//    /// @notice Set the weekly burn cost in GENFT tokens.
-//    /// @param _amount The amount of GENFT tokens to set as the weekly burn cost.
-//    /// @dev Reverts if the caller is not the grantor, the amount is zero, or the amount is greater than or equal to the monthly burn cost.
-//    function setWeeklyBurnCost(uint256 _amount) external {
-//        if (msg.sender != geniContract.oaGrantor()) {
-//            revert ErrorNotAllowed();
-//        }
-//        else if (_amount == 0) {
-//            // alert the Grantor that the cost must be at least 1 GENFT.
-//            revert ErrorBurnAmountInvalid();
-//        }
-//        else if (_amount >= subMonthlyBurnCost) {
-//            revert ErrorBurnAmountInvalid();
-//        }
-//        subWeeklyBurnCost = _amount;
-//    }
-//
-//    /// @notice Set the monthly burn cost in GENFT tokens.
-//    /// @param _amount The amount of GENFT tokens to set as the monthly burn cost.
-//    /// @dev Reverts if the caller is not the grantor, or the amount is less than or equal to the weekly burn cost.
-//    function setMonthlyBurnCost(uint256 _amount) external {
-//        if (msg.sender != geniContract.oaGrantor()) {
-//            revert ErrorNotAllowed();
-//        }
-//        // no need to check for 0 because subWeeklyBurnCost will always be above 0
-//        else if (_amount <= subWeeklyBurnCost) {
-//            // alert the Grantor that the Monthly cost must greater than the
-//            // Weekly burn cost.
-//            revert ErrorBurnAmountInvalid();
-//        }
-//        subMonthlyBurnCost = _amount;
-//    }
-
-
     // TODO -- change name if add more settings
     /// @notice Update both the weekly and monthly burn costs in GENFT tokens.
     /// @param _weeklyAmount The amount of GENFT tokens to set as the weekly burn cost.
@@ -294,23 +262,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         emit SettingsChanged(_weeklyAmount, _monthlyAmount);
     }
-
-
-
-//    /// @notice Checks if the contract at a given address is a Genius contract by verifying a specific method output.
-//    /// @param contractAddressToCheck The address of the contract to check.
-//    /// @dev Tries to call the `PHI` function on the contract at `contractAddressToCheck` and reverts with `ErrorInvalidGenius` if the function call fails or returns zero.
-//    /// This serves as EVIDENCE that the contract address is a Genius contract.
-//    function _checkForGenius(address contractAddressToCheck) private view {
-//        try IGenius(contractAddressToCheck).PHI() returns (uint256 phi) {
-//            if (phi == 0) {
-//                revert ErrorInvalidGenius();
-//            }
-//        }
-//        catch {
-//            revert ErrorInvalidGenius();
-//        }
-//    }
 
     /// @notice Checks each contract in a list to determine if they are Genius contracts by verifying a specific method output.
     /// @param _contracts ecosystem contracts.
@@ -361,6 +312,11 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
     }
 
+    /// @dev Checks if the provided address is a valid Genius contract by trying to access its PHI value.
+    /// The function attempts to call the `PHI` function of the `IGenius` interface on the given address.
+    /// @param _contractAddress The address of the contract to verify as a Genius contract.
+    /// @return Returns `true` if the contract at `_contractAddress` implements the `PHI` function and it returns a non-zero value.
+    /// If the `PHI` function call fails or returns zero, the function returns `false`.
     function _isValidGeniusContract(address _contractAddress) private view returns (bool) {
         try IGenius(_contractAddress).PHI() returns (uint256 phi) {
             // TODO -- this could check against the actual PHI value,
@@ -371,9 +327,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
     }
 
-
-
-
     /// @notice Locks the contract to prevent further upgrades.
     /// @dev Reverts if the caller is not the grantor. Sets `contractLocked` to true.
     function lockContract() external {
@@ -383,7 +336,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         contractLocked = true;
     }
 
-    // TODO -- @dev says one chance, but is it?
     /**
      *
      * @notice Upgrades the contract by setting new contract addresses.
@@ -423,7 +375,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
             revert ErrorInvalidGenius();
         }
 
-
         // STEP 2: verify all contracts.  They must have Genius-specific
         // functionality to pass verification.
 
@@ -453,6 +404,10 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // Emit the event after successfully updating all addresses
         emit ContractAddressesUpdated(_contracts);
+
+        // TODO -- confirm "contractLocked = true;". Adding this at it makes sense from the docs.
+        // Lock contract
+        contractLocked = true;
     }
 
     /**
@@ -496,10 +451,9 @@ contract RoyaltyReceiver is ReentrancyGuard {
         uint256[] calldata amounts
     ) external editionIsCurrent(edition) {
         uint256 tokensToBurn;
-        // TODO -- require len of genftIds and amounts to be equal
-
         uint256 numGenftIds = genftIds.length;
         uint256 numAmounts = amounts.length;
+
         if (numGenftIds != numAmounts || numGenftIds == 0 ){
             revert ErrorInvalidNFTAndAmounts();
         }
@@ -649,6 +603,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
         uint256 totalTargetedTokens = targetTokens.length;
 
+        // TODO -- "Step 1" does not match the code
+        /// anyone can end the miner after 7 days. They just don't get a reward
         // STEP 1: only allow subscribers to end miners
         {
             Miner memory miner = minersContract.minerStore(address(this),
@@ -659,10 +615,10 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
             // if the next miner to end is within the 7-day grace period, require
             // that the msg.sender is subscribed in order to call this function.
-            // TODO -- make "7" into a constant and declare it elsewhere, in LibGenius or top of this function
+            // TODO -- consider making "7" into a constant, like MINING_GRACE_PERIOD, and declare it elsewhere, in LibGenius or top of this function
+            // TODO -- as is, this can be called any time -- even before the miner has completely served its promiseDays
             if (currentGeniusDay < miner.startDay + miner.promiseDays + 7) {
-                // TODO -- _checkUserSubscription never returns false -- it only reverts
-                /// so reconsider the logic of the below statement, which will ALWAYS result in subscribed= true;
+                // always true (reverts otherwise)
                 subscribed = _checkUserSubscription();
             }
             else {
@@ -687,7 +643,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
             }
         }
 
-        // STEP 2:
+        // STEP 2: Revert if tokens offered for burning below required amount
         // Gather the number of tokens to burn -- must be >= number of tokens
         // to gather the reward for.  NOTE: it is possible and allowed to burn
         // more tokens than necessary.
@@ -695,8 +651,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
             uint256 tokensToBurn;
             uint256 amountLength = amounts.length;
             for (uint256 i = 0; i < amountLength; ) {
-                // TODO review if "+= amounts[i]" can be  unchecked, ie it is already constrained
-                // since it only hurts the user if it overflows, i think we can keep it
+                // Note -- overflow can happen here, but
+                // since it only hurts the user if it overflows, we keep it
                 unchecked {
                     tokensToBurn += amounts[i];
                     ++i;
@@ -713,6 +669,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
 
         // STEP 3: accept the payment :)
+        // TODO -- there is no confirmation of ownership. This allows Alice to burn Bob's tokens.
         IGenftAbstract(edition).burnBatch(msg.sender, genftIds, amounts);
 
         // STEP 4: pay out rewards to msg.sender
@@ -725,11 +682,12 @@ contract RoyaltyReceiver is ReentrancyGuard {
         /// Shouldn't this number be constrained to the balance of a particular miner?
         /// Attack vector examples: I create 10 minimal miners, let them go beyond 7 days, then call
         /// this.endMiner() to drain most of the rewards from the entire contract
-        for (uint256 i = 0; i < totalTargetedTokens; ) {
+        for (uint256 i = 0; i < totalTargetedTokens;) {
             uint256 balance = targetTokens[i] == address(0)
                 ? address(this).balance
                 : IERC20(targetTokens[i]).balanceOf(address(this));
             // TODO -- consider making this 7 a constant state variable and put in LibGenius
+            /// However, this 7 is different than the other 7s in this contract
             if (balance < 7) {
                 unchecked { ++i; }
                 continue;
@@ -752,6 +710,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
     }
 
+    // TODO -- add more details to @dev please
     /**
      * @dev    deploy token
      * @param  token  will be used mint the new miner
@@ -770,6 +729,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // First: burn the GENFT token
         // TODO -- there is no confirmation of ownership. This allows Alice to burn Bob's tokens.
+        // TODO -- removed unchecked after gas check, as I do not think it affects function calls
         unchecked {
             IGenftAbstract(edition).burn(msg.sender, genft, 1);
         }
@@ -922,10 +882,14 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // create a multicall but not use contract.call -- not efficient
 
         uint256 rSupply = geniContract.reserveSupply();
-        uint256 localMaxSystemDebt = stabilityContract.maxSystemDebt(rSupply);
-        uint256 rate = stabilityContract.issueRate(token);
-        uint256 totalIssuedGenitos = stabilityContract.totalIssuedGenitos();
-        uint256 maxTxDebt = stabilityContract.maxTxDebt(rSupply);
+//        uint256 localMaxSystemDebt = stabilityContract.maxSystemDebt(rSupply);
+//        uint256 rate = stabilityContract.issueRate(token);
+//        uint256 totalIssuedGenitos = stabilityContract.totalIssuedGenitos();
+//        uint256 maxTxDebt = stabilityContract.maxTxDebt(rSupply);
+
+        // Call the new function to fetch all metrics in one go
+        (uint256 localMaxSystemDebt, uint256 rate, uint256 totalIssuedGenitos, uint256 maxTxDebt) =
+            stabilityContract.getStabilityMetricsForRoyaltyReceiver(rSupply, token);
 
         uint256 geniusDebtAmount = amount * GENIUS_PRECISION / rate;
 
