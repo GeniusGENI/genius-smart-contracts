@@ -219,11 +219,6 @@ describe('Miner Flags', function () {
                 // get expected Genius
                 const expectedShares = geniusCalculator.calculateRewardShares(geniusAmount, promiseDays, shareRate);
 
-                console.log({expectedShares});
-                console.log({shares});
-                console.log({shareRate});
-
-
                 // check shares against input value
                 expect(shares, "shares mismatch").to.equal(expectedShares);
             });
@@ -233,7 +228,7 @@ describe('Miner Flags', function () {
 
     // TODO -- convert to collateral miner
     describe('Test Flags on Collateral Genius Miner for all configurations', function () {
-        for (let i = 0; i < 2; i++) {
+        for (let i = 0; i < 8; i++) {
             it(`Test scenario #${i} with flag configuration: ${i.toString(2).padStart(6, '0')}`, async function () {
                 const minerFlags = new MinerFlags();
                 await genius.connect(addr1).mintFree();
@@ -301,18 +296,9 @@ describe('Miner Flags', function () {
                 // check for shareFlags against reconstruction of flags from minerFlags
                 expect(shareFlags, "expShareFlags mismatch").to.equal(expShareFlags);
 
-
-                console.log({dPrice});
-                console.log({daiForMiner});
-                console.log({expectedShares});
-                console.log({shares});
-                console.log({shareRate});
-
                 // check shares against input value
                 expect(shares, "shares mismatch").to.equal(expectedShares);
             });
         }
     });
-
-
 });
