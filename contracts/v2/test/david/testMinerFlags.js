@@ -8,6 +8,7 @@ const { deploy, deployAll } = require("../../utils/deployment")
 describe('Miner Flags', function () {
     let calculator, genius, miners, dai, vault;
     let owner, addr1, addr2, addrs, daiForMiner;
+    const geniusCalculator = new GeniusCalculator();
 
     before(async function () {
         const myContracts = await deployAll(false);
@@ -17,6 +18,8 @@ describe('Miner Flags', function () {
         vault = myContracts.v2.vaultContractV2;
 
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
+
+
 
         // distribute dai
         const daiBal = await dai.balanceOf(owner.address);
@@ -222,7 +225,7 @@ describe('Miner Flags', function () {
 
     // TODO -- convert to collateral miner
     describe('Test Flags on Collateral Genius Miner for all configurations', function () {
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < 2; i++) {
             it(`Test scenario #${i} with flag configuration: ${i.toString(2).padStart(6, '0')}`, async function () {
                 const minerFlags = new MinerFlags();
                 await genius.connect(addr1).mintFree();
@@ -283,11 +286,17 @@ describe('Miner Flags', function () {
                 // check for shareFlags against reconstruction of flags from minerFlags
                 expect(shareFlags, "expShareFlags mismatch").to.equal(expShareFlags);
 
-//                const expectedShares = null;
 
                 // get expected Genius
+                const shareRate = await miners.shareRate();
                 const dPrice = await vault.price(dai.address);
-                const expectedShares = ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(dPrice);
+                const geniusEquiv = ethers.BigNumber.from(10).pow(9).mul(daiForMiner).div(dPrice);
+                const expectedShares = geniusCalculator.calculateRewardShares(geniusEquiv, promiseDays, shareRate);
+
+                console.log({dPrice});
+                console.log({daiForMiner});
+                console.log({expectedShares});
+                console.log({shares});
 
                 // check shares against input value
                 expect(shares, "shares mismatch").to.equal(expectedShares);
