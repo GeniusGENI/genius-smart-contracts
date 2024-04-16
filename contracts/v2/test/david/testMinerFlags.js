@@ -215,7 +215,15 @@ describe('Miner Flags', function () {
                 // check for shareFlags against bit shift of minerFlags
                 expect(shareFlags, "shiftedEncodedFlags mismatch").to.equal(shiftedEncodedFlags);
 
-                const expectedShares = null;
+                // get expected Genius
+                const shareRate = await miners.shareRate();
+                const expectedShares = geniusCalculator.calculateRewardShares(geniusAmount, promiseDays, shareRate);
+
+                console.log({expectedShares});
+                console.log({shares});
+                console.log({shareRate});
+
+
                 // check shares against input value
                 expect(shares, "shares mismatch").to.equal(expectedShares);
             });
@@ -297,6 +305,7 @@ describe('Miner Flags', function () {
                 console.log({daiForMiner});
                 console.log({expectedShares});
                 console.log({shares});
+                console.log({shareRate});
 
                 // check shares against input value
                 expect(shares, "shares mismatch").to.equal(expectedShares);
