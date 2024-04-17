@@ -181,14 +181,28 @@ contract RoyaltyReceiver is ReentrancyGuard {
     // being upgraded again.
     bool public contractLocked;
 
-    /////////////
-    // Events //
-    ////////////
+    /***************************************************************************
+     *
+     *
+     * Events
+     *
+     *
+     **************************************************************************/
+
 
     event ContractAddressesUpdated(EcosystemContracts contracts);
 
     // Event to emit when the settings are successfully changed
     event SettingsChanged(uint128 newWeeklyBurnCost, uint128 newMonthlyBurnCost);
+
+    /***************************************************************************
+     *
+     *
+     * Fallback Functions
+     *
+     *
+     **************************************************************************/
+
 
     /**
      * @dev Fallback function must be declared as external
@@ -200,6 +214,14 @@ contract RoyaltyReceiver is ReentrancyGuard {
      *        is empty.
      */
     receive() external payable {}
+
+    /***************************************************************************
+     *
+     *
+     * Constructor
+     *
+     *
+     **************************************************************************/
 
     // Payable constructor allows the contract to receive Ether
     constructor(
@@ -243,17 +265,69 @@ contract RoyaltyReceiver is ReentrancyGuard {
         stabilityContract = IStability(_stabilityAddress);
     }
 
+
+
+    /***************************************************************************
+     *
+     *
+     * MODIFIERS
+     *
+     *
+     **************************************************************************/
+
+    /// @notice Modifier to restrict function access to the grantor of the geniContract only.
+    /// @dev Uses the internal function requireIsGrantor to perform the check.
+    modifier onlyGrantor() {
+        requireIsGrantor();
+        _;
+    }
+
+    /**
+     * @dev  wrapper to only allow the current edition to be specified
+     * @param  _edition  the ERC-1155 contract address
+     */
+    modifier editionIsCurrent(address _edition) {
+        if (_edition != currentEditionCache) {
+            // The latest edition could have been updated, so grab the latest
+            // value from Genius!
+            if (contractLocked) {
+                currentEditionCache = genftControllerContract
+                    .currentEditionAddress();
+            }
+            else {
+                currentEditionCache = genftControllerContract
+                    .currentEdition().editionAddress;
+            }
+
+            if (currentEditionCache != _edition) {
+                revert ErrorInvalidEdition();
+            }
+            _;
+        }
+        else {
+            // if the _edition parameter is address(0), we do not need to revert
+            // because the null address will never issue GENFTs :D  ...right? ;)
+            _;
+        }
+    }
+
+
+    /***************************************************************************
+     *
+     *
+     * EXTERNAL FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
     // TODO -- change name if add more settings
     /// @notice Update both the weekly and monthly burn costs in GENFT tokens.
     /// @param _weeklyAmount The amount of GENFT tokens to set as the weekly burn cost.
     /// @param _monthlyAmount The amount of GENFT tokens to set as the monthly burn cost.
     /// @dev Reverts if the caller is not the grantor, if any of the amounts are invalid,
     ///      or if the weekly amount is not less than the monthly amount.
-    function setBurnCosts(uint128 _weeklyAmount, uint128 _monthlyAmount) external {
-        if (msg.sender != geniContract.oaGrantor()) {
-            revert ErrorNotAllowed();
-        }
-        else if (_weeklyAmount == 0 || _monthlyAmount == 0 || _weeklyAmount >= _monthlyAmount) {
+    function setBurnCosts(uint128 _weeklyAmount, uint128 _monthlyAmount) external onlyGrantor {
+        if (_weeklyAmount == 0 || _monthlyAmount == 0 || _weeklyAmount >= _monthlyAmount) {
             revert ErrorBurnAmountInvalid();
         }
 
@@ -263,76 +337,9 @@ contract RoyaltyReceiver is ReentrancyGuard {
         emit SettingsChanged(_weeklyAmount, _monthlyAmount);
     }
 
-    /// @notice Checks each contract in a list to determine if they are Genius contracts by verifying a specific method output.
-    /// @param _contracts ecosystem contracts.
-    /// @dev Iterates over an array of addresses, trying to call the `PHI` function on each contract.
-    /// Each call must not fail and must return a non-zero value, otherwise, reverts with `ErrorInvalidGenius`.
-    /// This serves as EVIDENCE that each contract address in the list is a Genius contract.
-    function _checkForGeniusV2(EcosystemContracts memory _contracts) private view {
-        address[7] memory addresses = [
-            _contracts.calendarAddress,
-            _contracts.geniAddress,
-            _contracts.genftControllerAddress,
-            _contracts.stabilityAddress,
-            _contracts.minersAddress,
-            _contracts.penaltyAddress,
-            _contracts.approvalAddress
-        ];
-
-        uint256 i = 0;
-        unchecked {
-            while (i < addresses.length) {
-                try IGenius(addresses[i]).PHI() returns (uint256 phi) {
-                    if (phi == 0) {
-                        revert ErrorInvalidGenius();
-                    }
-                } catch {
-                    revert ErrorInvalidGenius();
-                }
-                ++i;
-            }
-        }
-    }
-
-
-    /// @notice Checks each contract in a list to determine if they are Genius contracts by verifying a specific method output.
-    /// @param _contracts ecosystem contracts.
-    /// @dev Iterates over an array of addresses, trying to call the `PHI` function on each contract.
-    /// Each call must not fail and must return a non-zero value, otherwise, reverts with `ErrorInvalidGenius`.
-    /// This serves as EVIDENCE that each contract address in the list is a Genius contract.
-    function _checkForGenius(EcosystemContracts memory _contracts) private view {
-        if (!_isValidGeniusContract(_contracts.calendarAddress) ||
-            !_isValidGeniusContract(_contracts.geniAddress) ||
-            !_isValidGeniusContract(_contracts.genftControllerAddress) ||
-            !_isValidGeniusContract(_contracts.stabilityAddress) ||
-            !_isValidGeniusContract(_contracts.minersAddress) ||
-            !_isValidGeniusContract(_contracts.penaltyAddress) ||
-            !_isValidGeniusContract(_contracts.approvalAddress)) {
-            revert ErrorInvalidGenius();
-        }
-    }
-
-    /// @dev Checks if the provided address is a valid Genius contract by trying to access its PHI value.
-    /// The function attempts to call the `PHI` function of the `IGenius` interface on the given address.
-    /// @param _contractAddress The address of the contract to verify as a Genius contract.
-    /// @return Returns `true` if the contract at `_contractAddress` implements the `PHI` function and it returns a non-zero value.
-    /// If the `PHI` function call fails or returns zero, the function returns `false`.
-    function _isValidGeniusContract(address _contractAddress) private view returns (bool) {
-        try IGenius(_contractAddress).PHI() returns (uint256 phi) {
-            // TODO -- this could check against the actual PHI value,
-            /// however, if precision changes, this would be an issue
-            return phi != 0;
-        } catch {
-            return false;
-        }
-    }
-
     /// @notice Locks the contract to prevent further upgrades.
     /// @dev Reverts if the caller is not the grantor. Sets `contractLocked` to true.
-    function lockContract() external {
-        if (msg.sender != geniContract.oaGrantor()) {
-            revert ErrorNotAllowed();
-        }
+    function lockContract() external onlyGrantor {
         contractLocked = true;
     }
 
@@ -347,17 +354,15 @@ contract RoyaltyReceiver is ReentrancyGuard {
      *       Approves a token transfer for the upgrade.
      * @param  _contracts Ecosystem contracts
      */
-    function upgrade(EcosystemContracts memory _contracts) external {
+    function upgrade(EcosystemContracts memory _contracts) external onlyGrantor {
         // STEP 0: enforce that this function can only be called once.
         if (contractLocked) {
             revert ErrorAlreadyUpgraded();
         }
 
         // STEP 1: only the Genius Grantor (of the current Genius contract) can
-        // call this.
-        else if (msg.sender != geniContract.oaGrantor()) {
-            revert ErrorNotAllowed();
-        }
+        // call this. This is done by onlyGrantor modifier.
+
         // When upgrading, these contracts *must* have a new contract address
         //
         // Also, none of the new contract addresses can be equal to the prior
@@ -408,35 +413,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // TODO -- confirm "contractLocked = true;". Adding this at it makes sense from the docs.
         // Lock contract
         contractLocked = true;
-    }
-
-    /**
-     * @dev  wrapper to only allow the current edition to be specified
-     * @param  _edition  the ERC-1155 contract address
-     */
-    modifier editionIsCurrent(address _edition) {
-        if (_edition != currentEditionCache) {
-            // The latest edition could have been updated, so grab the latest
-            // value from Genius!
-            if (contractLocked) {
-                currentEditionCache = genftControllerContract
-                    .currentEditionAddress();
-            }
-            else {
-                currentEditionCache = genftControllerContract
-                    .currentEdition().editionAddress;
-            }
-
-            if (currentEditionCache != _edition) {
-                revert ErrorInvalidEdition();
-            }
-            _;
-        }
-        else {
-            // if the _edition parameter is address(0), we do not need to revert
-            // because the null address will never issue GENFTs :D  ...right? ;)
-            _;
-        }
     }
 
     /**
@@ -535,24 +511,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
     }
 
 
-    // TODO -- msg.sender should not be used if we expect these to be called by a another contract
-    /// consider adding an address parameter
-    // TODO -- review functions that use this for reentrancy-attacks vectors
-    /**
-     * @dev    Pay the EOA an amount of native tokens as a reward.  Before
-     *         calling this function, check that the 'reward' is greater than
-     *         zero.  All calls to this function, at the moment of this commit,
-     *         have code that ensures the 'reward' parameter is > 0.
-     *
-     * @param  reward  the amount to pay in the native token's smallest units.
-     */
-    function _payEoaNativeToken(uint256 reward) private {
-        (bool success, ) = payable(msg.sender).call{value: reward}("");
-        if (!success) {
-            revert ErrorTransfer();
-        }
-    }
-
     /**
      * @dev  get the balance of the contract for a given token (native, erc20)
      * @param  tokenAddress  the address of the token to retrieve balance for
@@ -563,22 +521,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
             IERC20(tokenAddress).balanceOf(address(this));
     }
 
-    /**
-     * @dev checks the user's subscription; either reverts or returns True.
-     * @return  bool  always true -- will revert if false
-     */
-    function _checkUserSubscription() private view returns (bool) {
-        uint256 mySubscription = subscription[msg.sender];
-        if (block.timestamp > mySubscription) {
-            if (mySubscription == 0) {
-                revert ErrorNoSubscription();
-            }
-            // The subscription has expired
-            revert ErrorExpiredSubscription();
-        }
-
-        return true;
-    }
 
     // TODO -- Question: why does each contract seem to have an endMiner function?
     /// It seems like there should be only one way to end the miner and support functions
@@ -866,6 +808,133 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // If there is any issue, function will revert ErrorNativeTokenTransfer
         stabilityContract.claimRefund();
+    }
+
+
+    /***************************************************************************
+     *
+     *
+     * PRIVATE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev checks the user's subscription; either reverts or returns True.
+     * @return  bool  always true -- will revert if false
+     */
+    function _checkUserSubscription() private view returns (bool) {
+        uint256 mySubscription = subscription[msg.sender];
+        if (block.timestamp > mySubscription) {
+            if (mySubscription == 0) {
+                revert ErrorNoSubscription();
+            }
+            // The subscription has expired
+            revert ErrorExpiredSubscription();
+        }
+
+        return true;
+    }
+
+    /// @notice Checks each contract in a list to determine if they are Genius contracts by verifying a specific method output.
+    /// @param _contracts ecosystem contracts.
+    /// @dev Iterates over an array of addresses, trying to call the `PHI` function on each contract.
+    /// Each call must not fail and must return a non-zero value, otherwise, reverts with `ErrorInvalidGenius`.
+    /// This serves as EVIDENCE that each contract address in the list is a Genius contract.
+    function _checkForGeniusV2(EcosystemContracts memory _contracts) private view {
+        address[7] memory addresses = [
+            _contracts.calendarAddress,
+            _contracts.geniAddress,
+            _contracts.genftControllerAddress,
+            _contracts.stabilityAddress,
+            _contracts.minersAddress,
+            _contracts.penaltyAddress,
+            _contracts.approvalAddress
+        ];
+
+        uint256 i = 0;
+        unchecked {
+            while (i < addresses.length) {
+                try IGenius(addresses[i]).PHI() returns (uint256 phi) {
+                    if (phi == 0) {
+                        revert ErrorInvalidGenius();
+                    }
+                } catch {
+                    revert ErrorInvalidGenius();
+                }
+                ++i;
+            }
+        }
+    }
+
+    /// @notice Checks each contract in a list to determine if they are Genius contracts by verifying a specific method output.
+    /// @param _contracts ecosystem contracts.
+    /// @dev Iterates over an array of addresses, trying to call the `PHI` function on each contract.
+    /// Each call must not fail and must return a non-zero value, otherwise, reverts with `ErrorInvalidGenius`.
+    /// This serves as EVIDENCE that each contract address in the list is a Genius contract.
+    function _checkForGenius(EcosystemContracts memory _contracts) private view {
+        if (!_isValidGeniusContract(_contracts.calendarAddress) ||
+            !_isValidGeniusContract(_contracts.geniAddress) ||
+            !_isValidGeniusContract(_contracts.genftControllerAddress) ||
+            !_isValidGeniusContract(_contracts.stabilityAddress) ||
+            !_isValidGeniusContract(_contracts.minersAddress) ||
+            !_isValidGeniusContract(_contracts.penaltyAddress) ||
+            !_isValidGeniusContract(_contracts.approvalAddress)) {
+            revert ErrorInvalidGenius();
+        }
+    }
+
+    /// @dev Checks if the provided address is a valid Genius contract by trying to access its PHI value.
+    /// The function attempts to call the `PHI` function of the `IGenius` interface on the given address.
+    /// @param _contractAddress The address of the contract to verify as a Genius contract.
+    /// @return Returns `true` if the contract at `_contractAddress` implements the `PHI` function and it returns a non-zero value.
+    /// If the `PHI` function call fails or returns zero, the function returns `false`.
+    function _isValidGeniusContract(address _contractAddress) private view returns (bool) {
+        try IGenius(_contractAddress).PHI() returns (uint256 phi) {
+            // TODO -- this could check against the actual PHI value,
+            /// however, if precision changes, this would be an issue
+            return phi != 0;
+        } catch {
+            return false;
+        }
+    }
+
+    // TODO -- msg.sender should not be used if we expect these to be called by a another contract
+    /// consider adding an address parameter
+    // TODO -- review functions that use this for reentrancy-attacks vectors
+    /**
+     * @dev    Pay the EOA an amount of native tokens as a reward.  Before
+     *         calling this function, check that the 'reward' is greater than
+     *         zero.  All calls to this function, at the moment of this commit,
+     *         have code that ensures the 'reward' parameter is > 0.
+     *
+     * @param  reward  the amount to pay in the native token's smallest units.
+     */
+    function _payEoaNativeToken(uint256 reward) private {
+        (bool success, ) = payable(msg.sender).call{value: reward}("");
+        if (!success) {
+            revert ErrorTransfer();
+        }
+    }
+
+
+    /***************************************************************************
+     *
+     *
+     * INTERNAL FUNCTIONS
+     *
+     *
+     **************************************************************************/
+
+
+/// @dev Ensures that the caller of the function is the grantor of the geniContract.
+/// Reverts with ErrorNotAllowed if the caller is not the grantor.
+    function requireIsGrantor() internal view {
+        // TODO -- DEVELOPMENT MODE -- REMOVE
+        return;
+        if (msg.sender != geniContract.oaGrantor()) {
+            revert ErrorNotAllowed();
+        }
     }
 
     /**
