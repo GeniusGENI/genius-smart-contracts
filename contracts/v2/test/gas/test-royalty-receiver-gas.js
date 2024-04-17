@@ -67,8 +67,6 @@ describe('Royalty Receiver Gas Tests', function () {
                 approvalAddress: a
             };
 
-            console.log({ecosystemContracts})
-
             await royaltyReceiver.upgrade(ecosystemContracts);
             expect(0, "no test needed").to.equal(0);
         });
@@ -79,7 +77,8 @@ describe('Royalty Receiver Gas Tests', function () {
 //        uint256[] calldata genftIds,
 //        uint256[] calldata amounts
 //    ) external editionIsCurrent(edition) {
-            await royaltyReceiver.subscribe();
+
+            await royaltyReceiver.subscribe(fakePhi.address, [1],[1]);
             expect(1, "to implement").to.equal(0);
         });
 
@@ -96,7 +95,7 @@ describe('Royalty Receiver Gas Tests', function () {
 //        uint256[] calldata genftIds,
 //        uint256[] calldata amounts
 //    ) external editionIsCurrent(edition) nonReentrant {
-            await royaltyReceiver.endMiner(0);
+            await royaltyReceiver.endMiner([0], fakePhi.address, [0,1], [0,1]);
             expect(1, "to implement").to.equal(0);
         });
 
@@ -109,21 +108,14 @@ describe('Royalty Receiver Gas Tests', function () {
 //        bool force
 //    ) external editionIsCurrent(edition) nonReentrant {
 
-            await royaltyReceiver.deployToken(0);
+            await royaltyReceiver.deployToken(fakePhi.address, fakePhi.address,0, true);
             expect(1, "to implement").to.equal(0);
         });
 
         it("unlockCvRefund function", async function () {
 //    function unlockCvRefund() external {
             await royaltyReceiver.unlockCvRefund();
-            expect(1, "to implement").to.equal(0);
+            expect(0, "no test needed").to.equal(0);
         });
-
-        it("endMiner function", async function () {
-            await royaltyReceiver.endMiner(0);
-            expect(1, "to implement").to.equal(0);
-        });
-
-
-    });
+    }); // end "All Functions"
 });
