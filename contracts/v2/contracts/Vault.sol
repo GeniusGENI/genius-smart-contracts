@@ -717,7 +717,8 @@ contract Vault is GeniusCore, WeightedByGenius {
         // TODO -- determine if this is gated or not
         return (
             // TODO -- confirm accuracy of replacement
-            0, // TODO -- implement/replace maxSystemDebt(_rSupply)
+            // TODO -- implement/replace maxSystemDebt(_rSupply)
+            _maxSystemDebtReplacement(_rSupply),
             _issueRate(
                 creditAccounting[_token],
                 creditRate[_token],
@@ -727,9 +728,29 @@ contract Vault is GeniusCore, WeightedByGenius {
             // TODO -- confirm accuracy of replacement
             totalCredit.issued, // TODO -- implement/replace totalIssuedGenitos(),
             // TODO -- confirm accuracy of replacement
-            0 // TODO -- implement/replace maxTxDebt(_rSupply)
+            // TODO -- implement/replace maxTxDebt(_rSupply)
+            _maxTxDebtReplacement(_rSupply)
         );
     }
+
+
+    // TODO -- this is a placeholder
+    /**
+     * @dev Replacement for maxSystemDebt
+     */
+    function _maxSystemDebtReplacement(uint256 _rSupply) internal pure returns(uint256) {
+        return 9999999999999;
+    }
+
+    // TODO -- this is a placeholder
+    /**
+     * @dev Replacement for maxSystemDebt
+     */
+    function _maxTxDebtReplacement(uint256 _rSupply) internal pure returns(uint256) {
+        return 9999999999999;
+    }
+
+
 
     /**
      * @dev Used by the Rewards contract when performing a Forced Shutdown
@@ -840,6 +861,7 @@ contract Vault is GeniusCore, WeightedByGenius {
         // FINALLY: add the collateral to the Vault :)
         _beginCreditIssuance(token, initRate);
     }
+
 
     /**
      * @notice This is only internal so that the constructor can work with this
