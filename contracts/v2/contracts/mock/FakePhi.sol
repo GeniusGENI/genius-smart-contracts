@@ -5,6 +5,8 @@ import "../AssemblyERC20/AssemblyERC20.sol";
 
 contract FakePhi is AssemblyERC20 {
 
+    uint256 private number;
+
    struct StandardEdition {
         address editionAddress;
         uint56 id;
@@ -24,12 +26,38 @@ contract FakePhi is AssemblyERC20 {
     }
 
     function currentEdition() external view returns(StandardEdition memory oe) {
-        address current = _latestEdition;
+        address current = address(this);
         oe = StandardEdition({
             editionAddress: current,
             id: uint56(2),//VERSION,
             startTime: uint40(0)
         });
     }
+
+
+    function burnBatch(
+        address account,
+        uint256[] memory ids,
+        uint256[] memory amounts
+    ) external {
+        number +=1;
+    }
+
+    function burn(
+        address account,
+        uint256 genNft,
+        uint256 unknownVar
+    ) external {
+        number +=1;
+    }
+
+    function expireOwnRefund() external {
+        number +=1;
+    }
+
+    function claimRefund() external {
+        number +=1;
+    }
+
 
 }

@@ -5,8 +5,12 @@ const { ethers } = require('hardhat');
 //const { NULL_ADDRESS } = require('../../utils/constants');
 //const { deploy, deployAll } = require("../../utils/deployment")
 
+const NULL_ADDRESS = "0x0000000000000000000000000000000000000000";
+
+
 describe('Royalty Receiver Gas Tests', function () {
 //    let calculator, genius, miners, dai, vault;
+    let FakePhi;
     let royaltyReceiver, fakePhi;
     let owner, addr1, addr2, addrs;
 //    const geniusCalculator = new GeniusCalculator();
@@ -18,15 +22,17 @@ describe('Royalty Receiver Gas Tests', function () {
 //        dai = myContracts.v2.daiContract;
 //        vault = myContracts.v2.vaultContractV2;
 
-        const arbAdd = '0x2791bca1f2de4661ed88a30c99a7a9449aa84174';
+        // We get the contract to deploy
+        FakePhi = await ethers.getContractFactory("FakePhi");
+        fakePhi = await FakePhi.deploy();
+
+//        const arbAdd = '0x2791bca1f2de4661ed88a30c99a7a9449aa84174';
+        const arbAdd = fakePhi.address;
 
         // We get the contract to deploy
         const RoyaltyReceiver = await ethers.getContractFactory("RoyaltyReceiver");
         royaltyReceiver = await RoyaltyReceiver.deploy(arbAdd, arbAdd, arbAdd, arbAdd, arbAdd, arbAdd);
 
-        // We get the contract to deploy
-        const FakePhi = await ethers.getContractFactory("FakePhi");
-        fakePhi = await FakePhi.deploy();
 
         await royaltyReceiver.deployed();
 
@@ -54,7 +60,10 @@ describe('Royalty Receiver Gas Tests', function () {
         });
 
         it("upgrade function", async function () {
-            const a = fakePhi.address;
+            // We get the contract to deploy
+            fakePhiNew = await FakePhi.deploy();
+
+            const a = fakePhiNew.address;
 
             // Creating the EcosystemContracts struct
             const ecosystemContracts = {
@@ -72,14 +81,8 @@ describe('Royalty Receiver Gas Tests', function () {
         });
 
         it("subscribe function", async function () {
-//    function subscribe(
-//        address edition,
-//        uint256[] calldata genftIds,
-//        uint256[] calldata amounts
-//    ) external editionIsCurrent(edition) {
-
-            await royaltyReceiver.subscribe(fakePhi.address, [1],[1]);
-            expect(1, "to implement").to.equal(0);
+            await royaltyReceiver.subscribe(fakePhi.address, [1],[100]);
+            expect(0, "no test needed").to.equal(0);
         });
 
         it("balanceOf function", async function () {
@@ -89,31 +92,33 @@ describe('Royalty Receiver Gas Tests', function () {
         });
 
         it("endMiner function", async function () {
-//    function endMiner(
-//        address[] calldata targetTokens,
-//        address edition,
-//        uint256[] calldata genftIds,
-//        uint256[] calldata amounts
-//    ) external editionIsCurrent(edition) nonReentrant {
-            await royaltyReceiver.endMiner([0], fakePhi.address, [0,1], [0,1]);
-            expect(1, "to implement").to.equal(0);
+            // first subscribe
+            await royaltyReceiver.subscribe(fakePhi.address, [1],[100]);
+
+            // must deploy token first
+            await royaltyReceiver.deployToken(fakePhi.address, fakePhi.address,0, true);
+
+            // end miner
+            await royaltyReceiver.endMiner([NULL_ADDRESS], fakePhi.address, [0,1], [0,1]);
+
+            expect(0, "no test needed").to.equal(0);
         });
 
 
         it("deployToken function", async function () {
-//    function deployToken(
-//        address token,
-//        address edition,
-//        uint256 genft,
-//        bool force
-//    ) external editionIsCurrent(edition) nonReentrant {
+            // first subscribe
+            await royaltyReceiver.subscribe(fakePhi.address, [1],[100]);
 
+            // send tokens
+            /// TODO -- have fakePhi have freeMint function
+
+            // must deploy token first
             await royaltyReceiver.deployToken(fakePhi.address, fakePhi.address,0, true);
-            expect(1, "to implement").to.equal(0);
+
+            expect(0, "no test needed").to.equal(0);
         });
 
         it("unlockCvRefund function", async function () {
-//    function unlockCvRefund() external {
             await royaltyReceiver.unlockCvRefund();
             expect(0, "no test needed").to.equal(0);
         });
