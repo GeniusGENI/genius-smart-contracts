@@ -841,37 +841,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
     /// @dev Iterates over an array of addresses, trying to call the `PHI` function on each contract.
     /// Each call must not fail and must return a non-zero value, otherwise, reverts with `ErrorInvalidGenius`.
     /// This serves as EVIDENCE that each contract address in the list is a Genius contract.
-    function _checkForGeniusV2(EcosystemContracts memory _contracts) private view {
-        address[7] memory addresses = [
-            _contracts.calendarAddress,
-            _contracts.geniAddress,
-            _contracts.genftControllerAddress,
-            _contracts.stabilityAddress,
-            _contracts.minersAddress,
-            _contracts.penaltyAddress,
-            _contracts.approvalAddress
-        ];
-
-        uint256 i = 0;
-        unchecked {
-            while (i < addresses.length) {
-                try IGenius(addresses[i]).PHI() returns (uint256 phi) {
-                    if (phi == 0) {
-                        revert ErrorInvalidGenius();
-                    }
-                } catch {
-                    revert ErrorInvalidGenius();
-                }
-                ++i;
-            }
-        }
-    }
-
-    /// @notice Checks each contract in a list to determine if they are Genius contracts by verifying a specific method output.
-    /// @param _contracts ecosystem contracts.
-    /// @dev Iterates over an array of addresses, trying to call the `PHI` function on each contract.
-    /// Each call must not fail and must return a non-zero value, otherwise, reverts with `ErrorInvalidGenius`.
-    /// This serves as EVIDENCE that each contract address in the list is a Genius contract.
     function _checkForGenius(EcosystemContracts memory _contracts) private view {
         if (!_isValidGeniusContract(_contracts.calendarAddress) ||
             !_isValidGeniusContract(_contracts.geniAddress) ||
