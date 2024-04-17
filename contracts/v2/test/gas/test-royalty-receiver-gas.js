@@ -44,19 +44,19 @@ describe('Royalty Receiver Gas Tests', function () {
             expect(0, "no test needed").to.equal(0);
         });
 
-        it("setBurnCosts function", async function () {
+        it("lockContract function", async function () {
             await royaltyReceiver.setBurnCosts(1,2);
-            expect(0, "no test needed").to.equal(0);
+            expect(1, "to implement").to.equal(0);
         });
 
         it("setBurnCosts function", async function () {
             await royaltyReceiver.setBurnCosts(1,2);
-            expect(0, "no test needed").to.equal(0);
+            expect(1, "to implement").to.equal(0);
         });
 
         it("setBurnCosts function", async function () {
             await royaltyReceiver.setBurnCosts(1,2);
-            expect(0, "no test needed").to.equal(0);
+            expect(1, "to implement").to.equal(0);
         });
 
 
