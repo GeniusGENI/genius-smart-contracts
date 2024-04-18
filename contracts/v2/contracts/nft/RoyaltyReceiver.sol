@@ -522,6 +522,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
     }
 
 
+    // TODO -- nothing updates nextMinerToEnd, so this function will always revert with ErrorNoMinersToEnd
     // TODO -- Question: why does each contract seem to have an endMiner function?
     /// It seems like there should be only one way to end the miner and support functions
     /**

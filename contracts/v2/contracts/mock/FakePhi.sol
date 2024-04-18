@@ -6,8 +6,9 @@ import "../AssemblyERC20/AssemblyERC20.sol";
 contract FakePhi is AssemblyERC20 {
 
     uint256 private number;
+    uint256 internal constant WEIGHT_PRECISION = 10**12;
 
-   struct StandardEdition {
+    struct StandardEdition {
         address editionAddress;
         uint56 id;
         uint40 startTime;
@@ -59,5 +60,15 @@ contract FakePhi is AssemblyERC20 {
         number +=1;
     }
 
+    function freeMint() external {
+        _mint(msg.sender, 10**24);
+    }
 
+    function minerWeight(uint256 _amount) external returns (uint256) {
+        return WEIGHT_PRECISION + 500;
+    }
+
+    function proofOfBenevolence(uint256 _amount, address _addy, uint256 _unknown, bool _unknownTwo) external returns (uint256) {
+        return 1;
+    }
 }

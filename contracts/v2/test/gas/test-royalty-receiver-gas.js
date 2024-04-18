@@ -38,6 +38,8 @@ describe('Royalty Receiver Gas Tests', function () {
 
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
 
+        await fakePhi.connect(addr1).freeMint();
+
         // take a snapshot
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
      });
@@ -92,11 +94,20 @@ describe('Royalty Receiver Gas Tests', function () {
         });
 
         it("endMiner function", async function () {
+            //// Step 1: Destroy
+
+            const amount = 10**6;
+
             // first subscribe
             await royaltyReceiver.subscribe(fakePhi.address, [1],[100]);
 
+            // send tokens
+            await fakePhi.connect(addr1).transfer(royaltyReceiver.address, amount);
+
             // must deploy token first
             await royaltyReceiver.deployToken(fakePhi.address, fakePhi.address,0, true);
+
+            //// Step 2: Destroy
 
             // end miner
             await royaltyReceiver.endMiner([NULL_ADDRESS], fakePhi.address, [0,1], [0,1]);
@@ -106,11 +117,13 @@ describe('Royalty Receiver Gas Tests', function () {
 
 
         it("deployToken function", async function () {
+            const amount = 10**6;
+
             // first subscribe
             await royaltyReceiver.subscribe(fakePhi.address, [1],[100]);
 
             // send tokens
-            /// TODO -- have fakePhi have freeMint function
+            await fakePhi.connect(addr1).transfer(royaltyReceiver.address, amount);
 
             // must deploy token first
             await royaltyReceiver.deployToken(fakePhi.address, fakePhi.address,0, true);
