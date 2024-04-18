@@ -104,7 +104,7 @@ describe('Miner Flags', function () {
     describe('specific getSharesFlags Function Tests', function () {
         // Loop over all 32 possible combinations of the 5 flags
 //        const myValues = [56930887689733166145n, 78736542884766691913n, 18305282038411917n]
-        const myValues = [232116276935381114077727017n]
+        const myValues = [154742505203441655986303694n]
 
         for (let i = 0; i < myValues.length; i++) {
             // Add varying shares for each test case to test different scenarios
