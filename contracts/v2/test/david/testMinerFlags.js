@@ -96,6 +96,40 @@ describe('Miner Flags', function () {
     });
 
 
+
+/*
+    | bit 88 | bit 87 | bit 86   | bit 85    | bit 84      | bit 82 - 83 | bit 81  | bit 80 ... bit 1  |
+    | Policy | Credit | Released | CO Access | Beneficiary | Reserved    | mintNft | Shares            |
+*/
+    describe('specific getSharesFlags Function Tests', function () {
+        // Loop over all 32 possible combinations of the 5 flags
+//        const myValues = [56930887689733166145n, 78736542884766691913n, 18305282038411917n]
+        const myValues = [232116276935381114077727017n]
+
+        for (let i = 0; i < myValues.length; i++) {
+            // Add varying shares for each test case to test different scenarios
+            const sharesExample = BigInt(i);  // Use the loop index as an example shares amount
+            const flagsBigNumber = BigInt(i) << BigInt(80);  // Set flags at high positions
+            const bigNumber = myValues[i];
+            const binaryString = bigNumber.toString(2);  // Convert to binary string for logging
+
+            it(`Test with flags and shares: ${binaryString}`, async function () {
+                const myFlags = getSharesFlags(bigNumber);
+                const { shares, mintNft, beneficiary, coAccess, released, credit, policy } = getSharesFlags(bigNumber);
+
+                console.log({myFlags});
+
+//                expect(mintNft, "mintNft mismatch").to.equal(expectedMintNft);
+//                expect(beneficiary, "beneficiary mismatch").to.equal(expectedBeneficiary);
+//                expect(coAccess, "coAccess mismatch").to.equal(expectedCoAccess);
+//                expect(released, "released mismatch").to.equal(expectedReleased);
+//                expect(credit, "credit mismatch").to.equal(expectedCredit);
+//                expect(policy, "policy mismatch").to.equal(expectedPolicy);
+//                expect(shares).to.equal(sharesExample, "Shares mismatch");  // Verify that the shares are correctly extracted
+            });
+        }
+    });
+
     // This is a simpler tests for the 6 flags
     describe('constructShareFlags Function Tests', function () {
         // Loop to generate 64 unique configurations skipping bits 2 and 3
