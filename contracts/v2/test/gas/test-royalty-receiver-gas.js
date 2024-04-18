@@ -26,14 +26,23 @@ describe('Royalty Receiver Gas Tests', function () {
         FakePhi = await ethers.getContractFactory("FakePhi");
         fakePhi = await FakePhi.deploy();
 
-//        const arbAdd = '0x2791bca1f2de4661ed88a30c99a7a9449aa84174';
-        const arbAdd = fakePhi.address;
+        // Deploy the FakePhi contract multiple times
+        const fakePhiArray = [];
+        for (let i = 0; i < 6; i++) {
+            const myPhi = await FakePhi.deploy();
+            await myPhi.deployed();
+            fakePhiArray.push(myPhi.address);
+//            console.log(`FakePhi Contract ${i+1} deployed to: ${fakePhi.address}`);
 
-        // We get the contract to deploy
+//            if (i==2){
+//
+//            }
+
+        }
+
+        // Use the deployed FakePhi addresses to deploy the RoyaltyReceiver contract
         const RoyaltyReceiver = await ethers.getContractFactory("RoyaltyReceiver");
-        royaltyReceiver = await RoyaltyReceiver.deploy(arbAdd, arbAdd, arbAdd, arbAdd, arbAdd, arbAdd);
-
-
+        royaltyReceiver = await RoyaltyReceiver.deploy(...fakePhiArray);
         await royaltyReceiver.deployed();
 
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
@@ -95,22 +104,30 @@ describe('Royalty Receiver Gas Tests', function () {
 
         it("endMiner function", async function () {
             //// Step 1: Destroy
-
             const amount = 10**6;
 
             // first subscribe
-            await royaltyReceiver.subscribe(fakePhi.address, [1],[100]);
+            const editionAddress = await royaltyReceiver.genftControllerContract();
+            await royaltyReceiver.subscribe(editionAddress, [1],[100]);
 
             // send tokens
             await fakePhi.connect(addr1).transfer(royaltyReceiver.address, amount);
 
             // must deploy token first
-            await royaltyReceiver.deployToken(fakePhi.address, fakePhi.address,0, true);
+            await royaltyReceiver.deployToken(fakePhi.address, editionAddress, 0, true);
+
+
+//            const nextMinerToEnd = await royaltyReceiver.nextMinerToEnd();
+//            const totalMiners = await royaltyReceiver.totalMiners();
+//
+//            console.log({nextMinerToEnd});
+//            console.log({totalMiners});
+
 
             //// Step 2: Destroy
 
             // end miner
-            await royaltyReceiver.endMiner([NULL_ADDRESS], fakePhi.address, [0,1], [0,1]);
+            await royaltyReceiver.endMiner([NULL_ADDRESS], editionAddress, [0,1], [0,1]);
 
             expect(0, "no test needed").to.equal(0);
         });
@@ -120,7 +137,9 @@ describe('Royalty Receiver Gas Tests', function () {
             const amount = 10**6;
 
             // first subscribe
-            await royaltyReceiver.subscribe(fakePhi.address, [1],[100]);
+            const editionAddress = await royaltyReceiver.genftControllerContract();
+            await royaltyReceiver.subscribe(editionAddress, [1],[100]);
+
 
             // send tokens
             await fakePhi.connect(addr1).transfer(royaltyReceiver.address, amount);

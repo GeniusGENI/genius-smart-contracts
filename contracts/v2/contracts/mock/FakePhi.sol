@@ -7,11 +7,31 @@ contract FakePhi is AssemblyERC20 {
 
     uint256 private number;
     uint256 internal constant WEIGHT_PRECISION = 10**12;
+    address public edition;
 
     struct StandardEdition {
         address editionAddress;
         uint56 id;
         uint40 startTime;
+    }
+
+
+    struct Miner {
+        // Slow 1: 256 bits
+        bool policy;
+        bool auctioned;
+        bool exodus;
+        uint16 startDay;
+        uint16 promiseDays;
+        uint16 lemClaimDay;
+        uint88 rewardShares;
+        uint96 penaltyDelta;
+
+        // Slot 2: 208 bits
+        uint8 transferFlags;
+        uint40 ended;
+        uint64 principal;
+        uint96 debtIssueRate;
     }
 
     function PHI() public pure returns (uint) {
@@ -26,13 +46,32 @@ contract FakePhi is AssemblyERC20 {
         return "FAKE";
     }
 
+    function reserveSupply() public view returns (uint256){
+        return this.totalSupply();
+    }
+
+
+    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token) public
+             view returns(uint256 localMaxSystemDebt, uint256 rate, uint256 totalIssuedGenitos, uint256 maxTxDebt){
+        localMaxSystemDebt = 10;
+        rate = 20;
+        totalIssuedGenitos = 30;
+        maxTxDebt = 40;
+    }
+
     function currentEdition() external view returns(StandardEdition memory oe) {
-        address current = address(this);
         oe = StandardEdition({
-            editionAddress: current,
+            editionAddress: address(this),
             id: uint56(2),//VERSION,
             startTime: uint40(0)
         });
+    }
+
+    function setAddition(address _edition) external {
+        edition = _edition;
+    }
+
+    function issueGeniusDebt(address _token, uint256 _balance, uint256 _unkown, bool _unknownTwo) external {
     }
 
 
@@ -71,4 +110,14 @@ contract FakePhi is AssemblyERC20 {
     function proofOfBenevolence(uint256 _amount, address _addy, uint256 _unknown, bool _unknownTwo) external returns (uint256) {
         return 1;
     }
+
+    function minerStore(address _address, uint256 _nextMinerToEnd) external returns (Miner memory myMiner) {}
+
+
+    function endMiner(uint256 _nextMinerToEnd, bool _unknownA, bool _unknownB) external {}
+
+    function getCurrentGeniusDay() public view returns (uint256){
+        return 9999;
+    }
+
 }

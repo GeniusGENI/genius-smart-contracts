@@ -435,18 +435,12 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
 
         while (numAmounts > 0){
-            unchecked{--numAmounts;}
-            // this is not unchecked because we don't control amounts and it is not constrained
-            // TODO review if these can be unchecked because of other constraints
-            tokensToBurn += amounts[numAmounts];
+            unchecked{
+                --numAmounts;
+                // Overflow is possible. Currently no clear downside (to contract) for overflow.
+                tokensToBurn += amounts[numAmounts];
+            }
         }
-
-//        for (uint256 i = 0; i < amounts.length; ) {
-//            unchecked {
-//            tokensToBurn += amounts[i];
-//            i++;
-//            }
-//        }
 
         // TODO -- review for clarity
         // STEP 1: ensure the proper amount of GENFTs is selected
@@ -522,7 +516,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
     }
 
 
-    // TODO -- nothing updates nextMinerToEnd, so this function will always revert with ErrorNoMinersToEnd
+    // TODO -- How will nextMinerToEnd? Are miners being ended elsewhere?
     // TODO -- Question: why does each contract seem to have an endMiner function?
     /// It seems like there should be only one way to end the miner and support functions
     /**
