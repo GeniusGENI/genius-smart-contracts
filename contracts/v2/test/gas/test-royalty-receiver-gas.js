@@ -134,18 +134,18 @@ describe('Royalty Receiver Gas Tests', function () {
 
 
         it("deployToken function", async function () {
+            //// Step 1: Destroy
             const amount = 10**6;
 
             // first subscribe
             const editionAddress = await royaltyReceiver.genftControllerContract();
             await royaltyReceiver.subscribe(editionAddress, [1],[100]);
 
-
             // send tokens
             await fakePhi.connect(addr1).transfer(royaltyReceiver.address, amount);
 
             // must deploy token first
-            await royaltyReceiver.deployToken(fakePhi.address, fakePhi.address,0, true);
+            await royaltyReceiver.deployToken(fakePhi.address, editionAddress, 0, true);
 
             expect(0, "no test needed").to.equal(0);
         });

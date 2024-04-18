@@ -750,40 +750,50 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // Scenario 2: Proof of Benevolence GENI tokens.
         IERC20(token).approve(address(minersContract), balance);
-        if (contractLocked) {
-            // Post-Lock: token amount, call-back contract (will be NULL),
-            // parameters (none), and False so no GENFT is minted.
-            minersContract.proofOfBenevolence(
-                balance,
-                address(0),
-                0,
-                false
-            );
-        }
-        else {
-            // Legacy way to call Proof of Benevolence
-            (bool success,) = minersAddress.call(
-                abi.encodeWithSignature(
-                    "proofOfBenevolence(uint256,address,address,bool)",
-                    balance, geniAddress, address(0), false
-                )
-            );
 
-            if (!success) {
-                try minersContract.proofOfBenevolence(
-                        balance,
-                        address(0),
-                        0,
-                        false
-                    )
-                {}
-                catch {
-                    // Ouch!  An invalid Genius contract was attached.  Do not
-                    // lock this Royalty Receiver Contract!
-                    revert ErrorInvalidGenius();
-                }
-            }
-        }   // end if contract locked (Proof of Benevolence)
+        // TODO -- review. This was condensed because of a request to remove try/catch.
+        /// Since contractLocked/not conditions would have same outcome, if statement removed
+        minersContract.proofOfBenevolence(
+            balance,
+            address(0),
+            0,
+            false
+        );
+
+//        if (contractLocked) {
+//            // Post-Lock: token amount, call-back contract (will be NULL),
+//            // parameters (none), and False so no GENFT is minted.
+//            minersContract.proofOfBenevolence(
+//                balance,
+//                address(0),
+//                0,
+//                false
+//            );
+//        }
+//        else {
+//            // Legacy way to call Proof of Benevolence
+//            (bool success,) = minersAddress.call(
+//                abi.encodeWithSignature(
+//                    "proofOfBenevolence(uint256,address,address,bool)",
+//                    balance, geniAddress, address(0), false
+//                )
+//            );
+//
+//            if (!success) {
+//                try minersContract.proofOfBenevolence(
+//                        balance,
+//                        address(0),
+//                        0,
+//                        false
+//                    )
+//                {}
+//                catch {
+//                    // Ouch!  An invalid Genius contract was attached.  Do not
+//                    // lock this Royalty Receiver Contract!
+//                    revert ErrorInvalidGenius();
+//                }
+//            }
+//        }   // end if contract locked (Proof of Benevolence)
     }
 
     /**
