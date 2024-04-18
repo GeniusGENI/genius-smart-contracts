@@ -44,7 +44,6 @@ describe('GeniusCalculator', function () {
             const calculatedOriginalGenius = calculator.calculateGeniusFromRewardShares(calculatedRewardShares, promiseDays, shareRateBN);
 //            const calculatedOriginalGenius = calculator.rewardSharesToEffectiveGenius(ethers.BigNumber.from(calculatedRewardShares), shareRateBN);
 
-
             // calculate difference
             const difference = calculatedOriginalGenius.sub(geniusAmountBN).abs();
             const percentageDifference = difference.mul(100).div(geniusAmountBN);
