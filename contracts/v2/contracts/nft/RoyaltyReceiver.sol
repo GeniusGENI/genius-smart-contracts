@@ -151,12 +151,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
     address public penaltyAddress;
     address public stabilityAddress;
 
-//    ICalendar public calendarContract;
-//    IGenftController public genftControllerContract;
-//    IGenius public geniContract;
-//    IMiners public minersContract;
-//    IStability public stabilityContract;
-
     /**
      * RRC Subscriber: these users can claim the revenue opportunities.
      * address  the subscriber's account (msg.sender)
@@ -196,6 +190,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
     // Event to emit when the settings are successfully changed
     event SettingsChanged(uint128 newWeeklyBurnCost, uint128 newMonthlyBurnCost);
 
+
     /***************************************************************************
      *
      *
@@ -203,7 +198,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
      *
      *
      **************************************************************************/
-
 
     /**
      * @dev Fallback function must be declared as external
@@ -215,6 +209,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
      *        is empty.
      */
     receive() external payable {}
+
 
     /***************************************************************************
      *
@@ -258,12 +253,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         minersAddress = _minersAddress;
         penaltyAddress = _penaltyAddress;
         stabilityAddress = _stabilityAddress;
-
-//        calendarContract = ICalendar(_calendarAddress);
-//        genftControllerContract = IGenftController(_genftControllerAddress);
-//        geniContract = IGenius(_geniAddress);
-//        minersContract = IMiners(_minersAddress);
-//        stabilityContract = IStability(_stabilityAddress);
     }
 
 
@@ -390,7 +379,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // TODO -- compare for gas
         _checkForGenius(_contracts);
-//        _checkForGeniusV2(_contracts);
 
         // STEP 3: approve upgrade contract to spend 1 Quadrillion of the
         // current Genius token (prior to calling this function) for this
@@ -405,12 +393,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         minersAddress = _contracts.minersAddress;
         penaltyAddress = _contracts.penaltyAddress;
         stabilityAddress = _contracts.stabilityAddress;
-
-//        calendarContract = ICalendar(_contracts.calendarAddress);
-//        genftControllerContract = IGenftController(_contracts.genftControllerAddress);
-//        geniContract = IGenius(_contracts.geniAddress);
-//        minersContract = IMiners(_contracts.minersAddress);
-//        stabilityContract = IStability(_contracts.stabilityAddress);
 
         // Emit the event after successfully updating all addresses
         emit ContractAddressesUpdated(_contracts);
@@ -725,14 +707,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // This will revert if the Collateral Vault is no-longer accepting the
         // token to issue credit or if there are any other issues.
         if (token != geniAddress) {
-            // If this is NOT the native token and we cannot approve the ERC20
-//            if (
-//                token != address(0) &&
-//                !IERC20(token).approve(address(stabilityContract), balance)
-//            ) {
-//                revert ErrorApproval();
-//            }
-
             if (token == address(0)) {
                 // TODO -- consider have "90" a constant in LibGenius
                 IStability(stabilityAddress).issueGeniusDebt{ value: balance }(
@@ -764,41 +738,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
             0,
             false
         );
-
-//        if (contractLocked) {
-//            // Post-Lock: token amount, call-back contract (will be NULL),
-//            // parameters (none), and False so no GENFT is minted.
-//            minersContract.proofOfBenevolence(
-//                balance,
-//                address(0),
-//                0,
-//                false
-//            );
-//        }
-//        else {
-//            // Legacy way to call Proof of Benevolence
-//            (bool success,) = minersAddress.call(
-//                abi.encodeWithSignature(
-//                    "proofOfBenevolence(uint256,address,address,bool)",
-//                    balance, geniAddress, address(0), false
-//                )
-//            );
-//
-//            if (!success) {
-//                try minersContract.proofOfBenevolence(
-//                        balance,
-//                        address(0),
-//                        0,
-//                        false
-//                    )
-//                {}
-//                catch {
-//                    // Ouch!  An invalid Genius contract was attached.  Do not
-//                    // lock this Royalty Receiver Contract!
-//                    revert ErrorInvalidGenius();
-//                }
-//            }
-//        }   // end if contract locked (Proof of Benevolence)
     }
 
     /**
@@ -930,6 +869,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // create a multicall but not use contract.call -- not efficient
 
         uint256 rSupply = IGenius(geniAddress).reserveSupply();
+// TODO -- keeping these 4 calls to stabilityContract until they are fully implemented by getStabilityMetricsForRoyaltyReceiver
 //        uint256 localMaxSystemDebt = stabilityContract.maxSystemDebt(rSupply);
 //        uint256 rate = stabilityContract.issueRate(token);
 //        uint256 totalIssuedGenitos = stabilityContract.totalIssuedGenitos();
@@ -961,5 +901,4 @@ contract RoyaltyReceiver is ReentrancyGuard {
         return newIssuedGenitos;
         } // end unchecked
     }
-
 }
