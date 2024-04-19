@@ -1354,6 +1354,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // single CCC.
 // TODO: is it possible to combine this into 1 CCC ?  We are already (possibly)
 // calling the function above.  Maybe it is unavoidable... :(
+                // TODO -- we will create these now
                 _v2miners.activatePendingShares();
                 _v2miners.increaseShareRate(results.shareRateInc);
             }
