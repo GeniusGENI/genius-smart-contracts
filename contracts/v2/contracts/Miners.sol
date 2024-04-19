@@ -606,6 +606,40 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
+
+    /// @dev Executes a batch of miner actions on the contract.
+    /// @param actions An array of MinerActionType representing the actions to be executed.
+    /// @param arguments An array of bytes containing the arguments for each action.
+    /// @notice This function can only be called by authorized contracts.
+    /// @notice Executes each action in order, reverting if any action fails.
+    /// @custom:error EUnauthorized - Thrown if the caller is not authorized.
+    /// @custom:error ActionFailed - Thrown if an action fails.
+    function executeMinerActions(LibGenius.MinerActionType[] calldata actions, bytes[] calldata arguments) external {
+        if (msg.sender != GENIUS_CONTRACT_CALENDAR){
+            revert EUnauthorized();
+        }
+        else if (actions.length != arguments.length) {
+            revert EMismatchedArgumentsLengths();
+        }
+
+        for (uint256 i = 0; i < actions.length;) {
+            if (actions[i] == LibGenius.MinerActionType.ActivatePendingShares) {
+                if(arguments[i].length==0){
+                    revert EInvalidArguments();
+                }
+                _activatePendingShares();
+            } else if (actions[i] == LibGenius.MinerActionType.IncreaseShareRate) {
+                uint shareRateInc = abi.decode(arguments[i], (uint));
+                _increaseShareRate(shareRateInc, 0);
+            } else {
+                revert EInvalidAuction();
+            }
+
+            unchecked { ++i; }
+        }
+    }
+
+
     function activatePendingShares() external {
         if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
             revert EUnauthorized();

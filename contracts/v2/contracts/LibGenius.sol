@@ -154,6 +154,11 @@ error EClaimNotReady();
 //// TODO: are these used?  check!
 //error EConstructorParams();
 
+
+error EMismatchedArgumentsLengths();
+error EInvalidArguments();
+
+
 /*******************************************************************************
  *
  *
@@ -668,6 +673,19 @@ library LibGenius {
         address participant,
         uint64 amount
     );
+
+
+    /***************************************************************************
+     *
+     * Enums
+     *
+     **************************************************************************/
+
+    enum MinerActionType {
+        ActivatePendingShares,
+        IncreaseShareRate
+    }
+
 
     /***************************************************************************
      *
