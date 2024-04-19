@@ -431,7 +431,7 @@ interface IMinersPublic {
     function setMinerStoreTransferred(address prevOwner, uint256 minerIndex, bool transferred) external;
     function addMiner(address newOwner, LibGenius.Miner memory miner) external;
     function minerStoreLength(address owner) external view returns (uint256 length);
-
+    function executeActions(LibGenius.MinerActionType[] calldata actions, bytes[] calldata arguments) external;
 }
 
 // TODO:

@@ -614,7 +614,7 @@ contract Miners is GeniusCore {
     /// @notice Executes each action in order, reverting if any action fails.
     /// @custom:error EUnauthorized - Thrown if the caller is not authorized.
     /// @custom:error ActionFailed - Thrown if an action fails.
-    function executeMinerActions(LibGenius.MinerActionType[] calldata actions, bytes[] calldata arguments) external {
+    function executeActions(LibGenius.MinerActionType[] calldata actions, bytes[] calldata arguments) external {
         if (msg.sender != GENIUS_CONTRACT_CALENDAR){
             revert EUnauthorized();
         }

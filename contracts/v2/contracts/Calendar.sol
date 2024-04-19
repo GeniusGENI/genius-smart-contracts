@@ -1354,9 +1354,26 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // single CCC.
 // TODO: is it possible to combine this into 1 CCC ?  We are already (possibly)
 // calling the function above.  Maybe it is unavoidable... :(
-                // TODO -- we will create these now
-                _v2miners.activatePendingShares();
-                _v2miners.increaseShareRate(results.shareRateInc);
+//                _v2miners.activatePendingShares();
+//                _v2miners.increaseShareRate(results.shareRateInc);
+
+                    // Define the actions and corresponding arguments
+                    LibGenius.MinerActionType[] memory actions = new LibGenius.MinerActionType[](2);
+                    bytes[] memory arguments = new bytes[](2);
+
+                    // Action to activate pending shares
+                    actions[0] = LibGenius.MinerActionType.ActivatePendingShares;
+                    arguments[0] = abi.encode();  // No arguments required for this action
+
+                    // Action to increase share rate
+                    actions[1] = LibGenius.MinerActionType.IncreaseShareRate;
+                    arguments[1] = abi.encode(results.shareRateInc);  // Encode the share rate increase argument
+
+                    // Call the executeActions function, combining the calls into 1
+                    _v2miners.executeActions(actions, arguments);
+
+
+
             }
 
             unchecked {
