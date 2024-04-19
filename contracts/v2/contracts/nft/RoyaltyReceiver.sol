@@ -12,22 +12,22 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import {LibGenius} from "../LibGenius.sol";
 
     struct Miner {
-    // Slow 1: 256 bits
-    bool policy;
-    bool auctioned;
-    bool exodus;
-    uint16 startDay;
-    uint16 promiseDays;
-    uint16 lemClaimDay;
-    uint88 rewardShares;
-    uint96 penaltyDelta;
+        // Slow 1: 256 bits
+        bool policy;
+        bool auctioned;
+        bool exodus;
+        uint16 startDay;
+        uint16 promiseDays;
+        uint16 lemClaimDay;
+        uint88 rewardShares;
+        uint96 penaltyDelta;
 
-    // Slot 2: 208 bits
-    uint8 transferFlags;
-    uint40 ended;
-    uint64 principal;
-    uint96 debtIssueRate;
-}
+        // Slot 2: 208 bits
+        uint8 transferFlags;
+        uint40 ended;
+        uint64 principal;
+        uint96 debtIssueRate;
+    }
 
 struct EcosystemContracts {
     address calendarAddress;
@@ -124,6 +124,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
     error ErrorExpiredSubscription();
     error ErrorBurnAmountInvalid();
     error ErrorInvalidNFTAndAmounts();
+    error ErrorContractLocked();
 
     // Constants
     uint256 internal constant PHI = 1618033988749894848204586834;
@@ -150,11 +151,11 @@ contract RoyaltyReceiver is ReentrancyGuard {
     address public penaltyAddress;
     address public stabilityAddress;
 
-    ICalendar public calendarContract;
-    IGenftController public genftControllerContract;
-    IGenius public geniContract;
-    IMiners public minersContract;
-    IStability public stabilityContract;
+//    ICalendar public calendarContract;
+//    IGenftController public genftControllerContract;
+//    IGenius public geniContract;
+//    IMiners public minersContract;
+//    IStability public stabilityContract;
 
     /**
      * RRC Subscriber: these users can claim the revenue opportunities.
@@ -189,7 +190,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
      *
      **************************************************************************/
 
-
+    // used during update when all contracts get changed
     event ContractAddressesUpdated(EcosystemContracts contracts);
 
     // Event to emit when the settings are successfully changed
@@ -258,11 +259,11 @@ contract RoyaltyReceiver is ReentrancyGuard {
         penaltyAddress = _penaltyAddress;
         stabilityAddress = _stabilityAddress;
 
-        calendarContract = ICalendar(_calendarAddress);
-        genftControllerContract = IGenftController(_genftControllerAddress);
-        geniContract = IGenius(_geniAddress);
-        minersContract = IMiners(_minersAddress);
-        stabilityContract = IStability(_stabilityAddress);
+//        calendarContract = ICalendar(_calendarAddress);
+//        genftControllerContract = IGenftController(_genftControllerAddress);
+//        geniContract = IGenius(_geniAddress);
+//        minersContract = IMiners(_minersAddress);
+//        stabilityContract = IStability(_stabilityAddress);
     }
 
 
@@ -291,11 +292,11 @@ contract RoyaltyReceiver is ReentrancyGuard {
             // The latest edition could have been updated, so grab the latest
             // value from Genius!
             if (contractLocked) {
-                currentEditionCache = genftControllerContract
+                currentEditionCache = IGenftController(genftControllerAddress)
                     .currentEditionAddress();
             }
             else {
-                currentEditionCache = genftControllerContract
+                currentEditionCache = IGenftController(genftControllerAddress)
                     .currentEdition().editionAddress;
             }
 
@@ -340,6 +341,10 @@ contract RoyaltyReceiver is ReentrancyGuard {
     /// @notice Locks the contract to prevent further upgrades.
     /// @dev Reverts if the caller is not the grantor. Sets `contractLocked` to true.
     function lockContract() external onlyGrantor {
+        if(contractLocked == true){
+            revert ErrorContractLocked();
+        }
+
         contractLocked = true;
     }
 
@@ -401,11 +406,11 @@ contract RoyaltyReceiver is ReentrancyGuard {
         penaltyAddress = _contracts.penaltyAddress;
         stabilityAddress = _contracts.stabilityAddress;
 
-        calendarContract = ICalendar(_contracts.calendarAddress);
-        genftControllerContract = IGenftController(_contracts.genftControllerAddress);
-        geniContract = IGenius(_contracts.geniAddress);
-        minersContract = IMiners(_contracts.minersAddress);
-        stabilityContract = IStability(_contracts.stabilityAddress);
+//        calendarContract = ICalendar(_contracts.calendarAddress);
+//        genftControllerContract = IGenftController(_contracts.genftControllerAddress);
+//        geniContract = IGenius(_contracts.geniAddress);
+//        minersContract = IMiners(_contracts.minersAddress);
+//        stabilityContract = IStability(_contracts.stabilityAddress);
 
         // Emit the event after successfully updating all addresses
         emit ContractAddressesUpdated(_contracts);
@@ -544,10 +549,10 @@ contract RoyaltyReceiver is ReentrancyGuard {
         /// anyone can end the miner after 7 days. They just don't get a reward
         // STEP 1: only allow subscribers to end miners
         {
-            Miner memory miner = minersContract.minerStore(address(this),
+            Miner memory miner = IMiners(minersAddress).minerStore(address(this),
                 nextMinerToEnd);
 
-            uint256 currentGeniusDay = calendarContract.getCurrentGeniusDay();
+            uint256 currentGeniusDay = ICalendar(calendarAddress).getCurrentGeniusDay();
             bool subscribed;
 
             // if the next miner to end is within the 7-day grace period, require
@@ -567,7 +572,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
             // STEP 1A: end the miner
             // TODO -- there is currently no endMiner function in genius
             /// review if revert happens
-            geniContract.endMiner(nextMinerToEnd, true, false);
+            IGenius(geniAddress).endMiner(nextMinerToEnd, true, false);
             unchecked { ++nextMinerToEnd; }
 
             // STEP 1B: handle the GENFT "burn payment" -- depending on how many
@@ -730,18 +735,18 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
             if (token == address(0)) {
                 // TODO -- consider have "90" a constant in LibGenius
-                stabilityContract.issueGeniusDebt{ value: balance }(
+                IStability(stabilityAddress).issueGeniusDebt{ value: balance }(
                     token, balance, 90, false
                 );
             }
             else {
                 if (
-                    !IERC20(token).approve(address(stabilityContract), balance)
+                    !IERC20(token).approve(stabilityAddress, balance)
                 ) {
                     revert ErrorApproval();
                 }
 
-                stabilityContract.issueGeniusDebt(token, balance, 90, false);
+                IStability(stabilityAddress).issueGeniusDebt(token, balance, 90, false);
             }
 
             unchecked { ++totalMiners; }
@@ -749,11 +754,11 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
 
         // Scenario 2: Proof of Benevolence GENI tokens.
-        IERC20(token).approve(address(minersContract), balance);
+        IERC20(token).approve(minersAddress, balance);
 
         // TODO -- review. This was condensed because of a request to remove try/catch.
         /// Since contractLocked/not conditions would have same outcome, if statement removed
-        minersContract.proofOfBenevolence(
+        IMiners(minersAddress).proofOfBenevolence(
             balance,
             address(0),
             0,
@@ -806,13 +811,13 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // meaning that the ability to expire one's own refund BEFORE THE
         // EXPIRATION TIME will be available.
 
-        if (contractLocked && geniContract.phase3()) {
-            stabilityContract.expireOwnRefund();
+        if (contractLocked && IGenius(geniAddress).phase3()) {
+            IStability(stabilityAddress).expireOwnRefund();
             return;
         }
 
         // If there is any issue, function will revert ErrorNativeTokenTransfer
-        stabilityContract.claimRefund();
+        IStability(stabilityAddress).claimRefund();
     }
 
 
@@ -906,7 +911,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
     function requireIsGrantor() internal view {
         // TODO -- DEVELOPMENT MODE -- REMOVE
         return;
-        if (msg.sender != geniContract.oaGrantor()) {
+        if (msg.sender != IGenius(geniAddress).oaGrantor()) {
             revert ErrorNotAllowed();
         }
     }
@@ -924,7 +929,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // TODO -- we are getting a ton of variables from external contracts
         // create a multicall but not use contract.call -- not efficient
 
-        uint256 rSupply = geniContract.reserveSupply();
+        uint256 rSupply = IGenius(geniAddress).reserveSupply();
 //        uint256 localMaxSystemDebt = stabilityContract.maxSystemDebt(rSupply);
 //        uint256 rate = stabilityContract.issueRate(token);
 //        uint256 totalIssuedGenitos = stabilityContract.totalIssuedGenitos();
@@ -932,7 +937,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // Call the new function to fetch all metrics in one go
         (uint256 localMaxSystemDebt, uint256 rate, uint256 totalIssuedGenitos, uint256 maxTxDebt) =
-            stabilityContract.getStabilityMetricsForRoyaltyReceiver(rSupply, token);
+            IStability(stabilityAddress).getStabilityMetricsForRoyaltyReceiver(rSupply, token);
 
         uint256 geniusDebtAmount = amount * GENIUS_PRECISION / rate;
 

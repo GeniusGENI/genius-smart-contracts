@@ -107,7 +107,7 @@ describe('Royalty Receiver Gas Tests', function () {
             const amount = 10**6;
 
             // first subscribe
-            const editionAddress = await royaltyReceiver.genftControllerContract();
+            const editionAddress = await royaltyReceiver.genftControllerAddress();
             await royaltyReceiver.subscribe(editionAddress, [1],[100]);
 
             // send tokens
@@ -138,7 +138,7 @@ describe('Royalty Receiver Gas Tests', function () {
             const amount = 10**6;
 
             // first subscribe
-            const editionAddress = await royaltyReceiver.genftControllerContract();
+            const editionAddress = await royaltyReceiver.genftControllerAddress();
             await royaltyReceiver.subscribe(editionAddress, [1],[100]);
 
             // send tokens
