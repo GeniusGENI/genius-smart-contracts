@@ -1077,6 +1077,7 @@ contract Vault is GeniusCore, WeightedByGenius {
 // Since we are assuming that all credit is already settled, we also need to update the `settled` amount, right?
     }
 
+    // TODO -- this function looks like it lacks full functionality
     /**
      * @dev When EOA's deposit native token collateral (e.g. Ether) to Issue
      * Genius Credit, it's possible that they will have over-spent the

@@ -126,6 +126,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
     error ErrorInvalidNFTAndAmounts();
     error ErrorContractLocked();
 
+    // TODO -- consider having this use the LibGenius library
     // Constants
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_10_PERC = 161803398874989484820458683;
@@ -140,6 +141,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
     uint256 internal constant MAX_ISSUED_GENITOS = 2**254 - 1;
 
     // Variables
+    // TODO -- Is the system going to be relaunched where minerKeys are reset to 0?
+    /// if not, how to sync?
     uint256 public nextMinerToEnd;
     uint256 public totalMiners;
 
@@ -243,10 +246,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
             revert ErrorNullAddress();
         }
 
-        // TODO -- consider if we want to save the addresses as addresses. They can always converted
-        // TODO -- why do some of these have saved interface variables and others don't?
-        // TODO -- review use of interface variable, as some are created dynamically
-        /// from the interface via address(calendarContract)
         calendarAddress = _calendarAddress;
         genftControllerAddress = _genftControllerAddress;
         geniAddress = _geniAddress;
@@ -277,19 +276,27 @@ contract RoyaltyReceiver is ReentrancyGuard {
      * @param  _edition  the ERC-1155 contract address
      */
     modifier editionIsCurrent(address _edition) {
-        if (_edition != currentEditionCache) {
+        address currentEditionCacheMemory = currentEditionCache;
+        if (_edition != currentEditionCacheMemory) {
             // The latest edition could have been updated, so grab the latest
             // value from Genius!
+            address registeredEdition;
             if (contractLocked) {
-                currentEditionCache = IGenftController(genftControllerAddress)
+                registeredEdition = IGenftController(genftControllerAddress)
                     .currentEditionAddress();
             }
             else {
-                currentEditionCache = IGenftController(genftControllerAddress)
+                registeredEdition = IGenftController(genftControllerAddress)
                     .currentEdition().editionAddress;
             }
 
-            if (currentEditionCache != _edition) {
+            // update cache if not current
+            if (registeredEdition != currentEditionCacheMemory){
+                currentEditionCache = registeredEdition;
+            }
+
+            // revert if edition argument still doesn't match
+            if (registeredEdition != _edition) {
                 revert ErrorInvalidEdition();
             }
             _;
@@ -311,6 +318,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
      **************************************************************************/
 
     // TODO -- change name if add more settings
+    // TODO -- from how the math works in subscription(), it would make sense for monthly
+    // amount to be at least 3x the weekly. However, it will function when this is not so.
     /// @notice Update both the weekly and monthly burn costs in GENFT tokens.
     /// @param _weeklyAmount The amount of GENFT tokens to set as the weekly burn cost.
     /// @param _monthlyAmount The amount of GENFT tokens to set as the monthly burn cost.
@@ -330,7 +339,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
     /// @notice Locks the contract to prevent further upgrades.
     /// @dev Reverts if the caller is not the grantor. Sets `contractLocked` to true.
     function lockContract() external onlyGrantor {
-        if(contractLocked == true){
+        if(contractLocked){
             revert ErrorContractLocked();
         }
 
@@ -377,7 +386,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // STEP 2: verify all contracts.  They must have Genius-specific
         // functionality to pass verification.
 
-        // TODO -- compare for gas
+        // Check if this is an ecosystem contract by seeing if PHI function exists
         _checkForGenius(_contracts);
 
         // STEP 3: approve upgrade contract to spend 1 Quadrillion of the
@@ -397,13 +406,18 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // Emit the event after successfully updating all addresses
         emit ContractAddressesUpdated(_contracts);
 
-        // TODO -- confirm "contractLocked = true;". Adding this at it makes sense from the docs.
+        // TODO -- confirm addition: "contractLocked = true;". Adding this at it makes sense from the docs.
         // Lock contract
         contractLocked = true;
     }
 
     /**
-     * @dev subscription cost: 2 GENFTs per week, 6 per month, max 6.
+     * @dev    Subscribes msg.sender through burning genfts. Subscription time
+     *         starts at the latter of the current timestamp or current subscription time
+     *         Amount added is constrained to four possibilities:
+     *         1,2, or 3 weeks or 1 month (30 day). NFT amounts that do not are less than the
+     *         monthly cost but not aligned with weekly cost are reverted. Amounts above the monthly
+     *         cost are accepted, not matter how high/over.
      * @param  edition  The GENFTs can only be from 1 edition per End Miner tx.
      * @param  genftIds  the GENFTs to burn
      * @param  amounts  the quantity of the GENFT IDs to burn.
@@ -417,6 +431,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         uint256 numGenftIds = genftIds.length;
         uint256 numAmounts = amounts.length;
 
+        // TODO -- check if this is necessary, as another comment says it is checked in burn functionality
         if (numGenftIds != numAmounts || numGenftIds == 0 ){
             revert ErrorInvalidNFTAndAmounts();
         }
@@ -473,9 +488,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
             // Subscribe the user for 1 month
             subscriptionTime += 30 days;
         }
-        // TODO -- there seems to be some scenarios where the math of these two may not make sense
-        /// in other words, the below statement will sometimes be higher then the above
-        /// what are we trying to achieve? Do we want a maxIncrease of 30 days?
         else {
             // Subscribe the user for either 1, 2, etc. weeks
             subscriptionTime += uint40(
@@ -503,7 +515,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
     }
 
 
-    // TODO -- How will nextMinerToEnd? Are miners being ended elsewhere?
+    // TODO -- How will nextMinerToEnd be updated if miners being ended elsewhere?
     // TODO -- Question: why does each contract seem to have an endMiner function?
     /// It seems like there should be only one way to end the miner and support functions
     /**
@@ -522,7 +534,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
         uint256[] calldata genftIds,
         uint256[] calldata amounts
     ) external editionIsCurrent(edition) nonReentrant {
-        if (nextMinerToEnd == totalMiners) {
+        uint256 nextMinerToEndCached = nextMinerToEnd;
+        if (nextMinerToEndCached == totalMiners) {
             revert ErrorNoMinersToEnd();
         }
         uint256 totalTargetedTokens = targetTokens.length;
@@ -531,9 +544,14 @@ contract RoyaltyReceiver is ReentrancyGuard {
         /// anyone can end the miner after 7 days. They just don't get a reward
         // STEP 1: only allow subscribers to end miners
         {
+            // TODO -- this function does not seem to exist
+            /// all we are finding out if this is within grace or not, so could potentially get this information elsewhere,
+            /// like on .endMiner of external contract
             Miner memory miner = IMiners(minersAddress).minerStore(address(this),
-                nextMinerToEnd);
+                nextMinerToEndCached);
 
+            // TODO -- this could potentially be done locally -- if tempo is only for development
+            /// and geniusDay only depends on one constant. Thus, we could avoid one CCC.
             uint256 currentGeniusDay = ICalendar(calendarAddress).getCurrentGeniusDay();
             bool subscribed;
 
@@ -554,7 +572,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
             // STEP 1A: end the miner
             // TODO -- there is currently no endMiner function in genius
             /// review if revert happens
-            IGenius(geniAddress).endMiner(nextMinerToEnd, true, false);
+            IGenius(geniAddress).endMiner(nextMinerToEndCached, true, false);
             unchecked { ++nextMinerToEnd; }
 
             // STEP 1B: handle the GENFT "burn payment" -- depending on how many
@@ -581,6 +599,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
                     tokensToBurn += amounts[i];
                     ++i;
                 }
+                // TODO -- consider checking for 0 amount and reverting
             }
 
             // NOTE: the amount of tokens to be burned is allowed to be more
@@ -599,8 +618,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // STEP 4: pay out rewards to msg.sender
         // caller will receive ~14.5% of the balance of all tokens specified.
         //
-        // NOTE: the tokens must have a balance of at least 7 of the smallest
-        // units in order for the EOA to receive any reward.
+        // NOTE: RoyaltyReceiver must have a balance of at least 7 of the smallest
+        // units in order for msg.sender to receive any reward.
 
         // TODO -- to pay out 14.6% of the balance seems enormously huge
         /// Shouldn't this number be constrained to the balance of a particular miner?
@@ -634,9 +653,12 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
     }
 
+
+    // TODO -- how is this contract supposed to receive tokens in order to deploy them? From auctions?
     // TODO -- add more details to @dev please
     /**
-     * @dev    deploy token
+     * @dev    Creates a collateral auction for token or does a proofOfBenevolence for genius
+     *         msg.sender is given a 0.1688 % (?)  reward for this action.
      * @param  token  will be used mint the new miner
      * @param  edition  the current edition for the GENFT to burn
      * @param  genft  the GENFT ID that will be burned
@@ -665,6 +687,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
             revert ErrorZeroBalance();
         }
 
+        // Step 1: Calculate the reward
+
         // 1,000 trillion units for a 18 precision token, 27 precision PHI_10.
         // This will not overflow.
         uint256 reward;
@@ -675,18 +699,21 @@ contract RoyaltyReceiver is ReentrancyGuard {
         unchecked {
             reward = balance * PHI_10_PERC / PHI_PRECISION;
 
-            // TODO -- is there a reason the reward isn't counted in the geniCreditAmount for genius?
+            // TODO -- is there a reason the reward isn't counted in the geniCreditAmount for genius? ie, balance -reward
             geniCreditAmount = token != geniAddress
                 ? _calcGeniusDebtToIssue(token, balance - reward)
                 : balance;
         }
 
+
+        // Step 2: If not forced, revert if weight not sufficient
+
         uint256 weight = IPenalty(penaltyAddress).minerWeight(geniCreditAmount);
 
-        // Scenario 0: the weight of the miner we are about to create is larger
-        // than the average miner, and therefore the EOA will receive a reward.
+        // the weight of the miner we are about to create is larger
+        // than the average miner, and therefore the msg.sender will receive a reward.
         if (weight > WEIGHT_PRECISION && reward > 0) {
-            // send the EOA their reward
+            // send msg.sender their reward
             if (token == address(0)) {
                 _payEoaNativeToken(reward);
             }
@@ -701,14 +728,16 @@ contract RoyaltyReceiver is ReentrancyGuard {
             revert ErrorNotEnoughWeight();
         }
 
-        // TODO -- naming this Scenario 1 does not seem right as having scenario 1 does not exclude scenario 2.
-        // However, because it has a return at the end, it seems like a scenario
+        // Step 3: Create a Miner
+
         // Scenario 1: Issue Genius Credit.
+
         // This will revert if the Collateral Vault is no-longer accepting the
         // token to issue credit or if there are any other issues.
         if (token != geniAddress) {
             if (token == address(0)) {
-                // TODO -- consider have "90" a constant in LibGenius
+                // TODO -- consider having "90" a constant in LibGenius
+                // TODO -- this function doesn't seem to exist
                 IStability(stabilityAddress).issueGeniusDebt{ value: balance }(
                     token, balance, 90, false
                 );
@@ -720,6 +749,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
                     revert ErrorApproval();
                 }
 
+                // TODO -- this function doesn't seem to exist
                 IStability(stabilityAddress).issueGeniusDebt(token, balance, 90, false);
             }
 
@@ -728,10 +758,13 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
 
         // Scenario 2: Proof of Benevolence GENI tokens.
-        IERC20(token).approve(minersAddress, balance);
+        if (
+            !IERC20(token).approve(minersAddress, balance)
+        ) {
+            revert ErrorApproval();
+        }
 
         // TODO -- review. This was condensed because of a request to remove try/catch.
-        /// Since contractLocked/not conditions would have same outcome, if statement removed
         IMiners(minersAddress).proofOfBenevolence(
             balance,
             address(0),
@@ -750,6 +783,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // meaning that the ability to expire one's own refund BEFORE THE
         // EXPIRATION TIME will be available.
 
+        // TODO -- if we expect phase3 to never go back to previous phases and for this function
+        /// to be called in the first scenario multiple times, we can cache the result to avoid a CCC
         if (contractLocked && IGenius(geniAddress).phase3()) {
             IStability(stabilityAddress).expireOwnRefund();
             return;
@@ -848,7 +883,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
 /// @dev Ensures that the caller of the function is the grantor of the geniContract.
 /// Reverts with ErrorNotAllowed if the caller is not the grantor.
     function requireIsGrantor() internal view {
-        // TODO -- DEVELOPMENT MODE -- REMOVE
+        // TODO -- DEVELOPMENT MODE -- REMOVE "return;"
         return;
         if (msg.sender != IGenius(geniAddress).oaGrantor()) {
             revert ErrorNotAllowed();
@@ -865,9 +900,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         view
         returns (uint256)
     {
-        // TODO -- we are getting a ton of variables from external contracts
-        // create a multicall but not use contract.call -- not efficient
-
         uint256 rSupply = IGenius(geniAddress).reserveSupply();
 // TODO -- keeping these 4 calls to stabilityContract until they are fully implemented by getStabilityMetricsForRoyaltyReceiver
 //        uint256 localMaxSystemDebt = stabilityContract.maxSystemDebt(rSupply);
@@ -882,23 +914,24 @@ contract RoyaltyReceiver is ReentrancyGuard {
         uint256 geniusDebtAmount = amount * GENIUS_PRECISION / rate;
 
         unchecked {
-        uint256 newIssuedGenitos = geniusDebtAmount > maxTxDebt
-            ? maxTxDebt : geniusDebtAmount;
+            // assign geniusDebtAmount or ceiling value (maxTxDebt)
+            uint256 newIssuedGenitos = geniusDebtAmount > maxTxDebt
+                ? maxTxDebt : geniusDebtAmount;
 
-        if (totalIssuedGenitos + newIssuedGenitos > localMaxSystemDebt) {
-            newIssuedGenitos = localMaxSystemDebt - totalIssuedGenitos;
-        }
+            if (totalIssuedGenitos + newIssuedGenitos > localMaxSystemDebt) {
+                newIssuedGenitos = localMaxSystemDebt - totalIssuedGenitos;
+            }
 
-        if (newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
-            newIssuedGenitos -= MAX_GENITO_PRINCIPAL;
-        }
+            if (newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
+                newIssuedGenitos -= MAX_GENITO_PRINCIPAL;
+            }
 
-        if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
-            newIssuedGenitos = MAX_ISSUED_GENITOS - totalIssuedGenitos;
-        }
-        if (newIssuedGenitos == 0) revert ErrorIssuedGenitosInvalid();
+            if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
+                newIssuedGenitos = MAX_ISSUED_GENITOS - totalIssuedGenitos;
+            }
+            if (newIssuedGenitos == 0) revert ErrorIssuedGenitosInvalid();
 
-        return newIssuedGenitos;
+            return newIssuedGenitos;
         } // end unchecked
     }
 }

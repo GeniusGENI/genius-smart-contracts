@@ -1402,6 +1402,7 @@ library LibGenius {
  *
  ******************************************************************************/
 
+// TODO -- what is the point of the temp? Is it only for testing?
 /**
  * @dev calculates the Current Genius Day
  */
