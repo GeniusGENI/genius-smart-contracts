@@ -59,6 +59,7 @@ interface IMiners {
 }
 
 // TODO -- this is now the vault. Rename?
+/// Remove and use LibGenius's IVaultPublic
 interface IStability {
     function issueGeniusDebt(
         address collateralToken,
@@ -127,6 +128,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
     error ErrorContractLocked();
 
     // TODO -- consider having this use the LibGenius library
+    /// DO IT!
     // Constants
     uint256 internal constant PHI = 1618033988749894848204586834;
     uint256 internal constant PHI_10_PERC = 161803398874989484820458683;
@@ -134,17 +136,15 @@ contract RoyaltyReceiver is ReentrancyGuard {
     uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
 
     // Same as Penalty Counter Precision: 10 ** 12
-    uint256 internal constant WEIGHT_PRECISION = 10**12;
+    uint256 internal constant WEIGHT_PRECISION = 10**12; // Use LibGenius // PREMIUM_PRECISION????
     uint256 internal constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
     // GENIUS PRECISION
     uint256 internal constant GENIUS_PRECISION = 10**9;
     uint256 internal constant MAX_ISSUED_GENITOS = 2**254 - 1;
 
     // Variables
-    // TODO -- Is the system going to be relaunched where minerKeys are reset to 0?
-    /// if not, how to sync?
     uint256 public nextMinerToEnd;
-    uint256 public totalMiners;
+    uint256 public totalMiners; // that are owned by RoyaltyReceiver
 
     address public calendarAddress;
     address public currentEditionCache;
@@ -167,13 +167,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         subWeeklyBurnCost: 2,
         subMonthlyBurnCost: 7
     });
-
-    // TODO -- these are not used anywhere -- why are they here? Are they constant? In use?
-    // deadline for permit
-    uint256 deadline =
-        0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
-    uint256 maxFee =
-        0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
     // Once the upgrade is applied, this flag will prevent the contract from
     // being upgraded again.
@@ -317,7 +310,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
      *
      **************************************************************************/
 
-    // TODO -- change name if add more settings
     // TODO -- from how the math works in subscription(), it would make sense for monthly
     // amount to be at least 3x the weekly. However, it will function when this is not so.
     /// @notice Update both the weekly and monthly burn costs in GENFT tokens.
@@ -346,70 +338,71 @@ contract RoyaltyReceiver is ReentrancyGuard {
         contractLocked = true;
     }
 
-    /**
-     *
-     * @notice Upgrades the contract by setting new contract addresses.
-     * @dev  Allows the Grantor one chance to change/update the contract
-     *       addresses.  This will be only for a future upgrade. Reverts
-     *       if the contract is already locked, the caller is not the grantor,
-     *       any of the new addresses match the old ones, or if `_approvalAddress`
-     *       is zero. Verifies each new contract has Genius-specific functionality.
-     *       Approves a token transfer for the upgrade.
-     * @param  _contracts Ecosystem contracts
-     */
-    function upgrade(EcosystemContracts memory _contracts) external onlyGrantor {
-        // STEP 0: enforce that this function can only be called once.
-        if (contractLocked) {
-            revert ErrorAlreadyUpgraded();
-        }
 
-        // STEP 1: only the Genius Grantor (of the current Genius contract) can
-        // call this. This is done by onlyGrantor modifier.
-
-        // When upgrading, these contracts *must* have a new contract address
-        //
-        // Also, none of the new contract addresses can be equal to the prior
-        // contract addresses.  Mixing old contracts with new contracts will
-        // simply not function properly will the upgrade.
-        else if (
-            _contracts.calendarAddress == calendarAddress ||
-            _contracts.geniAddress == geniAddress ||
-            _contracts.genftControllerAddress == genftControllerAddress ||
-            _contracts.stabilityAddress == stabilityAddress ||
-            _contracts.minersAddress == minersAddress ||
-            _contracts.penaltyAddress == penaltyAddress ||
-            _contracts.approvalAddress == address(0)
-        ) {
-            revert ErrorInvalidGenius();
-        }
-
-        // STEP 2: verify all contracts.  They must have Genius-specific
-        // functionality to pass verification.
-
-        // Check if this is an ecosystem contract by seeing if PHI function exists
-        _checkForGenius(_contracts);
-
-        // STEP 3: approve upgrade contract to spend 1 Quadrillion of the
-        // current Genius token (prior to calling this function) for this
-        // contract.
-        IERC20(_contracts.geniAddress).approve(_contracts.approvalAddress, 10**24);
-
-        // STEP 4: update contracts to their upgraded version
-        // upgrade addresses
-        calendarAddress = _contracts.calendarAddress;
-        genftControllerAddress = _contracts.genftControllerAddress;
-        geniAddress = _contracts.geniAddress;
-        minersAddress = _contracts.minersAddress;
-        penaltyAddress = _contracts.penaltyAddress;
-        stabilityAddress = _contracts.stabilityAddress;
-
-        // Emit the event after successfully updating all addresses
-        emit ContractAddressesUpdated(_contracts);
-
-        // TODO -- confirm addition: "contractLocked = true;". Adding this at it makes sense from the docs.
-        // Lock contract
-        contractLocked = true;
-    }
+// NO LONGER NEEDED
+//    /**
+//     *
+//     * @notice Upgrades the contract by setting new contract addresses.
+//     * @dev  Allows the Grantor one chance to change/update the contract
+//     *       addresses.  This will be only for a future upgrade. Reverts
+//     *       if the contract is already locked, the caller is not the grantor,
+//     *       any of the new addresses match the old ones, or if `_approvalAddress`
+//     *       is zero. Verifies each new contract has Genius-specific functionality.
+//     *       Approves a token transfer for the upgrade.
+//     * @param  _contracts Ecosystem contracts
+//     */
+//    function upgrade(EcosystemContracts memory _contracts) external onlyGrantor {
+//        // STEP 0: enforce that this function can only be called once.
+//        if (contractLocked) {
+//            revert ErrorAlreadyUpgraded();
+//        }
+//
+//        // STEP 1: only the Genius Grantor (of the current Genius contract) can
+//        // call this. This is done by onlyGrantor modifier.
+//
+//        // When upgrading, these contracts *must* have a new contract address
+//        //
+//        // Also, none of the new contract addresses can be equal to the prior
+//        // contract addresses.  Mixing old contracts with new contracts will
+//        // simply not function properly will the upgrade.
+//        else if (
+//            _contracts.calendarAddress == calendarAddress ||
+//            _contracts.geniAddress == geniAddress ||
+//            _contracts.genftControllerAddress == genftControllerAddress ||
+//            _contracts.stabilityAddress == stabilityAddress ||
+//            _contracts.minersAddress == minersAddress ||
+//            _contracts.penaltyAddress == penaltyAddress ||
+//            _contracts.approvalAddress == address(0)
+//        ) {
+//            revert ErrorInvalidGenius();
+//        }
+//
+//        // STEP 2: verify all contracts.  They must have Genius-specific
+//        // functionality to pass verification.
+//
+//        // Check if this is an ecosystem contract by seeing if PHI function exists
+//        _checkForGenius(_contracts);
+//
+//        // STEP 3: approve upgrade contract to spend 1 Quadrillion of the
+//        // current Genius token (prior to calling this function) for this
+//        // contract.
+//        IERC20(_contracts.geniAddress).approve(_contracts.approvalAddress, 10**24);
+//
+//        // STEP 4: update contracts to their upgraded version
+//        // upgrade addresses
+//        calendarAddress = _contracts.calendarAddress;
+//        genftControllerAddress = _contracts.genftControllerAddress;
+//        geniAddress = _contracts.geniAddress;
+//        minersAddress = _contracts.minersAddress;
+//        penaltyAddress = _contracts.penaltyAddress;
+//        stabilityAddress = _contracts.stabilityAddress;
+//
+//        // Emit the event after successfully updating all addresses
+//        emit ContractAddressesUpdated(_contracts);
+//
+//        // Lock contract
+//        contractLocked = true;
+//    }
 
     /**
      * @dev    Subscribes msg.sender through burning genfts. Subscription time
@@ -444,7 +437,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
             }
         }
 
-        // TODO -- review for clarity
         // STEP 1: ensure the proper amount of GENFTs is selected
         // We need to revert if the amount of tokens to burn is 0, 1, 3, 5.
         //
@@ -460,7 +452,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // 'burn' can be greater than 7 because the user is allowed to burn more
         // GENFTs for the sake of burning.
 
-        // TODO -- review math below after clarifications from above comments
         if (
             (tokensToBurn < subscriptionSettings.subMonthlyBurnCost
                 && tokensToBurn % subscriptionSettings.subWeeklyBurnCost != 0)
@@ -503,20 +494,18 @@ contract RoyaltyReceiver is ReentrancyGuard {
         IGenftAbstract(edition).burnBatch(msg.sender, genftIds, amounts);
     }
 
-
-    /**
-     * @dev  get the balance of the contract for a given token (native, erc20)
-     * @param  tokenAddress  the address of the token to retrieve balance for
-     */
-    function balanceOf(address tokenAddress) external view returns (uint256) {
-        return tokenAddress == address(0) ?
-            address(this).balance :
-            IERC20(tokenAddress).balanceOf(address(this));
-    }
-
-
-    // TODO -- How will nextMinerToEnd be updated if miners being ended elsewhere?
-    // TODO -- Question: why does each contract seem to have an endMiner function?
+//
+//    /**
+//     * @dev  get the balance of the contract for a given token (native, erc20)
+//     * @param  tokenAddress  the address of the token to retrieve balance for
+//     */
+//    function balanceOf(address tokenAddress) external view returns (uint256) {
+//        return tokenAddress == address(0) ?
+//            address(this).balance :
+//            IERC20(tokenAddress).balanceOf(address(this));
+//    }
+//
+//
     /// It seems like there should be only one way to end the miner and support functions
     /**
      * @dev  End a collateral miner, current miner index increased.  The msg
