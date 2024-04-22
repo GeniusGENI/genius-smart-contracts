@@ -1085,6 +1085,26 @@ describe("Calendar Contract", function () {
                     expect(pps, `test index ${index}`).to.equal(expectedOutput);
                 });
             });
+
+            // straightforward test of first 100 days
+//            for (let i = 1; i <= 100; i++) {
+//                for (let j = i + 1; j <= 100; j++) {
+//                    it(`First 10000 cases --  ${((i - 1) * 99 + (j - i))}: should calculate the correct PPS`, async function () {
+//                        // Creating the input object correctly
+//                        const input = { startDay: i, lastDayServed: j, policy: 0 };
+//
+//                        // Correcting the way expectedOutput is declared
+//                        const expectedOutput = j - i + 1;
+//
+//                        // Calling the function and checking the result
+//                        const pps = await calendar.totalPps(input);
+//                        expect(pps).to.equal(expectedOutput, `test index ${((i - 1) * 99 + (j - i))}`);
+//                    });
+//                }
+//            }
+
+
+
         });  // end "Total PPS Calculation DEV"
 
         describe("snapshot array getters DEV", function () {

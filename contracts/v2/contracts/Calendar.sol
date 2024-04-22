@@ -1108,7 +1108,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
     // days 0 <= x <= 9  go into for10day[1]
     // days 10 <= x <= 19  go into for10day[2]
     // TODO -- if use, refactor for gas efficiency
-    function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
+    function _totalPpsNew(uint256 startDay, uint256 lastDayServed, uint256 policy)
         internal view returns(uint256 pps)
     {
         uint16[4] memory periods = [1, 10, 100, 1000];
@@ -1164,356 +1164,138 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
 
 
 
-//
-//    function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
-//        internal view returns(uint256 pps)
-//    {
-////        uint256[7] memory p = [1, 10, 100, 1000, 100, 10, 1];
-//        uint16[4] memory p = [1, 10, 100, 1000];
-//
-//        // Since Genius only supports ~1,000 years of operation, `offset` will
-//        // be a day number that fits into 24 bits.
-//        uint256 offset = startDay;
-//
-//        // Reads is equal to the maximum period's number of days (1,000)
-//        uint256 delta = lastDayServed - startDay;
-//        uint256 reads;
-//        uint256 i;
-//        uint256 quotient;
-//        uint256 remainder;
-//
-//        uint256 myDay = startDay;
-//
-//        console.log("\n=====================================");
-//        console.log("startDay: ", startDay);
-//        console.log("lastDayServed: ", lastDayServed);
-//        console.log("--------------------------------------\n");
-//
-//
-//        // upward traversal in magnitude
-//        do {
-//            if(myDay > lastDayServed){
-//                break;
-//            }
-//            quotient = myDay / p[i];
-//            remainder = myDay - quotient * p[i];
-//
-//            console.log("myDay: ", myDay);
-//
-//            console.log("quotient: ", quotient);
-//            console.log("remainder: ", remainder);
-//
-//
-//            if (remainder !=0 || myDay+p[i]*10 > lastDayServed){
-//                console.log("in if");
-//                while(remainder < 10){
-//                    if(myDay + p[i] > lastDayServed){
-//                        break;
-//                    }
-//                    console.log("IN CONTRACT -------------");
-//                    console.log("myDay: ", myDay);
-//
-//
-//                    uint256 innerOffset = quotient + remainder; // *p[i];
-//                    console.log("innerOffset: ", innerOffset);
-//
-//                    if (p[i] == 1) {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? forDay[innerOffset].basic
-//                                : forDay[innerOffset].advanced;
-//                        }
-//                    }
-//                    else if (p[i] == 10) {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? for10day[innerOffset].basic
-//                                : for10day[innerOffset].advanced;
-//                        }
-//                    }
-//                    else if (p[i] == 100) {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? for100day[innerOffset].basic
-//                                : for100day[innerOffset].advanced;
-//                        }
-//                    }
-//                    else {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? for1000day[innerOffset].basic
-//                                : for1000day[innerOffset].advanced;
-//                        }
-//                    }
-//
-//                    unchecked {
-//                        myDay += p[i];
-//                        ++remainder;
-//                    }
-//                }
-//            }
-//
-//            unchecked {++i;}
-//        } while(i < 4);
-//        console.log("pps: ", pps);
-//
+    function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
+        internal view returns(uint256 pps)
+    {
+// TODO: gas efficiency: is it faster to return uint256 ?
+        // Each Genius "Period" (p) will be either 1, 10, 100, or 1000.  We will
+        // uint16 because it will consume 7x less gas than uint256[].
+        uint16[7] memory p = [1, 10, 100, 1000, 100, 10, 1];
 
+// TODO: test cases:
+// consider making a spreadsheet for all of these calculations, and go by each
+// possible miner serving day (to see if there are any issues!)
 
-//        // upward traversal in magnitude
-//        do {
-//            if(delta == 0){
-//                break;
-//            }
-//            console.log("IN CONTRACT -------------");
-//            console.log("offset: ", offset);
-//
-//            quotient = offset / 10;
-//            remainder = offset - quotient * 10;
-//            uint256 limit = _min(10, (lastDayServed - offset*p[i])/p[i] + 1 );
-//            console.log("limit: ", limit);
-//            if (remainder !=0 || limit < 10 ){
-//                while(remainder < limit){
-//                    if(quotient + remainder > lastDayServed){
-//                        console.log("--breaking--");
-//                        break;
-//                    }
-//
-//                    uint256 innerOffset = offset + remainder; // *p[i];
-//                    console.log("innerOffset: ", innerOffset);
-//
-//                    if (p[i] == 1) {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? forDay[innerOffset].basic
-//                                : forDay[innerOffset].advanced;
-//                        }
-//                    }
-//                    else if (p[i] == 10) {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? for10day[innerOffset].basic
-//                                : for10day[innerOffset].advanced;
-//                        }
-//                    }
-//                    else if (p[i] == 100) {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? for100day[innerOffset].basic
-//                                : for100day[innerOffset].advanced;
-//                        }
-//                    }
-//                    else {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? for1000day[innerOffset].basic
-//                                : for1000day[innerOffset].advanced;
-//                        }
-//                    }
-//                    unchecked {++remainder;}
-//                }
-//                if (limit != 10){
-//                    break;
-//                }
-//
-//                unchecked {
-//                    // advance to next
-//                    offset= (quotient+1)*10;
-//                }
-//            }
-//            else {
-//                offset = quotient;
-//            }
-//            unchecked {
-//                delta += p[i];
-//                ++i;
-//            }
-//        } while(i < 4);
-//
-//        console.log("pps: ", pps);
-//
-//        // downward traversal in magnitude
-//        do {
-//            quotient = offset / 10;
-//            remainder = offset - quotient * 10;
-//            if (remainder !=0 ){
-//                while(remainder > 0){
-//                    uint256 innerOffset = offset + remainder*p[i];
-//                    if (p[i] == 1) {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? forDay[innerOffset].basic
-//                                : forDay[innerOffset].advanced;
-//                        }
-//                    }
-//                    else if (p[i] == 10) {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? for10day[innerOffset].basic
-//                                : for10day[innerOffset].advanced;
-//                        }
-//                    }
-//                    else if (p[i] == 100) {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? for100day[innerOffset].basic
-//                                : for100day[innerOffset].advanced;
-//                        }
-//                    }
-//                    else {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? for1000day[innerOffset].basic
-//                                : for1000day[innerOffset].advanced;
-//                        }
-//                    }
-//                    unchecked {--remainder;}
-//                }
-//
-//                unchecked {
-//                    // advance to next
-//                    offset= (quotient+1)*10;
-//                }
-//            }
-//            unchecked {++i;}
-//        } while(i < 4);
-//    } // end func
+        // Since Genius only supports ~1,000 years of operation, `offset` will
+        // be a day number that fits into 24 bits.
+        uint256 offset = startDay;
 
+        // Reads is equal to the maximum period's number of days (1,000)
+        uint256 reads;
+        uint256 i;
 
+        do {
+            // PART 1: find the offset day to start reading from
+            // TODO -- vv this causes panic on i=0 and offset !=0
+            // TODO -- vv "offset" might be an error ? maybe should be "i"
+            if (i != 0) {
+                unchecked {
+// TODO: gas efficiency: which is faster? offset = offset + ? or offset += ?
+                    offset += p[i - 1] * reads;
+//                    offset = offset + p[i - 1] * reads;
+                }
+            }
 
-//
-//    function _totalPpsOriginal(uint256 startDay, uint256 lastDayServed, uint256 policy)
-//        internal view returns(uint256 pps)
-//    {
-//// TODO: gas efficiency: is it faster to return uint256 ?
-//        // Each Genius "Period" (p) will be either 1, 10, 100, or 1000.  We will
-//        // uint16 because it will consume 7x less gas than uint256[].
-//        // TODO -- why 7 and not 4?
-//        uint16[7] memory p = [1, 10, 100, 1000, 100, 10, 1];
-//
-//// TODO: test cases:
-//// consider making a spreadsheet for all of these calculations, and go by each
-//// possible miner serving day (to see if there are any issues!)
-//
-//        // Since Genius only supports ~1,000 years of operation, `offset` will
-//        // be a day number that fits into 24 bits.
-//        uint256 offset = startDay;
-//
-//        // Reads is equal to the maximum period's number of days (1,000)
-//        uint256 reads;
-//        uint256 i;
-//
-//        do {
-//            // PART 1: find the offset day to start reading from
-//            // TODO -- vv this causes panic on i=0 and offset !=0
-//            // TODO -- vv "offset" might be an error ? maybe should be "i"
-//            if (offset != 0) {
-//                unchecked {
-//// TODO: gas efficiency: which is faster? offset = offset + ? or offset += ?
-//                    offset += p[i - 1] * reads;
-////                    offset = offset + p[i - 1] * reads;
-//                }
-//            }
-//
-//            // FLOOR((
-//            //      MIN(StartOffset(i, x[i])+(x[i]*10-MOD(StartOffset(i, x[i]),x[i]*10)),
-//            //          last_served_day+1)
-//            //      - StartOffset(i, x[i])
-//            //  ) / x[i], 1
-//            // )
-//
-//            // If the period we are inspecting is any period other than the
-//            // 1000-day period...
-//// TODO: gas optimization:
-//// There will be 7 possibilities, and we are looping through all of them.  Is it
-//// better on gas to short circuit the if condition with 'i == 3' and then else?
-//// Or is it better to start with 'i != 3' ?
-//
-//            // PART 2: find the number of days to read from (and including) this
-//            // offset until the next period's offset day.
-//            if (i != 3) {
-////                uint256 nextOffset = offset[i]
-////                    + (p[i] * 10 - (offset[i] % (p[i] * 10)));
-////                uint256 minValue = nextOffset < endDay ? nextOffset : endDay;
-////                uint256 checkPoint = (_min(nextOffset, endDay) - offset[i]) / p[i];
-//                reads = (
-//                    _min(
-//                        offset + (p[i] * 10 - offset % (p[i] * 10)),
-//                        lastDayServed + 1 // endDay
-//                    ) - offset) / p[i];
-//
-//                if (reads > 9) {
-//                    reads = 0;
-//                }
-//            }
-//
-//            // Else if this is the 1000-day period (3)
-//            else {
-//                // Since we know this is the 1000-day period, we can simply
-//                // replace `p[i]` with 1000.  No need to use extra gas :)
-//                unchecked {
-//                    // (End Day - Offset) / 1000
-//                    reads = (lastDayServed + 1 - offset) / 1000;
-//                }
-//            }
-//
-//            // PART 3: read the PPS calculations for the period.
-//            //
-//            // If we have no PPS calculations to read for this period, then move
-//            // onto the next period! :)
-//            if (reads != 0) {
-//                // `j` is the summary record index for the PPS summary period
-//                uint256 j = offset / p[i];
-//// TODO: gas optimization:
-//// is it worth it to save to memory?  At the most, 'end' will be calculated 10 times,
-//// and therefore, if the math operation cost * 10 is less than the memory for storage,
-//// then it is better that we do not store this variable.  Otherwise, and my intuition
-//// tells me this is a better option for gas consumption, we will store the value of the
-//// finished record to where WE WILL READ ALL PRIOR RECORDS.
-//                uint256 finished = j + reads;
-//
-//                do {
-//                    if (p[i] == 1) {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? forDay[j].basic
-//                                : forDay[j].advanced;
-//                        }
-//                    }
-//                    else if (p[i] == 10) {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? for10day[j].basic
-//                                : for10day[j].advanced;
-//                        }
-//                    }
-//                    else if (p[i] == 100) {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? for100day[j].basic
-//                                : for100day[j].advanced;
-//                        }
-//                    }
-//
-//                    // Must be reading the 1000-day periods
-//                    else {
-//                        unchecked {
-//                            pps += policy == 0
-//                                ? for1000day[j].basic
-//                                : for1000day[j].advanced;
-//                        }
-//                    }
-//
-//                    unchecked {
-//                        ++j;
-//                    }
-//                } while(j < finished);
-//            }
-//
-//            unchecked {
-//                ++i;
-//            }
-//        } while(i < 7);
-//    }
+            // FLOOR((
+            //      MIN(StartOffset(i, x[i])+(x[i]*10-MOD(StartOffset(i, x[i]),x[i]*10)),
+            //          last_served_day+1)
+            //      - StartOffset(i, x[i])
+            //  ) / x[i], 1
+            // )
+
+            // If the period we are inspecting is any period other than the
+            // 1000-day period...
+// TODO: gas optimization:
+// There will be 7 possibilities, and we are looping through all of them.  Is it
+// better on gas to short circuit the if condition with 'i == 3' and then else?
+// Or is it better to start with 'i != 3' ?
+
+            // PART 2: find the number of days to read from (and including) this
+            // offset until the next period's offset day.
+            if (i != 3) {
+//                uint256 nextOffset = offset[i]
+//                    + (p[i] * 10 - (offset[i] % (p[i] * 10)));
+//                uint256 minValue = nextOffset < endDay ? nextOffset : endDay;
+//                uint256 checkPoint = (_min(nextOffset, endDay) - offset[i]) / p[i];
+                reads = (
+                    _min(
+                        offset + (p[i] * 10 - offset % (p[i] * 10)),
+                        lastDayServed + 1 // endDay
+                    ) - offset) / p[i];
+
+                if (reads > 9) {
+                    reads = 0;
+                }
+            }
+
+            // Else if this is the 1000-day period (3)
+            else {
+                // Since we know this is the 1000-day period, we can simply
+                // replace `p[i]` with 1000.  No need to use extra gas :)
+                unchecked {
+                    // (End Day - Offset) / 1000
+                    reads = (lastDayServed + 1 - offset) / 1000;
+                }
+            }
+
+            // PART 3: read the PPS calculations for the period.
+            //
+            // If we have no PPS calculations to read for this period, then move
+            // onto the next period! :)
+            if (reads != 0) {
+                // `j` is the summary record index for the PPS summary period
+                uint256 j = offset / p[i];
+// TODO: gas optimization:
+// is it worth it to save to memory?  At the most, 'end' will be calculated 10 times,
+// and therefore, if the math operation cost * 10 is less than the memory for storage,
+// then it is better that we do not store this variable.  Otherwise, and my intuition
+// tells me this is a better option for gas consumption, we will store the value of the
+// finished record to where WE WILL READ ALL PRIOR RECORDS.
+                uint256 finished = j + reads;
+
+                do {
+                    if (p[i] == 1) {
+                        unchecked {
+                            pps += policy == 0
+                                ? forDay[j].basic
+                                : forDay[j].advanced;
+                        }
+                    }
+                    else if (p[i] == 10) {
+                        unchecked {
+                            pps += policy == 0
+                                ? for10day[j].basic
+                                : for10day[j].advanced;
+                        }
+                    }
+                    else if (p[i] == 100) {
+                        unchecked {
+                            pps += policy == 0
+                                ? for100day[j].basic
+                                : for100day[j].advanced;
+                        }
+                    }
+
+                    // Must be reading the 1000-day periods
+                    else {
+                        unchecked {
+                            pps += policy == 0
+                                ? for1000day[j].basic
+                                : for1000day[j].advanced;
+                        }
+                    }
+
+                    unchecked {
+                        ++j;
+                    }
+                } while(j < finished);
+            }
+
+            unchecked {
+                ++i;
+            }
+        } while(i < 7);
+    }
 
     /***************************************************************************
      *
