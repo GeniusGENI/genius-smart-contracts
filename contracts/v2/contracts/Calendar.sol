@@ -1237,6 +1237,7 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
     {
         pps = _totalPps(packed.startDay, packed.lastDayServed, packed.policy);
         uint256 otherPps = _totalPpsAccumulator(packed.startDay, packed.lastDayServed, packed.policy);
+        // TODO -- REMOVE AFTER TESTING
         if(pps!= otherPps){
             console.log(pps);
             console.log(otherPps);
