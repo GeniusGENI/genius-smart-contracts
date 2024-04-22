@@ -620,6 +620,12 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
                 for1000day[i/1000] = my1000Day;
             }
 
+            // ACCUMULATOR
+            forDayAccumulator[i] = PerformanceStorage({
+                advanced: forDayAccumulator[i - 1].advanced + myDay.advanced,
+                basic: forDayAccumulator[i - 1].basic + myDay.basic
+            });
+
             unchecked{++i;}
         } while(i <= STAGING + today.daySummaries);
 
@@ -1230,6 +1236,12 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
         external view returns(uint256 pps)
     {
         pps = _totalPps(packed.startDay, packed.lastDayServed, packed.policy);
+        uint256 otherPps = _totalPpsAccumulator(packed.startDay, packed.lastDayServed, packed.policy);
+        if(pps!= otherPps){
+            console.log(pps);
+            console.log(otherPps);
+            revert("TOTALPPS MISMATCH WITH ACCUMULATOR");
+        }
     }
 
     /**
