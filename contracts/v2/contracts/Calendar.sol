@@ -599,6 +599,43 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
         today.revenue += uint128(rev);
     }
 
+
+    // TODO -- REMOVE AFTER DEVELOPMENT vv
+    function stagePeriods() external forDevelopment {
+        uint256 STAGING = 1003;
+        uint256 i= today.daySummaries + 1;
+        PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
+        PerformanceStorage memory my10Day = PerformanceStorage({basic: 10, advanced:10});
+        PerformanceStorage memory my100Day = PerformanceStorage({basic: 100, advanced:100});
+        PerformanceStorage memory my1000Day = PerformanceStorage({basic: 1000, advanced:1000});
+        do{
+            forDay[i] = myDay;
+            if(i%10==0){
+                for10day[i/10] = my10Day;
+            }
+            if(i%100==0){
+                for100day[i/100] = my100Day;
+            }
+            if(i%1000==0){
+                for1000day[i/1000] = my1000Day;
+            }
+
+            unchecked{++i;}
+        } while(i <= STAGING + today.daySummaries);
+
+        today = TodayStorage({
+            revenue: uint128((STAGING + today.daySummaries)),
+            premium: uint32(0),
+            daySummaries: uint32((STAGING + today.daySummaries)),
+            _10daySummaries: uint16((STAGING + today.daySummaries)/10),
+            _100daySummaries: uint16((STAGING + today.daySummaries)/100),
+            _1000daySummaries: uint16((STAGING + today.daySummaries)/1000),
+            unused: 0
+        });
+
+    }
+
+
     /**
      * @dev Decreases the Mining population (based on Mining Shares)
      */
@@ -1234,6 +1271,7 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
         // uint16 because it will consume 7x less gas than uint256[].
         uint16[7] memory p = [1, 10, 100, 1000, 100, 10, 1];
 
+
 // TODO: test cases:
 // consider making a spreadsheet for all of these calculations, and go by each
 // possible miner serving day (to see if there are any issues!)
@@ -1248,7 +1286,8 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
 
         do {
             // PART 1: find the offset day to start reading from
-            if (offset != 0) {
+            // TODO -- verify -- i changed this to "if (i != 0) {' from "if (offset != 0) {"
+            if (i != 0) {
                 unchecked {
 // TODO: gas efficiency: which is faster? offset = offset + ? or offset += ?
                     offset += p[i - 1] * reads;
@@ -1273,6 +1312,7 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
             // PART 2: find the number of days to read from (and including) this
             // offset until the next period's offset day.
             if (i != 3) {
+
 //                uint256 nextOffset = offset[i]
 //                    + (p[i] * 10 - (offset[i] % (p[i] * 10)));
 //                uint256 minValue = nextOffset < endDay ? nextOffset : endDay;
@@ -1290,6 +1330,7 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
 
             // Else if this is the 1000-day period (3)
             else {
+
                 // Since we know this is the 1000-day period, we can simply
                 // replace `p[i]` with 1000.  No need to use extra gas :)
                 unchecked {
