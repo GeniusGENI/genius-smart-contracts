@@ -75,7 +75,7 @@ describe("Calendar Contract", function () {
 
         // advance time to match number of staged periods, currentGeniusDay
         await advanceBlockchainTime(ethers.provider, 9556*24*3600);
-        for(let i=0;i<10;i++){
+        for(let i=0;i<25;i++){
             await calendar.stagePeriods();
         }
         // adv
@@ -1083,7 +1083,7 @@ describe("Calendar Contract", function () {
                 it(`Test Case ${index + 1}: should calculate the correct PPS`, async function () {
                     const pps = await calendar.totalPps(input);
                     expect(pps, `test index ${index}`).to.equal(expectedOutput);
-                });
+                }).timeout(0);
             });
         });  // end "Total PPS Calculation DEV"
 

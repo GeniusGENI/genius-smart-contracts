@@ -514,7 +514,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
 
 // TODO -- move to separate areas after choosing more gas efficient version
-//mapping(uint256 => PerformanceStorage) public forDayAccumulator;
+//mapping(uint256 => PerformanceStorage) public forDayAccumulator; // needs more gas
 PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
 
 
@@ -602,7 +602,7 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
 
     // TODO -- REMOVE AFTER DEVELOPMENT vv
     function stagePeriods() external forDevelopment {
-        uint256 STAGING = 1003;
+        uint256 STAGING = 300;
         uint256 i= today.daySummaries + 1;
         PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
         PerformanceStorage memory my10Day = PerformanceStorage({basic: 10, advanced:10});
