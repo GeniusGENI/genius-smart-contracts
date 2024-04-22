@@ -512,6 +512,12 @@ contract Calendar is GeniusCore, WeightedByShares {
     PerformanceStorage[CALENDAR_MAX_PERIODS] public for1000day;
 // ^-- make groups of 9, 67, and 9*67 ???
 
+
+// TODO -- move to separate areas after choosing more gas efficient version
+//mapping(uint256 => PerformanceStorage) public forDayAccumulator;
+PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
+
+
     /***************************************************************************
      *
      * INTERNAL ACCESS STATE DATA
@@ -1189,6 +1195,37 @@ contract Calendar is GeniusCore, WeightedByShares {
         pps = _totalPps(packed.startDay, packed.lastDayServed, packed.policy);
     }
 
+    /**
+     * @notice Fetches the Total PPS for a given range of Genius Days using the accumulator
+     * @param packed parameters:
+     *      - uint64 startDay
+     *      - uint64 lastDayServed
+     *      - uint128 policy
+     * @return pps the total Performance Per Share for this policy's range
+     */
+    function totalPpsAccumulator(LibGenius.PackedTotalPps calldata packed)
+        external view returns(uint256 pps)
+    {
+        pps = _totalPpsAccumulator(packed.startDay, packed.lastDayServed, packed.policy);
+    }
+
+    /**
+     * @notice Fetches the Total PPS for a given range of Genius Days using the accumulator
+     * @param startDay The beginning day in the range for which to fetch the PPS.
+     * @param lastDayServed The last day in the range for which PPS has been served.
+     * @param policy Determines which type of PPS data to fetch; 0 for 'advanced', otherwise 'basic'.
+     * @return The total Performance Per Share for this policy's range
+     */
+    function _totalPpsAccumulator(uint64 startDay, uint64 lastDayServed, uint128 policy)
+        internal view returns (uint256)
+    {
+        return policy == 0
+            ? forDayAccumulator[lastDayServed].advanced - forDayAccumulator[startDay - 1].advanced
+            : forDayAccumulator[lastDayServed].basic - forDayAccumulator[startDay - 1].basic;
+    }
+
+
+
     function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
         internal view returns(uint256 pps)
     {
@@ -1422,6 +1459,16 @@ contract Calendar is GeniusCore, WeightedByShares {
                         t.revenue, shares.advanced, shares.basic))
                 });
                 forDay[localGeniusDay] = perf;
+
+                // TODO -- localGeniusDay of 0 is a problem -- review if it ever gets called
+                // TODO -- in this version, it is fine to assume that the previous day exists
+                // however, in future versions, when it might not, we may best be served by a binary search
+                // (instead of storing indices) to find the most recent or closest accumulated value
+                // Accumulator
+                forDayAccumulator[localGeniusDay] = PerformanceStorage({
+                    advanced: forDayAccumulator[localGeniusDay - 1].advanced + perf.advanced,
+                    basic: forDayAccumulator[localGeniusDay - 1].basic + perf.basic
+                });
 
 // TODO: since we are already calculating the basic/adv PPS, will it make sense to save
 // those values to storage?  Alternatively, we can re-calculate them again; however, if
