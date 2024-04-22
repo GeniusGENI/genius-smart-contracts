@@ -1349,11 +1349,10 @@ contract Calendar is GeniusCore, WeightedByShares {
                     packed.summarizer, packed.period, results);
             }
             else {
+                // TODO vv
                 // The Genius contract executed this function, and therefore,
                 // execute all necessary Mining contract daily updates in one
                 // single CCC.
-// TODO: is it possible to combine this into 1 CCC ?  We are already (possibly)
-// calling the function above.  Maybe it is unavoidable... :(
 //                _v2miners.activatePendingShares();
 //                _v2miners.increaseShareRate(results.shareRateInc);
 
@@ -1371,9 +1370,6 @@ contract Calendar is GeniusCore, WeightedByShares {
 
                     // Call the executeActions function, combining the calls into 1
                     _v2miners.executeActions(actions, arguments);
-
-
-
             }
 
             unchecked {
