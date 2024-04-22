@@ -9,7 +9,8 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
-import {LibGenius} from "../LibGenius.sol";
+//import {LibGenius} from "../LibGenius.sol";
+import "../LibGenius.sol";
 
     struct Miner {
         // Slow 1: 256 bits
@@ -58,38 +59,38 @@ interface IMiners {
         external view returns(Miner memory miner);
 }
 
-// TODO -- this is now the vault. Rename?
+// TODO -- remove after compiling is successful (transition to LibGenius Complete)
 /// Remove and use LibGenius's IVaultPublic
-interface IStability {
-    function issueGeniusDebt(
-        address collateralToken,
-        uint256 collateralAmount,
-        uint256 promiseDays,
-        bool mintNft
-    ) external payable;
-
-    function maxSystemDebt(uint256 supply) external view returns (uint256);
-
-    function totalIssuedGenitos() external view returns (uint256);
-
-    function issueRate(address token) external view returns (uint256);
-
-    function maxTxDebt(uint256 supply) external view returns (uint256);
-
-    function claimRefund() external;
-
-    function expireOwnRefund() external;
-
-    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
-    external
-    view
-    returns (
-        uint256 localMaxSystemDebt,
-        uint256 rate,
-        uint256 totalIssuedGenitos,
-        uint256 maxTxDebt
-    );
-}
+//interface IStability {
+//    function issueGeniusDebt(
+//        address collateralToken,
+//        uint256 collateralAmount,
+//        uint256 promiseDays,
+//        bool mintNft
+//    ) external payable;
+//
+//    function maxSystemDebt(uint256 supply) external view returns (uint256);
+//
+//    function totalIssuedGenitos() external view returns (uint256);
+//
+//    function issueRate(address token) external view returns (uint256);
+//
+//    function maxTxDebt(uint256 supply) external view returns (uint256);
+//
+//    function claimRefund() external;
+//
+//    function expireOwnRefund() external;
+//
+//    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
+//    external
+//    view
+//    returns (
+//        uint256 localMaxSystemDebt,
+//        uint256 rate,
+//        uint256 totalIssuedGenitos,
+//        uint256 maxTxDebt
+//    );
+//}
 
 interface IPenalty {
     function minerWeight(uint256 _principal) external view returns (uint256);
@@ -126,21 +127,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
     error ErrorBurnAmountInvalid();
     error ErrorInvalidNFTAndAmounts();
     error ErrorContractLocked();
-
-    // TODO -- consider having this use the LibGenius library
-    /// DO IT!
-    // Constants
-    uint256 internal constant PHI = 1618033988749894848204586834;
-    uint256 internal constant PHI_10_PERC = 161803398874989484820458683;
-    uint256 internal constant PHI_NPOW_4 = 145898033750315455386239496;
-    uint256 internal constant PHI_PRECISION = 1000000000000000000000000000;
-
-    // Same as Penalty Counter Precision: 10 ** 12
-    uint256 internal constant WEIGHT_PRECISION = 10**12; // Use LibGenius // PREMIUM_PRECISION????
-    uint256 internal constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
-    // GENIUS PRECISION
-    uint256 internal constant GENIUS_PRECISION = 10**9;
-    uint256 internal constant MAX_ISSUED_GENITOS = 2**254 - 1;
 
     // Variables
     uint256 public nextMinerToEnd;
@@ -541,14 +527,14 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
             // TODO -- this could potentially be done locally -- if tempo is only for development
             /// and geniusDay only depends on one constant. Thus, we could avoid one CCC.
-            uint256 currentGeniusDay = ICalendar(calendarAddress).getCurrentGeniusDay();
+            uint256 cgd = ICalendar(calendarAddress).getCurrentGeniusDay();
             bool subscribed;
 
             // if the next miner to end is within the 7-day grace period, require
             // that the msg.sender is subscribed in order to call this function.
             // TODO -- consider making "7" into a constant, like MINING_GRACE_PERIOD, and declare it elsewhere, in LibGenius or top of this function
             // TODO -- as is, this can be called any time -- even before the miner has completely served its promiseDays
-            if (currentGeniusDay < miner.startDay + miner.promiseDays + 7) {
+            if (cgd < miner.startDay + miner.promiseDays + 7) {
                 // always true (reverts otherwise)
                 subscribed = _checkUserSubscription();
             }
@@ -643,7 +629,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
     }
 
 
-    // TODO -- how is this contract supposed to receive tokens in order to deploy them? From auctions?
     // TODO -- add more details to @dev please
     /**
      * @dev    Creates a collateral auction for token or does a proofOfBenevolence for genius
@@ -686,7 +671,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         uint256 geniCreditAmount;
 
         unchecked {
-            reward = balance * PHI_10_PERC / PHI_PRECISION;
+            reward = balance * PHI_DIV_10 / PHI_PRECISION;
 
             // TODO -- is there a reason the reward isn't counted in the geniCreditAmount for genius? ie, balance -reward
             geniCreditAmount = token != geniAddress
@@ -727,7 +712,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
             if (token == address(0)) {
                 // TODO -- consider having "90" a constant in LibGenius
                 // TODO -- this function doesn't seem to exist
-                IStability(stabilityAddress).issueGeniusDebt{ value: balance }(
+                IVaultPublic(stabilityAddress).issueGeniusDebt{ value: balance }(
                     token, balance, 90, false
                 );
             }
@@ -739,7 +724,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
                 }
 
                 // TODO -- this function doesn't seem to exist
-                IStability(stabilityAddress).issueGeniusDebt(token, balance, 90, false);
+                IVaultPublic(stabilityAddress).issueGeniusDebt(token, balance, 90, false);
             }
 
             unchecked { ++totalMiners; }
@@ -775,12 +760,12 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // TODO -- if we expect phase3 to never go back to previous phases and for this function
         /// to be called in the first scenario multiple times, we can cache the result to avoid a CCC
         if (contractLocked && IGenius(geniAddress).phase3()) {
-            IStability(stabilityAddress).expireOwnRefund();
+            IVaultPublic(stabilityAddress).expireOwnRefund();
             return;
         }
 
         // If there is any issue, function will revert ErrorNativeTokenTransfer
-        IStability(stabilityAddress).claimRefund();
+        IVaultPublic(stabilityAddress).claimRefund();
     }
 
 
@@ -898,7 +883,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // Call the new function to fetch all metrics in one go
         (uint256 localMaxSystemDebt, uint256 rate, uint256 totalIssuedGenitos, uint256 maxTxDebt) =
-            IStability(stabilityAddress).getStabilityMetricsForRoyaltyReceiver(rSupply, token);
+            IVaultPublic(stabilityAddress).getStabilityMetricsForRoyaltyReceiver(rSupply, token);
 
         uint256 geniusDebtAmount = amount * GENIUS_PRECISION / rate;
 
@@ -911,8 +896,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
                 newIssuedGenitos = localMaxSystemDebt - totalIssuedGenitos;
             }
 
-            if (newIssuedGenitos > MAX_GENITO_PRINCIPAL) {
-                newIssuedGenitos -= MAX_GENITO_PRINCIPAL;
+            if (newIssuedGenitos > MINER_MAX_GENIUS) {
+                newIssuedGenitos -= MINER_MAX_GENIUS;
             }
 
             if (totalIssuedGenitos + newIssuedGenitos > MAX_ISSUED_GENITOS) {
