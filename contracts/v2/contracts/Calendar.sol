@@ -262,45 +262,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint128 basicPps
     );
 
-    /**
-     * @dev 10-, 100-, and 1,000-day period summaries.  Note that there is less
-     * data, and some of the available data must be larger in storage size.
-     */
-    event New10daySummary(
-        address beneficiary,
-        uint24 index,
-// TODO: JOHNATHAN: the minted/revenue won't be included in the logging.  What is the UI
-// to do about this?  Will the UI be fine building a 10/100/1000 day summary for the past
-// 12 years of data by using the graph or even storing the user's client data into the
-// browser storage?
-//
-// Also, update the public docs on this change :)
-//
-//        uint72 minted,
-//        uint88 revenue,
-        uint128 advPps,
-        uint128 basicPps
-    );
-
-    event New100daySummary(
-        address beneficiary,
-        uint24 index,
-// TODO: JOHNATHAN: same note
-//        uint72 minted,
-//        uint88 revenue,
-        uint128 advPps,
-        uint128 basicPps
-    );
-
-    event New1000daySummary(
-        address beneficiary,
-        uint24 index,
-// TODO: JOHNATHAN: same note
-//        uint80 minted,
-//        uint88 revenue,
-        uint128 advPps,
-        uint128 basicPps
-    );
 
     event PremiumIncrease(uint32 newLevel);
     event PremiumDecrease(uint32 newLevel);
@@ -598,22 +559,7 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
     function stagePeriods() external forDevelopment {
         uint256 STAGING = 300;
         uint256 i= today.daySummaries + 1;
-        PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
-        PerformanceStorage memory my10Day = PerformanceStorage({basic: 10, advanced:10});
-        PerformanceStorage memory my100Day = PerformanceStorage({basic: 100, advanced:100});
-        PerformanceStorage memory my1000Day = PerformanceStorage({basic: 1000, advanced:1000});
         do{
-            forDay[i] = myDay;
-            if(i%10==0){
-                for10day[i/10] = my10Day;
-            }
-            if(i%100==0){
-                for100day[i/100] = my100Day;
-            }
-            if(i%1000==0){
-                for1000day[i/1000] = my1000Day;
-            }
-
             // ACCUMULATOR
             forDayAccumulator[i] = PerformanceStorage({
                 advanced: forDayAccumulator[i - 1].advanced + myDay.advanced,
@@ -623,6 +569,7 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
             unchecked{++i;}
         } while(i <= STAGING + today.daySummaries);
 
+        // TODO -- review this
         today = TodayStorage({
             revenue: uint128((STAGING + today.daySummaries)),
             premium: uint32(0),
@@ -1089,92 +1036,6 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
 //      'this' contract is being called via Make call?)
 //  - 3: Call the internal _summarize
 
-    /**
-     * @dev EXTERNAL VIEW, return genius day summary array specified by start and end index offsets
-     * @param offset start index of snapshot
-     * @param length of snapshot
-     */
-// NOTE: used by the UI
-//    function geniusSummarySnapshot(uint256 startIndex, uint256 endIndex)
-    function geniusSummarySnapshot(uint256 offset, uint256 length)
-        external view returns(PerformanceStorage[] memory summaries)
-    {
-        if (length > 0) {
-            uint256 i;
-            summaries = new PerformanceStorage[](length);
-            do {
-                unchecked {
-                    summaries[i] = forDay[offset + i];
-                    ++i;
-                }
-            } while(i < length);
-        }
-    }
-
-    /**
-     * @dev EXTERNAL VIEW, return genius 10 day summary array specified by start and end index offsets
-     * @param offset start index of snapshot
-     * @param length of snapshot
-     */
-// NOTE: used by the UI
-//    function genius10DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
-    function genius10DaySummarySnapshot(uint256 offset, uint256 length)
-        external view returns(PerformanceStorage[] memory summaries)
-    {
-        if (length > 0) {
-            uint256 i;
-            summaries = new PerformanceStorage[](length);
-            do {
-                unchecked {
-                    summaries[i] = for10day[offset + i];
-                    ++i;
-                }
-            } while(i < length);
-        }
-    }
-
-    /**
-     * @dev EXTERNAL VIEW, return genius 100 day summary array specified by start and end index offsets
-     * @param offset start index of snapshot
-     * @param length of snapshot
-     */
-// NOTE: used by the UI
-//    function genius100DaySummarySnapshot(uint256 startIndex, uint256 endIndex)
-    function genius100DaySummarySnapshot(uint256 offset, uint256 length)
-        external view returns(PerformanceStorage[] memory summaries)
-    {
-        if (length > 0) {
-            uint256 i;
-            summaries = new PerformanceStorage[](length);
-            do {
-                unchecked {
-                    summaries[i] = for100day[offset + i];
-                    ++i;
-                }
-            } while(i < length);
-        }
-    }
-
-    /**
-     * @dev EXTERNAL VIEW, return genius 1000 day summary array specified by start and end index offsets
-     * @param offset start index of snapshot
-     * @param length of snapshot
-     */
-// NOTE: used by the UI
-    function genius1000DaySummarySnapshot(uint256 offset, uint256 length)
-        external view returns(PerformanceStorage[] memory summaries)
-    {
-        if (length > 0) {
-            uint256 i;
-            summaries = new PerformanceStorage[](length);
-            do {
-                unchecked {
-                    summaries[i] = for1000day[offset + i];
-                    ++i;
-                }
-            } while(i < length);
-        }
-    }
 
     /**
      * @dev EXTERNAL VIEW, return share data snapshot
@@ -1219,7 +1080,7 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
      **************************************************************************/
 
     /**
-     * @notice Fetches the Total PPS for a given range of Genius Days
+     * @notice Fetches the Total PPS for a given range of Genius Days using the accumulator
      * @param packed parameters:
      *      - uint64 startDay
      *      - uint64 lastDayServed
@@ -1230,27 +1091,6 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
         external view returns(uint256 pps)
     {
         pps = _totalPps(packed.startDay, packed.lastDayServed, packed.policy);
-        uint256 otherPps = _totalPpsAccumulator(packed.startDay, packed.lastDayServed, packed.policy);
-        // TODO -- REMOVE AFTER TESTING
-        if(pps!= otherPps){
-            console.log(pps);
-            console.log(otherPps);
-            revert("TOTALPPS MISMATCH WITH ACCUMULATOR");
-        }
-    }
-
-    /**
-     * @notice Fetches the Total PPS for a given range of Genius Days using the accumulator
-     * @param packed parameters:
-     *      - uint64 startDay
-     *      - uint64 lastDayServed
-     *      - uint128 policy
-     * @return pps the total Performance Per Share for this policy's range
-     */
-    function totalPpsAccumulator(LibGenius.PackedTotalPps calldata packed)
-        external view returns(uint256 pps)
-    {
-        pps = _totalPpsAccumulator(packed.startDay, packed.lastDayServed, packed.policy);
     }
 
     /**
@@ -1260,7 +1100,7 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
      * @param policy Determines which type of PPS data to fetch; 0 for 'advanced', otherwise 'basic'.
      * @return The total Performance Per Share for this policy's range
      */
-    function _totalPpsAccumulator(uint64 startDay, uint64 lastDayServed, uint128 policy)
+    function _totalPps(uint64 startDay, uint64 lastDayServed, uint128 policy)
         internal view returns (uint256)
     {
         return policy == 0
@@ -1268,142 +1108,6 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
             : forDayAccumulator[lastDayServed].basic - forDayAccumulator[startDay - 1].basic;
     }
 
-
-
-    function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
-        internal view returns(uint256 pps)
-    {
-// TODO: gas efficiency: is it faster to return uint256 ?
-        // Each Genius "Period" (p) will be either 1, 10, 100, or 1000.  We will
-        // uint16 because it will consume 7x less gas than uint256[].
-        uint16[7] memory p = [1, 10, 100, 1000, 100, 10, 1];
-
-
-// TODO: test cases:
-// consider making a spreadsheet for all of these calculations, and go by each
-// possible miner serving day (to see if there are any issues!)
-
-        // Since Genius only supports ~1,000 years of operation, `offset` will
-        // be a day number that fits into 24 bits.
-        uint256 offset = startDay;
-
-        // Reads is equal to the maximum period's number of days (1,000)
-        uint256 reads;
-        uint256 i;
-
-        do {
-            // PART 1: find the offset day to start reading from
-            // TODO -- verify -- i changed this to "if (i != 0) {' from "if (offset != 0) {"
-            if (i != 0) {
-                unchecked {
-// TODO: gas efficiency: which is faster? offset = offset + ? or offset += ?
-                    offset += p[i - 1] * reads;
-//                    offset = offset + p[i - 1] * reads;
-                }
-            }
-
-            // FLOOR((
-            //      MIN(StartOffset(i, x[i])+(x[i]*10-MOD(StartOffset(i, x[i]),x[i]*10)),
-            //          last_served_day+1)
-            //      - StartOffset(i, x[i])
-            //  ) / x[i], 1
-            // )
-
-            // If the period we are inspecting is any period other than the
-            // 1000-day period...
-// TODO: gas optimization:
-// There will be 7 possibilities, and we are looping through all of them.  Is it
-// better on gas to short circuit the if condition with 'i == 3' and then else?
-// Or is it better to start with 'i != 3' ?
-
-            // PART 2: find the number of days to read from (and including) this
-            // offset until the next period's offset day.
-            if (i != 3) {
-
-//                uint256 nextOffset = offset[i]
-//                    + (p[i] * 10 - (offset[i] % (p[i] * 10)));
-//                uint256 minValue = nextOffset < endDay ? nextOffset : endDay;
-//                uint256 checkPoint = (_min(nextOffset, endDay) - offset[i]) / p[i];
-                reads = (
-                    _min(
-                        offset + (p[i] * 10 - offset % (p[i] * 10)),
-                        lastDayServed + 1 // endDay
-                    ) - offset) / p[i];
-
-                if (reads > 9) {
-                    reads = 0;
-                }
-            }
-
-            // Else if this is the 1000-day period (3)
-            else {
-
-                // Since we know this is the 1000-day period, we can simply
-                // replace `p[i]` with 1000.  No need to use extra gas :)
-                unchecked {
-                    // (End Day - Offset) / 1000
-                    reads = (lastDayServed + 1 - offset) / 1000;
-                }
-            }
-
-            // PART 3: read the PPS calculations for the period.
-            //
-            // If we have no PPS calculations to read for this period, then move
-            // onto the next period! :)
-            if (reads != 0) {
-                // `j` is the summary record index for the PPS summary period
-                uint256 j = offset / p[i];
-// TODO: gas optimization:
-// is it worth it to save to memory?  At the most, 'end' will be calculated 10 times,
-// and therefore, if the math operation cost * 10 is less than the memory for storage,
-// then it is better that we do not store this variable.  Otherwise, and my intuition
-// tells me this is a better option for gas consumption, we will store the value of the
-// finished record to where WE WILL READ ALL PRIOR RECORDS.
-                uint256 finished = j + reads;
-
-                do {
-                    if (p[i] == 1) {
-                        unchecked {
-                            pps += policy == 0
-                                ? forDay[j].basic
-                                : forDay[j].advanced;
-                        }
-                    }
-                    else if (p[i] == 10) {
-                        unchecked {
-                            pps += policy == 0
-                                ? for10day[j].basic
-                                : for10day[j].advanced;
-                        }
-                    }
-                    else if (p[i] == 100) {
-                        unchecked {
-                            pps += policy == 0
-                                ? for100day[j].basic
-                                : for100day[j].advanced;
-                        }
-                    }
-
-                    // Must be reading the 1000-day periods
-                    else {
-                        unchecked {
-                            pps += policy == 0
-                                ? for1000day[j].basic
-                                : for1000day[j].advanced;
-                        }
-                    }
-
-                    unchecked {
-                        ++j;
-                    }
-                } while(j < finished);
-            }
-
-            unchecked {
-                ++i;
-            }
-        } while(i < 7);
-    }
 
     /***************************************************************************
      *
