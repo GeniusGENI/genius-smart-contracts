@@ -155,12 +155,6 @@ uint256 constant GENIUS_RATIO = 115251152511525115251152;
 // = 4.3% APY (based on 365.24 days per year)
 // = 4.299 033 081 (more precisely)
 
-// TODO: remove this :)
-// Fun fact....
-// 1/4444 =
-// 2250 / 9,999 / 1,000 =
-// 0.0002250(repeating)
-// = 8.4369 79903 % APY (when APY is based on 360-day cycles)
 uint256 constant BRILLIANT_RATIO = 225022502250225022502250;
 
 //uint256 constant MAX_SHARE_RATE = type(uint64).max;
