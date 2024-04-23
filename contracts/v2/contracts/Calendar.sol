@@ -559,6 +559,8 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
     function stagePeriods() external forDevelopment {
         uint256 STAGING = 300;
         uint256 i= today.daySummaries + 1;
+        PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
+
         do{
             // ACCUMULATOR
             forDayAccumulator[i] = PerformanceStorage({
@@ -972,27 +974,6 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
             rewards = SUMMARY_REWARD_1_DAY * _summarizeGeniusDay(
                 t, packed, _v2miners.shareSummary()).numPeriods;
         }
-        else if (packed.period == 10) {
-// TODO: gas optimization: if the only possibility to revert is that
-// daySummaries / 10 == _10daySummaries, then use == instead of <= for all of
-// the if conditions within this function.
-            if (t.daySummaries / 10 <= t._10daySummaries) {
-                revert ENo10daySummaryWork();
-            }
-            rewards = SUMMARY_REWARD_10_DAYS * _summarize10days(t, packed);
-        }
-        else if (packed.period == 100) {
-            if (t.daySummaries / 100 <= t._100daySummaries) {
-                revert ENo100daySummaryWork();
-            }
-            rewards = SUMMARY_REWARD_100_DAYS * _summarize100days(t, packed);
-        }
-        else if (packed.period == 1000) {
-            if (t.daySummaries / 1000 <= t._1000daySummaries) {
-                revert ENo1000daySummaryWork();
-            }
-            rewards = SUMMARY_REWARD_1000_DAYS * _summarize1000days(t, packed);
-        }
         else {
             revert DevInvalidPeriod(packed.period);
         }
@@ -1100,7 +1081,7 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
      * @param policy Determines which type of PPS data to fetch; 0 for 'advanced', otherwise 'basic'.
      * @return The total Performance Per Share for this policy's range
      */
-    function _totalPps(uint64 startDay, uint64 lastDayServed, uint128 policy)
+    function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
         internal view returns (uint256)
     {
         return policy == 0
@@ -1356,340 +1337,6 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
 // TODO: ^-- for solidity's sake, do we still need to set shareRateInc = 0 ?
     }
 
-    /**
-     * @dev INTERNAL, do necessary calculations for a 10 day summary and store
-     * @return the amount of periods summarized
-     */
-//    function _summarize10Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
-    function _summarize10days(
-        TodayStorage memory t,
-        LibGenius.PackedCalendarSummarize memory packed
-    ) internal returns(uint256) {
-// TODO: Johnathan: do we even need to return anything?  Does the UI benefit?  For
-// example, does the UI use this value?  Can it derive the value from somewhere else,
-// such as the live emit logs?
-//
-// Johnathan's answer:
-// No, UI does not need a return value.
-        uint256 maxSummaries;
-        unchecked {
-            maxSummaries = t.daySummaries / 10;
-        }
-        uint256 num10daySummaries = t._10daySummaries;
-
-// TODO: if it's impossible for the value to be <, then let's just do ==
-        if (maxSummaries <= num10daySummaries) {
-            return 0;
-        }
-
-        // the number of "periods remaining" that are available to be summarized
-        // is maxSummaries - num10daySummaries.
-        unchecked {
-        if (packed.maxWork == 0 ||
-            packed.maxWork > maxSummaries - num10daySummaries)
-        {
-            packed.maxWork = uint16(maxSummaries - num10daySummaries);
-        }
-
-        // what if there are no new 10-day periods to summarize, then exit
-        if (t.daySummaries < (num10daySummaries + packed.maxWork) * 10) {
-// TODO: test that this condition fails if all 10-day summaries have been created so far :)
-            revert ENotEnoughSummaries();
-// TODO: are we sure we need to revert?  Many functions are depending on this functionality
-// and it's probably better to just RETURN to the external function...
-        }
-
-        uint256 startDay;
-        uint256 i;
-        do {
-
-// TODO: gas optimization: can all of these uint256s be declared within the
-// following 'for j' loop?  Their value does not need to persist through the
-// 'for i' loop.  See TODO note within the 'for j' loop.
-//
-// It looks like the answer is "yes".  And some 'if' conditions (below) can
-// be refactored to avoid useless gas loss.
-//            uint256 dayBasicPayout;
-//            uint256 dayAdvPayout;
-//            uint256 dayBasicPayPerShare;
-//            uint256 dayAdvPayPerShare;
-
-//            v1_Genius10DaySummaryCache memory summary;
-// TODO: verify that this one's value resets every time ;)  i believe it does.....
-// if it didn't, then these values will just continuously increase for each new
-// 10-day record that is written.
-            startDay = i * 10;
-
-//            for (uint256 j = startDay; j < (startDay + 10); j++) {
-            uint256 j = startDay;
-            uint256 advSumPps;
-            uint256 basicSumPps;
-            do {
-// TODO: gas optimization: is it less expensive to loop and add these up into a PerformanceStorage
-// struct's properties directly?  Or is the allocated memory for 2 uint256 variables sufficient and
-// better on gas for summarization?
-                advSumPps += forDay[j].advanced;
-                basicSumPps += forDay[j].basic;
-                ++j;
-            } while (j < startDay + 10);
-//            for (uint256 j = startDay; j < (startDay + 10); j++) {
-
-            PerformanceStorage memory new10daySummary = PerformanceStorage({
-                advanced: uint128(advSumPps),
-                basic: uint128(basicSumPps)
-            });
-            for10day[i] = new10daySummary;
-
-            if (packed.mintNft != 0) {
-                _v2nftController.mintNft(packed.summarizer, PackedMintNft({
-                    chances: uint96(PHI_PRECISION),
-                    mode: 0,
-                    weight: 0,
-                    salt: uint40(20000 + i),
-                    unused: 0
-                }));
-            }
-
-            // if policy == true, advPps will be increased with summary.advPayoutPerShare else basicPps will do with summary.basicPayoutPerShare
-            emit New10daySummary(
-                packed.summarizer,
-                uint24(i),
-                uint112(advSumPps),
-                uint112(basicSumPps)
-            );
-
-            ++i;
-        } while(i < num10daySummaries + packed.maxWork);
-//        for (
-//            uint256 i = num10daySummaries;
-//            i < num10daySummaries + packed.maxWork;
-//            i++
-//        ) {
-
-        if (packed.maxWork > 1) {
-            today._10daySummaries += uint16(packed.maxWork);
-        }
-        else {
-            ++today._10daySummaries;
-        }
-
-        return packed.maxWork;
-        } // end unchecked
-    }
-
-    /**
-     * @dev INTERNAL, do necessary calculations for a 100 day summary and store
-     * @return the amount of periods summarized
-     */
-//    function _summarize100Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
-    function _summarize100days(
-        TodayStorage memory t,
-        LibGenius.PackedCalendarSummarize memory packed
-    ) internal returns(uint256) {
-// TODO: can the _summarize10, 100, and 1000 Days functions become one function that
-// refer to a private function that does the summarizing and passes arguments to it? =X
-// Arguments such as:
-//      - storage point (e.g. today._100daySummaries)
-//      - period length (e.g. 100)
-
-        uint256 maxSummaries;
-        unchecked {
-            maxSummaries = t.daySummaries / 100;
-        }
-        uint256 num100daySummaries = t._100daySummaries;
-
-        if (maxSummaries <= num100daySummaries) {
-            return 0;
-        }
-
-        // the number of "periods remaining" that are available to be summarized
-        // is maxSummaries - num100daySummaries.
-        unchecked {
-        if (packed.maxWork == 0 ||
-            packed.maxWork > maxSummaries - num100daySummaries)
-        {
-            packed.maxWork = uint16(maxSummaries - num100daySummaries);
-        }
-
-// TODO: for all of these summarizations, is this condition even possible?
-// Research this, and if it is not possible, then remove it.
-        if (today._10daySummaries < (num100daySummaries + packed.maxWork) * 10) {
-            revert ENotEnoughSummaries();
-// TODO: are we sure we need to revert?  Many functions are depending on this functionality
-// and it's probably better to just RETURN to the external function...
-// ^-- this goes for all multi-day summaries
-        }
-
-        uint256 startPeriod;
-        uint256 i;
-        do {
-            startPeriod = i * 10;
-//            v1_Genius100DaySummaryCache memory summary;
-
-//            for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
-            uint256 j = startPeriod;
-            uint256 advSumPps;
-            uint256 basicSumPps;
-            do {
-                advSumPps += for10day[j].advanced;
-                basicSumPps += for10day[j].basic;
-//                summary.basicPayoutPerShare += genius10DaySummaryStore[j]
-//                    .basicPayoutPerShare;
-//                summary.advPayoutPerShare += genius10DaySummaryStore[j]
-//                    .advPayoutPerShare;
-//                summary.newInflation += genius10DaySummaryStore[j].newInflation;
-//                summary.redistribution += genius10DaySummaryStore[j].redistribution;
-
-                ++j;
-            } while(j < startPeriod + 10);
-
-            // Save the summary to storage
-            PerformanceStorage memory new100daySummary = PerformanceStorage({
-                advanced: uint128(advSumPps),
-                basic: uint128(basicSumPps)
-            });
-            for100day[i] = new100daySummary;
-
-            if (packed.mintNft != 0) {
-                _v2nftController.mintNft(packed.summarizer, PackedMintNft({
-                    chances: uint96(PHI_PRECISION),
-                    mode: 0,
-                    weight: 0,
-                    salt: uint40(30000 + i),
-                    unused: 0
-                }));
-            }
-
-            emit New100daySummary(
-                packed.summarizer,
-                uint24(i),
-                uint112(advSumPps),
-                uint112(basicSumPps)
-            );
-
-            ++i;
-        } while(i < num100daySummaries + packed.maxWork);
-//        for (
-//            uint256 i = num100daySummaries;
-//            i < (num100daySummaries + packed.maxWork);
-//            i++
-//        ) {
-
-        if (packed.maxWork > 1) {
-            today._100daySummaries += uint16(packed.maxWork);
-        }
-        else {
-            ++today._100daySummaries;
-        }
-
-        return packed.maxWork;
-        } // end unchecked
-    }
-
-    /**
-     * @dev INTERNAL, do necessary calculations for a 1000 day summary and store
-     * @return the amount of periods summarized
-     */
-//    function _summarize1000Days(uint256 periodsMax, address summarizer, bool mintNft) internal returns(uint256) {
-    function _summarize1000days(
-        TodayStorage memory t,
-        LibGenius.PackedCalendarSummarize memory packed
-    ) internal returns(uint256) {
-        uint256 maxSummaries;
-        unchecked {
-            maxSummaries = today.daySummaries / 1000;
-        }
-        uint256 num1000daySummaries = today._1000daySummaries;
-
-        if (maxSummaries <= num1000daySummaries) {
-            return 0;
-        }
-
-        // the number of "periods remaining" that are available to be summarized
-        // is maxSummaries - num1000daySummaries.
-        unchecked {
-        if (packed.maxWork == 0 ||
-            packed.maxWork > maxSummaries - num1000daySummaries)
-        {
-            packed.maxWork = uint16(maxSummaries - num1000daySummaries);
-        }
-
-        if (today._100daySummaries < (num1000daySummaries + packed.maxWork) * 10) {
-            revert ENotEnoughSummaries();
-        }
-
-        uint256 startPeriod;
-        uint256 i;
-        do {
-            startPeriod = i * 10;
-//            v1_Genius1000DaySummaryCache memory summary;
-
-            uint j = startPeriod;
-            uint256 advSumPps;
-            uint256 basicSumPps;
-            do {
-//                summary.basicPayoutPerShare += genius100DaySummaryStore[j]
-//                    .basicPayoutPerShare;
-//                summary.advPayoutPerShare += genius100DaySummaryStore[j]
-//                    .advPayoutPerShare;
-//                newInflation += genius100DaySummaryStore[j].newInflation;
-//                redistribution += genius100DaySummaryStore[j].redistribution;
-
-                advSumPps += for100day[j].advanced;
-                basicSumPps += for100day[j].basic;
-                ++j;
-            } while(j < startPeriod + 10);
-//            for (uint256 j = startPeriod; j < (startPeriod + 10); j++) {
-
-// TODO: gas optimization: is this faster to define new1000daySummary before the
-// main do...while loop (where `i` increments) and simply set the advanced and
-// basic property as new1000daySummary.advanced = uint128(etc...)  ??
-//
-// If so, we need to update this here and for each other _summarize1*day function
-            PerformanceStorage memory new1000daySummary = PerformanceStorage({
-                advanced: uint128(advSumPps),
-                basic: uint128(basicSumPps)
-            });
-            for1000day[i] = new1000daySummary;
-
-            if (packed.mintNft != 0) {
-                _v2nftController.mintNft(packed.summarizer, PackedMintNft({
-                    chances: uint96(PHI_PRECISION),
-                    mode: 0,
-                    weight: 0,
-                    salt: uint40(40000 + i),
-                    unused: 0
-                }));
-            }
-
-            emit New1000daySummary(
-                msg.sender,
-                uint24(i),
-                uint112(advSumPps),
-                uint112(basicSumPps)
-            );
-
-            ++i;
-// TODO: HELP!  Shouldn't the while statement simply be while (i < packed.maxWork) ?
-// If this is the case, then all of our "do while" loops while (i < XYZ) need to be
-// updated, too.
-        } while(i < num1000daySummaries + packed.maxWork);
-//        for (
-//            uint256 i = num1000daySummaries;
-//            i < (num1000daySummaries + packed.maxWork);
-//            i++
-//        ) {
-
-        if (packed.maxWork > 1) {
-            today._1000daySummaries += uint16(packed.maxWork);
-        }
-        else {
-            ++today._1000daySummaries;
-        }
-
-        return packed.maxWork;
-        } // end unchecked
-    }
 
     /**
      * @notice all periods within the SERVED DAYS are summarized
@@ -1699,12 +1346,10 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
      * @param promiseDays the number of days the miner promised to serve.
      * @param mintNft if true, the end user has a chance of minting an NFT.
      */
-
 // TODO: the Rewards contract may also need privileged access to this
 // functionality so that ERA mining will calculate a Miner's Total PPS properly.
 // Note that any summaries that are fetched (and have not yet been created) will
 // result in 0 PPS for the Miner.
-
     /**
      * @notice use this for Miners that are Ending Normally!
      * @dev Runs the summary calculations for all periods served by the Miner.
@@ -1762,39 +1407,6 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
                 t.daySummaries += uint32(
                     _summarizeGeniusDay(t, sumPacked, shares).numPeriods);
             }
-        }
-
-        // Last Served Day = Start Day + Served Days - 1;
-        // number of periods to summarize =
-        //      Last Served Day - Last Summarized Day Period
-
-        // STEP 2: calculate the number of 10-day periods needing summarization
-        if (t.daySummaries / 10 > t._10daySummaries) {
-            sumPacked.period = 10;
-            unchecked {
-                sumPacked.maxWork = uint16(
-                    t.daySummaries / 10 - t._10daySummaries);
-                t._10daySummaries += uint16(_summarize10days(t, sumPacked));
-            }
-        }
-
-        // STEP 3: calculate the  number of 100-day periods to summarize
-        if (t._10daySummaries / 10 > t._100daySummaries) {
-            sumPacked.period = 100;
-            unchecked {
-                sumPacked.maxWork = t._10daySummaries / 10 - t._100daySummaries;
-                t._100daySummaries += uint16(_summarize100days(t, sumPacked));
-            }
-        }
-
-        // STEP 4: calculate the  number of 1,000-day periods to summarize
-        if (t._100daySummaries / 10 > t._1000daySummaries) {
-            sumPacked.period = 1000;
-            unchecked {
-                sumPacked.maxWork = t._100daySummaries / 10 - t._1000daySummaries;
-            }
-            // We do not need to store the new cached 1000-day summaries total
-            _summarize1000days(t, sumPacked);
         }
     }
 
@@ -1862,34 +1474,6 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
                     uint32(_summarizeGeniusDay(t, params, shares).numPeriods);
             }
         }
-
-        // Last Served Day = Start Day + Served Days - 1;
-        // number of periods to summarize = Last Served Day - Last Summarized Day Period
-
-        // STEP 2: calculate the number of 10-day periods needing summarization
-// TODO: prove this calculation method works
-        if (t.daySummaries / 10 > t._10daySummaries) {
-            params.period = 10;
-// TODO: wait... do we even NEED `shares` for the multi-day summaries? o.O
-// do the values need to update?
-            unchecked {
-                t._10daySummaries += uint16(_summarize10days(t, params));
-            }
-        }
-
-        // STEP 3: calculate the  number of 100-day periods to summarize
-        if (t._10daySummaries / 10 > t._100daySummaries) {
-            params.period = 100;
-            unchecked {
-                t._100daySummaries += uint16(_summarize100days(t, params));
-            }
-        }
-
-        // STEP 4: calculate the  number of 1,000-day periods to summarize
-        if (t._100daySummaries / 10 > t._1000daySummaries) {
-            params.period = 1000;
-            _summarize1000days(t, params);
-        }
     }
 
     /**
@@ -1921,22 +1505,26 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
             return 0;
         }
 
+        // TODO -- consider creating new summaryRewards system
+        // TODO --  _dayIndex no longer needed
         uint256 summaryRewards;
-        unchecked {
-            // Overflow from Modulus is not possible since we are using uint256
-            if (_dayIndex % 1000 == 0) {
-                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_1000;
-            }
-            else if (_dayIndex % 100 == 0) {
-                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_100;
-            }
-            else if (_dayIndex % 10 == 0) {
-                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_10;
-            }
-            else {
-                summaryRewards = SUMMARY_REWARD_1_DAY;
-            }
-        }
+//        unchecked {
+//            // Overflow from Modulus is not possible since we are using uint256
+//            if (_dayIndex % 1000 == 0) {
+//                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_1000;
+//            }
+//            else if (_dayIndex % 100 == 0) {
+//                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_100;
+//            }
+//            else if (_dayIndex % 10 == 0) {
+//                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_10;
+//            }
+//            else {
+//                summaryRewards = SUMMARY_REWARD_1_DAY;
+//            }
+//        }
+
+        summaryRewards = SUMMARY_REWARD_1_DAY;
 
         // STEP 2: calculate the Performance Per Share for Advanced Miners
         if (_policy) {
