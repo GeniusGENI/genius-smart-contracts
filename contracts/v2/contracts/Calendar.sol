@@ -132,20 +132,21 @@ interface ICalendarV1 {
 //
 // This is where the constants, below, come in handy.
 
-uint256 constant SUMMARY_REWARD_TOTAL_MOD_10
-    = SUMMARY_REWARD_1_DAY
-    + SUMMARY_REWARD_10_DAYS;
-
-uint256 constant SUMMARY_REWARD_TOTAL_MOD_100
-    = SUMMARY_REWARD_1_DAY
-    + SUMMARY_REWARD_10_DAYS
-    + SUMMARY_REWARD_100_DAYS;
-
-uint256 constant SUMMARY_REWARD_TOTAL_MOD_1000
-    = SUMMARY_REWARD_1_DAY
-    + SUMMARY_REWARD_10_DAYS
-    + SUMMARY_REWARD_100_DAYS
-    + SUMMARY_REWARD_1000_DAYS;
+// TODO -- remove if not used
+//uint256 constant SUMMARY_REWARD_TOTAL_MOD_10
+//    = SUMMARY_REWARD_1_DAY
+//    + SUMMARY_REWARD_10_DAYS;
+//
+//uint256 constant SUMMARY_REWARD_TOTAL_MOD_100
+//    = SUMMARY_REWARD_1_DAY
+//    + SUMMARY_REWARD_10_DAYS
+//    + SUMMARY_REWARD_100_DAYS;
+//
+//uint256 constant SUMMARY_REWARD_TOTAL_MOD_1000
+//    = SUMMARY_REWARD_1_DAY
+//    + SUMMARY_REWARD_10_DAYS
+//    + SUMMARY_REWARD_100_DAYS
+//    + SUMMARY_REWARD_1000_DAYS;
 
 // The GENIUS_RATIO is the rate of daily inflation.  This number is written here
 // should be PHI_PRECISION (currently 10^27) and it is the equivalent to the
@@ -262,6 +263,8 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint128 basicPps
     );
 
+    // TODO -- consider new event for accumulator
+
 
     event PremiumIncrease(uint32 newLevel);
     event PremiumDecrease(uint32 newLevel);
@@ -277,63 +280,63 @@ contract Calendar is GeniusCore, WeightedByShares {
     // GENIUS V1 - For Exodus purposes
 // TODO remove all Cache structs for v1 (if they remain unused with the exodus),
 // If they remain, move them to the Memory Data Structures section.
-    struct v1_GeniusDaySummaryCache {
-        uint256 newInflation;
-        uint256 redistribution;
-        uint256 basicShares;
-        uint256 advShares;
-    }
-
-    struct v1_GeniusDaySummaryStore {
-        uint64 newInflation;
-        uint80 redistribution;
-        uint96 basicShares;
-        uint96 advShares;
-    }
-
-// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
-// If they remain, move them to the Memory Data Structures section.
-    struct v1_Genius10DaySummaryCache {
-        uint256 newInflation;
-        uint256 redistribution;
-        uint256 basicPayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
-
-    struct v1_Genius10DaySummaryStore {
-        uint72 newInflation;
-        uint80 redistribution;
-        uint104 basicPayoutPerShare;
-        uint104 advPayoutPerShare;
-    }
+//    struct v1_GeniusDaySummaryCache {
+//        uint256 newInflation;
+//        uint256 redistribution;
+//        uint256 basicShares;
+//        uint256 advShares;
+//    }
+//
+//    struct v1_GeniusDaySummaryStore {
+//        uint64 newInflation;
+//        uint80 redistribution;
+//        uint96 basicShares;
+//        uint96 advShares;
+//    }
 
 // TODO remove all Cache structs for v1 (if they remain unused with the exodus),
 // If they remain, move them to the Memory Data Structures section.
-    struct v1_Genius100DaySummaryCache {
-        uint256 newInflation;
-        uint256 redistribution;
-        uint256 basicPayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
-
-    struct v1_Genius100DaySummaryStore {
-        uint72 newInflation;
-        uint88 redistribution;
-        uint104 basicPayoutPerShare;
-        uint104 advPayoutPerShare;
-    }
+//    struct v1_Genius10DaySummaryCache {
+//        uint256 newInflation;
+//        uint256 redistribution;
+//        uint256 basicPayoutPerShare;
+//        uint256 advPayoutPerShare;
+//    }
+//
+//    struct v1_Genius10DaySummaryStore {
+//        uint72 newInflation;
+//        uint80 redistribution;
+//        uint104 basicPayoutPerShare;
+//        uint104 advPayoutPerShare;
+//    }
 
 // TODO remove all Cache structs for v1 (if they remain unused with the exodus),
 // If they remain, move them to the Memory Data Structures section.
-    struct v1_Genius1000DaySummaryCache {
-        uint256 basicPayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
+//    struct v1_Genius100DaySummaryCache {
+//        uint256 newInflation;
+//        uint256 redistribution;
+//        uint256 basicPayoutPerShare;
+//        uint256 advPayoutPerShare;
+//    }
+//
+//    struct v1_Genius100DaySummaryStore {
+//        uint72 newInflation;
+//        uint88 redistribution;
+//        uint104 basicPayoutPerShare;
+//        uint104 advPayoutPerShare;
+//    }
 
-    struct v1_Genius1000DaySummaryStore {
-        uint104 basicPayoutPerShare;
-        uint104 advPayoutPerShare;
-    }
+// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
+// If they remain, move them to the Memory Data Structures section.
+//    struct v1_Genius1000DaySummaryCache {
+//        uint256 basicPayoutPerShare;
+//        uint256 advPayoutPerShare;
+//    }
+//
+//    struct v1_Genius1000DaySummaryStore {
+//        uint104 basicPayoutPerShare;
+//        uint104 advPayoutPerShare;
+//    }
 
     /***************************************************************************
      *
@@ -362,13 +365,13 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint32 daySummaries;
 
         // The number of periods (by day) that have been summarized
-        uint16 _10daySummaries;
-        uint16 _100daySummaries;
-        uint16 _1000daySummaries;
+//        uint16 _10daySummaries;
+//        uint16 _100daySummaries;
+//        uint16 _1000daySummaries;
 // TODO: set to 'unused' if it will remain unused.  I believe it is better that
 // the name "reserved" is kept after development to indicate that that data can
 // be used in the future.  (And will have access functions!)
-        uint16 unused;
+        uint64 unused;
     }
 
     /**
@@ -426,23 +429,6 @@ contract Calendar is GeniusCore, WeightedByShares {
 // maximum-sized miner is only able to get...like 4 shares.  And mining that is
 // smaller than that will have fractions of a share.
 
-// TODO V2: is it more optimal to have this be uint24 => Struct?  Since the
-// maximum number of days Genius will run is capped at ~16.7 million...
-//
-// TODO: which is the best way to store this?
-//      - fixed array (2^24-1 elements!)
-//      - dynamic array
-//      - mapping (as it currently is)
-//
-// ^-- Answer: better to store it as a fixed array.
-
-    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
-    mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
-    mapping(uint256 => v1_Genius100DaySummaryStore)
-        public genius100DaySummaryStore;
-    mapping(uint256 => v1_Genius1000DaySummaryStore)
-        public genius1000DaySummaryStore;
-
     /***************************************************************************
      *
      * PUBLIC ACCESS STATE DATA
@@ -461,16 +447,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
     // Genius v2
     TodayStorage public today;
-    PerformanceStorage[CALENDAR_MAX_DAYS] public forDay;
-    PerformanceStorage[CALENDAR_MAX_PERIODS] public for10day;
-    PerformanceStorage[CALENDAR_MAX_PERIODS] public for100day;
-    PerformanceStorage[CALENDAR_MAX_PERIODS] public for1000day;
-// ^-- make groups of 9, 67, and 9*67 ???
-
-
-// TODO -- move to separate areas after choosing more gas efficient version
-//mapping(uint256 => PerformanceStorage) public forDayAccumulator; // needs more gas
-PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
+    PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
 
 
     /***************************************************************************
@@ -556,6 +533,8 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
 
 
     // TODO -- REMOVE AFTER DEVELOPMENT vv
+    // TODO -- make another function or test where this is more complicated,
+    /// that each day we add one additional amount than the previous day
     function stagePeriods() external forDevelopment {
         uint256 STAGING = 300;
         uint256 i= today.daySummaries + 1;
@@ -576,9 +555,6 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
             revenue: uint128((STAGING + today.daySummaries)),
             premium: uint32(0),
             daySummaries: uint32((STAGING + today.daySummaries)),
-            _10daySummaries: uint16((STAGING + today.daySummaries)/10),
-            _100daySummaries: uint16((STAGING + today.daySummaries)/100),
-            _1000daySummaries: uint16((STAGING + today.daySummaries)/1000),
             unused: 0
         });
 
@@ -1191,7 +1167,6 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
                     basic: uint128(calculatePps(false, localGeniusDay, newInflation,
                         t.revenue, shares.advanced, shares.basic))
                 });
-                forDay[localGeniusDay] = perf;
 
                 // TODO -- localGeniusDay of 0 is a problem -- review if it ever gets called
                 // TODO -- in this version, it is fine to assume that the previous day exists
@@ -1221,6 +1196,7 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
 // TODO: JOHNATHAN: should we even log the advPps and basicPps?  We can save more gas
 // for the end user by not logging that data (and the UI can grab the data from the
 // contract state...)
+                // TODO -- create new event for accumulator
                 emit New1daySummary(
                     packed.summarizer,
                     uint24(localGeniusDay),
@@ -1507,24 +1483,7 @@ PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
 
         // TODO -- consider creating new summaryRewards system
         // TODO --  _dayIndex no longer needed
-        uint256 summaryRewards;
-//        unchecked {
-//            // Overflow from Modulus is not possible since we are using uint256
-//            if (_dayIndex % 1000 == 0) {
-//                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_1000;
-//            }
-//            else if (_dayIndex % 100 == 0) {
-//                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_100;
-//            }
-//            else if (_dayIndex % 10 == 0) {
-//                summaryRewards = SUMMARY_REWARD_TOTAL_MOD_10;
-//            }
-//            else {
-//                summaryRewards = SUMMARY_REWARD_1_DAY;
-//            }
-//        }
-
-        summaryRewards = SUMMARY_REWARD_1_DAY;
+        uint256 summaryRewards = SUMMARY_REWARD_1_DAY;
 
         // STEP 2: calculate the Performance Per Share for Advanced Miners
         if (_policy) {
