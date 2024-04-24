@@ -470,6 +470,10 @@ contract Migration is GeniusCore {
             revert ECannotUpgradeMiners();
         }
 
+        // Recognize that not all these miners were upgrade,
+        // just some of them. Consider the case of a miner that was auctioned,
+        // the range was upgrade, then the miner auction was canceled. If a db or event logs scans, it
+        // would appear that the miner was upgraded
         emit MinersUpgraded(msg.sender, uint16(offset), uint16(length));
 // TODO: uncomment if we'll have the offset and length emitted
 //            msg.sender,
@@ -625,6 +629,7 @@ struct PackedUnlockMinersBatch {
             revert ECannotUnlockMiners();
         }
 
+        // TODO -- test some passing and some failing-- what happens? Should not allow all to be created
         // FINALLY: Add the miners to storage.
         IMinersMigrationAccess(v2miners).exodusBatchAddMiners(
             msg.sender,
