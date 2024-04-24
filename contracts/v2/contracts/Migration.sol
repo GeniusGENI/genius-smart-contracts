@@ -381,6 +381,7 @@ contract Migration is GeniusCore {
 // can the userBalance be taken out as a parameter and just assumed to be the balance when they instantiate
 // the UI call?  The worst that could happen is--before calling this function--the balance changes and the
 // UI is not aware of it...then the user's tx will fail...right?  I'm not sure.  Need help.
+/// <reply> Why not just have geniusV2 have a function that transfers in the tokens and mints v2 ones?
     function upgradeTokens(uint256 userBalance, uint8 v, bytes32 r, bytes32 s)
         external nonReentrant onlyBeforeDeadline
     {
@@ -403,6 +404,7 @@ contract Migration is GeniusCore {
         emit TokensUpgraded(msg.sender, uint72(userBalance));
     }
 
+    // TODO -- please add more details. Currently, this only sets an updated flag. How do they actually get migrated?
     /**
      * @dev upgrades a single miner
      */
