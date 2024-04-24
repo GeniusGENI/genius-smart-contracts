@@ -316,7 +316,8 @@ const deployAll = async (verbose = false) => {
       GENIUS_CONTRACT_NFT_ROYALTIES,
       GENIUS_CONTRACT_PREMIUM,
       GENIUS_CONTRACT_REWARDS,
-      GENIUS_CONTRACT_TOKEN
+      GENIUS_CONTRACT_TOKEN,
+      GENIUS_CONTRACT_MIGRATION,
     ] = await hre.ethers.getSigners();
 
     auctionsContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Auctions.sol:Auctions', {signer: GENIUS_CONTRACT_AUCTIONS});
@@ -365,6 +366,11 @@ const deployAll = async (verbose = false) => {
     const tx = await genftContractV2.connect(geniusOAWallet).newEdition(editionContractV2.address, 0);
     await tx.wait();
 
+    migrationContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Migration.sol:Migration', {signer: GENIUS_CONTRACT_NFT_ROYALTIES});
+    migrationContractV2 = await migrationContractV2.deploy(calendarContractV2.address, geniusContractV2.address, genftContractV2.address, minersContractV2.address, vaultContractV2.address, vaultContractV2.address);
+    await migrationContractV2.deployed();
+
+
     if (verbose) {
         console.log('---------------------------------------------------')
         console.log("----------GeniusContracts Deployed--------------------")
@@ -389,6 +395,7 @@ const deployAll = async (verbose = false) => {
         console.log('genftContractV2', genftContractV2.address)
         console.log('royaltyReceiverContractV2', royaltyReceiverContractV2.address)
         console.log('editionContractV2', editionContractV2.address)
+        console.log('migrationContractV2', migrationContractV2.address)
         console.log('---------------------------------------------------')
     }
 
@@ -396,7 +403,8 @@ const deployAll = async (verbose = false) => {
         "v1": { daiContract, legacyContract, geniusContractV1, stabilityPoolV1, auctionsContractV1, calendarContractV1,
                 penaltyContractV1, minersContractV1, hexodusContractV1, genftContractV1},
         "v2": { daiContract, auctionsContractV2, collateralAuctionsContractV2, calendarContractV2, giftTokenContractV2,
-                vaultContractV2, minersContractV2, genftContractV2, geniusContractV2, royaltyReceiverContractV2, editionContractV2}
+                vaultContractV2, minersContractV2, genftContractV2, geniusContractV2, royaltyReceiverContractV2,
+                editionContractV2, migrationContractV2}
     }
 
 };

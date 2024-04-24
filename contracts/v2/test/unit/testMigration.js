@@ -39,7 +39,7 @@ DEVELOPMENT_MODE = true
 
 describe("Migration Contract", function () {
     let Gift, Miners, Genius;
-    let gift, miners, genius, calendar, auctions;
+    let myContracts, gift, miners, genius, calendar, auctions;
     let owner, addr1, addr2, addrs;
     let snapshotId, snapshotIdBeforeStage, amountForMiner, packedNewGeniusMiner;
     let shareRate, rewardShares, shareSummary, packedMintNft, daiForMiner;
@@ -56,7 +56,8 @@ describe("Migration Contract", function () {
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
 
-        const myContracts = await deployAll(false);
+        myContracts = await deployAll(false);
+
         genius = myContracts.v2.geniusContractV2;
         miners = myContracts.v2.minersContractV2;
         auctions = myContracts.v2.auctionsContractV2;
@@ -65,6 +66,7 @@ describe("Migration Contract", function () {
         nftContract = myContracts.v2.genftContractV2;
         vault = myContracts.v2.vaultContractV2;
         dai = myContracts.v2.daiContract;
+        migration = myContracts.v2.migrationContractV2;
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -109,7 +111,55 @@ describe("Migration Contract", function () {
             await expect(0, "not implemented").to.be.equal(1);
         });
 
+        it("should verify that all contract public contract variables are accurate", async function () {
+            console.log("-----------------A");
+            const v1geniusAddress = await migration.v1genius();
+            const v1minersAddress = await migration.v1miners();
+            const v1cvAddress = await migration.v1cv();
+            const v2geniusAddress = await migration.v2genius();
+            const v2minersAddress = await migration.v2miners();
+            const v2calendarAddress = await migration.v2calendar();
+            console.log("-----------------B");
+
+            // Verify each address matches the placeholder address
+            expect(v1geniusAddress).to.equal(myContracts.v1.geniusContractV1, "v1genius address does not match");
+            expect(v1minersAddress).to.equal(myContracts.v1.minersContractV1, "v1miners address does not match");
+            expect(v1cvAddress).to.equal(myContracts.v1.vaultContractV1, "v1cv address does not match");
+            expect(v2geniusAddress).to.equal(myContracts.v2.geniusContractV2, "v2genius address does not match");
+            expect(v2minersAddress).to.equal(myContracts.v2.minersContractV2, "v2miners address does not match");
+            expect(v2calendarAddress).to.equal(myContracts.v2.calendarContractV2, "v2calendar address does not match");
+        });
+
     }); // end "Basic Tests"
+
+
+    describe("orderAbort Function", function () {
+        it("reverts if called by non-v2genius.grantor()", async function () {
+//            await expect(0).not.to.be.reverted;
+            await expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("calling twice reverts [with]", async function () {
+//            await expect(0).not.to.be.reverted;
+            await expect(0, "not implemented").to.be.equal(1);
+        });
+
+
+        it("sets abort as true", async function () {
+//            await expect(0).not.to.be.reverted;
+            await expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("sets abordDay as currentGeniusDay", async function () {
+//            await expect(0).not.to.be.reverted;
+            await expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("calling twice reverts", async function () {
+//            await expect(0).not.to.be.reverted;
+            await expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "orderAbort Function"
 
     it("Development mode is off", async function () {
         await expect(DEVELOPMENT_MODE).to.be.equal(false);
