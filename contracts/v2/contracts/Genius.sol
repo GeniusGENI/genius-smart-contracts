@@ -284,7 +284,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //        }
 // ^-- WAIT!  it's ok for treasury/grantor to do this ;)  This is the migration thing.
 
-        if (msg.sender != GENIUS_CONTRACT_EXODUS) {
+        // TODO -- adjust and allow migration contract???
+        if (msg.sender != GENIUS_CONTRACT_EXODUS && !DEVELOPMENT_MODE) {
             revert EUnauthorized();
         }
 

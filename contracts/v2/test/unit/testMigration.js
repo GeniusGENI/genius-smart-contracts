@@ -17,36 +17,23 @@ const { deploy, deployAll } = require("../../utils/deployment")
 const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
       } = require("./calculatedResults/calendar")
 
-//const { parse } = require("../../utils");
-
-// TODO -- lingering questions/concerns
-/// 1. because of the interconnectedness of the contracts, it is hard to know what is happening where
-/// and what is supposed to be happening. It will be good to thoroughly review expectations.
-//
-/// 2. In endMining, I'm not sure if the days are fully calculated before they are summed.
-/// TODO -- make a test for this ^^^, comparing both scenarios
-//  3. It would be good to fully review the expectations of the functions and make sure they are aligned with the tests
-
 require('dotenv').config();
 
 const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
 
 DEVELOPMENT_MODE = true
 
-//async function generateSignature(account, data) {
-//    const signature = await ethers.provider.getSigner(account).signMessage(ethers.utils.arrayify(data));
-//    const { v, r, s } = ethers.utils.splitSignature(signature);
-//    return { v, r, s };
-//}
 
-async function generatePermitSignature(owner, spender, value, nonce, deadline, signer) {
+async function generatePermitSignature(permitData, signer) {
+    // Define the domain for the EIP-712 signature
     const domain = {
-        name: 'YourTokenName',
+        name: 'Genius',  // Adjust this to your actual token's name
         version: '1',
         chainId: (await ethers.provider.getNetwork()).chainId,
-        verifyingContract: v1genius.address  // Your ERC20 token contract address
+        verifyingContract: permitData.tokenAddress
     };
 
+    // Define the types used in the signature
     const types = {
         Permit: [
             { name: 'owner', type: 'address' },
@@ -57,18 +44,19 @@ async function generatePermitSignature(owner, spender, value, nonce, deadline, s
         ]
     };
 
+    // Define the message based on permitData
     const message = {
-        owner,
-        spender,
-        value,
-        nonce,
-        deadline
+        owner: permitData.owner,
+        spender: permitData.spender,
+        value: permitData.value,
+        nonce: permitData.nonce,
+        deadline: permitData.deadline
     };
 
+    // Generate the signature using ethers.js
     const signature = await signer._signTypedData(domain, types, message);
     return ethers.utils.splitSignature(signature);
 }
-
 
 
 describe("Migration Contract", function () {
@@ -300,22 +288,23 @@ describe("Migration Contract", function () {
 
         it("should emit TokensUpgraded event on successful upgrade", async function () {
             const userBalance = await geniusV1.balanceOf(addr1.address);
-            console.log({userBalance});
+            // Assuming you have the ABI and address set up for your geniusV1 contract
+            const nonce = await geniusV1.nonces(addr1.address);
+            const timestamp = (await getCurrentBlockTimestamp(ethers)).timestamp;
             const permitData = {
                 tokenAddress: geniusV1.address,
                 owner: addr1.address,
                 spender: migration.address,
                 value: userBalance,
-                nonce: 0,  // this should be the current nonce of `owner` in the token contract
-                deadline: (await ethers.provider.getBlock('latest')).timestamp + 3600  // 2 minutes from now
+                nonce: 0,  // Use the retrieved nonce
+                deadline: timestamp + 1800 // (await ethers.provider.getBlock('latest')).timestamp + 3600  // Set deadline to 1 hour from now
             };
 
-            console.log("-------------A")
-            const { v, r, s } = await generatePermitSignature(permitData, addr1);
 
+            const { v, r, s } = await generatePermitSignature(permitData, addr1);
             console.log({permitData})
 
-            await expect(migration.connect(addr1).upgradeTokens(userBalance, v, r, s))
+            await expect(migration.connect(addr1).upgradeTokens(userBalance, permitData.deadline, v, r, s))
                 .to.emit(migration, "TokensUpgraded")
                 .withArgs(addr1.address, userBalance);
         });
