@@ -271,27 +271,12 @@ describe("Migration Contract", function () {
     }); // end "upgradedBatch Function"
 
     describe("upgradeTokens Function", function () {
+        let v,s,r, userBalance, permitData;
         beforeEach(async function () {
-        });
-
-        it("should revert with incorrect signature", async function () {
-            const userBalance = 1000;
-            const wrongV = 27; // Typically 27 or 28, use an incorrect one or simulate bad (r, s)
-            const v = 27; // or 28
-            const r = "0x25f893241fbe2bcc02a8354497c5b3e871a9aecd5b7a576c3ad1d41af12028fb";
-            const s = "0x1fb5bac32ffd409c0611f4b77f627a0d4c145a90d85a184788b70e5eec728a50";
-
-
-            await expect(migration.connect(addr1).upgradeTokens(userBalance, wrongV, r, s))
-                .to.be.revertedWith("EIP712: invalid signature"); // Change error message as needed
-        });
-
-        it("should emit TokensUpgraded event on successful upgrade", async function () {
-            const userBalance = await geniusV1.balanceOf(addr1.address);
-            // Assuming you have the ABI and address set up for your geniusV1 contract
+            userBalance = await geniusV1.balanceOf(addr1.address);
             const nonce = await geniusV1.nonces(addr1.address);
             const timestamp = (await getCurrentBlockTimestamp(ethers)).timestamp;
-            const permitData = {
+            permitData = {
                 tokenAddress: geniusV1.address,
                 owner: addr1.address,
                 spender: migration.address,
@@ -300,17 +285,59 @@ describe("Migration Contract", function () {
                 deadline: timestamp + 1800 // (await ethers.provider.getBlock('latest')).timestamp + 3600  // Set deadline to 1 hour from now
             };
 
+            const res = await generatePermitSignature(permitData, addr1);
+            v = res.v;
+            r = res.r;
+            s = res.s;
+        });
 
-            const { v, r, s } = await generatePermitSignature(permitData, addr1);
-            console.log({permitData})
+        it("should revert with 'ERC20Permit: invalid signature' balance doesn't match correct signature", async function () {
+            // test different balance
+            await expect(migration.connect(addr1).upgradeTokens(userBalance + 1, permitData.deadline,  v, r, s))
+                .to.be.revertedWith("ERC20Permit: invalid signature");
+        });
 
+        it("should revert with 'ECDSA: invalid signature' if incorrect signature", async function () {
+            const vX = 27; // or 28
+            const rX = "0x25f893241fbe2bcc02a8354497c5b3e871a9aecd5b7a576c3ad1d41af12028fb";
+            const sX = "0x1fb5bac32ffd409c0611f4b77f627a0d4c145a90d85a184788b70e5eec728a50";
+            const deadlineX = (await getCurrentBlockTimestamp(ethers)).timestamp + 1800;
+
+            await expect(migration.connect(addr1).upgradeTokens(userBalance, deadlineX,  vX, rX, sX))
+                .to.be.revertedWith("ECDSA: invalid signature");
+        });
+
+        it("should emit TokensUpgraded event on successful upgrade", async function () {
             await expect(migration.connect(addr1).upgradeTokens(userBalance, permitData.deadline, v, r, s))
                 .to.emit(migration, "TokensUpgraded")
                 .withArgs(addr1.address, userBalance);
         });
-    });
 
-//    function upgradeTokens(uint256 userBalance, uint8 v, bytes32 r, bytes32 s)
+        it("should decrease geniusV1 balance correctly", async function () {
+            // upgrade
+            await migration.connect(addr1).upgradeTokens(userBalance, permitData.deadline, v, r, s);
+
+            // get final balance
+            const balAfter = await geniusV1.balanceOf(addr1.address);
+
+            // test
+            await expect(balAfter).to.be.equal(0);
+        });
+
+        it("should increase geniusV2 balance correctly", async function () {
+            // get init balance
+            const balBefore = await genius.balanceOf(addr1.address);
+
+            // upgrade
+            await migration.connect(addr1).upgradeTokens(userBalance, permitData.deadline, v, r, s);
+
+            // get final balance
+            const balAfter = await genius.balanceOf(addr1.address);
+
+            // test
+            await expect(balAfter).to.be.equal(userBalance.add(balBefore));
+        });
+    }); // end "upgradeTokens Function"
 
 
     it("Development mode is off", async function () {

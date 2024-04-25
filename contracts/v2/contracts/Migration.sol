@@ -386,7 +386,6 @@ contract Migration is GeniusCore {
 // the UI call?  The worst that could happen is--before calling this function--the balance changes and the
 // UI is not aware of it...then the user's tx will fail...right?  I'm not sure.  Need help.
 /// <reply> Why not just have geniusV2 have a function that transfers in the tokens and mints v2 ones?
-// TODO -- it may be better to send in the deadline, as lining it up with the timestamp doesn't work
     function upgradeTokens(uint256 userBalance, uint256 deadline, uint8 v, bytes32 r, bytes32 s)
         external nonReentrant onlyBeforeDeadline
     {
@@ -395,10 +394,7 @@ contract Migration is GeniusCore {
 // then emit the log TokensUpgraded :)
 // ...and no need for a Permit!:)
 
-        // TODO -- review changes (30 minutes -> block.timestamp + 30 minutes)
-        console.log("IN CONTRACT");
-        console.log(block.timestamp);
-
+        // TODO -- review changes (30 minutes -> deadline)
         IGeniusPublic(address(v1genius)).permit(
             msg.sender, address(this), userBalance, deadline, v, r, s);
         //v1genius.permit(msg.sender, address(this), userBalance, deadline, v, r, s);
