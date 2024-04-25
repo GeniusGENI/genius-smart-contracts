@@ -29,18 +29,14 @@ const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, ca
 
 require('dotenv').config();
 
-var geniusContractGiftTokenAddress = process.env.GENIUS_CONTRACT_GIFT_TOKEN;
-var geniusContractMinersAddress = process.env.GENIUS_CONTRACT_MINERS;
-var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
-
-const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
+const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
 
 DEVELOPMENT_MODE = true
 
 describe("Migration Contract", function () {
     let Gift, Miners, Genius;
     let myContracts, gift, miners, genius, calendar, auctions;
-    let owner, addr1, addr2, addrs;
+    let owner, addr1, addr2, addrs, geniusOAWallet;
     let snapshotId, snapshotIdBeforeStage, amountForMiner, packedNewGeniusMiner;
     let shareRate, rewardShares, shareSummary, packedMintNft, daiForMiner;
     const nullAddress = '0x0000000000000000000000000000000000000000';
@@ -51,6 +47,9 @@ describe("Migration Contract", function () {
     before(async function () {
         // get addresses from ethers
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
+
+        // GENIUS_OA wallet
+        geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
 
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
@@ -122,44 +121,94 @@ describe("Migration Contract", function () {
             console.log("-----------------B");
 
             // Verify each address matches the placeholder address
-            expect(v1geniusAddress).to.equal(myContracts.v1.geniusContractV1, "v1genius address does not match");
-            expect(v1minersAddress).to.equal(myContracts.v1.minersContractV1, "v1miners address does not match");
-            expect(v1cvAddress).to.equal(myContracts.v1.vaultContractV1, "v1cv address does not match");
-            expect(v2geniusAddress).to.equal(myContracts.v2.geniusContractV2, "v2genius address does not match");
-            expect(v2minersAddress).to.equal(myContracts.v2.minersContractV2, "v2miners address does not match");
-            expect(v2calendarAddress).to.equal(myContracts.v2.calendarContractV2, "v2calendar address does not match");
+            expect(v1geniusAddress).to.equal(myContracts.v1.geniusContractV1.address, "v1genius address does not match");
+            expect(v1minersAddress).to.equal(myContracts.v1.minersContractV1.address, "v1miners address does not match");
+            expect(v1cvAddress).to.equal(myContracts.v1.stabilityPoolV1.address, "v1cv address does not match");
+            expect(v2geniusAddress).to.equal(myContracts.v2.geniusContractV2.address, "v2genius address does not match");
+            expect(v2minersAddress).to.equal(myContracts.v2.minersContractV2.address, "v2miners address does not match");
+            expect(v2calendarAddress).to.equal(myContracts.v2.calendarContractV2.address, "v2calendar address does not match");
         });
 
     }); // end "Basic Tests"
 
 
     describe("orderAbort Function", function () {
+        beforeEach(async function () {
+        });
+
         it("reverts if called by non-v2genius.grantor()", async function () {
-//            await expect(0).not.to.be.reverted;
-            await expect(0, "not implemented").to.be.equal(1);
+            // Attempt to call `orderAbort` and expect it to revert with ERequiresGrantor
+            await expect(migration.orderAbort())
+                .to.be.revertedWith("ERequiresGrantor");
         });
 
-        it("calling twice reverts [with]", async function () {
-//            await expect(0).not.to.be.reverted;
-            await expect(0, "not implemented").to.be.equal(1);
+        it("reverts with EDeadlineReached if beyond EXODUS_DEADLINE_DAY", async function () {
+            // advice time
+            const EXODUS_DEADLINE_DAY = 554;
+            let timeToAdvance = EXODUS_DEADLINE_DAY * 86400;
+            await advanceBlockchainTime(ethers.provider, timeToAdvance);
+
+            // Attempt to call `orderAbort` and expect it to revert with EDeadlineReached
+            await expect(migration.orderAbort())
+                .to.be.revertedWith("EDeadlineReached");
         });
 
+
+        it("calling twice reverts EDeadlineReached", async function () {
+            await migration.connect(geniusOAWallet).orderAbort();
+            await expect(migration.connect(geniusOAWallet).orderAbort())
+                .to.be.revertedWith("EDeadlineReached");
+        });
 
         it("sets abort as true", async function () {
-//            await expect(0).not.to.be.reverted;
-            await expect(0, "not implemented").to.be.equal(1);
+            // start as false
+            const globalInit = await migration.connect(geniusOAWallet).global();
+            await expect(globalInit.abort, "globalInit should be false").to.be.false;
+
+            await migration.connect(geniusOAWallet).orderAbort();
+
+            // now true
+            const globalFinal = await migration.connect(geniusOAWallet).global();
+            await expect(globalFinal.abort, "globalFinal should be true").to.be.true;
         });
 
-        it("sets abordDay as currentGeniusDay", async function () {
-//            await expect(0).not.to.be.reverted;
-            await expect(0, "not implemented").to.be.equal(1);
-        });
+        it("sets abortDay as currentGeniusDay", async function () {
+            // start as 0
+            const globalInit = await migration.connect(geniusOAWallet).global();
+            await expect(globalInit.abortDay, "globalInit should be 0").to.be.equal(0);
 
-        it("calling twice reverts", async function () {
-//            await expect(0).not.to.be.reverted;
-            await expect(0, "not implemented").to.be.equal(1);
+            await migration.connect(geniusOAWallet).orderAbort();
+
+            // get current genius day
+            const tempo = await calendar.getTempo();
+            const timestamp = (await getCurrentBlockTimestamp(ethers)).timestamp;
+            const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
+
+            // finish as geniusDay
+            const globalFinal = await migration.connect(geniusOAWallet).global();
+            await expect(globalFinal.abortDay, "globalInit should be cgd").to.be.equal(geniusDay);
         });
     }); // end "orderAbort Function"
+
+
+    describe("upgradedBatch Function", function () {
+        beforeEach(async function () {
+        });
+
+        // TODO --
+        it("reverts if called by non-v2genius.grantor()", async function () {
+            // Attempt to call `orderAbort` and expect it to revert with ERequiresGrantor
+            await expect(migration.orderAbort())
+                .to.be.revertedWith("ERequiresGrantor");
+        });
+
+        it("reverts if called by non-v2genius.grantor()", async function () {
+            await migration.upgradedBatch(addr1.address, 500, 3);
+
+            await expect(globalFinal.abortDay, "globalInit should be cgd").to.be.equal(geniusDay);
+        });
+
+    });
 
     it("Development mode is off", async function () {
         await expect(DEVELOPMENT_MODE).to.be.equal(false);

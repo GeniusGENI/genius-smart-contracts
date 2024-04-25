@@ -366,8 +366,8 @@ const deployAll = async (verbose = false) => {
     const tx = await genftContractV2.connect(geniusOAWallet).newEdition(editionContractV2.address, 0);
     await tx.wait();
 
-    migrationContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Migration.sol:Migration', {signer: GENIUS_CONTRACT_NFT_ROYALTIES});
-    migrationContractV2 = await migrationContractV2.deploy(calendarContractV2.address, geniusContractV2.address, genftContractV2.address, minersContractV2.address, vaultContractV2.address, vaultContractV2.address);
+    migrationContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Migration.sol:Migration', {signer: GENIUS_CONTRACT_MIGRATION});
+    migrationContractV2 = await migrationContractV2.deploy();
     await migrationContractV2.deployed();
 
 
