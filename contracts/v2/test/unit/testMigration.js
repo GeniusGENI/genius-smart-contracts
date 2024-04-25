@@ -195,17 +195,44 @@ describe("Migration Contract", function () {
         beforeEach(async function () {
         });
 
-        // TODO --
-        it("reverts if called by non-v2genius.grantor()", async function () {
+        it("upgradeBatch with null length -- ?", async function () {
+// TODO -- verify wanted behavior
+            this.skip();
             // Attempt to call `orderAbort` and expect it to revert with ERequiresGrantor
-            await expect(migration.orderAbort())
-                .to.be.revertedWith("ERequiresGrantor");
+            await expect(migration.upgradedBatch(addr1.address, 1, 0))
+                .to.be.revertedWith("???");
         });
 
-        it("reverts if called by non-v2genius.grantor()", async function () {
-            await migration.upgradedBatch(addr1.address, 500, 3);
+        it("upgrading non-existent miners --- ", async function () {
+// TODO -- verify wanted behavior
+            this.skip();
+            await expect(migration.upgradedBatch(addr1.address, 500, 2))
+                .to.be.revertedWith("???");
+        });
 
-            await expect(globalFinal.abortDay, "globalInit should be cgd").to.be.equal(geniusDay);
+//        it("Anyone can migrate anyone else's miners", async function () {
+//            await migration.connect(addr1).upgradedBatch(addr2.address, 0, 3);
+//
+//            // no expect needed
+//        });
+
+        // Todo -- also test after some have been upgraded
+        it("returns array of expected keys  ", async function () {
+            const offset = 3;
+            const length = 5;
+            const keys = await migration.connect(addr1).upgradedBatch(addr1.address, offset, length);
+
+            console.log({keys})
+
+            await expect(keys.length, "incorrect length").to.be.equal(length);
+
+            // create empty array
+            const expectedArray = [];
+            for (let i = offset; i < offset + length; i++) {
+                expectedArray.push(ethers.BigNumber.from(0));
+            }
+
+            await expect(keys).to.deep.equal(expectedArray, "incorrect array values");
         });
 
     });

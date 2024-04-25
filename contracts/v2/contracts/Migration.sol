@@ -366,11 +366,14 @@ contract Migration is GeniusCore {
     function upgradedBatch(address owner, uint256 offset, uint256 length)
         external view returns(uint256[] memory keys)
     {
-        uint256 i;
-        do {
-            keys[i] = upgraded[owner][i + uint256(offset)];
-            unchecked { ++i; }
-        } while(i < length);
+        if (length > 0 ){
+            keys = new uint256[](length);
+            uint256 i;
+            do {
+                keys[i] = upgraded[owner][i + uint256(offset)];
+                unchecked { ++i; }
+            } while(i < length);
+        }
     }
 
     /**
