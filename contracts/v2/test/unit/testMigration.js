@@ -249,7 +249,7 @@ describe("Migration Contract", function () {
 //            // no expect needed
 //        });
 
-        // Todo -- also test after some have been upgraded
+        // Todo -- also test after some have been upgraded.
         it("returns array of expected keys  ", async function () {
             const offset = 3;
             const length = 5;
