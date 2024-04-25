@@ -190,7 +190,7 @@ describe("Migration Contract", function () {
         });
     }); // end "orderAbort Function"
 
-
+    // NOTE -- I confused "upgradedBatch" with a state-changing function. Consider name change.
     describe("upgradedBatch Function", function () {
         beforeEach(async function () {
         });
