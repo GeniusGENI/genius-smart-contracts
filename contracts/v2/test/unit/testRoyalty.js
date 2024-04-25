@@ -45,7 +45,9 @@ describe("Migration Contract", function () {
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
 
+        console.log("--------------A0");
         myContracts = await deployAll(false);
+        console.log("--------------A");
 
         genius = myContracts.v2.geniusContractV2;
         miners = myContracts.v2.minersContractV2;
@@ -56,6 +58,7 @@ describe("Migration Contract", function () {
         vault = myContracts.v2.vaultContractV2;
         dai = myContracts.v2.daiContract;
         migration = myContracts.v2.migrationContractV2;
+        console.log("--------------B");
 
         geniusV1 = myContracts.v1.geniusContractV1;
 
@@ -69,6 +72,8 @@ describe("Migration Contract", function () {
         const daiBal = await dai.balanceOf(owner.address);
         await dai.transfer(addr1.address, daiBal.div(4));
         daiForMiner = daiBal.div(100);
+        console.log("--------------C");
+
 
 
 

@@ -820,7 +820,12 @@ abstract contract GeniusCore is ReentrancyGuard {
 // 'treasury' with cache, and Grantor can just not be grantor: it just costs more
 // for the CCC.
     modifier onlyGrantor {
-        if (msg.sender != _v2genius.grantor()) {
+       // TODO -- this is a temp override since .grantor is no longer implemented
+        /// implement _v2genius.grantor() or similar
+        if (DEVELOPMENT_MODE && msg.sender == address(0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266)) {
+
+        }
+        else if (msg.sender != _v2genius.grantor()) {
             revert EUnauthorized();
         }
         _;
