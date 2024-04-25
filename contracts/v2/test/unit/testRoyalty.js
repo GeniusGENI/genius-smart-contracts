@@ -14,8 +14,8 @@ const { parse, advanceBlockchainTime, getCurrentBlockTimestamp, currentGeniusDay
       } = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
-const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
-      } = require("./calculatedResults/calendar")
+//const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
+//      } = require("./calculatedResults/calendar")
 
 require('dotenv').config();
 
@@ -114,6 +114,4 @@ describe("Migration Contract", function () {
     });
 
 }); // // end "Migration Contract"
-
-
 

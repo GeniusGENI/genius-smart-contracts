@@ -412,6 +412,21 @@ interface IVaultPublic {
         uint256 totalIssuedGenitos,
         uint256 maxTxDebt
     );
+
+    // TODO -- UPDATE/CREATE THE BELOW FUNCTIONS
+    // FUNCTIONS THAT NO LONGER EXIST
+    /// EITHER BECAUSE THEY HAVE NOT BEEN CREATED
+    /// OR HAVE BEEN MODIFIED
+    function issueGeniusDebt(
+        address collateralToken,
+        uint256 collateralAmount,
+        uint256 promiseDays,
+        bool mintNft
+    ) external payable;
+    function expireOwnRefund() external;
+    function claimRefund() external;
+
+
 }
 
 interface IMinersPublic {
