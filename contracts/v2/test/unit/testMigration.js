@@ -33,9 +33,47 @@ const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
 
 DEVELOPMENT_MODE = true
 
+//async function generateSignature(account, data) {
+//    const signature = await ethers.provider.getSigner(account).signMessage(ethers.utils.arrayify(data));
+//    const { v, r, s } = ethers.utils.splitSignature(signature);
+//    return { v, r, s };
+//}
+
+async function generatePermitSignature(owner, spender, value, nonce, deadline, signer) {
+    const domain = {
+        name: 'YourTokenName',
+        version: '1',
+        chainId: (await ethers.provider.getNetwork()).chainId,
+        verifyingContract: v1genius.address  // Your ERC20 token contract address
+    };
+
+    const types = {
+        Permit: [
+            { name: 'owner', type: 'address' },
+            { name: 'spender', type: 'address' },
+            { name: 'value', type: 'uint256' },
+            { name: 'nonce', type: 'uint256' },
+            { name: 'deadline', type: 'uint256' }
+        ]
+    };
+
+    const message = {
+        owner,
+        spender,
+        value,
+        nonce,
+        deadline
+    };
+
+    const signature = await signer._signTypedData(domain, types, message);
+    return ethers.utils.splitSignature(signature);
+}
+
+
+
 describe("Migration Contract", function () {
     let Gift, Miners, Genius;
-    let myContracts, gift, miners, genius, calendar, auctions;
+    let myContracts, gift, miners, genius, geniusV1, calendar, auctions;
     let owner, addr1, addr2, addrs, geniusOAWallet;
     let snapshotId, snapshotIdBeforeStage, amountForMiner, packedNewGeniusMiner;
     let shareRate, rewardShares, shareSummary, packedMintNft, daiForMiner;
@@ -67,13 +105,20 @@ describe("Migration Contract", function () {
         dai = myContracts.v2.daiContract;
         migration = myContracts.v2.migrationContractV2;
 
+        geniusV1 = myContracts.v1.geniusContractV1;
+
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
 
+        // mint free geniusV1
+        await geniusV1.connect(addr1).mintFree();
+
         const daiBal = await dai.balanceOf(owner.address);
         await dai.transfer(addr1.address, daiBal.div(4));
         daiForMiner = daiBal.div(100);
+
+
 
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
@@ -235,7 +280,49 @@ describe("Migration Contract", function () {
             await expect(keys).to.deep.equal(expectedArray, "incorrect array values");
         });
 
+    }); // end "upgradedBatch Function"
+
+    describe("upgradeTokens Function", function () {
+        beforeEach(async function () {
+        });
+
+        it("should revert with incorrect signature", async function () {
+            const userBalance = 1000;
+            const wrongV = 27; // Typically 27 or 28, use an incorrect one or simulate bad (r, s)
+            const v = 27; // or 28
+            const r = "0x25f893241fbe2bcc02a8354497c5b3e871a9aecd5b7a576c3ad1d41af12028fb";
+            const s = "0x1fb5bac32ffd409c0611f4b77f627a0d4c145a90d85a184788b70e5eec728a50";
+
+
+            await expect(migration.connect(addr1).upgradeTokens(userBalance, wrongV, r, s))
+                .to.be.revertedWith("EIP712: invalid signature"); // Change error message as needed
+        });
+
+        it("should emit TokensUpgraded event on successful upgrade", async function () {
+            const userBalance = await geniusV1.balanceOf(addr1.address);
+            console.log({userBalance});
+            const permitData = {
+                tokenAddress: geniusV1.address,
+                owner: addr1.address,
+                spender: migration.address,
+                value: userBalance,
+                nonce: 0,  // this should be the current nonce of `owner` in the token contract
+                deadline: (await ethers.provider.getBlock('latest')).timestamp + 3600  // 2 minutes from now
+            };
+
+            console.log("-------------A")
+            const { v, r, s } = await generatePermitSignature(permitData, addr1);
+
+            console.log({permitData})
+
+            await expect(migration.connect(addr1).upgradeTokens(userBalance, v, r, s))
+                .to.emit(migration, "TokensUpgraded")
+                .withArgs(addr1.address, userBalance);
+        });
     });
+
+//    function upgradeTokens(uint256 userBalance, uint8 v, bytes32 r, bytes32 s)
+
 
     it("Development mode is off", async function () {
         await expect(DEVELOPMENT_MODE).to.be.equal(false);
