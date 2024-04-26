@@ -8,6 +8,7 @@ contract FakePhi is AssemblyERC20 {
     uint256 private number;
     uint256 internal constant WEIGHT_PRECISION = 10**12;
     address public edition;
+    uint256 public phase;
 
     struct StandardEdition {
         address editionAddress;
@@ -119,5 +120,10 @@ contract FakePhi is AssemblyERC20 {
     function getCurrentGeniusDay() public view returns (uint256){
         return 9999;
     }
+
+    function setPhase(uint256 _phase) public {
+        phase = _phase;
+    }
+
 
 }

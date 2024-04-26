@@ -24,7 +24,7 @@ const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
 DEVELOPMENT_MODE = true
 
 describe("Migration Contract", function () {
-    let Gift, Miners, Genius;
+    let Gift, Miners, Genius, FakePhi;
     let myContracts, gift, miners, genius, geniusV1, calendar, auctions;
     let owner, addr1, addr2, addrs, geniusOAWallet;
     let snapshotId, snapshotIdBeforeStage, amountForMiner, packedNewGeniusMiner;
@@ -46,20 +46,25 @@ describe("Migration Contract", function () {
         ////////////////////////////////////////
 
         myContracts = await deployAll(false);
+        FakePhi = await ethers.getContractFactory("FakePhi");
 
         genius = myContracts.v2.geniusContractV2;
         miners = myContracts.v2.minersContractV2;
 //        auctions = myContracts.v2.auctionsContractV2;
 //        calendar = myContracts.v2.calendarContractV2;
 //        rewards = myContracts.v2.rewardsContractV2;
-//        nftContract = myContracts.v2.genftContractV2;
+        nftContract = myContracts.v2.genftContractV2;
 //        vault = myContracts.v2.vaultContractV2;
         dai = myContracts.v2.daiContract;
 //        migration = myContracts.v2.migrationContractV2;
         royalty = myContracts.v2.royaltyReceiverContractV2;
         edition = myContracts.v2.editionContractV2;
 
+
+
 //        geniusV1 = myContracts.v1.geniusContractV1;
+
+
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -318,23 +323,24 @@ describe("Migration Contract", function () {
         let editionAddress;
         before(async function () {
             editionAddress = edition.address;
-            // Assume the contract setup requires the address of IGenftAbstract
-//            await royalty.setGenftContract(genftAbstract.address);
         });
 
         describe("Input Validation", function() {
+            // this is covered by the 1155 standard
+//            it("should revert if genftIds and amounts arrays do not match in length", async function () {
+//                await expect(royalty.connect(addr1).subscribe(editionAddress, [1, 2], [100]))
+//                    .to.be.revertedWith("ErrorInvalidNFTAndAmounts");
+//            });
             it("should revert if genftIds and amounts arrays do not match in length", async function () {
                 await expect(royalty.connect(addr1).subscribe(editionAddress, [1, 2], [100]))
-                    .to.be.revertedWith("ErrorInvalidNFTAndAmounts");
+                    .to.be.revertedWith("ERC1155Base__ArrayLengthMismatch");
             });
 
             it("should revert if the amounts array contains zero", async function () {
                 await expect(royalty.connect(addr1).subscribe(editionAddress, [1], [0]))
                     .to.be.revertedWith("ErrorBurnAmountInvalid");
             });
-        });
 
-        describe("Token Amount Validation", function() {
             it("should revert for invalid token amounts that do not align with subscription costs", async function () {
                 // Assuming subWeeklyBurnCost and subMonthlyBurnCost are set in the contract
                 const invalidAmount = 5; // Example invalid amount not matching any subscription tier
@@ -342,6 +348,9 @@ describe("Migration Contract", function () {
                     .to.be.revertedWith("ErrorBurnAmountInvalid");
             });
 
+        }); // end "Input Validation"
+
+        describe("Token Amount Validation", function() {
             // TODO -- this results in panic code 0x11 -- underflow -- how to proceed?
             it("should revert when sending more than have", async function () {
                 this.skip();
@@ -351,15 +360,13 @@ describe("Migration Contract", function () {
                     .to.be.revertedWith("ErrorBurnAmountInvalid");
             });
 
-
             it("should accept amounts above the monthly cost", async function () {
                 const overMonthlyCost = 8; // Assuming 7 is the monthly cost
                 await expect(royalty.connect(addr1).subscribe(editionAddress, [1], [overMonthlyCost]))
                     .not.to.be.reverted;
             });
 
-
-        });
+        }); // end "Token Amount Validation"
 
         describe("Subscription Time Handling and State Updates", function() {
             it("should update subscription time correctly for weekly and monthly subscriptions", async function () {
@@ -368,29 +375,101 @@ describe("Migration Contract", function () {
                 const monthCost = 7;
                 await royalty.connect(addr1).setBurnCosts(weekCost, monthCost);
 
-                const oneWeekTokens = 2; // aligns with one week subscription
-                const oneMonthTokens = 7; // aligns with one month subscription
-
-                await royalty.connect(addr1).subscribe(editionAddress, [1], [oneWeekTokens]);
+                await royalty.connect(addr1).subscribe(editionAddress, [1], [weekCost]);
                 let subscriptionTime = await royalty.subscription(addr1.address);
                 let expectedTime = (await ethers.provider.getBlock('latest')).timestamp + 7 * 86400;
                 expect(subscriptionTime).to.equal(expectedTime);
 
                 // Now test for one month
-                await royalty.connect(addr1).subscribe(editionAddress, [1], [oneMonthTokens]);
+                await royalty.connect(addr1).subscribe(editionAddress, [1], [monthCost]);
                 subscriptionTime = await royalty.subscription(addr1.address);
                 expectedTime += 30 * 86400;
                 expect(subscriptionTime).to.equal(expectedTime);
             });
-        });
+        }); // end "Subscription Time Handling and State Updates"
 
         describe("State Changes and External Interactions", function() {
-            it("should call burnBatch on the GenftAbstract with correct parameters", async function () {
-                await royalty.connect(addr1).subscribe(editionAddress, [1], [7]);
+            it("should decrease nft amounts on caller accordingly", async function () {
+                const burnAmount = 7;
+                const initNftAmount = await edition.balanceOf(addr1.address, 1);
+                await royalty.connect(addr1).subscribe(editionAddress, [1], [burnAmount]);
+                const finNftAmount = await edition.balanceOf(addr1.address, 1);
+
+                expect(finNftAmount).to.equal(initNftAmount.sub(burnAmount));
             });
+        }); // end "State Changes and External Interactions"
+
+    }); // end "subscribe Function"
+
+    describe("unlockCvRefund Function", function () {
+        let fakePhiNew;
+        beforeEach(async function () {
+            fakePhiNew = await FakePhi.deploy();
+
+            const a = fakePhiNew.address;
+
+            const calendarAddress = await royalty.calendarAddress();
+            const geniAddress = a; // await royalty.geniAddress();
+            const genftControllerAddress = await royalty.genftControllerAddress();
+            const stabilityAddress = await royalty.stabilityAddress();
+            const minersAddress = await royalty.minersAddress();
+            const penaltyAddress = await royalty.penaltyAddress();
+            const approvalAddress = await a;
+
+            // Creating the EcosystemContracts struct
+            const ecosystemContracts = {
+                calendarAddress: calendarAddress,
+                geniAddress: geniAddress,
+                genftControllerAddress: genftControllerAddress,
+                stabilityAddress: stabilityAddress,
+                minersAddress: minersAddress,
+                penaltyAddress: penaltyAddress,
+                approvalAddress: approvalAddress
+            };
         });
 
-    });
+        describe("Function Behavior Based on Contract Lock and GENI Phase", function() {
+            it("should call expireOwnRefund when contract is locked and GENI is in Phase 3", async function () {
+                await genius.setPhase(3);  // Assuming setPhase simulates phase setting
+                await royalty.lockContract({ from: geniusOAWallet.address });
+//                await royalty.unlockCvRefund();
+//                expect(vaultMock.expireOwnRefund).to.have.been.calledOnce;
+                await expect(royalty.connect(addr1).unlockCvRefund())
+                    .to.emit(royalty, "ExpireRefund")
+                    .withArgs(addr1.address, refundResult);
+
+            });
+
+            it("should claim refund when contract is not locked", async function () {
+                await genius.setPhase(2);  // Not Phase 3
+                await royalty.unlockCvRefund();
+                expect(vaultMock.claimRefund).to.have.been.calledOnce;
+            });
+
+            it("should claim refund when GENI is not in Phase 3 but contract is locked", async function () {
+                await genius.setPhase(2);  // Not Phase 3
+                await royalty.lockContract({ from: geniusOAWallet.address });
+                await royalty.unlockCvRefund();
+                expect(vaultMock.claimRefund).to.have.been.calledOnce;
+            });
+
+            it("should revert if there is an issue claiming refund", async function () {
+                await vaultMock.setShouldRevertClaimRefund(true);  // Assume this simulates a failing condition
+                await expect(royalty.unlockCvRefund()).to.be.revertedWith("ErrorNativeTokenTransfer");
+            });
+        }); // end "Function Behavior Based on Contract Lock and GENI Phase"
+
+        describe("State Changes and External Interactions", function() {
+            it("should not change contract state besides interacting with Vault", async function () {
+                // Additional state checks can be performed here if necessary
+                const beforeState = await royalty.readSomeState();  // Placeholder for any relevant state check
+                await royalty.unlockCvRefund();
+                const afterState = await royalty.readSomeState();
+                expect(beforeState).to.equal(afterState);
+            });
+        }); // end "State Changes and External Interactions"
+    }); // end "unlockCvRefund Function"
+
 
 
 

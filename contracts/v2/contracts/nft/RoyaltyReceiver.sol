@@ -448,9 +448,10 @@ contract RoyaltyReceiver is ReentrancyGuard {
         uint256 numAmounts = amounts.length;
 
         // TODO -- check if this is necessary, as another comment says it is checked in burn functionality
-        if (numGenftIds != numAmounts || numGenftIds == 0 ){
-            revert ErrorInvalidNFTAndAmounts();
-        }
+        // YES, reverts with : ERC1155Base__ArrayLengthMismatch()
+//        if (numGenftIds != numAmounts || numGenftIds == 0 ){
+//            revert ErrorInvalidNFTAndAmounts();
+//        }
 
         while (numAmounts > 0){
             unchecked{
