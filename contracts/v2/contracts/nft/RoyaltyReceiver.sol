@@ -45,6 +45,8 @@ struct Settings {
     uint128 subMonthlyBurnCost;
 }
 
+// TODO -- review if interfaces can be added to GeniusAccessor
+
 interface IMiners {
     // The locked contract version for POB.  For the unlocked version, use the
     // dynamic calling method (function signature).
@@ -824,10 +826,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
         /// to be called in the first scenario multiple times, we can cache the result to avoid a CCC
         if (contractLocked && IGenius(geniAddress).phase3()) {
             IVaultPublic(stabilityAddress).expireOwnRefund();
-            console.log("expiring own refund");
             return;
         }
-            console.log("claiming refund");
         // If there is any issue, function will revert ErrorNativeTokenTransfer
         IVaultPublic(stabilityAddress).claimRefund();
     }
@@ -938,7 +938,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
         view
         returns (uint256)
     {
-        uint256 rSupply = IGenius(geniAddress).reserveSupply();
+        // TODO -- review change form reserveSupply to entireSupply
+        uint256 rSupply = IGenius(geniAddress).entireSupply();
 // TODO -- keeping these 4 calls to stabilityContract until they are fully implemented by getStabilityMetricsForRoyaltyReceiver
 //        uint256 localMaxSystemDebt = stabilityContract.maxSystemDebt(rSupply);
 //        uint256 rate = stabilityContract.issueRate(token);

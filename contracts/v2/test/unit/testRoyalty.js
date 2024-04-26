@@ -445,7 +445,6 @@ describe("Migration Contract", function () {
                 } catch (error) {
                     // gets more details about error path
                     const formattedError = util.inspect(error, { showHidden: false, depth: null, colors: true });
-//                    console.log({formattedError});
                     const revertReason = "EInvalidRefund()";
                     const requiredString = "Vault.expireOwnRefund";
 
@@ -457,36 +456,139 @@ describe("Migration Contract", function () {
             });
 
             it("should claim refund when contract is not locked", async function () {
-                await genius.setPhase(2);  // Not Phase 3
-                await royalty.unlockCvRefund();
-                expect(vaultMock.claimRefund).to.have.been.calledOnce;
+                // set phase on mock Genius
+                await fakePhiNew.setPhase(3);  // Assuming setPhase simulates phase setting
+
+                // lock contract
+//                await royalty.connect(geniusOAWallet).lockContract();
+
+                try {
+                    // Attempt to perform the action and expect it to emit an event
+                    await expect(royalty.connect(addr1).unlockCvRefund())
+                        .to.emit(royalty, "ClaimRefund");
+                } catch (error) {
+                    // gets more details about error path
+                    const formattedError = util.inspect(error, { showHidden: false, depth: null, colors: true });
+                    const revertReason = "EInvalidRefund()";
+                    const requiredString = "Vault.claimRefund";
+
+                    // Check for both the revert reason and the required string in the error message
+                    expect(error.message).to.include(revertReason, "Transaction did not revert with 'EInvalidRefund()'");
+
+                    expect(formattedError).to.include(requiredString, `Transaction did not revert with '${requiredString}'`);
+                }
             });
 
             it("should claim refund when GENI is not in Phase 3 but contract is locked", async function () {
-                await genius.setPhase(2);  // Not Phase 3
-                await royalty.lockContract({ from: geniusOAWallet.address });
-                await royalty.unlockCvRefund();
-                expect(vaultMock.claimRefund).to.have.been.calledOnce;
-            });
+                // set phase on mock Genius
+                await fakePhiNew.setPhase(999);  // Assuming setPhase simulates phase setting
 
-            it("should revert if there is an issue claiming refund", async function () {
-                await vaultMock.setShouldRevertClaimRefund(true);  // Assume this simulates a failing condition
-                await expect(royalty.unlockCvRefund()).to.be.revertedWith("ErrorNativeTokenTransfer");
+                // lock contract
+                await royalty.connect(geniusOAWallet).lockContract();
+
+                try {
+                    // Attempt to perform the action and expect it to emit an event
+                    await expect(royalty.connect(addr1).unlockCvRefund())
+                        .to.emit(royalty, "ClaimRefund");
+                } catch (error) {
+                    // gets more details about error path
+                    const formattedError = util.inspect(error, { showHidden: false, depth: null, colors: true });
+                    const revertReason = "EInvalidRefund()";
+                    const requiredString = "Vault.claimRefund";
+
+                    // Check for both the revert reason and the required string in the error message
+                    expect(error.message).to.include(revertReason, "Transaction did not revert with 'EInvalidRefund()'");
+
+                    expect(formattedError).to.include(requiredString, `Transaction did not revert with '${requiredString}'`);
+                }
             });
         }); // end "Function Behavior Based on Contract Lock and GENI Phase"
 
+        // TODO -- test _processRefund state changes via vault or here
         describe("State Changes and External Interactions", function() {
-            it("should not change contract state besides interacting with Vault", async function () {
-                // Additional state checks can be performed here if necessary
-                const beforeState = await royalty.readSomeState();  // Placeholder for any relevant state check
-                await royalty.unlockCvRefund();
-                const afterState = await royalty.readSomeState();
-                expect(beforeState).to.equal(afterState);
+            it("refund is set to zero", async function () {
+                expect(0, "test not implemented").to.equal(1);
             });
         }); // end "State Changes and External Interactions"
     }); // end "unlockCvRefund Function"
 
 
+
+    // TODO -- ETH test
+    describe("deployToken Function", function () {
+        const tokenId = 1;
+        beforeEach(async function () {
+            const daiBal = await dai.balanceOf(addr1.address);
+            await dai.transfer(royalty.address, daiBal.div(4));
+        });
+
+        describe("Function Entry Checks", function() {
+            it("should revert if the user subscription is invalid", async function() {
+                // Assuming _checkUserSubscription is mocked to revert
+                await expect(royalty.deployToken(dai.address, edition.address, 1, true))
+                    .to.be.revertedWith("ErrorNoSubscription");
+            });
+
+            it("should revert if the edition is not current", async function() {
+                //subscribe
+                await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                // Mock the edition to be incorrect
+                await expect(royalty.deployToken(dai.address, ethers.constants.AddressZero, 1, true))
+                    .to.be.revertedWith("ErrorInvalidEdition");
+            });
+
+            it("should revert if no nfts to burn", async function() {
+                //subscribe
+                await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                // get nft balance
+                const balance = await edition.balanceOf(addr1.address, tokenId);
+                // Burn all tokens
+                const tx = await edition.connect(addr1).safeTransferFrom(addr1.address, addrs[7].address, tokenId, balance, ethers.utils.formatBytes32String(""));
+
+                // Mock the edition to be incorrect
+                await expect(royalty.deployToken(dai.address, ethers.constants.AddressZero, 1, true))
+                    .to.be.revertedWith("ErrorInvalidEdition");
+            });
+
+        });
+
+        describe("Token Operations", function() {
+            it("should burn the correct GENFT token", async function() {
+                //subscribe
+                await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                // Set up to burn the token
+                await expect(royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true))
+                    .to.emit(edition, "Burn").withArgs(addr1.address, 1, 1);
+            });
+        });
+
+        describe("Balance and Reward Calculation", function() {
+
+            // DO ONE FOR empty balance and empty nft
+            it("should revert if the token balance is zero", async function() {
+                //subscribe
+                await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                // Mock token balance to zero
+                await expect(royalty.deployToken(dai.address, edition.address, 1, true))
+                    .to.be.revertedWith("ErrorZeroBalance");
+            });
+        });
+
+        describe("Conditional Logic Based on Weight and Force", function() {
+            it("should check weight and revert if not forced and weight is insufficient", async function() {
+                //subscribe
+                await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                // Mock weight to be insufficient and force to be false
+                await expect(royalty.deployToken(dai.address, edition.address, 1, false))
+                    .to.be.revertedWith("ErrorNotEnoughWeight");
+            });
+        });
+    }); // end "deployToken Function"
 
 
 

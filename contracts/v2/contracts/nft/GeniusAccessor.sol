@@ -12,6 +12,8 @@ interface IGenius {
 
     function reserveSupply() external view returns (uint256);
 
+    function entireSupply() external view returns (uint256);
+
     function endMiner(
         uint256 minerIndex,
         bool benevolence,
