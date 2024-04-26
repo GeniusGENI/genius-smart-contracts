@@ -125,5 +125,8 @@ contract FakePhi is AssemblyERC20 {
         phase = _phase;
     }
 
+    function phase3() public view returns (bool){
+        return phase==3;
+    }
 
 }

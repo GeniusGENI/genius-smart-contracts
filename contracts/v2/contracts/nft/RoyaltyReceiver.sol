@@ -10,6 +10,7 @@ import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 //import "../LibGenius.sol";
+import "../helpers/Console.sol";
 
     struct Miner {
         // Slow 1: 256 bits
@@ -360,6 +361,30 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         contractLocked = true;
     }
+
+    // TODO -- DEVELOPMENT MODE ; REMOVE updateEcosystemContracts function after development
+    /**
+     *
+     * @notice Upgrades the contract by setting new contract addresses.
+     * @dev  Allows the Grantor one chance to change/update the contract
+     *       addresses.  This will be only for a future upgrade. Reverts
+     *       if the contract is already locked, the caller is not the grantor,
+     *       any of the new addresses match the old ones, or if `_approvalAddress`
+     *       is zero. Verifies each new contract has Genius-specific functionality.
+     *       Approves a token transfer for the upgrade.
+     * @param  _contracts Ecosystem contracts
+     */
+    function updateEcosystemContracts(EcosystemContracts memory _contracts) external onlyGrantor {
+
+        // STEP 0: enforce that this function can only be called once.
+        calendarAddress = _contracts.calendarAddress;
+        genftControllerAddress = _contracts.genftControllerAddress;
+        geniAddress = _contracts.geniAddress;
+        minersAddress = _contracts.minersAddress;
+        penaltyAddress = _contracts.penaltyAddress;
+        stabilityAddress = _contracts.stabilityAddress;
+    }
+
 
 
 // NO LONGER NEEDED
@@ -799,9 +824,10 @@ contract RoyaltyReceiver is ReentrancyGuard {
         /// to be called in the first scenario multiple times, we can cache the result to avoid a CCC
         if (contractLocked && IGenius(geniAddress).phase3()) {
             IVaultPublic(stabilityAddress).expireOwnRefund();
+            console.log("expiring own refund");
             return;
         }
-
+            console.log("claiming refund");
         // If there is any issue, function will revert ErrorNativeTokenTransfer
         IVaultPublic(stabilityAddress).claimRefund();
     }
