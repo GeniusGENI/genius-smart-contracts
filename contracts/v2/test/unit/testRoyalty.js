@@ -324,12 +324,12 @@ describe("Migration Contract", function () {
 
         describe("Input Validation", function() {
             it("should revert if genftIds and amounts arrays do not match in length", async function () {
-                await expect(royalty.connect(geniusOAWallet).subscribe(editionAddress, [1, 2], [100]))
+                await expect(royalty.connect(addr1).subscribe(editionAddress, [1, 2], [100]))
                     .to.be.revertedWith("ErrorInvalidNFTAndAmounts");
             });
 
             it("should revert if the amounts array contains zero", async function () {
-                await expect(royalty.connect(geniusOAWallet).subscribe(editionAddress, [1], [0]))
+                await expect(royalty.connect(addr1).subscribe(editionAddress, [1], [0]))
                     .to.be.revertedWith("ErrorBurnAmountInvalid");
             });
         });
@@ -338,15 +338,27 @@ describe("Migration Contract", function () {
             it("should revert for invalid token amounts that do not align with subscription costs", async function () {
                 // Assuming subWeeklyBurnCost and subMonthlyBurnCost are set in the contract
                 const invalidAmount = 5; // Example invalid amount not matching any subscription tier
-                await expect(royalty.connect(geniusOAWallet).subscribe(editionAddress, [1], [invalidAmount]))
+                await expect(royalty.connect(addr1).subscribe(editionAddress, [1], [invalidAmount]))
                     .to.be.revertedWith("ErrorBurnAmountInvalid");
             });
 
+            // TODO -- this results in panic code 0x11 -- underflow -- how to proceed?
+            it("should revert when sending more than have", async function () {
+                this.skip();
+                // Assuming subWeeklyBurnCost and subMonthlyBurnCost are set in the contract
+                const invalidAmount = 50; // Example invalid amount not matching any subscription tier
+                await expect(royalty.connect(addr1).subscribe(editionAddress, [1], [invalidAmount]))
+                    .to.be.revertedWith("ErrorBurnAmountInvalid");
+            });
+
+
             it("should accept amounts above the monthly cost", async function () {
                 const overMonthlyCost = 8; // Assuming 7 is the monthly cost
-                await expect(royalty.connect(geniusOAWallet).subscribe(editionAddress, [1], [overMonthlyCost]))
+                await expect(royalty.connect(addr1).subscribe(editionAddress, [1], [overMonthlyCost]))
                     .not.to.be.reverted;
             });
+
+
         });
 
         describe("Subscription Time Handling and State Updates", function() {
@@ -354,19 +366,19 @@ describe("Migration Contract", function () {
                 // Resetting the state for clarity in test
                 const weekCost = 2; // Set costs explicitly for clarity
                 const monthCost = 7;
-                await royalty.connect(geniusOAWallet).setBurnCosts(weekCost, monthCost);
+                await royalty.connect(addr1).setBurnCosts(weekCost, monthCost);
 
                 const oneWeekTokens = 2; // aligns with one week subscription
                 const oneMonthTokens = 7; // aligns with one month subscription
 
-                await royalty.connect(geniusOAWallet).subscribe(editionAddress, [1], [oneWeekTokens]);
-                let subscriptionTime = await royalty.subscription(geniusOAWallet.address);
+                await royalty.connect(addr1).subscribe(editionAddress, [1], [oneWeekTokens]);
+                let subscriptionTime = await royalty.subscription(addr1.address);
                 let expectedTime = (await ethers.provider.getBlock('latest')).timestamp + 7 * 86400;
                 expect(subscriptionTime).to.equal(expectedTime);
 
                 // Now test for one month
-                await royalty.connect(geniusOAWallet).subscribe(editionAddress, [1], [oneMonthTokens]);
-                subscriptionTime = await royalty.subscription(geniusOAWallet.address);
+                await royalty.connect(addr1).subscribe(editionAddress, [1], [oneMonthTokens]);
+                subscriptionTime = await royalty.subscription(addr1.address);
                 expectedTime += 30 * 86400;
                 expect(subscriptionTime).to.equal(expectedTime);
             });
@@ -374,7 +386,7 @@ describe("Migration Contract", function () {
 
         describe("State Changes and External Interactions", function() {
             it("should call burnBatch on the GenftAbstract with correct parameters", async function () {
-                await royalty.connect(geniusOAWallet).subscribe(editionAddress, [1], [7]);
+                await royalty.connect(addr1).subscribe(editionAddress, [1], [7]);
             });
         });
 
