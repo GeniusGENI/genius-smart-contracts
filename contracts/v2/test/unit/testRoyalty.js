@@ -57,6 +57,7 @@ describe("Migration Contract", function () {
         dai = myContracts.v2.daiContract;
 //        migration = myContracts.v2.migrationContractV2;
         royalty = myContracts.v2.royaltyReceiverContractV2;
+        edition = myContracts.v2.editionContractV2;
 
 //        geniusV1 = myContracts.v1.geniusContractV1;
 
@@ -70,6 +71,14 @@ describe("Migration Contract", function () {
         const daiBal = await dai.balanceOf(owner.address);
         await dai.transfer(addr1.address, daiBal.div(4));
         daiForMiner = daiBal.div(100);
+
+        // make nfts
+//        const nftId = 1;
+//        const nftValue = 1;
+//        for (let i=1; i< 10; i++){
+//            await editionContractV2.freeMint(addr1.address, nftId, nftValue);
+//        }
+        await edition.freeMint(addr1.address, 1, 10);
 
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
@@ -308,7 +317,7 @@ describe("Migration Contract", function () {
     describe("subscribe Function", function () {
         let editionAddress;
         before(async function () {
-            editionAddress = nullAddress;
+            editionAddress = edition.address;
             // Assume the contract setup requires the address of IGenftAbstract
 //            await royalty.setGenftContract(genftAbstract.address);
         });
@@ -321,7 +330,7 @@ describe("Migration Contract", function () {
 
             it("should revert if the amounts array contains zero", async function () {
                 await expect(royalty.connect(geniusOAWallet).subscribe(editionAddress, [1], [0]))
-                    .to.be.revertedWith("ErrorInvalidNFTAndAmounts");
+                    .to.be.revertedWith("ErrorBurnAmountInvalid");
             });
         });
 

@@ -425,8 +425,6 @@ interface IVaultPublic {
     ) external payable;
     function expireOwnRefund() external;
     function claimRefund() external;
-
-
 }
 
 interface IMinersPublic {

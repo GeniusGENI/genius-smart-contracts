@@ -2,15 +2,14 @@
 // Genius is NOT LICENSED FOR COPYING.
 // This Royalty Receiver Contract is NOT LICENSED FOR COPYING.
 // (C) 2023. All Rights Reserved.
-pragma solidity 0.8.23;
+pragma solidity 0.8.4;
 
 import "./GeniusAccessor.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
-//import {LibGenius} from "../LibGenius.sol";
-import "../LibGenius.sol";
+//import "../LibGenius.sol";
 
     struct Miner {
         // Slow 1: 256 bits
@@ -58,6 +57,34 @@ interface IMiners {
     function minerStore(address owner, uint256 minerIndex)
         external view returns(Miner memory miner);
 }
+
+
+interface IVaultPublic {
+    // used by RoyaltyReceiver
+    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
+    external
+    view
+    returns (
+        uint256 localMaxSystemDebt,
+        uint256 rate,
+        uint256 totalIssuedGenitos,
+        uint256 maxTxDebt
+    );
+
+    // TODO -- UPDATE/CREATE THE BELOW FUNCTIONS
+    // FUNCTIONS THAT NO LONGER EXIST
+    /// EITHER BECAUSE THEY HAVE NOT BEEN CREATED
+    /// OR HAVE BEEN MODIFIED
+    function issueGeniusDebt(
+        address collateralToken,
+        uint256 collateralAmount,
+        uint256 promiseDays,
+        bool mintNft
+    ) external payable;
+    function expireOwnRefund() external;
+    function claimRefund() external;
+}
+
 
 // TODO -- remove after compiling is successful (transition to LibGenius Complete)
 /// Remove and use LibGenius's IVaultPublic
@@ -127,6 +154,17 @@ contract RoyaltyReceiver is ReentrancyGuard {
     error ErrorBurnAmountInvalid();
     error ErrorInvalidNFTAndAmounts();
     error ErrorContractLocked();
+
+    // could not readily import these from LibGenius because of Solidity Version conflict
+    // constants
+    uint256 constant PHI = 1618033988749894848204586834;
+    uint256 constant MAX_ISSUED_GENITOS = 2**254 - 1;
+    uint256 constant WEIGHT_PRECISION = 10**12; // Use LibGenius // PREMIUM_PRECISION????
+    uint64 constant MINER_MAX_GENIUS = 4444000000000000000;
+    uint256 constant GENIUS_PRECISION = 10 ** 9;
+    uint256 constant PHI_PRECISION = 10 ** 27;
+    uint256 constant PHI_DIV_10 = PHI / 10;
+    uint256 constant PHI_NPOW_4 = 145898033750315455386239496;
 
     // Variables
     uint256 public nextMinerToEnd;
