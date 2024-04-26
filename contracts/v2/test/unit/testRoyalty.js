@@ -515,6 +515,7 @@ describe("Migration Contract", function () {
 
 
     // TODO -- ETH test
+    // TODO -- review
     describe("deployToken Function", function () {
         const tokenId = 1;
         beforeEach(async function () {
@@ -573,7 +574,7 @@ describe("Migration Contract", function () {
                 await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
 
                 // Mock token balance to zero
-                await expect(royalty.deployToken(dai.address, edition.address, 1, true))
+                await expect(royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true))
                     .to.be.revertedWith("ErrorZeroBalance");
             });
         });
@@ -584,7 +585,7 @@ describe("Migration Contract", function () {
                 await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
 
                 // Mock weight to be insufficient and force to be false
-                await expect(royalty.deployToken(dai.address, edition.address, 1, false))
+                await expect(royalty.connect(addr1).deployToken(dai.address, edition.address, 1, false))
                     .to.be.revertedWith("ErrorNotEnoughWeight");
             });
         });
