@@ -133,12 +133,13 @@ contract RoyaltyReceiver is ReentrancyGuard {
     uint256 public totalMiners; // that are owned by RoyaltyReceiver
 
     address public calendarAddress;
-    address public currentEditionCache;
     address public genftControllerAddress;
     address public geniAddress;
     address public minersAddress;
     address public penaltyAddress;
     address public stabilityAddress;
+    address public currentEditionCache;
+
 
     /**
      * RRC Subscriber: these users can claim the revenue opportunities.
@@ -232,8 +233,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         penaltyAddress = _penaltyAddress;
         stabilityAddress = _stabilityAddress;
     }
-
-
 
     /***************************************************************************
      *

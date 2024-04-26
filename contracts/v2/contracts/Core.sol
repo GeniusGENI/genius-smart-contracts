@@ -4,6 +4,7 @@
 pragma solidity 0.8.23;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "./LibGenius.sol";
+import "./helpers/Console.sol";
 
 // TODO: remove this AND ALL CODE WRAPPED WITH IT before deploy
 bool constant DEVELOPMENT_MODE = true;
@@ -822,8 +823,11 @@ abstract contract GeniusCore is ReentrancyGuard {
     modifier onlyGrantor {
        // TODO -- this is a temp override since .grantor is no longer implemented
         /// implement _v2genius.grantor() or similar
-        if (DEVELOPMENT_MODE && msg.sender == address(0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266)) {
-
+        // TODO --  there are other onlyGrantor functions in other files. Have them all use one modifier from Core or LibGenius
+        if (DEVELOPMENT_MODE){
+            if(msg.sender != address(0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266)) {
+                revert EUnauthorized();
+            }
         }
         else if (msg.sender != _v2genius.grantor()) {
             revert EUnauthorized();
