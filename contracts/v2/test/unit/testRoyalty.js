@@ -224,7 +224,6 @@ describe("Migration Contract", function () {
     });
 
     describe("setBurnCosts Function", function () {
-
         describe("Revert Conditions", function() {
             it("should revert if weekly amount is zero", async function () {
                 await expect(royalty.connect(geniusOAWallet).setBurnCosts(0, 10))
@@ -270,6 +269,39 @@ describe("Migration Contract", function () {
         });
     }); // end "setBurnCosts Function"
 
+    describe("lockContract Function", function () {
+        describe("Reversion", function() {
+            it("should revert if called by a non-grantor", async function () {
+                // Assuming `onlyGrantor` modifier is correctly implemented to restrict this function
+                await expect(royalty.connect(addr1).lockContract()).to.be.revertedWith("ErrorNotGrantor");
+            });
+
+            it("should revert if the contract is already locked", async function () {
+                // First call to lock the contract
+                await royalty.connect(addr1).lockContract();
+
+                // Second call should fail
+                await expect(royalty.connect(addr1).lockContract()).to.be.revertedWith("ErrorContractLocked");
+            });
+        }); // end "Access Control"
+
+        describe("Successful call", function() {
+            it("should lock the contract when called by the grantor", async function () {
+                await royalty.connect(geniusOAWallet).lockContract();
+
+                const isLocked = await royalty.contractLocked();
+                expect(isLocked).to.be.true;
+            });
+
+            // TODO -- verify we want event or not. Audits will likely want it.
+            it("should emit event", async function () {
+                this.skip();
+                await expect(royalty.connect(geniusOAWallet).lockContract())
+                    .to.emit(royalty, "ContractLocked")  // Assuming there is an event emitted
+                    .withArgs(true);
+            });
+        }); // end "Functionality"
+    }); // end "lockContract Function"
 
 
 
