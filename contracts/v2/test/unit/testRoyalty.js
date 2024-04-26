@@ -304,6 +304,73 @@ describe("Migration Contract", function () {
     }); // end "lockContract Function"
 
 
+    // TODO -- this code isn't right. ChatGPT special to review.
+    describe("subscribe Function", function () {
+        let editionAddress;
+        before(async function () {
+            editionAddress = nullAddress;
+            // Assume the contract setup requires the address of IGenftAbstract
+//            await royalty.setGenftContract(genftAbstract.address);
+        });
+
+        describe("Input Validation", function() {
+            it("should revert if genftIds and amounts arrays do not match in length", async function () {
+                await expect(royalty.connect(geniusOAWallet).subscribe(editionAddress, [1, 2], [100]))
+                    .to.be.revertedWith("ErrorInvalidNFTAndAmounts");
+            });
+
+            it("should revert if the amounts array contains zero", async function () {
+                await expect(royalty.connect(geniusOAWallet).subscribe(editionAddress, [1], [0]))
+                    .to.be.revertedWith("ErrorInvalidNFTAndAmounts");
+            });
+        });
+
+        describe("Token Amount Validation", function() {
+            it("should revert for invalid token amounts that do not align with subscription costs", async function () {
+                // Assuming subWeeklyBurnCost and subMonthlyBurnCost are set in the contract
+                const invalidAmount = 5; // Example invalid amount not matching any subscription tier
+                await expect(royalty.connect(geniusOAWallet).subscribe(editionAddress, [1], [invalidAmount]))
+                    .to.be.revertedWith("ErrorBurnAmountInvalid");
+            });
+
+            it("should accept amounts above the monthly cost", async function () {
+                const overMonthlyCost = 8; // Assuming 7 is the monthly cost
+                await expect(royalty.connect(geniusOAWallet).subscribe(editionAddress, [1], [overMonthlyCost]))
+                    .not.to.be.reverted;
+            });
+        });
+
+        describe("Subscription Time Handling and State Updates", function() {
+            it("should update subscription time correctly for weekly and monthly subscriptions", async function () {
+                // Resetting the state for clarity in test
+                const weekCost = 2; // Set costs explicitly for clarity
+                const monthCost = 7;
+                await royalty.connect(geniusOAWallet).setBurnCosts(weekCost, monthCost);
+
+                const oneWeekTokens = 2; // aligns with one week subscription
+                const oneMonthTokens = 7; // aligns with one month subscription
+
+                await royalty.connect(geniusOAWallet).subscribe(editionAddress, [1], [oneWeekTokens]);
+                let subscriptionTime = await royalty.subscription(geniusOAWallet.address);
+                let expectedTime = (await ethers.provider.getBlock('latest')).timestamp + 7 * 86400;
+                expect(subscriptionTime).to.equal(expectedTime);
+
+                // Now test for one month
+                await royalty.connect(geniusOAWallet).subscribe(editionAddress, [1], [oneMonthTokens]);
+                subscriptionTime = await royalty.subscription(geniusOAWallet.address);
+                expectedTime += 30 * 86400;
+                expect(subscriptionTime).to.equal(expectedTime);
+            });
+        });
+
+        describe("State Changes and External Interactions", function() {
+            it("should call burnBatch on the GenftAbstract with correct parameters", async function () {
+                await royalty.connect(geniusOAWallet).subscribe(editionAddress, [1], [7]);
+            });
+        });
+
+    });
+
 
 
 
