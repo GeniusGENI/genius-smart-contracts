@@ -514,16 +514,16 @@ describe("Migration Contract", function () {
 
 
 
-    // TODO -- ETH test
     // TODO -- review
     describe("deployToken Function", function () {
         const tokenId = 1;
+
         beforeEach(async function () {
             const daiBal = await dai.balanceOf(addr1.address);
             await dai.transfer(royalty.address, daiBal.div(4));
         });
 
-        describe("Function Entry Checks", function() {
+        describe("Reversions", function() {
             it("should revert if the user subscription is invalid", async function() {
                 // Assuming _checkUserSubscription is mocked to revert
                 await expect(royalty.deployToken(dai.address, edition.address, 1, true))
@@ -553,33 +553,28 @@ describe("Migration Contract", function () {
                     .to.be.revertedWith("ErrorInvalidEdition");
             });
 
-        });
-
-        describe("Token Operations", function() {
-            it("should burn the correct GENFT token", async function() {
-                //subscribe
-                await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
-
-                // Set up to burn the token
-                await expect(royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true))
-                    .to.emit(edition, "Burn").withArgs(addr1.address, 1, 1);
-            });
-        });
-
-        describe("Balance and Reward Calculation", function() {
-
             // DO ONE FOR empty balance and empty nft
             it("should revert if the token balance is zero", async function() {
                 //subscribe
                 await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
 
+                // deploy new erc20 token, which royalty will have a zero balance of
+                let fakePhiTwo = await FakePhi.deploy();
+
                 // Mock token balance to zero
-                await expect(royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true))
+                await expect(royalty.connect(addr1).deployToken(fakePhiTwo.address, edition.address, 1, true))
                     .to.be.revertedWith("ErrorZeroBalance");
             });
-        });
 
-        describe("Conditional Logic Based on Weight and Force", function() {
+            it("should revert if ETH balance is zero", async function() {
+                //subscribe
+                await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                // Mock token balance to zero
+                await expect(royalty.connect(addr1).deployToken(nullAddress, edition.address, 1, true))
+                    .to.be.revertedWith("ErrorZeroBalance");
+            });
+
             it("should check weight and revert if not forced and weight is insufficient", async function() {
                 //subscribe
                 await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
@@ -588,7 +583,79 @@ describe("Migration Contract", function () {
                 await expect(royalty.connect(addr1).deployToken(dai.address, edition.address, 1, false))
                     .to.be.revertedWith("ErrorNotEnoughWeight");
             });
-        });
+
+        }); // end "Reversions"
+
+        describe("Token Operations", function() {
+            it("should burn the correct GENFT token", async function() {
+                //subscribe
+                await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                // Prepare to verify the burn via TransferBatch event
+                await expect(royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true))
+                            .to.emit(edition, "TransferSingle")
+                            .withArgs(royalty.address, addr1.address, ethers.constants.AddressZero, 1, 1);
+//        emit TransferSingle(msg.sender, address(0), account, id, amount);
+            });
+
+
+            describe("deploying ETH", function() {
+                // Calculate genius equivalent
+                // Reduce by weight for reward
+                // reward scenario, no reward scenario
+                it("should create miner with correct amount of ETH collateral", async function() {
+                    //subscribe
+                    await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                    //
+                    await expect(0, "not implemented").to.be.equal(1);
+                });
+
+                it("should give correct reward", async function() {
+                    //subscribe
+                    await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                    //
+                    await expect(0, "not implemented").to.be.equal(1);
+                });
+            }); // end "deploying ETH"
+
+            describe("deploying DAI", function() {
+                it("should create miner with correct amount of DAI collateral", async function() {
+                    //subscribe
+                    await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                    //
+                    await expect(0, "not implemented").to.be.equal(1);
+                });
+
+                it("should give correct reward", async function() {
+                    //subscribe
+                    await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                    //
+                    await expect(0, "not implemented").to.be.equal(1);
+                });
+            }); // end "deploying DAI"
+
+            describe("deploying GENI", function() {
+                it("should proofOfBenevolence with correct amount of GENI", async function() {
+                    //subscribe
+                    await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                    //
+                    await expect(0, "not implemented").to.be.equal(1);
+                });
+
+                it("should give correct reward", async function() {
+                    //subscribe
+                    await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                    //
+                    await expect(0, "not implemented").to.be.equal(1);
+                });
+            }); // end "deploying GENI"
+        }); // end "Token Operations"
     }); // end "deployToken Function"
 
 

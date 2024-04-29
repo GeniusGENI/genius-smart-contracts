@@ -46,6 +46,20 @@ IERC1155Receiver
         uint8 variety
     );
 
+    // helps with finding the event
+    // https://github.com/OpenZeppelin/openzeppelin-contracts/blob/c80b675b8db1d951b8b3734df59530d0d3be064b/contracts/token/ERC1155/IERC1155.sol#L21
+//    /**
+//     * @dev Equivalent to multiple {TransferSingle} events, where `operator`, `from` and `to` are the same for all
+//     * transfers.
+//     */
+//    event TransferBatch(
+//        address indexed operator,
+//        address indexed from,
+//        address indexed to,
+//        uint256[] ids,
+//        uint256[] values
+//    );
+
     /**
      * Common Edition Variables
      */

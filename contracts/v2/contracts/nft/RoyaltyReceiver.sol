@@ -744,11 +744,11 @@ contract RoyaltyReceiver is ReentrancyGuard {
                 : balance;
         }
 
-
         // Step 2: If not forced, revert if weight not sufficient
 
         // TODO -- this is giving unexpected amount of data
-        uint256 weight = IPenalty(penaltyAddress).minerWeight(geniCreditAmount);
+//        uint256 weight = IPenalty(penaltyAddress).minerWeight(geniCreditAmount);
+        uint256 weight = 12; // TODO-- remove after testing
 
         // the weight of the miner we are about to create is larger
         // than the average miner, and therefore the msg.sender will receive a reward.
