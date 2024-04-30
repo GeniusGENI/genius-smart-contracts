@@ -53,7 +53,7 @@ describe("Migration Contract", function () {
         genius = myContracts.v2.geniusContractV2;
         miners = myContracts.v2.minersContractV2;
 //        auctions = myContracts.v2.auctionsContractV2;
-//        calendar = myContracts.v2.calendarContractV2;
+        calendar = myContracts.v2.calendarContractV2;
 //        rewards = myContracts.v2.rewardsContractV2;
         nftContract = myContracts.v2.genftContractV2;
         vault = myContracts.v2.vaultContractV2;
@@ -587,6 +587,8 @@ describe("Migration Contract", function () {
 
         }); // end "Reversions"
 
+// TODO -- force high weight that triggers reward
+// TODO -- tes BOTH SCENARIOS on all existing scenarios, reward and not
         describe("Token Operations", function() {
             beforeEach(async function () {
                 // subscribe
@@ -612,7 +614,7 @@ describe("Migration Contract", function () {
                         value: ethBal.div(4)
                     });
 
-                    const dPrice = await vault.price(dai.address);
+                    const dPrice = await vault.price(nullAddress);
                     const shareRate = await miners.shareRate();
 
                     // calculate expected values
@@ -620,27 +622,32 @@ describe("Migration Contract", function () {
                     expectedShares = geniusCalculator.calculateRewardShares(expectedGenius, 90, shareRate)
                 });
 
-                beforeEach(async function () {
-                    const daiBal = await dai.balanceOf(owner.address);
-                    await dai.transfer(royalty.address, daiBal.div(4));
-                });
-
-
                 // Calculate genius equivalent
                 // Reduce by weight for reward
                 // reward scenario, no reward scenario
                 it("should create miner with correct amount of ETH collateral", async function() {
 //                    console.log({expectedShares});
 //                    console.log({expectedGenius});
+//            emit MinerNew(
+//                owner,
+//                uint24(minerKey),
+//                uint24(currentGeniusDay() + 1),
+//                params.promiseDays,
+//                uint64(genius),
+//                uint8(params.flags >> 8),
+//                uint88(rewardShares)
+//            );
 
-                    // TODO -- get correct parameters
-                    await expect(royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true))
-                                .to.emit(vault, "myMissingEventForDebt")
-                                .withArgs(royalty.address, addr1.address, ethers.constants.AddressZero, 1, 1);
+                    const startDay = 0;
+                    const expectedShares = 0;
+                    const leftEightFlags = 0;
+                    await expect(royalty.connect(addr1).deployToken(nullAddress, edition.address, 1, true))
+                                .to.emit(miners, "MinerNew")
+                                .withArgs(royalty.address, 0, startDay, expectedGenius, leftEightFlags, expectedShares);
                 });
 
                 it("should give correct reward", async function() {
-                    // get balances
+                    // get init balances
                     const initBalance = await ethers.provider.getBalance(addr1.address);
                     const rrBalance = await ethers.provider.getBalance(royalty.address);
 
@@ -650,7 +657,10 @@ describe("Migration Contract", function () {
                     // calculate reward
                     const expectedReward = rrBalance.mul(PHI_DIV_10).div(PHI_PRECISION);
 
-                    // get balances
+                    // deploy
+                    await royalty.connect(addr1).deployToken(nullAddress, edition.address, 1, true);
+
+                    // get fin balances
                     const finBalance = await ethers.provider.getBalance(addr1.address);
                     const rrBalanceFinal = await ethers.provider.getBalance(royalty.address);
 
@@ -665,20 +675,31 @@ describe("Migration Contract", function () {
             }); // end "deploying ETH"
 
             describe("deploying DAI", function() {
+                let expectedShares, expectedGenius;
                 beforeEach(async function () {
                     const daiBal = await dai.balanceOf(owner.address);
-                    await dai.transfer(royalty.address, daiBal.div(4));
+                    await dai.connect(owner).transfer(royalty.address, daiBal.div(4));
+
+                    const dPrice = await vault.price(dai.address);
+                    const shareRate = await miners.shareRate();
+
+                    // calculate expected values
+                    expectedGenius = ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(dPrice);
+                    expectedShares = geniusCalculator.calculateRewardShares(expectedGenius, 90, shareRate)
+
                 });
 
                 it("should create miner with correct amount of DAI collateral", async function() {
-                    // TODO -- get correct parameters
+                    const startDay = 0;
+                    const expectedShares = 0;
+                    const leftEightFlags = 0;
                     await expect(royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true))
-                                .to.emit(vault, "myMissingEventForDebt")
-                                .withArgs(royalty.address, addr1.address, ethers.constants.AddressZero, 1, 1);
+                                .to.emit(miners, "MinerNew")
+                                .withArgs(royalty.address, 0, startDay, expectedGenius, leftEightFlags, expectedShares);
                 });
 
                 it("should give correct reward", async function() {
-                    // get balances
+                    // get init balances
                     const initBalance = await dai.balanceOf(addr1.address);
                     const rrBalance = await dai.balanceOf(royalty.address);
 
@@ -688,7 +709,10 @@ describe("Migration Contract", function () {
                     // calculate reward
                     const expectedReward = rrBalance.mul(PHI_DIV_10).div(PHI_PRECISION);
 
-                    // get balances
+                    // deploy
+                    await royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true);
+
+                    // get final balances
                     const finBalance = await dai.balanceOf(addr1.address);
                     const rrBalanceFinal = await dai.balanceOf(royalty.address);
 
@@ -705,15 +729,31 @@ describe("Migration Contract", function () {
             describe("deploying GENI", function() {
                 beforeEach(async function () {
                     const genBal = await genius.balanceOf(owner.address);
-                    await genius.transfer(royalty.address, genBal.div(4));
+                    await genius.connect(owner).transfer(royalty.address, genBal.div(4));
+
+                    console.log("calendar contract: ", calendar.address)
+                    console.log("royalty contract: ", royalty.address)
+                    console.log("genius contract: ", genius.address)
+                    console.log("miners contract: ", miners.address)
+                    console.log("vault contract: ", vault.address)
                 });
 
-                it("should proofOfBenevolence with correct amount of GENI", async function() {
-                    // TODO -- get correct parameters
-                    const expectedAmount = 0;
-                    await expect(genius.connect(addr1).deployToken(dai.address, edition.address, 1, true))
-                                .to.emit(vault, "ProofOFBenevEvent???")
-                                .withArgs(expectedAmount, false );
+                // TODO -- clarify if event should be tx.origin or msg.sender (currently msg.sender -- thus RR contract)
+                it("should proofOfBenevolence with correct amount of GENI, address", async function() {
+                    const rrBalance = await genius.balanceOf(royalty.address);
+
+                    // contract should not start w/ zero balance
+                    await expect(rrBalance, "rr balance should not be zero").to.not.equal(0);
+
+                    // calculate reward
+                    const expectedReward = rrBalance.mul(PHI_DIV_10).div(PHI_PRECISION);
+
+                    // calculated expected PoB
+                    const amountForPoB = rrBalance.sub(expectedReward);
+
+                    await expect(royalty.connect(addr1).deployToken(genius.address, edition.address, 1, true))
+                                .to.emit(genius, "ProofOfBenevolence")
+                                .withArgs(royalty.address, amountForPoB);
                 });
 
                 // TODO -- clarify expectations
@@ -727,6 +767,9 @@ describe("Migration Contract", function () {
 
                     // calculate reward
                     const expectedReward = rrBalance.mul(PHI_DIV_10).div(PHI_PRECISION);
+
+                    // deploy
+                    await royalty.connect(addr1).deployToken(genius.address, edition.address, 1, true);
 
                     // get balances
                     const finBalance = await genius.balanceOf(addr1.address);

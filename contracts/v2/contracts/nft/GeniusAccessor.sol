@@ -26,6 +26,13 @@ interface IGenius {
     function VERSION() external view returns (uint8);
 
     function phase3() external view returns (bool);
+
+    function proofOfBenevolence(
+        uint256 tokenAmount,
+        address callbackContract,
+        uint256 params,
+        bool mintNft
+    ) external;
 }
 
 // A.K.A. the Stability Pool

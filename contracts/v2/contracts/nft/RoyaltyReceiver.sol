@@ -759,7 +759,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // TODO -- this is giving unexpected amount of data
 //        uint256 weight = IPenalty(penaltyAddress).minerWeight(geniCreditAmount);
-        uint256 weight = 12; // TODO-- remove after testing
+        uint256 weight = WEIGHT_PRECISION + 1; // TODO-- remove after testing
 
         // the weight of the miner we are about to create is larger
         // than the average miner, and therefore the msg.sender will receive a reward.
@@ -795,7 +795,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
                         token: token,
                         amount: uint96(balance),
                         beneficiary: msg.sender,
-                        flags: 0x01, // TODO
+                        flags: 49152, // TODO
                         promiseDays: 90,
                         unused1: 0,
                         coAccess: address(0x0),
@@ -815,7 +815,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
                         token: token,
                         amount: uint96(balance),
                         beneficiary: msg.sender,
-                        flags: 0x01, // TODO
+                        flags: 49152, // TODO
                         promiseDays: 90,
                         unused1: 0,
                         coAccess: address(0x0),
@@ -829,20 +829,29 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
 
         // Scenario 2: Proof of Benevolence GENI tokens.
-        if (
-            !IERC20(token).approve(minersAddress, balance)
-        ) {
-            revert ErrorApproval();
-        }
+// error ERC1618MiningAccountApprovalUnnecessary()
+//        if (
+//            !IERC20(token).approve(minersAddress, balance)
+//        ) {
+//            revert ErrorApproval();
+//        }
 
         // TODO -- review. This was condensed because of a request to remove try/catch.
         // TODO -- this looks like it has moved to Genius and has different arguments
-        IMiners(minersAddress).proofOfBenevolence(
+//        IMiners(minersAddress).proofOfBenevolence(
+//            balance,
+//            address(0),
+//            0,
+//            false
+//        );
+
+        IGenius(geniAddress).proofOfBenevolence(
             balance,
             address(0),
             0,
             false
         );
+
     }
 
     /**

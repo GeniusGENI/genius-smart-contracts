@@ -13,6 +13,7 @@ const PHI_NPOW_1 = ethers.BigNumber.from('618033988749894848204586834');
 const PHI_NPOW_2 = ethers.BigNumber.from('381966011250105151795413165');
 const PHI_NPOW_4 = ethers.BigNumber.from('145898033750315455386239496');
 const PHI_POW_PHI = ethers.BigNumber.from('2178457567937599147372545702');
+const PHI_DIV_10 = PHI.div(10);
 //const phi = ethers.BigNumber.from('1618033988749894848204586834');
 const GENIUS_PRECISION = ethers.BigNumber.from('10').pow(9);
 const GENFT_READY_BLOCKS = 2;
@@ -33,6 +34,7 @@ module.exports = {
     PHI_NPOW_2,
     PHI_NPOW_4,
     PHI_POW_PHI,
+    PHI_DIV_10,
     GENIUS_PRECISION,
     GENFT_READY_BLOCKS
 };

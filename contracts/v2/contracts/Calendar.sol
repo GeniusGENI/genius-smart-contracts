@@ -584,8 +584,8 @@ contract Calendar is GeniusCore, WeightedByShares {
      */
     function increaseRevenue(uint256 rev) external {
 // TODO: does this need to be nonReentrant?
-        if (msg.sender != GENIUS_CONTRACT_AUCTIONS &&
-            msg.sender != GENIUS_CONTRACT_TOKEN)
+        if ( msg.sender != GENIUS_CONTRACT_AUCTIONS &&
+            msg.sender != GENIUS_CONTRACT_TOKEN )
         {
             revert EUnauthorized();
         }
