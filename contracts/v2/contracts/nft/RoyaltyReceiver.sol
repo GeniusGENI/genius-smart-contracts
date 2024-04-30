@@ -805,6 +805,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
 
         // TODO -- review. This was condensed because of a request to remove try/catch.
+        // TODO -- this looks like it has moved to Genius and has different arguments
         IMiners(minersAddress).proofOfBenevolence(
             balance,
             address(0),
