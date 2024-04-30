@@ -141,3 +141,53 @@ function geniusRandom(
     );
     } // end unchecked
 }
+
+
+
+// Used with the Mining contract # New Genius Miner
+struct PackedNewGeniusMiner {
+    // Slot 1
+    // The `token` can be GENI, LGENI, GIFT, or any collateral token that is
+    // accepted into the Collateral Vault.
+    address token;
+    // The amount of the selected token.  This is hard-capped at uint96.
+    uint96 amount;
+
+    // Slot 2
+    address beneficiary;
+
+    /**
+     * @dev Combination of State and Share flags.  Flags can be:
+     *
+     * bits[7:0] --> Genius Miner State Flags
+     *       0: ERA Mining
+     *       1: Exodused Miner
+     *       2: Allow Reserved Data Access
+     *       3: LEM Reward Claimed
+     *       4: Non-Transferable Miner
+     *       5: Registered User Access Granted
+     *       6: Auction In Progress
+     *       7: Guaranteed to Commit
+     *
+     * bits[15:8] --> Genius Miner Share Flags
+     *       8: Reserved -- will be used for Mint NFT flag :)
+     *       9: Reserved for the share amount (can be used with parameters!)
+     *      10: Reserved for the share amount (can be used with parameters!)
+     *      11: Beneficiary for Rewards is another account
+     *      12: Co-Access Granted to another account
+     *      13: Released Shares
+     *      14: (Genius) Credit Mining
+     *      15: Policy -- 0 = basic, 1 = advanced
+     */
+    uint16 flags;
+    uint16 promiseDays;
+// TODO: gas optimization: do we save gas by having this here?  if not... let's
+// remove it!  Or have it as `reserved1` for future stuff.
+    uint64 unused1;
+
+    // slot 3
+    address coAccess;
+// TODO: gas optimization: do we save gas by having this here?  if not... let's
+// remove it!  Or have it as `reserved2` for future stuff.
+    uint96 unused2;
+}

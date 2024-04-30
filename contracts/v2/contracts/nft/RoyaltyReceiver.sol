@@ -78,12 +78,23 @@ interface IVaultPublic {
     // FUNCTIONS THAT NO LONGER EXIST
     /// EITHER BECAUSE THEY HAVE NOT BEEN CREATED
     /// OR HAVE BEEN MODIFIED
-    function issueGeniusDebt(
+    function issueGeniusDebit(
         address collateralToken,
         uint256 collateralAmount,
         uint256 promiseDays,
         bool mintNft
     ) external payable;
+
+//    function issueGeniusCredit(
+//        address collateralToken,
+//        uint256 collateralAmount,
+//        uint256 promiseDays,
+//        bool mintNft
+//    ) external payable;
+
+
+    function issueGeniusCredit(PackedNewGeniusMiner calldata params) external payable;
+
     function expireOwnRefund() external;
     function claimRefund() external;
 }
@@ -92,7 +103,7 @@ interface IVaultPublic {
 // TODO -- remove after compiling is successful (transition to LibGenius Complete)
 /// Remove and use LibGenius's IVaultPublic
 //interface IStability {
-//    function issueGeniusDebt(
+//    function issueGeniusCredit(
 //        address collateralToken,
 //        uint256 collateralAmount,
 //        uint256 promiseDays,
@@ -778,8 +789,18 @@ contract RoyaltyReceiver is ReentrancyGuard {
             if (token == address(0)) {
                 // TODO -- consider having "90" a constant in LibGenius
                 // TODO -- this function doesn't seem to exist
-                IVaultPublic(stabilityAddress).issueGeniusDebt{ value: balance }(
-                    token, balance, 90, false
+                // TODO -- this has become issueGeniusCredit
+                IVaultPublic(stabilityAddress).issueGeniusCredit{ value: balance }(
+                    PackedNewGeniusMiner({
+                        token: token,
+                        amount: uint96(balance),
+                        beneficiary: msg.sender,
+                        flags: 0x01, // TODO
+                        promiseDays: 90,
+                        unused1: 0,
+                        coAccess: address(0x0),
+                        unused2: 0
+                    })
                 );
             }
             else {
@@ -789,8 +810,18 @@ contract RoyaltyReceiver is ReentrancyGuard {
                     revert ErrorApproval();
                 }
 
-                // TODO -- this function doesn't seem to exist
-                IVaultPublic(stabilityAddress).issueGeniusDebt(token, balance, 90, false);
+                IVaultPublic(stabilityAddress).issueGeniusCredit(
+                    PackedNewGeniusMiner({
+                        token: token,
+                        amount: uint96(balance),
+                        beneficiary: msg.sender,
+                        flags: 0x01, // TODO
+                        promiseDays: 90,
+                        unused1: 0,
+                        coAccess: address(0x0),
+                        unused2: 0
+                    })
+                );
             }
 
             unchecked { ++totalMiners; }
