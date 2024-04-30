@@ -97,14 +97,14 @@ contract FakePhi is AssemblyERC20 {
     }
 
     function claimRefund() external {
-        number +=1;
+        number += 1;
     }
 
     function freeMint() external {
         _mint(msg.sender, 10**24);
     }
 
-    function minerWeight(uint256 _amount) external returns (uint256) {
+    function minerWeight(uint256 _principal) external returns (uint256) {
         return WEIGHT_PRECISION + 500;
     }
 

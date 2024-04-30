@@ -355,7 +355,7 @@ const deployAll = async (verbose = false) => {
     await genftContractV2.deployed();
 
     royaltyReceiverContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/nft/RoyaltyReceiver.sol:RoyaltyReceiver', {signer: GENIUS_CONTRACT_NFT_ROYALTIES});
-    royaltyReceiverContractV2 = await royaltyReceiverContractV2.deploy(calendarContractV2.address, geniusContractV2.address, genftContractV2.address, minersContractV2.address, vaultContractV2.address, vaultContractV2.address);
+    royaltyReceiverContractV2 = await royaltyReceiverContractV2.deploy(calendarContractV2.address, geniusContractV2.address, genftContractV2.address, minersContractV2.address, vaultContractV2.address);
     await royaltyReceiverContractV2.deployed();
 
 //    editionContractV2 = {address: null};

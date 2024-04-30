@@ -36,7 +36,6 @@ struct EcosystemContracts {
     address genftControllerAddress;
     address stabilityAddress;
     address minersAddress;
-    address penaltyAddress;
     address approvalAddress;
 }
 
@@ -97,6 +96,7 @@ interface IVaultPublic {
 
     function expireOwnRefund() external;
     function claimRefund() external;
+    function geniusWeight(uint256 _genius) external view returns (uint256);
 }
 
 
@@ -132,10 +132,6 @@ interface IVaultPublic {
 //        uint256 maxTxDebt
 //    );
 //}
-
-interface IPenalty {
-    function minerWeight(uint256 _principal) external view returns (uint256);
-}
 
 interface IGenftAbstract {
     function burn(address account, uint256 id, uint256 amount) external;
@@ -188,7 +184,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
     address public genftControllerAddress;
     address public geniAddress;
     address public minersAddress;
-    address public penaltyAddress;
     address public stabilityAddress;
     address public currentEditionCache;
 
@@ -260,7 +255,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         address _geniAddress,
         address _genftControllerAddress,
         address _minersAddress,
-        address _penaltyAddress,
         address _stabilityAddress
     ) payable {
         // Since we cannot "Check for Genius" (the next function implemented)
@@ -272,7 +266,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
             _geniAddress == address(0) ||
             _stabilityAddress == address(0) ||
             _minersAddress == address(0) ||
-            _penaltyAddress == address(0) ||
             _genftControllerAddress == address(0)
         ) {
             revert ErrorNullAddress();
@@ -282,7 +275,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         genftControllerAddress = _genftControllerAddress;
         geniAddress = _geniAddress;
         minersAddress = _minersAddress;
-        penaltyAddress = _penaltyAddress;
         stabilityAddress = _stabilityAddress;
     }
 
@@ -394,7 +386,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         genftControllerAddress = _contracts.genftControllerAddress;
         geniAddress = _contracts.geniAddress;
         minersAddress = _contracts.minersAddress;
-        penaltyAddress = _contracts.penaltyAddress;
         stabilityAddress = _contracts.stabilityAddress;
     }
 
@@ -757,9 +748,10 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // Step 2: If not forced, revert if weight not sufficient
 
-        // TODO -- this is giving unexpected amount of data
-//        uint256 weight = IPenalty(penaltyAddress).minerWeight(geniCreditAmount);
-        uint256 weight = WEIGHT_PRECISION + 1; // TODO-- remove after testing
+        // TODO -- this only seems to give back a value of one
+        uint256 weight = IVaultPublic(stabilityAddress).geniusWeight(geniCreditAmount);
+
+//        uint256 weight = WEIGHT_PRECISION + 1; // TODO-- remove after testing
 
         // the weight of the miner we are about to create is larger
         // than the average miner, and therefore the msg.sender will receive a reward.
@@ -911,7 +903,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
             !_isValidGeniusContract(_contracts.genftControllerAddress) ||
             !_isValidGeniusContract(_contracts.stabilityAddress) ||
             !_isValidGeniusContract(_contracts.minersAddress) ||
-            !_isValidGeniusContract(_contracts.penaltyAddress) ||
             !_isValidGeniusContract(_contracts.approvalAddress)) {
             revert ErrorInvalidGenius();
         }
