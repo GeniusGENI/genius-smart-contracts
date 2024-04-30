@@ -513,7 +513,7 @@ describe("Migration Contract", function () {
     }); // end "unlockCvRefund Function"
 
 
-
+    // TODO -- confirm no NFTs are meant to be minted
     // TODO -- review
     describe("deployToken Function", function () {
         const tokenId = 1;
@@ -645,7 +645,6 @@ describe("Migration Contract", function () {
                         const {timestamp} = await getCurrentBlockTimestamp(ethers);
                         const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
                         const expectedStartDay = geniusDay + 1;
-
 
                         // TODO -- confirm flags
                         const leftEightFlags = 192;
