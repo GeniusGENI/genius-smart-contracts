@@ -12,7 +12,7 @@ const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, getCurrentBlockTimestamp, currentGeniusDayGivenTempo,
         GeniusCalculator } = require('../../utils/index.js');
-const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
+const { GENIUS_LAUNCH_TIME, PHI_DIV_10, PHI_PRECISION } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 const util = require('util');
 //const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
@@ -606,6 +606,12 @@ describe("Migration Contract", function () {
             describe("deploying ETH", function() {
                 let expectedGenius, expectedShares;
                 beforeEach(async function () {
+                    const ethBal = await ethers.provider.getBalance(owner.address);
+                    const tx = await owner.sendTransaction({
+                        to: royalty.address,
+                        value: ethBal.div(4)
+                    });
+
                     const dPrice = await vault.price(dai.address);
                     const shareRate = await miners.shareRate();
 
@@ -613,6 +619,12 @@ describe("Migration Contract", function () {
                     expectedGenius = ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(dPrice);
                     expectedShares = geniusCalculator.calculateRewardShares(expectedGenius, 90, shareRate)
                 });
+
+                beforeEach(async function () {
+                    const daiBal = await dai.balanceOf(owner.address);
+                    await dai.transfer(royalty.address, daiBal.div(4));
+                });
+
 
                 // Calculate genius equivalent
                 // Reduce by weight for reward
@@ -633,7 +645,7 @@ describe("Migration Contract", function () {
                     const rrBalance = await ethers.provider.getBalance(royalty.address);
 
                     // contract should not start w/ zero balance
-                    assert(rrBalance, "rr balance should not be zero").to.not.be(0);
+                    await expect(rrBalance, "rr balance should not be zero").to.not.equal(0);
 
                     // calculate reward
                     const expectedReward = rrBalance.mul(PHI_DIV_10).div(PHI_PRECISION);
@@ -653,6 +665,11 @@ describe("Migration Contract", function () {
             }); // end "deploying ETH"
 
             describe("deploying DAI", function() {
+                beforeEach(async function () {
+                    const daiBal = await dai.balanceOf(owner.address);
+                    await dai.transfer(royalty.address, daiBal.div(4));
+                });
+
                 it("should create miner with correct amount of DAI collateral", async function() {
                     // TODO -- get correct parameters
                     await expect(royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true))
@@ -666,7 +683,7 @@ describe("Migration Contract", function () {
                     const rrBalance = await dai.balanceOf(royalty.address);
 
                     // contract should not start w/ zero balance
-                    assert(rrBalance, "rr balance should not be zero").to.not.be(0);
+                    await expect(rrBalance, "rr balance should not be zero").to.not.equal(0);
 
                     // calculate reward
                     const expectedReward = rrBalance.mul(PHI_DIV_10).div(PHI_PRECISION);
@@ -686,6 +703,11 @@ describe("Migration Contract", function () {
             }); // end "deploying DAI"
 
             describe("deploying GENI", function() {
+                beforeEach(async function () {
+                    const genBal = await genius.balanceOf(owner.address);
+                    await genius.transfer(royalty.address, genBal.div(4));
+                });
+
                 it("should proofOfBenevolence with correct amount of GENI", async function() {
                     // TODO -- get correct parameters
                     const expectedAmount = 0;
@@ -701,7 +723,7 @@ describe("Migration Contract", function () {
                     const rrBalance = await genius.balanceOf(royalty.address);
 
                     // contract should not start w/ zero balance
-                    assert(rrBalance, "rr balance should not be zero").to.not.be(0);
+                    await expect(rrBalance, "rr balance should not be zero").to.not.equal(0);
 
                     // calculate reward
                     const expectedReward = rrBalance.mul(PHI_DIV_10).div(PHI_PRECISION);
