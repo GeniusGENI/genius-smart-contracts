@@ -512,6 +512,13 @@ describe("Migration Contract", function () {
         }); // end "State Changes and External Interactions"
     }); // end "unlockCvRefund Function"
 
+    // may not be up to date. Let it fail in tests
+    // TODO --
+    describe("endMiner Function", function () {
+        const tokenId = 1;
+        beforeEach(async function () {
+        });
+    });
 
     // TODO -- confirm no NFTs are meant to be minted
     // TODO -- review
@@ -686,6 +693,16 @@ describe("Migration Contract", function () {
                         await expect(rrBalanceFinal, "rrBalanceFinal should be 0")
                                     .to.be.equal(0);
                     });
+
+                    it("totalMiners increases by one", async function() {
+                        const totalMinersInit = await royalty.totalMiners();
+                        const tx = await royalty.connect(addr1).deployToken(nullAddress, edition.address, 1, true);
+                        const totalMinersFin = await royalty.totalMiners();
+
+                        // totalMiners increases by one
+                        await expect(totalMinersFin, "totalMiners should increase by 1")
+                                    .to.be.equal(totalMinersInit + 1);
+                    });
                 }); // end "deploying ETH"
 
                 describe("deploying DAI", function() {
@@ -747,6 +764,16 @@ describe("Migration Contract", function () {
                         await expect(rrBalanceFinal, "rrBalanceFinal should be 0")
                                     .to.be.equal(0);
                     });
+
+                    it("totalMiners increases by one", async function() {
+                        const totalMinersInit = await royalty.totalMiners();
+                        const tx = await royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true);
+                        const totalMinersFin = await royalty.totalMiners();
+
+                        // totalMiners increases by one
+                        await expect(totalMinersFin, "totalMiners should increase by 1")
+                                    .to.be.equal(totalMinersInit + 1);
+                    });
                 }); // end "deploying DAI"
 
                 describe("deploying GENI", function() {
@@ -793,6 +820,17 @@ describe("Migration Contract", function () {
                         await expect(rrBalanceFinal, "rrBalanceFinal should be 0")
                                     .to.be.equal(0);
                     });
+
+                    it("totalMiners does not change", async function() {
+                        const totalMinersInit = await royalty.totalMiners();
+                        const tx = await royalty.connect(addr1).deployToken(genius.address, edition.address, 1, true);
+                        const totalMinersFin = await royalty.totalMiners();
+
+                        // totalMiners increases by one
+                        await expect(totalMinersFin, "totalMiners should not change")
+                                    .to.be.equal(totalMinersInit);
+                    });
+
                 }); // end "deploying GENI"
             }); // end "Token Operations"
         }); // end scenario loop

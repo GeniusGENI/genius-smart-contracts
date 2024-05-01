@@ -559,6 +559,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
 //    }
 //
 //
+
     /// It seems like there should be only one way to end the miner and support functions
     /**
      * @dev  End a collateral miner, current miner index increased.  The msg
@@ -750,8 +751,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // TODO -- this only seems to give back a value of one
         uint256 weight = IVaultPublic(stabilityAddress).geniusWeight(geniCreditAmount);
-
-//        uint256 weight = WEIGHT_PRECISION + 1; // TODO-- remove after testing
 
         // the weight of the miner we are about to create is larger
         // than the average miner, and therefore the msg.sender will receive a reward.
