@@ -513,21 +513,79 @@ describe("Migration Contract", function () {
     }); // end "unlockCvRefund Function"
 
 
-    describe("calculateRewardAndEligibility Function", function () {
-        const tokenId = 1;
-        beforeEach(async function () {
-        });
-    });
-
-
-
-    // may not be up to date. Let it fail in tests
     // TODO --
+    // may not be up to date. Let it fail in tests
     describe("endMiner Function", function () {
         const tokenId = 1;
         beforeEach(async function () {
         });
     });
+
+    describe("calculateRewardAndEligibility Function", function () {
+        let results;
+        const tokenId = 1;
+        beforeEach(async function () {
+            // add a small amount of dai
+            await dai.connect(owner).transfer(royalty.address, 12345678);
+        });
+
+        // TODO -- adjust these
+        /// TODO -- minerWeight is not functional -- only returns 1
+        const scenarios = [
+            { weightType: "low", ethValue: ethers.utils.parseEther("0.1"),
+              daiValue: ethers.BigNumber.from("1000000000000"),
+              geniusValue: ethers.BigNumber.from("500000000") },
+            { weightType: "high", ethValue: ethers.utils.parseEther("1"),
+              daiValue: ethers.BigNumber.from("1000000000000000"),
+              geniusValue: ethers.BigNumber.from("50000000000000") }
+        ];
+
+        // Loop through each scenario
+        scenarios.forEach(({ weightType, ethValue, daiValue, geniusValue }) => {
+            // only focus on dai for now
+            if (weightType == "low"){
+                describe("low weights (below threshold)", function () {
+                    it("low values should not be eligible", async function() {
+                        const {balance, reward, eligibleForReward} = await royalty.calculateRewardAndEligibility(dai.address);
+                        await expect(eligibleForReward).to.be.equal(false);
+                    });
+
+                    it("rewards are 0", async function() {
+                        const {balance, reward, eligibleForReward} = await royalty.calculateRewardAndEligibility(dai.address);
+                        await expect(reward).to.be.equal(0);
+                    });
+
+                    it("'balance' equals actual balance", async function() {
+                        const actualBalance = await dai.balanceOf(royalty.address);
+                        const {balance, reward, eligibleForReward} = await royalty.calculateRewardAndEligibility(dai.address);
+                        await expect(balance).to.be.equal(actualBalance);
+                    });
+                });
+            } else if (weightType == "high"){
+                describe("high weights (above threshold)", function () {
+                    it("high values should be eligible", async function() {
+                        const {balance, reward, eligibleForReward} = await royalty.calculateRewardAndEligibility(dai.address);
+                        await expect(eligibleForReward).to.be.equal(true);
+                    });
+
+                    it("rewards are phi/10*balance", async function() {
+                        const {balance, reward, eligibleForReward} = await royalty.calculateRewardAndEligibility(dai.address);
+                        contractInitBal = await ethers.provider.getBalance(royalty.address);
+
+                        // calculate expected values
+                        const expectedReward =  contractInitBal.mul(PHI_DIV_10).div(PHI_PRECISION);
+                        await expect(reward).to.be.equal(expectedReward);
+                    });
+
+                    it("'balance' equals actual balance", async function() {
+                        const actualBalance = await dai.balanceOf(royalty.address);
+                        const {balance, reward, eligibleForReward} = await royalty.calculateRewardAndEligibility(dai.address);
+                        await expect(balance).to.be.equal(actualBalance);
+                    });
+                });
+            }
+        }); // end scenarios
+    }); // end "calculateRewardAndEligibility"
 
 
 
