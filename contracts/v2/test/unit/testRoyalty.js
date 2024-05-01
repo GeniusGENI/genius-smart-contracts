@@ -525,12 +525,12 @@ describe("Migration Contract", function () {
     describe("deployToken Function", function () {
         const tokenId = 1;
 
-        beforeEach(async function () {
-            const daiBal = await dai.balanceOf(addr1.address);
-            await dai.transfer(royalty.address, daiBal.div(4));
-        });
-
         describe("Reversions", function() {
+            beforeEach(async function () {
+                const daiBal = await dai.balanceOf(owner.address);
+                await dai.connect(owner).transfer(royalty.address, daiBal.div(4));
+            });
+
             it("should revert if the user subscription is invalid", async function() {
                 // Assuming _checkUserSubscription is mocked to revert
                 await expect(royalty.deployToken(dai.address, edition.address, 1, true))
@@ -595,6 +595,45 @@ describe("Migration Contract", function () {
                     .to.be.revertedWith("ErrorNotEnoughWeight");
             });
 
+// TODO -- this is reverting because of issues with the weight function -- IVaultPublic(stabilityAddress).geniusWeight(geniCreditAmount);
+            it("should check weight and revert if not forced and weight is insufficient 2", async function() {
+
+                let contractInitBal = await dai.balanceOf(royalty.address);
+                console.log({contractInitBal});
+
+                //subscribe
+                await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                // clear of dai
+                await royalty.connect(addr1).deployToken(dai.address, edition.address, 1, false)
+
+                // add a small amount of dai
+                await dai.transfer(royalty.address, 15);
+
+                // Mock weight to be insufficient and force to be false
+                await expect(royalty.connect(addr1).deployToken(dai.address, edition.address, 1, false))
+                    .to.be.revertedWith("ErrorNotEnoughWeight");
+            });
+
+            it("should revert for token not registered in vault", async function() {
+                //subscribe
+                await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                const daiContract = await hre.ethers.getContractFactory('Dai');
+                const daiTwo = await daiContract.deploy();
+                await daiTwo.transfer(royalty.address, 100000000000000);
+
+                // Check for revert of type "ErrorNotEnoughWeight" without force
+                await expect(royalty.connect(addr1).deployToken(daiTwo.address, edition.address, 1, false))
+                    .to.be.revertedWith("ErrorNotEnoughWeight"); // ErrorNotEnoughWeight
+
+                // Check for revert of type "EInvalidCollateral" with force
+                await expect(royalty.connect(addr1).deployToken(daiTwo.address, edition.address, 1, true))
+                    .to.be.revertedWith("EInvalidCollateral"); // ErrorNotEnoughWeight
+
+            });
+
+
         }); // end "Reversions"
 
         // Define scenarios
@@ -602,11 +641,11 @@ describe("Migration Contract", function () {
         /// TODO -- minerWeight is not functional -- only returns 1
         const scenarios = [
             { weightType: "low", ethValue: ethers.utils.parseEther("0.1"),
-              daiValue: ethers.BigNumber.from("1000"),
-              geniusValue: ethers.BigNumber.from("500") },
+              daiValue: ethers.BigNumber.from("1000000000000"),
+              geniusValue: ethers.BigNumber.from("500000000") },
             { weightType: "high", ethValue: ethers.utils.parseEther("1"),
-              daiValue: ethers.BigNumber.from("10000"),
-              geniusValue: ethers.BigNumber.from("5000") }
+              daiValue: ethers.BigNumber.from("1000000000000000"),
+              geniusValue: ethers.BigNumber.from("50000000000000") }
         ];
 
         // Loop through each scenario
@@ -616,13 +655,6 @@ describe("Migration Contract", function () {
                 beforeEach(async function () {
                     // subscribe
                     await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
-                });
-
-                it("should burn the correct GENFT token", async function() {
-                    // Prepare to verify the burn via TransferBatch event
-                    await expect(royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true))
-                                .to.emit(edition, "TransferSingle")
-                                .withArgs(royalty.address, addr1.address, ethers.constants.AddressZero, 1, 1);
                 });
 
                 // TODO -- test that NFT is minted for each scenario
@@ -703,6 +735,14 @@ describe("Migration Contract", function () {
                         await expect(totalMinersFin, "totalMiners should increase by 1")
                                     .to.be.equal(totalMinersInit + 1);
                     });
+
+                    it("should burn the correct GENFT token", async function() {
+                        // Prepare to verify the burn via TransferBatch event
+                        await expect(royalty.connect(addr1).deployToken(nullAddress, edition.address, 1, true))
+                                    .to.emit(edition, "TransferSingle")
+                                    .withArgs(royalty.address, addr1.address, ethers.constants.AddressZero, 1, 1);
+                    });
+
                 }); // end "deploying ETH"
 
                 describe("deploying DAI", function() {
@@ -774,6 +814,14 @@ describe("Migration Contract", function () {
                         await expect(totalMinersFin, "totalMiners should increase by 1")
                                     .to.be.equal(totalMinersInit + 1);
                     });
+
+                    it("should burn the correct GENFT token", async function() {
+                        // Prepare to verify the burn via TransferBatch event
+                        await expect(royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true))
+                                    .to.emit(edition, "TransferSingle")
+                                    .withArgs(royalty.address, addr1.address, ethers.constants.AddressZero, 1, 1);
+                    });
+
                 }); // end "deploying DAI"
 
                 describe("deploying GENI", function() {
@@ -830,6 +878,14 @@ describe("Migration Contract", function () {
                         await expect(totalMinersFin, "totalMiners should not change")
                                     .to.be.equal(totalMinersInit);
                     });
+
+                    it("should burn the correct GENFT token", async function() {
+                        // Prepare to verify the burn via TransferBatch event
+                        await expect(royalty.connect(addr1).deployToken(genius.address, edition.address, 1, true))
+                                    .to.emit(edition, "TransferSingle")
+                                    .withArgs(royalty.address, addr1.address, ethers.constants.AddressZero, 1, 1);
+                    });
+
 
                 }); // end "deploying GENI"
             }); // end "Token Operations"

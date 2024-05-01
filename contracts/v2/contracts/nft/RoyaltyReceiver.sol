@@ -779,14 +779,12 @@ contract RoyaltyReceiver is ReentrancyGuard {
         if (token != geniAddress) {
             if (token == address(0)) {
                 // TODO -- consider having "90" a constant in LibGenius
-                // TODO -- this function doesn't seem to exist
-                // TODO -- this has become issueGeniusCredit
                 IVaultPublic(stabilityAddress).issueGeniusCredit{ value: balance }(
                     PackedNewGeniusMiner({
                         token: token,
                         amount: uint96(balance),
                         beneficiary: msg.sender,
-                        flags: 49152, // TODO
+                        flags: 49152, // TODO -- get the right flags
                         promiseDays: 90,
                         unused1: 0,
                         coAccess: address(0x0),
@@ -806,7 +804,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
                         token: token,
                         amount: uint96(balance),
                         beneficiary: msg.sender,
-                        flags: 49152, // TODO
+                        flags: 49152, // TODO -- get the right flags
                         promiseDays: 90,
                         unused1: 0,
                         coAccess: address(0x0),
@@ -820,29 +818,12 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
 
         // Scenario 2: Proof of Benevolence GENI tokens.
-// error ERC1618MiningAccountApprovalUnnecessary()
-//        if (
-//            !IERC20(token).approve(minersAddress, balance)
-//        ) {
-//            revert ErrorApproval();
-//        }
-
-        // TODO -- review. This was condensed because of a request to remove try/catch.
-        // TODO -- this looks like it has moved to Genius and has different arguments
-//        IMiners(minersAddress).proofOfBenevolence(
-//            balance,
-//            address(0),
-//            0,
-//            false
-//        );
-
         IGenius(geniAddress).proofOfBenevolence(
-            balance,
-            address(0),
-            0,
-            false
+            balance, // tokenAmount
+            address(0), // callBack function
+            0, // params
+            false // do not mint
         );
-
     }
 
     /**
