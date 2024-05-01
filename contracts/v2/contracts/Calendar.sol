@@ -1211,7 +1211,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         do {
             // PART 1: find the offset day to start reading from
-            if (offset != 0) {
+            if (i != 0) {
                 unchecked {
 // TODO: gas efficiency: which is faster? offset = offset + ? or offset += ?
                     offset += p[i - 1] * reads;

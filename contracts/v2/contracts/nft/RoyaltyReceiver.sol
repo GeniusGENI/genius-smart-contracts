@@ -37,6 +37,7 @@ struct EcosystemContracts {
     address stabilityAddress;
     address minersAddress;
     address approvalAddress;
+    address rewardsAddress;
 }
 
 struct Settings {
@@ -45,20 +46,6 @@ struct Settings {
 }
 
 // TODO -- review if interfaces can be added to GeniusAccessor
-
-interface IMiners {
-    // The locked contract version for POB.  For the unlocked version, use the
-    // dynamic calling method (function signature).
-    function proofOfBenevolence(
-        uint256 tokenAmount,
-        address callbackContract,
-        uint256 params,
-        bool mintNft
-    ) external;
-
-    function minerStore(address owner, uint256 minerIndex)
-        external view returns(Miner memory miner);
-}
 
 
 interface IVaultPublic {
@@ -185,6 +172,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
     address public geniAddress;
     address public minersAddress;
     address public stabilityAddress;
+    address public rewardsAddress;
+
     address public currentEditionCache;
 
 
@@ -255,7 +244,9 @@ contract RoyaltyReceiver is ReentrancyGuard {
         address _geniAddress,
         address _genftControllerAddress,
         address _minersAddress,
-        address _stabilityAddress
+        address _stabilityAddress,
+        address _rewardsAddress
+
     ) payable {
         // Since we cannot "Check for Genius" (the next function implemented)
         // at this point, checking for a zero address will suffice.  It is the
@@ -264,18 +255,20 @@ contract RoyaltyReceiver is ReentrancyGuard {
         if (
             _calendarAddress == address(0) ||
             _geniAddress == address(0) ||
-            _stabilityAddress == address(0) ||
+            _genftControllerAddress == address(0) ||
             _minersAddress == address(0) ||
-            _genftControllerAddress == address(0)
+            _stabilityAddress == address(0) ||
+            _rewardsAddress == address(0)
         ) {
             revert ErrorNullAddress();
         }
 
         calendarAddress = _calendarAddress;
-        genftControllerAddress = _genftControllerAddress;
         geniAddress = _geniAddress;
+        genftControllerAddress = _genftControllerAddress;
         minersAddress = _minersAddress;
         stabilityAddress = _stabilityAddress;
+        rewardsAddress = _rewardsAddress;
     }
 
     /***************************************************************************
@@ -388,6 +381,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         geniAddress = _contracts.geniAddress;
         minersAddress = _contracts.minersAddress;
         stabilityAddress = _contracts.stabilityAddress;
+        rewardsAddress = _contracts.rewardsAddress;
     }
 
 
@@ -548,20 +542,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         IGenftAbstract(edition).burnBatch(msg.sender, genftIds, amounts);
     }
 
-//
-//    /**
-//     * @dev  get the balance of the contract for a given token (native, erc20)
-//     * @param  tokenAddress  the address of the token to retrieve balance for
-//     */
-//    function balanceOf(address tokenAddress) external view returns (uint256) {
-//        return tokenAddress == address(0) ?
-//            address(this).balance :
-//            IERC20(tokenAddress).balanceOf(address(this));
-//    }
-//
-//
-
-    /// It seems like there should be only one way to end the miner and support functions
+    /// TODO -- There are a lot of functions named 'endMiner' and 'endMining', which leads to confusion
     /**
      * @dev  End a collateral miner, current miner index increased.  The msg
      *       sender receives a reward of the collateral (or all) of their choice
@@ -588,11 +569,10 @@ contract RoyaltyReceiver is ReentrancyGuard {
         /// anyone can end the miner after 7 days. They just don't get a reward
         // STEP 1: only allow subscribers to end miners
         {
-            // TODO -- this function does not seem to exist
             /// all we are finding out if this is within grace or not, so could potentially get this information elsewhere,
-            /// like on .endMiner of external contract
-            Miner memory miner = IMiners(minersAddress).minerStore(address(this),
-                nextMinerToEndCached);
+            /// like from the return of IRewards(rewardsAddress).endMining(nextMinerToEndCached, true, false);
+            MinerStorage memory miner = IMiners(minersAddress).getMiners(address(this),
+                nextMinerToEndCached, 1)[0];
 
             // TODO -- this could potentially be done locally -- if tempo is only for development
             /// and geniusDay only depends on one constant. Thus, we could avoid one CCC.
@@ -614,9 +594,9 @@ contract RoyaltyReceiver is ReentrancyGuard {
             }
 
             // STEP 1A: end the miner
-            // TODO -- there is currently no endMiner function in genius
             /// review if revert happens
-            IGenius(geniAddress).endMiner(nextMinerToEndCached, true, false);
+            IRewards(rewardsAddress).endMining(nextMinerToEndCached, true, false);
+
             unchecked { ++nextMinerToEnd; }
 
             // STEP 1B: handle the GENFT "burn payment" -- depending on how many

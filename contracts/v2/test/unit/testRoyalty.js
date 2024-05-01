@@ -54,7 +54,7 @@ describe("Migration Contract", function () {
         miners = myContracts.v2.minersContractV2;
 //        auctions = myContracts.v2.auctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
-//        rewards = myContracts.v2.rewardsContractV2;
+        rewards = myContracts.v2.rewardsContractV2;
         nftContract = myContracts.v2.genftContractV2;
         vault = myContracts.v2.vaultContractV2;
         dai = myContracts.v2.daiContract;
@@ -67,6 +67,7 @@ describe("Migration Contract", function () {
         console.log("genius contract: ", genius.address)
         console.log("miners contract: ", miners.address)
         console.log("vault contract: ", vault.address)
+        console.log("rewards contract: ", rewards.address)
 
 //        geniusV1 = myContracts.v1.geniusContractV1;
 
@@ -519,7 +520,226 @@ describe("Migration Contract", function () {
         const tokenId = 1;
         beforeEach(async function () {
         });
+
+        describe("Reversions", function() {
+            beforeEach(async function () {
+                const daiBal = await dai.balanceOf(owner.address);
+                await dai.connect(owner).transfer(royalty.address, daiBal.div(4));
+            });
+
+            it("should revert if no miners to end", async function() {
+                let arguments = [[nullAddress], edition.address, [1], [1]];
+                await expect(royalty.endMiner(...arguments))
+                    .to.be.revertedWith("ErrorNoMinersToEnd");
+            });
+        }); // end "Reversions"
+
+        describe("after creating miner", function () {
+            let minerStorage;
+            beforeEach(async function () {
+                transferAmount = ethers.BigNumber.from("10000000");
+                await dai.connect(owner).transfer(royalty.address, transferAmount);
+                contractInitBal = await dai.balanceOf(royalty.address);
+
+                // subscribe
+                await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                // deploy token
+                await royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true);
+
+                // get miner info
+                minerStorage = new MinerStorage(... (await miners.getMiners(royalty.address, 0, 1))[0]);
+
+                // TODO -- remove mock once calendar has currentGeniusDay implemented
+                // set mock contracts for failing functionality
+                fakePhiNew = await FakePhi.deploy();
+
+                const a = fakePhiNew.address;
+
+                const calendarAddress = a;
+                const geniAddress = await royalty.geniAddress();
+                const genftControllerAddress = await royalty.genftControllerAddress();
+                const stabilityAddress = await royalty.stabilityAddress();
+                const minersAddress = await royalty.minersAddress();
+                const rewardsAddress = await royalty.rewardsAddress();
+                const approvalAddress = await a;
+
+                // Creating the EcosystemContracts struct
+                const ecosystemContracts = {
+                    calendarAddress: calendarAddress,
+                    geniAddress: geniAddress,
+                    genftControllerAddress: genftControllerAddress,
+                    stabilityAddress: stabilityAddress,
+                    minersAddress: minersAddress,
+                    rewardsAddress: rewardsAddress,
+                    approvalAddress: approvalAddress
+                };
+
+                await royalty.updateEcosystemContracts(ecosystemContracts);
+
+            });
+
+            describe("when no targetTokens (test Phase 1)", function () {
+
+                it("should revert with ENoDaysServed if no days after deploying miner", async function() {
+                    let arguments = [[], edition.address, [1], [1]];
+                    await expect(royalty.connect(addr1).endMiner(...arguments))
+                        .to.be.revertedWith("ENoDaysServed");
+                });
+
+                it("should revert if the user subscription is invalid and miner ending before grace period", async function() {
+                    let arguments = [[], edition.address, [1], [1]];
+                    await advanceBlockchainTime(ethers.provider, 25*24*3600);
+
+                    await expect(royalty.connect(addr2).endMiner(...arguments))
+                        .to.be.revertedWith("ErrorNoSubscription");
+                });
+
+                it("should NOT revert if the user subscription is invalid and miner ending after grace period", async function() {
+                    let arguments = [[], edition.address, [1], [1]];
+                    await advanceBlockchainTime(ethers.provider, 100*24*3600);
+
+                    // does not revert
+                    await expect(royalty.connect(addr2).endMiner(...arguments));
+                });
+
+                // TODO -- not currently how code functions, but this would avoid race conditions and other issues
+                it("should revert if the user subscription is valid and before miner ends", async function() {
+                    let arguments = [[], edition.address, [1], [1]];
+
+                    // advance a day to make colleral viable for auction (must wait a day)
+                    await advanceBlockchainTime(ethers.provider, 25*24*3600);
+
+                    // subscribe (again)
+                    await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                    await expect(royalty.connect(addr2).endMiner(...arguments))
+                        .to.be.revertedWith("ErrorNoSubscription");
+                });
+
+                it("should not revert if the user subscription is valid and miner ending before grace period", async function() {
+                    let arguments = [[], edition.address, [1], [1]];
+
+                    // advance a day to make colleral viable for auction (must wait a day)
+                    await advanceBlockchainTime(ethers.provider, 90*24*3600);
+
+                    // subscribe (again)
+                    await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                    // does not revert
+                    await royalty.connect(addr1).endMiner(...arguments);
+                });
+
+                it("should not revert if the user subscription is valid and miner ending after grace period", async function() {
+                    let arguments = [[], edition.address, [1], [1]];
+
+                    // advance a day to make colleral viable for auction (must wait a day)
+                    await advanceBlockchainTime(ethers.provider, 160*24*3600);
+
+                    // subscribe (again)
+                    await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                    // does not revert
+                    await royalty.connect(addr1).endMiner(...arguments);
+                });
+
+                it("nextMinerToEnd increases by one", async function() {
+                    let arguments = [[], edition.address, [1], [1]];
+
+                    // advance a day to make colleral viable for auction (must wait a day)
+                    await advanceBlockchainTime(ethers.provider, 160*24*3600);
+
+                    // subscribe (again)
+                    await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                    const nextMinerToEndInit = await royalty.nextMinerToEnd();
+
+                    // does not revert
+                    await royalty.connect(addr1).endMiner(...arguments);
+
+                    const nextMinerToEndFinal = await royalty.nextMinerToEnd();
+
+                    await expect(nextMinerToEndFinal).to.be.equal(nextMinerToEndInit + 1);
+                });
+
+                // TODO -- this type of event check may not work
+                // TODO -- we may need to have 2-3 scenarios and calculations:
+                /// before end, withing grace, after grace
+                it("should emit a MiningEnd event with the correct parameters", async function () {
+                    let arguments = [[], edition.address, [1], [1]];
+                    const daysToAdvance = 90;
+                    // advance a day to make colleral viable for auction (must wait a day)
+                    await advanceBlockchainTime(ethers.provider, daysToAdvance*24*3600);
+
+                    // subscribe
+                    await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                    // calculations
+                    weightType = "low";
+                    const contractInitBal = await dai.balanceOf(royalty.address);
+                    const dPrice = await vault.price(dai.address);
+                    const shareRate = await miners.shareRate();
+                    const expectedReward = weightType == "low" ? 0 : contractInitBal.mul(PHI_DIV_10).div(PHI_PRECISION);
+                    const expectedGenius = ethers.BigNumber.from(10).pow(9)
+                                          .mul(contractInitBal.sub(expectedReward)).div(dPrice);
+                    const expectedShares = geniusCalculator.calculateRewardShares(expectedGenius, 90, shareRate);
+
+                    const tx = await royalty.connect(addr1).endMiner(...arguments);
+                    const receipt = await tx.wait();
+
+                    const eventName = "MiningEnd(address,uint24,uint64,uint80,uint8,uint88,uint16,uint8,address,uint24,uint24)";
+                    const eventSignatureHash = ethers.utils.id(eventName);
+
+                    const eventLogs = receipt.logs.filter(log => log.topics[0] === eventSignatureHash);
+                    expect(eventLogs.length).to.be.greaterThan(0, "No MiningEnd event emitted");
+
+                    // Decode the first relevant log
+                    const eventLog = eventLogs[0];
+                    const decoder = new ethers.utils.Interface([`event ${eventName}`]);
+
+                    // Parsing log with the decoder
+                    const parsedEvent = decoder.parseLog(eventLog);
+
+                    const powner = addr1.address;
+                    const minerKey = 0;
+                    const genius = expectedGenius;
+                    const grossRewards = expectedReward; // TODO -- confirm if this is the same
+                    const shareFlags = 49152; // TODO -- confirm
+                    const shares = expectedShares;
+                    const promiseDays = 90;
+                    const state = -1; // TODO
+                    const beneficiary = nullAddress;
+                    const startDay = minerStorage.startDay;
+                    const endDay = minerStorage.startDay + daysToAdvance - 1;
+
+                    // Assertions with clear error messages
+                    expect(parsedEvent.args.powner, `Expected powner to be ${powner}, got ${parsedEvent.args.powner}`).to.equal(powner);
+                    expect(parsedEvent.args.minerKey, `Expected minerKey to be ${minerKey}, got ${parsedEvent.args.minerKey}`).to.equal(minerKey);
+                    expect(parsedEvent.args.genius, `Expected genius to be ${genius}, got ${parsedEvent.args.genius}`).to.equal(genius);
+                    expect(parsedEvent.args.grossRewards, `Expected grossRewards to be ${grossRewards}, got ${parsedEvent.args.grossRewards}`).to.equal(grossRewards);
+                    expect(parsedEvent.args.shareFlags, `Expected shareFlags to be ${shareFlags}, got ${parsedEvent.args.shareFlags}`).to.equal(shareFlags);
+                    expect(parsedEvent.args.shares, `Expected shares to be ${shares}, got ${parsedEvent.args.shares}`).to.equal(shares);
+                    expect(parsedEvent.args.promiseDays, `Expected promiseDays to be ${promiseDays}, got ${parsedEvent.args.promiseDays}`).to.equal(promiseDays);
+                    expect(parsedEvent.args.state, `Expected state to be ${state}, got ${parsedEvent.args.state}`).to.equal(state);
+                    expect(parsedEvent.args.beneficiary, `Expected beneficiary to be ${beneficiary}, got ${parsedEvent.args.beneficiary}`).to.equal(beneficiary);
+                    expect(parsedEvent.args.startDay, `Expected startDay to be ${startDay}, got ${parsedEvent.args.startDay}`).to.equal(startDay);
+                    expect(parsedEvent.args.endDay, `Expected endDay to be ${endDay}, got ${parsedEvent.args.endDay}`).to.equal(endDay);
+                });
+            }); // end "when no targetTokens"
+        }); // end "after creating miner"
+    }); // end "endMiner Function"
+
+    // TODO -- review logic of editionIsCurrent and decide if want to test
+    // may not be up to date. Let it fail in tests
+    describe("editionIsCurrent modifier", function () {
+        const tokenId = 1;
+        beforeEach(async function () {
+        });
+        it("not implemented", async function() {
+            this.skip();
+        });
     });
+
 
     describe("calculateRewardAndEligibility Function", function () {
         let results;
@@ -702,8 +922,6 @@ describe("Migration Contract", function () {
                     .to.be.revertedWith("EInvalidCollateral"); // ErrorNotEnoughWeight
 
             });
-
-
         }); // end "Reversions"
 
         // Define scenarios
@@ -829,7 +1047,7 @@ describe("Migration Contract", function () {
                         expectedReward = weightType == "low" ? 0 : contractInitBal.mul(PHI_DIV_10).div(PHI_PRECISION);
                         expectedGenius = ethers.BigNumber.from(10).pow(9)
                                         .mul(contractInitBal.sub(expectedReward)).div(dPrice);
-                        expectedShares = geniusCalculator.calculateRewardShares(expectedGenius, 90, shareRate)
+                        expectedShares = geniusCalculator.calculateRewardShares(expectedGenius, 90, shareRate);
 
                     });
 

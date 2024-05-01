@@ -56,6 +56,28 @@ interface IGenftController {
     function currentEditionAddress() external view returns (address);
 }
 
+interface IMiners {
+    // The locked contract version for POB.  For the unlocked version, use the
+    // dynamic calling method (function signature).
+    function proofOfBenevolence(
+        uint256 tokenAmount,
+        address callbackContract,
+        uint256 params,
+        bool mintNft
+    ) external;
+
+//    function minerStore(address owner, uint256 minerIndex)
+//        external view returns(Miner memory miner);
+
+    function getMiners(address owner, uint256 offset, uint256 length)
+        external view returns(MinerStorage[] memory);
+}
+
+interface IRewards {
+    function endMining(uint256 minerKey, bool benevolence, bool mintNft)
+        external;
+}
+
 /**
  * ACCESS TO GENIUS CORE FUNCTIONALITY
  */
@@ -197,4 +219,14 @@ struct PackedNewGeniusMiner {
 // TODO: gas optimization: do we save gas by having this here?  if not... let's
 // remove it!  Or have it as `reserved2` for future stuff.
     uint96 unused2;
+}
+
+struct MinerStorage {
+    uint8 state;
+    uint64 genius;
+    uint16 promiseDays;
+    uint88 share;
+    uint24 startDay;
+    uint24 eraStart;
+    uint32 premiumStart;
 }

@@ -354,8 +354,12 @@ const deployAll = async (verbose = false) => {
     genftContractV2 = await genftContractV2.deploy();
     await genftContractV2.deployed();
 
+    rewardsContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Rewards.sol:Rewards', {signer: GENIUS_CONTRACT_REWARDS});
+    rewardsContractV2 = await rewardsContractV2.deploy();
+    await rewardsContractV2.deployed();
+
     royaltyReceiverContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/nft/RoyaltyReceiver.sol:RoyaltyReceiver', {signer: GENIUS_CONTRACT_NFT_ROYALTIES});
-    royaltyReceiverContractV2 = await royaltyReceiverContractV2.deploy(calendarContractV2.address, geniusContractV2.address, genftContractV2.address, minersContractV2.address, vaultContractV2.address);
+    royaltyReceiverContractV2 = await royaltyReceiverContractV2.deploy(calendarContractV2.address, geniusContractV2.address, genftContractV2.address, minersContractV2.address, vaultContractV2.address, rewardsContractV2.address);
     await royaltyReceiverContractV2.deployed();
 
 //    editionContractV2 = {address: null};
@@ -397,6 +401,7 @@ const deployAll = async (verbose = false) => {
         console.log('minersContractV2', minersContractV2.address)
         console.log('genftContractV2', genftContractV2.address)
         console.log('royaltyReceiverContractV2', royaltyReceiverContractV2.address)
+        console.log('rewardsContractV2', rewardsContractV2.address)
         console.log('editionContractV2', editionContractV2.address)
         console.log('migrationContractV2', migrationContractV2.address)
         console.log('---------------------------------------------------')
@@ -407,7 +412,7 @@ const deployAll = async (verbose = false) => {
                 penaltyContractV1, minersContractV1, hexodusContractV1, genftContractV1},
         "v2": { daiContract, auctionsContractV2, collateralAuctionsContractV2, calendarContractV2, giftTokenContractV2,
                 vaultContractV2, minersContractV2, genftContractV2, geniusContractV2, royaltyReceiverContractV2,
-                editionContractV2, migrationContractV2}
+                rewardsContractV2, editionContractV2, migrationContractV2}
     }
 
 };
