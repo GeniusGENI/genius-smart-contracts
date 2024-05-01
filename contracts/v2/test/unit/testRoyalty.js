@@ -729,6 +729,8 @@ describe("Migration Contract", function () {
             // TODO -- review after panic code is fixed in Calendar.sol
             describe("Phase 2)", function () {
                 let minerStorage;
+                let addresses = new Array(6);  // Placeholder for 6 combinations
+
                 beforeEach(async function () {
                     transferAmount = ethers.BigNumber.from("10000000");
                     await dai.connect(owner).transfer(royalty.address, transferAmount);
@@ -753,51 +755,44 @@ describe("Migration Contract", function () {
 
                     // does not revert
                     await royalty.connect(addr1).endMiner(...arguments);
+
+                    // Update the addresses array with actual addresses before each test
+                    addresses[0] = [dai.address];
+                    addresses[1] = [dai.address, ethers.constants.AddressZero];
+                    addresses[2] = [dai.address, ethers.constants.AddressZero, genius.address];
+                    addresses[3] = [ethers.constants.AddressZero];
+                    addresses[4] = [ethers.constants.AddressZero, genius.address];
+                    addresses[5] = [genius.address];
                 });
 
-                it("should not revert when burning equal or greater NTFs than targetTokens", async function () {
-                    const addresses = [
-                        [dai.address],
-                        [dai.address, nullAddress],
-                        [dai.address, nullAddress, genius.address],
-                        [nullAddress],
-                        [nullAddress, genius.address],
-                        [genius.address]
-                    ];
+                for(let i=0; i < addresses.length; i++){
+                    for (let j = 0; j < 2; j++) {
+                        it(`should not revert when burning 0 or 1 excess NFTs`, async function () {
+                            const currentAddresses = addresses[i];
+                            const tokensToBurn = currentAddresses.length + 1 + j;
+                            let arguments = [currentAddresses, edition.address, [1], [tokensToBurn]];
 
-                    for (const addressArray of addresses) {
-                        for(i=0; i < 2; i++){
-                            const tokensToBurn = addressArray.length + i;
-                            let arguments = [addressArray, edition.address, [1], [tokensToBurn]];
+                            // Execute the function that should not revert
+                            await expect(royalty.connect(addr1).endMiner(...arguments))
+                                .to.not.be.reverted;
 
-                            // Execute the function that should emit the event
-                            await royalty.connect(addr1).endMiner(...arguments);
-                            // Additional assertions can be made here if needed
-                            console.log(`Test passed for combination: ${addressArray}`);
-                        }
+//                            console.log(`Test passed for burning ${tokensToBurn} tokens with addresses: [${currentAddresses.join(", ")}]`);
+                        });
                     }
-                });
+                }
 
-                it("should revert when burning less NTFs than targetTokens", async function () {
-                    const addresses = [
-                        [dai.address],
-                        [dai.address, nullAddress],
-                        [dai.address, nullAddress, genius.address],
-                        [nullAddress],
-                        [nullAddress, genius.address],
-                        [genius.address]
-                    ];
-
-                    for (const addressArray of addresses) {
-                        const argumentCount = addressArray.length - 1; // "+1" because we add 1 more than the number of addresses
-                        let arguments = [addressArray, edition.address, [1], [argumentCount]];
+                for(let i=0; i < addresses.length; i++){
+                    it(`should revert when burning 1 fewer NFTs`, async function () {
+                        const currentAddresses = addresses[i];
+                        const tokensToBurn = currentAddresses.length - 1;
+                        let arguments = [currentAddresses, edition.address, [1], [tokensToBurn]];
 
                         // Expect the function to revert with specific error message
                         await expect(royalty.connect(addr1).endMiner(...arguments))
                             .to.be.revertedWith("ErrorBurnAmountInvalid",
-                            `Did not revert with 'ErrorBurnAmountInvalid' for address combination ${addressArray}`);
-                    }
-                });
+                            `Did not revert with 'ErrorBurnAmountInvalid' for address combination ${currentAddresses}`);
+                    });
+                }
             }); // end "Phase 2"
 
             // TODO --
