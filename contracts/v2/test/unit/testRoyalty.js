@@ -580,7 +580,6 @@ describe("Migration Contract", function () {
             });
 
             describe("when no targetTokens (test Phase 1)", function () {
-
                 it("should revert with ENoDaysServed if no days after deploying miner", async function() {
                     let arguments = [[], edition.address, [1], [1]];
                     await expect(royalty.connect(addr1).endMiner(...arguments))
@@ -725,7 +724,89 @@ describe("Migration Contract", function () {
                     expect(parsedEvent.args.startDay, `Expected startDay to be ${startDay}, got ${parsedEvent.args.startDay}`).to.equal(startDay);
                     expect(parsedEvent.args.endDay, `Expected endDay to be ${endDay}, got ${parsedEvent.args.endDay}`).to.equal(endDay);
                 });
-            }); // end "when no targetTokens"
+            }); // end "when no targetTokens -- phase 1"
+
+            // TODO -- review after panic code is fixed in Calendar.sol
+            describe("Phase 2)", function () {
+                let minerStorage;
+                beforeEach(async function () {
+                    transferAmount = ethers.BigNumber.from("10000000");
+                    await dai.connect(owner).transfer(royalty.address, transferAmount);
+                    contractInitBal = await dai.balanceOf(royalty.address);
+
+                    // subscribe
+                    await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                    // deploy token
+                    await royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true);
+
+                    // get miner info
+                    minerStorage = new MinerStorage(... (await miners.getMiners(royalty.address, 0, 1))[0]);
+
+                    let arguments = [[], edition.address, [1], [1]];
+
+                    // advance a day to make colleral viable for auction (must wait a day)
+                    await advanceBlockchainTime(ethers.provider, 160*24*3600);
+
+                    // subscribe (again)
+                    await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
+
+                    // does not revert
+                    await royalty.connect(addr1).endMiner(...arguments);
+                });
+
+                it("should not revert when burning equal or greater NTFs than targetTokens", async function () {
+                    const addresses = [
+                        [dai.address],
+                        [dai.address, nullAddress],
+                        [dai.address, nullAddress, genius.address],
+                        [nullAddress],
+                        [nullAddress, genius.address],
+                        [genius.address]
+                    ];
+
+                    for (const addressArray of addresses) {
+                        for(i=0; i < 2; i++){
+                            const tokensToBurn = addressArray.length + i;
+                            let arguments = [addressArray, edition.address, [1], [tokensToBurn]];
+
+                            // Execute the function that should emit the event
+                            await royalty.connect(addr1).endMiner(...arguments);
+                            // Additional assertions can be made here if needed
+                            console.log(`Test passed for combination: ${addressArray}`);
+                        }
+                    }
+                });
+
+                it("should revert when burning less NTFs than targetTokens", async function () {
+                    const addresses = [
+                        [dai.address],
+                        [dai.address, nullAddress],
+                        [dai.address, nullAddress, genius.address],
+                        [nullAddress],
+                        [nullAddress, genius.address],
+                        [genius.address]
+                    ];
+
+                    for (const addressArray of addresses) {
+                        const argumentCount = addressArray.length - 1; // "+1" because we add 1 more than the number of addresses
+                        let arguments = [addressArray, edition.address, [1], [argumentCount]];
+
+                        // Expect the function to revert with specific error message
+                        await expect(royalty.connect(addr1).endMiner(...arguments))
+                            .to.be.revertedWith("ErrorBurnAmountInvalid",
+                            `Did not revert with 'ErrorBurnAmountInvalid' for address combination ${addressArray}`);
+                    }
+                });
+            }); // end "Phase 2"
+
+            // TODO --
+            describe("Phase 3)", function () {
+
+            });
+
+            // TODO -- what happens when targetTokens has duplicates?
+
         }); // end "after creating miner"
     }); // end "endMiner Function"
 
