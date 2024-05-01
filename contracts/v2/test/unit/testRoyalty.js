@@ -765,6 +765,7 @@ describe("Migration Contract", function () {
                     addresses[5] = [genius.address];
                 });
 
+                // test scenarios for sufficient tokens to burn
                 for(let i=0; i < addresses.length; i++){
                     for (let j = 0; j < 2; j++) {
                         it(`should not revert when burning 0 or 1 excess NFTs`, async function () {
@@ -776,11 +777,12 @@ describe("Migration Contract", function () {
                             await expect(royalty.connect(addr1).endMiner(...arguments))
                                 .to.not.be.reverted;
 
-//                            console.log(`Test passed for burning ${tokensToBurn} tokens with addresses: [${currentAddresses.join(", ")}]`);
+                            // console.log(`Test passed for burning ${tokensToBurn} tokens with addresses: [${currentAddresses.join(", ")}]`);
                         });
                     }
                 }
 
+                // test scenarios for insufficient tokens to burn
                 for(let i=0; i < addresses.length; i++){
                     it(`should revert when burning 1 fewer NFTs`, async function () {
                         const currentAddresses = addresses[i];
