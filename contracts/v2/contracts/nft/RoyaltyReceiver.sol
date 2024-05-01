@@ -307,6 +307,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
                 registeredEdition = IGenftController(genftControllerAddress)
                     .currentEditionAddress();
             }
+            // TODO -- review this as benefit is not clear
             else {
                 registeredEdition = IGenftController(genftControllerAddress)
                     .currentEdition().editionAddress;
@@ -697,16 +698,39 @@ contract RoyaltyReceiver is ReentrancyGuard {
     }
 
 
-    // TODO -- add more details to @dev please
-    /**
-     * @dev    Creates a collateral auction for token or does a proofOfBenevolence for genius
-     *         msg.sender is given a 0.1688 % (?)  reward for this action.
-     * @param  token  will be used mint the new miner
-     * @param  edition  the current edition for the GENFT to burn
-     * @param  genft  the GENFT ID that will be burned
-     * @param  force  the token will be 'deployed' for benefitting Genius users
-     *                even if the resulting miner is smaller than average.
-     */
+/**
+ * @dev Executes a "token deployment" process which can result in either creating a collateral miner
+ * or performing a Proof of Benevolence for Genius tokens, depending on the asset type.
+ * This function first burns a specified GENFT and then attempts to transmit the asset into one of the
+ * previously mentioned mechanisms. If successful, it will reward the sender
+ * with ~16 percent (phi/10) of the "deployed" token.
+ *
+ * The function is designed to be called by any party wishing to convert accrued tokens or coins
+ * on this contract into more structured benefits while possibly receiving a reward.
+ *
+ * @param token The address of the token to be used. This can be GENI, LGENI, GIFT,
+ * or any collateral token accepted into the Collateral Vault. The null address is used for the native cryptocurrency.
+ * @param edition The current edition of the GENFT that will be burned to facilitate this deployment.
+ * @param genft The specific ID of the GENFT to be burned.
+ * @param force If set to true, the deployment will proceed even if the resulting miner is smaller
+ * than average, bypassing certain checks for miner weight.
+ *
+ * Steps executed in the function:
+ * 1. Validates the user's subscription and the currentness of the edition.
+ * 2. Retrieves the balance of the specified token and reverts if it is zero.
+ * 3. Burns the specified GENFT.
+ * 4. Calculates potential rewards based on the token's balance and checks if conditions for reward eligibility are met.
+ * 5. Depending on the token type, either issues Genius Credit or performs a Proof of Benevolence.
+ * 6. If not forced and conditions aren't met based on the weight of the potential benefits, it may revert.
+ *
+ * Potential reasons for reversion include:
+ * - Zero balance of the specified token.
+ * - Failure to meet the required weight for the deployment if not forced.
+ * - Failure in the token approval process.
+ * - Errors from the Collateral Vault if it no longer accepts the token.
+ *
+ * Emits a `MinerCreated` event if a new miner is successfully created.
+ */
     function deployToken(
         address token,
         address edition,
@@ -715,46 +739,16 @@ contract RoyaltyReceiver is ReentrancyGuard {
     ) external editionIsCurrent(edition) nonReentrant {
         _checkUserSubscription();
 
-        // First: burn the GENFT token
-        // TODO -- there is no confirmation of ownership. This allows Alice to burn Bob's tokens.
-        // TODO -- removed unchecked after gas check, as I do not think it affects function calls
-        unchecked {
-            IGenftAbstract(edition).burn(msg.sender, genft, 1);
-        }
+        // Step 1: Calculate the reward
+        (uint256 balance, uint256 reward, bool eligibleForReward) = _calculateRewardAndEligibility(token);
 
-        uint256 balance = token == address(0)
-            ? address(this).balance
-            : IERC20(token).balanceOf(address(this));
         if (balance == 0) {
             revert ErrorZeroBalance();
         }
 
-        // Step 1: Calculate the reward
-
-        // 1,000 trillion units for a 18 precision token, 27 precision PHI_10.
-        // This will not overflow.
-        uint256 reward;
-        // If the token is not GENI, then we need to figure out the amount of
-        // Genius Credit.
-        uint256 geniCreditAmount;
-
-        unchecked {
-            reward = balance * PHI_DIV_10 / PHI_PRECISION;
-
-            // TODO -- is there a reason the reward isn't counted in the geniCreditAmount for genius? ie, balance -reward
-            geniCreditAmount = token != geniAddress
-                ? _calcGeniusDebtToIssue(token, balance - reward)
-                : balance;
-        }
-
-        // Step 2: If not forced, revert if weight not sufficient
-
-        // TODO -- this only seems to give back a value of one
-        uint256 weight = IVaultPublic(stabilityAddress).geniusWeight(geniCreditAmount);
-
         // the weight of the miner we are about to create is larger
         // than the average miner, and therefore the msg.sender will receive a reward.
-        if (weight > WEIGHT_PRECISION && reward > 0) {
+        if (eligibleForReward) {
             // send msg.sender their reward
             if (token == address(0)) {
                 _payEoaNativeToken(reward);
@@ -769,6 +763,9 @@ contract RoyaltyReceiver is ReentrancyGuard {
             // Revert if there's not enough weight.
             revert ErrorNotEnoughWeight();
         }
+
+        // Step 2A: Burn the GENFT token
+        IGenftAbstract(edition).burn(msg.sender, genft, 1);
 
         // Step 3: Create a Miner
 
@@ -846,6 +843,21 @@ contract RoyaltyReceiver is ReentrancyGuard {
         IVaultPublic(stabilityAddress).claimRefund();
     }
 
+    /**
+     * @dev External function to calculate and return the reward and eligibility for rewards
+     * by calling the internal function `_calculateRewardAndEligibility`. This function can be used
+     * to check potential rewards and eligibility without making any state changes.
+     *
+     * @param token The token address used for the calculation.
+     * @return balance The balance of the token.
+     * @return reward The calculated reward.
+     * @return eligibleForReward Whether the sender is eligible for receiving the reward.
+     */
+    function calculateRewardAndEligibility(address token) external view
+             returns (uint256 balance, uint256 reward, bool eligibleForReward) {
+        (balance, reward, eligibleForReward) = _calculateRewardAndEligibility(token);
+        return (balance, reward, eligibleForReward);
+    }
 
     /***************************************************************************
      *
@@ -929,6 +941,48 @@ contract RoyaltyReceiver is ReentrancyGuard {
      *
      *
      **************************************************************************/
+
+
+    /**
+     * @dev Calculates the balance of the provided token, the potential reward, and determines if the sender is
+     * eligible for the reward based on the token balance and miner weight.
+     *
+     * The function first retrieves the balance of the specified token, computes the reward as a fraction of the balance,
+     * determined by predefined constants for division and precision. If the token is not GENI, it adjusts the balance for
+     * reward calculation by subtracting the computed reward, then determines the credit amount.
+     * Eligibility for receiving the reward depends on the calculated weight of the miner, which
+     * must exceed a specified precision threshold.
+     *
+     * @param token The address of the token being used. If the token is not GENI, calculations for
+     * genius credit amount are adjusted.
+     * @return balance The current balance of the token.
+     * @return reward The amount of the token calculated as a reward.
+     * @return eligibleForReward True if the calculated miner weight exceeds the threshold, false otherwise.
+     */
+    function _calculateRewardAndEligibility(address token) internal view returns (uint256 balance, uint256 reward, bool eligibleForReward) {
+        balance = token == address(0)
+            ? address(this).balance
+            : IERC20(token).balanceOf(address(this));
+
+        // return all 0s/false
+        if (balance == 0) {
+            return (balance, reward, eligibleForReward);
+        }
+
+        uint256 geniCreditAmount;
+        unchecked {
+            reward = balance * PHI_DIV_10 / PHI_PRECISION;
+            geniCreditAmount = (token != geniAddress)
+                ? _calcGeniusDebtToIssue(token, balance - reward)
+                : balance;
+        }
+
+        uint256 weight = IVaultPublic(stabilityAddress).geniusWeight(geniCreditAmount);
+        eligibleForReward = (weight > WEIGHT_PRECISION && reward > 0);
+
+        return (balance, reward, eligibleForReward);
+    }
+
 
 
 /// @dev Ensures that the caller of the function is the grantor of the geniContract.

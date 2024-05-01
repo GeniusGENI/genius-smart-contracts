@@ -512,6 +512,15 @@ describe("Migration Contract", function () {
         }); // end "State Changes and External Interactions"
     }); // end "unlockCvRefund Function"
 
+
+    describe("calculateRewardAndEligibility Function", function () {
+        const tokenId = 1;
+        beforeEach(async function () {
+        });
+    });
+
+
+
     // may not be up to date. Let it fail in tests
     // TODO --
     describe("endMiner Function", function () {
@@ -520,6 +529,9 @@ describe("Migration Contract", function () {
         });
     });
 
+
+
+    // TODO -- test editionIsCurrent
     // TODO -- confirm no NFTs are meant to be minted
     // TODO -- review
     describe("deployToken Function", function () {
