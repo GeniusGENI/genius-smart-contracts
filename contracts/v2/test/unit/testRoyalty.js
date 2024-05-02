@@ -324,7 +324,6 @@ describe("Migration Contract", function () {
     }); // end "lockContract Function"
 
 
-    // TODO -- Review
     describe("subscribe Function", function () {
         let editionAddress;
         before(async function () {
@@ -808,8 +807,6 @@ describe("Migration Contract", function () {
         }); // end "after creating miner"
     }); // end "endMiner Function"
 
-    // TODO -- review logic of editionIsCurrent and decide if want to test
-    // may not be up to date. Let it fail in tests
     describe("editionIsCurrent modifier", function () {
         let editionAddress;
         const tokenId = 1;
@@ -869,11 +866,8 @@ describe("Migration Contract", function () {
                 // check that it has been updated
                 await expect(currentEditionCacheUpdated).to.be.equal(editionAddress);
             });
-        });
-
-
-
-    });
+        }); // end "locked contract"
+    }); // end "editionIsCurrent modifier"
 
 
     describe("calculateRewardAndEligibility Function", function () {
@@ -942,11 +936,6 @@ describe("Migration Contract", function () {
         }); // end scenarios
     }); // end "calculateRewardAndEligibility"
 
-
-
-    // TODO -- test editionIsCurrent
-    // TODO -- confirm no NFTs are meant to be minted
-    // TODO -- review
     describe("deployToken Function", function () {
         const tokenId = 1;
 
@@ -1080,7 +1069,6 @@ describe("Migration Contract", function () {
                     await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
                 });
 
-                // TODO -- test that NFT is minted for each scenario
                 describe("deploying ETH", function() {
                     let expectedGenius, expectedShares, transferAmount, contractInitBal, expectedReward;
                     beforeEach(async function () {
