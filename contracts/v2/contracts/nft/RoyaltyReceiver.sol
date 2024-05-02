@@ -46,8 +46,6 @@ struct Settings {
 }
 
 // TODO -- review if interfaces can be added to GeniusAccessor
-
-
 interface IVaultPublic {
     // used by RoyaltyReceiver
     function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
@@ -60,10 +58,6 @@ interface IVaultPublic {
         uint256 maxTxDebt
     );
 
-    // TODO -- UPDATE/CREATE THE BELOW FUNCTIONS
-    // FUNCTIONS THAT NO LONGER EXIST
-    /// EITHER BECAUSE THEY HAVE NOT BEEN CREATED
-    /// OR HAVE BEEN MODIFIED
     function issueGeniusDebit(
         address collateralToken,
         uint256 collateralAmount,
@@ -71,54 +65,12 @@ interface IVaultPublic {
         bool mintNft
     ) external payable;
 
-//    function issueGeniusCredit(
-//        address collateralToken,
-//        uint256 collateralAmount,
-//        uint256 promiseDays,
-//        bool mintNft
-//    ) external payable;
-
-
     function issueGeniusCredit(PackedNewGeniusMiner calldata params) external payable;
 
     function expireOwnRefund() external;
     function claimRefund() external;
     function geniusWeight(uint256 _genius) external view returns (uint256);
 }
-
-
-// TODO -- remove after compiling is successful (transition to LibGenius Complete)
-/// Remove and use LibGenius's IVaultPublic
-//interface IStability {
-//    function issueGeniusCredit(
-//        address collateralToken,
-//        uint256 collateralAmount,
-//        uint256 promiseDays,
-//        bool mintNft
-//    ) external payable;
-//
-//    function maxSystemDebt(uint256 supply) external view returns (uint256);
-//
-//    function totalIssuedGenitos() external view returns (uint256);
-//
-//    function issueRate(address token) external view returns (uint256);
-//
-//    function maxTxDebt(uint256 supply) external view returns (uint256);
-//
-//    function claimRefund() external;
-//
-//    function expireOwnRefund() external;
-//
-//    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
-//    external
-//    view
-//    returns (
-//        uint256 localMaxSystemDebt,
-//        uint256 rate,
-//        uint256 totalIssuedGenitos,
-//        uint256 maxTxDebt
-//    );
-//}
 
 interface IGenftAbstract {
     function burn(address account, uint256 id, uint256 amount) external;
@@ -471,11 +423,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         uint256 numGenftIds = genftIds.length;
         uint256 numAmounts = amounts.length;
 
-        // TODO -- check if this is necessary, as another comment says it is checked in burn functionality
-        // YES, reverts with : ERC1155Base__ArrayLengthMismatch()
-//        if (numGenftIds != numAmounts || numGenftIds == 0 ){
-//            revert ErrorInvalidNFTAndAmounts();
-//        }
+//        if (numGenftIds != numAmounts , this reverts with : ERC1155Base__ArrayLengthMismatch()
 
         while (numAmounts > 0){
             unchecked{
@@ -650,7 +598,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // and override the need to have a genft burned, and force = true (which should never happen)
         // we would need to make an internal function _deployToken, which only takes token and bool
 
-        // TODO -- to pay out 14.6% of the balance seems enormously huge
+        // TODO -- to pay out 14.6% of the whole contract balance seems enormously huge
         /// Shouldn't this number be constrained to the balance of a particular miner?
         /// Attack vector examples: I create 10 minimal miners, let them go beyond 7 days, then call
         /// this.endMiner() to drain most of the rewards from the entire contract

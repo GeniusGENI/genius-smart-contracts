@@ -529,9 +529,10 @@ describe("Migration Contract", function () {
 
             it("should revert if no miners to end", async function() {
                 let arguments = [[nullAddress], edition.address, [1], [1]];
-                await expect(royalty.endMiner(...arguments))
+                await expect(royalty.connect(addr1).endMiner(...arguments))
                     .to.be.revertedWith("ErrorNoMinersToEnd");
             });
+
         }); // end "Reversions"
 
         describe("after creating miner", function () {
@@ -727,7 +728,7 @@ describe("Migration Contract", function () {
             }); // end "when no targetTokens -- phase 1"
 
             // TODO -- review after panic code is fixed in Calendar.sol
-            describe("Phase 2)", function () {
+            describe("Phase 2", function () {
                 let minerStorage;
                 let addresses = new Array(7);  // Placeholder for 6 combinations
 
@@ -796,11 +797,44 @@ describe("Migration Contract", function () {
                             `Did not revert with 'ErrorBurnAmountInvalid' for address combination ${currentAddresses}`);
                     });
                 } // end "test scenarios for insufficient tokens to burn"
+
+                describe("Edge Cases", function () {
+
+                    // TODO -- verify behavior
+                    it("should revert when burning 0 of some NFTs", async function () {
+                        let arguments = [[dai.address], edition.address, [1, 1], [1, 0]];
+
+                        // Expect the function to revert with specific error message
+                        await expect(royalty.connect(addr1).endMiner(...arguments))
+                            .to.be.revertedWith("ErrorBurnAmountInvalid",
+                            "Did not revert with 'ErrorBurnAmountInvalid'");
+                    });
+
+                    it("should NOT revert with duplicates of same edition", async function () {
+                        let arguments = [[dai.address], edition.address, [1, 1], [1, 1]];
+
+                        await royalty.connect(addr1).endMiner(...arguments);
+                    });
+
+                    // TODO -- create a second NFT
+                    it("should NOT revert with duplicates of same edition", async function () {
+                        let arguments = [[dai.address], edition.address, [1, 2], [1, 1]];
+
+                        await royalty.connect(addr1).endMiner(...arguments);
+                    });
+
+                    it("should revert if do not own the NFT", async function () {
+                        let arguments = [[dai.address], edition.address, [1, 2], [1, 1]];
+
+                        await expect(royalty.connect(addr1).endMiner(...arguments))
+                            .to.be.revertedWith("ErrorNoMinersToEnd");
+                    });
+                }); // end "Edge Cases"
             }); // end "Phase 2"
 
             // TODO -- what happens when targetTokens has duplicates?
             // TODO -- Phase 3 -- checking burn and rewards
-            describe("Phase 3)", function () {
+            describe("Phase 3", function () {
 
             }); // end "Phase 3"
 
