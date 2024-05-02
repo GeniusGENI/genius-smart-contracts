@@ -921,8 +921,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
 /// @dev Ensures that the caller of the function is the grantor of the geniContract.
 /// Reverts with ErrorNotAllowed if the caller is not the grantor.
     function requireIsGrantor() internal view {
-        // TODO -- DEVELOPMENT MODE -- REMOVE "return;"
-        return;
         if (msg.sender != IGenius(geniAddress).oaGrantor()) {
             revert ErrorNotAllowed();
         }
