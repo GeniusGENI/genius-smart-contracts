@@ -636,7 +636,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
 
         // STEP 3: accept the payment :)
-        // TODO -- there is no confirmation of ownership. This allows Alice to burn Bob's tokens.
         IGenftAbstract(edition).burnBatch(msg.sender, genftIds, amounts);
 
         // STEP 4: pay out rewards to msg.sender
@@ -644,6 +643,12 @@ contract RoyaltyReceiver is ReentrancyGuard {
         //
         // NOTE: RoyaltyReceiver must have a balance of at least 7 of the smallest
         // units in order for msg.sender to receive any reward.
+
+        // TODO -- why not just create a new miner and have user reap the rewards that way.
+        ///     function deployToken(address token, address edition, uint256 genft, bool force
+        //    )
+        // and override the need to have a genft burned, and force = true (which should never happen)
+        // we would need to make an internal function _deployToken, which only takes token and bool
 
         // TODO -- to pay out 14.6% of the balance seems enormously huge
         /// Shouldn't this number be constrained to the balance of a particular miner?

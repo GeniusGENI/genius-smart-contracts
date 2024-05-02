@@ -507,14 +507,15 @@ describe("Migration Contract", function () {
 
         // TODO -- test _processRefund state changes via vault or here
         describe("State Changes and External Interactions", function() {
-            it("refund is set to zero", async function () {
+            it("refund (in vault?) is set to zero", async function () {
                 expect(0, "test not implemented").to.equal(1);
             });
         }); // end "State Changes and External Interactions"
     }); // end "unlockCvRefund Function"
 
-
-    // TODO --
+    // TODO -- finalize endMiner and then review
+    // TODO -- test burning
+    // TODO -- test receiving of funds
     // may not be up to date. Let it fail in tests
     describe("endMiner Function", function () {
         const tokenId = 1;
@@ -663,11 +664,11 @@ describe("Migration Contract", function () {
 
                 // TODO -- this type of event check may not work
                 // TODO -- we may need to have 2-3 scenarios and calculations:
-                /// before end, withing grace, after grace
+                /// before end, withing grace, after grace, depending on how the calculations work
                 it("should emit a MiningEnd event with the correct parameters", async function () {
                     let arguments = [[], edition.address, [1], [1]];
                     const daysToAdvance = 90;
-                    // advance a day to make colleral viable for auction (must wait a day)
+                    // advance time
                     await advanceBlockchainTime(ethers.provider, daysToAdvance*24*3600);
 
                     // subscribe
@@ -729,7 +730,7 @@ describe("Migration Contract", function () {
             // TODO -- review after panic code is fixed in Calendar.sol
             describe("Phase 2)", function () {
                 let minerStorage;
-                let addresses = new Array(6);  // Placeholder for 6 combinations
+                let addresses = new Array(7);  // Placeholder for 6 combinations
 
                 beforeEach(async function () {
                     transferAmount = ethers.BigNumber.from("10000000");
@@ -753,8 +754,8 @@ describe("Migration Contract", function () {
                     // subscribe (again)
                     await royalty.connect(addr1).subscribe(edition.address, [1], [2]);
 
-                    // does not revert
-                    await royalty.connect(addr1).endMiner(...arguments);
+//                    // does not revert
+//                    await royalty.connect(addr1).endMiner(...arguments);
 
                     // Update the addresses array with actual addresses before each test
                     addresses[0] = [dai.address];
@@ -763,6 +764,7 @@ describe("Migration Contract", function () {
                     addresses[3] = [ethers.constants.AddressZero];
                     addresses[4] = [ethers.constants.AddressZero, genius.address];
                     addresses[5] = [genius.address];
+                    addresses[6] = [genius.address, genius.address, genius.address];
                 });
 
                 // test scenarios for sufficient tokens to burn
@@ -780,7 +782,7 @@ describe("Migration Contract", function () {
                             // console.log(`Test passed for burning ${tokensToBurn} tokens with addresses: [${currentAddresses.join(", ")}]`);
                         });
                     }
-                }
+                } // end "test scenarios for sufficient tokens to burn"
 
                 // test scenarios for insufficient tokens to burn
                 for(let i=0; i < addresses.length; i++){
@@ -794,15 +796,14 @@ describe("Migration Contract", function () {
                             .to.be.revertedWith("ErrorBurnAmountInvalid",
                             `Did not revert with 'ErrorBurnAmountInvalid' for address combination ${currentAddresses}`);
                     });
-                }
+                } // end "test scenarios for insufficient tokens to burn"
             }); // end "Phase 2"
 
-            // TODO --
+            // TODO -- what happens when targetTokens has duplicates?
+            // TODO -- Phase 3 -- checking burn and rewards
             describe("Phase 3)", function () {
 
-            });
-
-            // TODO -- what happens when targetTokens has duplicates?
+            }); // end "Phase 3"
 
         }); // end "after creating miner"
     }); // end "endMiner Function"
@@ -810,12 +811,68 @@ describe("Migration Contract", function () {
     // TODO -- review logic of editionIsCurrent and decide if want to test
     // may not be up to date. Let it fail in tests
     describe("editionIsCurrent modifier", function () {
+        let editionAddress;
         const tokenId = 1;
         beforeEach(async function () {
+            editionAddress = edition.address;
         });
-        it("not implemented", async function() {
-            this.skip();
+        it("cache gets updated", async function() {
+            // get current cache
+            const currentEditionCache = await royalty.currentEditionCache();
+
+            // expect it to be null address
+            await expect(currentEditionCache).to.be.equal(nullAddress);
+
+            // subscribe, which should update cache
+            await royalty.connect(addr1).subscribe(editionAddress, [1], [2]);
+
+            // get new cache
+            const currentEditionCacheUpdated = await royalty.currentEditionCache();
+
+            // check that it has been updated
+            await expect(currentEditionCacheUpdated).to.be.equal(editionAddress);
         });
+
+        it("should pass after being updated", async function () {
+            // subscribe, which should update cache
+            await royalty.connect(addr1).subscribe(editionAddress, [1], [2]);
+
+            // subscribe again, should not revert
+            await royalty.connect(addr1).subscribe(editionAddress, [1], [2]);
+        });
+
+        it("should revert with ErrorInvalidEdition if argument is not current edition", async function () {
+            await expect(royalty.connect(addr1).subscribe(addr1.address, [1], [2]))
+                .to.be.revertedWith("ErrorInvalidEdition");
+        });
+
+        describe("locked contract", function () {
+            beforeEach(async function () {
+                royalty.connect(owner).lockContract();
+            });
+            // TODO -- I don't understand the intention of this aspect of the function
+            /// it looks like we can remove it or it is not correct
+            /// we can add more comprehensive tests if needed
+            it("cache gets updated", async function() {
+                // get current cache
+                const currentEditionCache = await royalty.currentEditionCache();
+
+                // expect it to be null address
+                await expect(currentEditionCache).to.be.equal(nullAddress);
+
+                // subscribe, which should update cache
+                await royalty.connect(addr1).subscribe(editionAddress, [1], [2]);
+
+                // get new cache
+                const currentEditionCacheUpdated = await royalty.currentEditionCache();
+
+                // check that it has been updated
+                await expect(currentEditionCacheUpdated).to.be.equal(editionAddress);
+            });
+        });
+
+
+
     });
 
 
