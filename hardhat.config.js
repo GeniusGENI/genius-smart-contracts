@@ -53,8 +53,13 @@ module.exports = {
 //      allowUnlimitedContractSize: true,
 //      loggingEnabled: true, // Enable detailed logging
     },
+    polygon: {
+      url: "https://polygon-rpc.com",
+    },
     sepolia: {
-      url: `https://sepolia.infura.io/v3/${process.env.INFURA_API_KEY}`,
+//      url: `https://sepolia.infura.io/v3/${process.env.INFURA_API_KEY}`,
+      url: `https://sepolia.gateway.tenderly.co/${process.env.TENDERLY_KEY}`,
+
       accounts: [
         process.env.GENIUS_CONTRACT_AUCTIONS,
         process.env.GENIUS_CONTRACT_CALENDAR,
