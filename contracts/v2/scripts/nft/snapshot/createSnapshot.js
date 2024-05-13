@@ -4,35 +4,32 @@ require('dotenv').config();
 
 
 const settings = {
-    ethereum: {
-        rpcUrl: `https://sepolia.gateway.tenderly.co/${process.env.TENDERLY_KEY}`,
+    ethSepolia: {
+        rpcUrl: `https://ethereum-rpc.publicnode.com`,
         startBlock: 17903489,
-        chunkSize: 50
+        chunkSize: 500
     },
     polygon: {
         rpcUrl: "https://polygon-rpc.com",
         startBlock: 46237664,
+        chunkSize: 500
+    },
+    binanceSmartChain: {
+        rpcUrl: "https://rpc.ankr.com/bsc",
+        startBlock: 30806128,
+        chunkSize: 500
+    },
+    pulseChain: {
+        rpcUrl: "https://rpc.pulsechain.com",
+        startBlock: 18034567,
+        chunkSize: 500
+    },
+    avalancheCChain: {
+        rpcUrl: "https://avalanche.drpc.org",
+        startBlock: 33849706,
         chunkSize: 50
     }
 };
-//    binanceSmartChain: {
-//        rpcUrl: "https://bsc-dataseed.binance.org/",
-//        startBlock: 1234567,
-//        chunkSize: 50
-//    },
-//    pulseChain: {
-//        rpcUrl: "YOUR_PULSE_CHAIN_RPC_URL",
-//        startBlock: 1234567,
-//        chunkSize: 50
-//    },
-//    avalancheCChain: {
-//        rpcUrl: "https://api.avax.network/ext/bc/C/rpc",
-//        startBlock: 1234567,
-//        chunkSize: 50
-//    }
-//};
-
-console.log(settings);
 
 async function main() {
     const results = {};
@@ -40,15 +37,17 @@ async function main() {
     for (const [chain, config] of Object.entries(settings)) {
         const provider = new ethers.providers.JsonRpcProvider(config.rpcUrl);
         const contractAddress = "0x0001196f33963B1e3A93836887a8080dF3888888";
+        // strangely, the values array was not being recognized, so it was changed to myValues
         const abi = [
             "event TransferSingle(address indexed operator, address indexed from, address indexed to, uint256 id, uint256 value)",
-            "event TransferBatch(address indexed operator, address indexed from, address indexed to, uint256[] ids, uint256[] values)"
+            "event TransferBatch(address indexed operator, address indexed from, address indexed to, uint256[] ids, uint256[] myValues)"
         ];
         const contract = new ethers.Contract(contractAddress, abi, provider);
         const transferSingleFilter = contract.filters.TransferSingle();
         const transferBatchFilter = contract.filters.TransferBatch();
-        const endBlock = await provider.getBlockNumber();
+//        const endBlock = await provider.getBlockNumber();
         let currentBlock = config.startBlock;
+        const endBlock = currentBlock + 500;
 
         const balances = {};
 
@@ -68,28 +67,56 @@ async function main() {
         results[chain] = balances;
     }
 
-    fs.writeFileSync('snapshot_results.json', JSON.stringify(results, null, 2));
+    fs.writeFileSync('snapshot_results.json', JSON.stringify(results, (key, value) => {
+        return typeof value === 'bigint' ? value.toString() : value; // Convert BigInt to string
+    }, 2));
     console.log("Snapshot created successfully for all blockchains.");
 }
 
-function processEvents(events, balances, isBatch = false) {
+//function processEvents(events, balances, isBatch = false) {
+//    for (const event of events) {
+//        const { from, to, ids, values } = isBatch ? event.args : { ...event.args, ids: [event.args.id], values: [event.args.value] };
+//        ids.forEach((id, index) => {
+//            const value = BigInt(values[index]); // Use BigInt for value handling
+//            adjustBalance(balances, from, id, -value);
+//            adjustBalance(balances, to, id, value);
+//        });
+//    }
+//}
+
+
+function processEvents(events, balances, isBatch) {
     for (const event of events) {
-        const { from, to, ids, values } = isBatch ? event.args : { ...event.args, ids: [event.args.id], values: [event.args.value] };
-        ids.forEach((id, index) => {
-            const value = values[index];
-            adjustBalance(balances, from, id, -value);
-            adjustBalance(balances, to, id, value);
-        });
+        const { operator, from, to } = event.args;
+
+        if (isBatch) {
+            // Handle batch transfers
+            const ids = event.args.ids.map(id => id.toString()); // Convert BigNumber to string
+            const values = event.args.myValues.map(value => BigInt(value._hex)); // Convert hex BigNumber to BigInt using myValues
+
+            ids.forEach((tokenId, index) => {
+                const value = values[index];
+                adjustBalance(balances, from, tokenId, -value);
+                adjustBalance(balances, to, tokenId, value);
+            });
+        } else {
+            // Handle single transfers
+            const tokenId = event.args.id.toString(); // Convert BigNumber to string
+            const valueBigInt = BigInt(event.args.value._hex); // Convert hex BigNumber to BigInt
+            adjustBalance(balances, from, tokenId, -valueBigInt);
+            adjustBalance(balances, to, tokenId, valueBigInt);
+        }
     }
 }
 
-function adjustBalance(balances, address, id, change) {
+function adjustBalance(balances, address, tokenId, change) {
     if (address === ethers.constants.AddressZero) return;
     if (!balances[address]) balances[address] = {};
-    if (!balances[address][id]) balances[address][id] = 0;
-    balances[address][id] += change;
-    if (balances[address][id] === 0) delete balances[address][id];
+    if (!balances[address][tokenId]) balances[address][tokenId] = BigInt(0);
+    balances[address][tokenId] += change;
+    if (balances[address][tokenId] === BigInt(0)) delete balances[address][tokenId];
 }
+
 
 main().catch((error) => {
     console.error(error);
