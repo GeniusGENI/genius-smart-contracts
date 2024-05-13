@@ -27,7 +27,7 @@ const settings = {
     avalancheCChain: {
         rpcUrl: "https://avalanche.drpc.org",
         startBlock: 33849706,
-        chunkSize: 50
+        chunkSize: 500
     }
 };
 
@@ -45,9 +45,9 @@ async function main() {
         const contract = new ethers.Contract(contractAddress, abi, provider);
         const transferSingleFilter = contract.filters.TransferSingle();
         const transferBatchFilter = contract.filters.TransferBatch();
-//        const endBlock = await provider.getBlockNumber();
+        const endBlock = await provider.getBlockNumber();
         let currentBlock = config.startBlock;
-        const endBlock = currentBlock + 500;
+//        const endBlock = currentBlock + 500;
 
         const balances = {};
 
@@ -72,18 +72,6 @@ async function main() {
     }, 2));
     console.log("Snapshot created successfully for all blockchains.");
 }
-
-//function processEvents(events, balances, isBatch = false) {
-//    for (const event of events) {
-//        const { from, to, ids, values } = isBatch ? event.args : { ...event.args, ids: [event.args.id], values: [event.args.value] };
-//        ids.forEach((id, index) => {
-//            const value = BigInt(values[index]); // Use BigInt for value handling
-//            adjustBalance(balances, from, id, -value);
-//            adjustBalance(balances, to, id, value);
-//        });
-//    }
-//}
-
 
 function processEvents(events, balances, isBatch) {
     for (const event of events) {
