@@ -1,0 +1,140 @@
+# NFT Snapshot and Validation Scripts
+
+This repository contains scripts to create a snapshot of NFT balances and validate those balances across multiple blockchain networks. The scripts are written in JavaScript and utilize the Hardhat framework, Ethers.js, and various RPC providers.
+
+## Files Overview
+
+1. **settings.js**: Contains the configuration settings for different blockchain networks, including RPC URLs, start blocks, and chunk sizes.
+2. **createSnapshot.js**: Creates a snapshot of NFT balances by querying transfer events from the specified blockchains.
+3. **validateBalances.js**: Validates the NFT balances in the snapshot by comparing them with the current balances on the blockchain.
+4. **snapshot_results.json**: The output file where the snapshot results are stored. This file contains the NFT balances for each address and token ID.
+
+## How to Run the Scripts
+
+### Prerequisites
+
+1. **Node.js**: Ensure you have Node.js installed.
+2. **Hardhat**: Install Hardhat globally using `npm install --global hardhat`.
+3. **Dependencies**: Install the necessary dependencies using:
+    ```bash
+    npm install
+    ```
+
+### Running the Scripts
+
+1. **Create Snapshot**:
+    ```bash
+    npx hardhat run contracts/v2/scripts/nft/snapshot/createSnapshot.js
+    ```
+
+2. **Validate Balances**:
+    ```bash
+    npx mocha contracts/v2/scripts/nft/snapshot/validateBalances.js
+    ```
+
+## settings.js
+
+This file contains the configuration settings for different blockchains. Each blockchain configuration includes:
+- `rpcUrl`: The RPC URL for connecting to the blockchain.
+- `startBlock`: The block number from where to start fetching events.
+- `chunkSize`: The number of blocks to process per request.
+
+Example:
+```javascript
+module.exports = {
+    ethSepolia: {
+        rpcUrl: "https://sepolia.gateway.tenderly.co/YOUR_TENDERLY_KEY",
+        startBlock: 17903489,
+        chunkSize: 500
+    },
+    polygon: {
+        rpcUrl: "https://polygon-rpc.com",
+        startBlock: 46237664,
+        chunkSize: 500
+    },
+    // Add other blockchain configurations as needed
+};
+```
+
+## createSnapshot.js
+
+This script creates a snapshot of NFT balances by querying transfer events (`TransferSingle` and `TransferBatch`) from the specified blockchains. It saves the results in `snapshot_results.json`.
+
+### How it Works
+
+1. **Load Previous Results**: If a previous snapshot exists, the script loads it to resume from where it left off.
+2. **Fetch End Blocks**: The script fetches the latest block number for each configured blockchain.
+3. **Initialize Progress Bar**: A progress bar is initialized for visual feedback on the script's progress.
+4. **Query Events**: The script queries transfer events in chunks, retrying up to 3 times if a query fails. Intermediate results are saved to avoid data loss.
+5. **Process Events**: Transfer events are processed to update balances.
+6. **Save Results**: Intermediate results are saved after processing each chunk, and final results are saved at the end.
+
+### Script Details
+
+- **Intermediate Results**: The script saves intermediate results to avoid data loss in case of errors.
+- **Error Handling**: The script retries failed requests up to 3 times with a 30-second pause between retries.
+- **Progress Bar**: The progress bar provides real-time feedback on the script's progress.
+
+### Running the Script
+
+To run the script, use the following command:
+
+```bash
+npx hardhat run contracts/v2/scripts/nft/snapshot/createSnapshot.js
+```
+
+Example Output:
+
+```
+{
+  "ethSepolia": {
+    "balances": {
+      "0xa0608C1F820F486013457816c293e372A09468Cc": {},
+      "0x3128CDa646bb1C8dE181AF362c9BDA2fF61f8C50": {
+        "5": "1",
+        "57896044618658097711785492504343953926634992332820282019728792003956564819966": "1",
+        "57896044618658097711785492504343953926634992332820282019728792003956564819967": "1"
+      }
+    },
+    "currentBlock": 18000000,
+    "endBlock": 18050000,
+    "completed": true
+  },
+  "polygon": {
+    "balances": {
+      "0x3128CDa646bb1C8dE181AF362c9BDA2fF61f8C50": {
+        "5": "1",
+        "57896044618658097711785492504343953926634992332820282019728792003956564819966": "1"
+      }
+    },
+    "currentBlock": 46237664,
+    "endBlock": 46242664,
+    "completed": true
+  }
+  // Other blockchain results
+}
+```
+
+## validateBalances.js
+
+This script validates the NFT balances in the snapshot by comparing them with the current balances on the blockchain. It uses the snapshot from `snapshot_results.json`.
+
+### How it Works
+
+1. **Load Snapshot Results**: The script loads the snapshot results from `snapshot_results.json`.
+2. **Validate Balances**: For each address and token ID, the script compares the recorded balance in the snapshot with the current balance on the blockchain. This means that each addresses in the snapshot matches up with the current state and that the totalSupply for each tokenId matches that totals in the snapshot.
+3. **Mocha and Chai**: The script uses Mocha and Chai for setting up tests and assertions to ensure that balances match and total supplies are correct.
+
+### Script Details
+
+- **Parallel Execution**: The script uses the `p-limit` library to limit the number of concurrent RPC calls to avoid rate limits.
+- **Error Handling**: The script catches and reports errors during the validation process.
+- **Comprehensive Testing**: The script tests each address's balance and verifies the total supply for each token ID.
+
+### Running the Script
+
+To run the script, use the following command:
+
+```bash
+npx mocha contracts/v2/scripts/nft/snapshot/validateBalances.js
+```
