@@ -1,48 +1,26 @@
 const { ethers } = require("hardhat");
 const fs = require("fs");
+const path = require("path");
 require('dotenv').config();
-const cliProgress = require('cli-progress');
+const settings = require('./settings');  // Import settings
 
-
-const settings = {
-    eth: {
-//        rpcUrl: `https://ethereum-rpc.publicnode.com`, // 50000 block size
-        rpcUrl: `https://rpc.ankr.com/eth`,
-        startBlock: 17903489,
-        chunkSize: 3000
-    },
-    polygon: {
-        rpcUrl: "https://polygon-rpc.com",
-        startBlock: 46237664,
-        chunkSize: 3000
-    },
-    binanceSmartChain: {
-        rpcUrl: "https://rpc.ankr.com/bsc",
-        startBlock: 30806128,
-        chunkSize: 3000
-    },
-    pulseChain: {
-        rpcUrl: "https://rpc.pulsechain.com",
-        startBlock: 18034567,
-        chunkSize: 50000
-    },
-    avalancheCChain: {
-        rpcUrl: "https://avalanche.drpc.org",
-        startBlock: 33849706,
-        chunkSize: 2048
-    }
-};
-
-// Calculate the maximum length of chain names
-const maxChainNameLength = Math.max(...Object.keys(settings).map(name => name.length));
-
-// Function to pad chain names to the maximum length
-const padChainName = (name, length) => name + ' '.repeat(length - name.length);
+const snapshotFilePath = path.join(__dirname, 'snapshot_results.json');
 
 async function main() {
-    const results = {};
+    const results = loadResults();
+    const endBlocks = {};
+
+    // Initialize end blocks
+    for (const chain of Object.keys(settings)) {
+        endBlocks[chain] = await getEndBlock(chain, settings[chain].rpcUrl);
+    }
 
     for (const [chain, config] of Object.entries(settings)) {
+        if (results[chain]?.completed) {
+            console.log(`${chain} already completed. Skipping.`);
+            continue;
+        }
+
         const provider = new ethers.providers.JsonRpcProvider(config.rpcUrl);
         const contractAddress = "0x0001196f33963B1e3A93836887a8080dF3888888";
         const abi = [
@@ -52,50 +30,72 @@ async function main() {
         const contract = new ethers.Contract(contractAddress, abi, provider);
         const transferSingleFilter = contract.filters.TransferSingle();
         const transferBatchFilter = contract.filters.TransferBatch();
-        const endBlock = await provider.getBlockNumber();
-        let currentBlock = config.startBlock;
-//        const endBlock = currentBlock + 7777;
 
-        const balances = {};
+        let currentBlock = results[chain]?.currentBlock || config.startBlock;
+        const endBlock = endBlocks[chain];
+        const balances = results[chain]?.balances || {};
+
         const progressBar = new cliProgress.SingleBar({
             format: `${padChainName(chain, maxChainNameLength)} | {bar} | {percentage}% || {value}/{total} Blocks`
         }, cliProgress.Presets.shades_classic);
 
-        progressBar.start(endBlock - config.startBlock, 0);
+        progressBar.start(endBlock - config.startBlock, currentBlock - config.startBlock);
 
         while (currentBlock <= endBlock) {
             const toBlock = Math.min(currentBlock + config.chunkSize - 1, endBlock);
-            const [singleTransfers, batchTransfers] = await Promise.all([
-                contract.queryFilter(transferSingleFilter, currentBlock, toBlock),
-                contract.queryFilter(transferBatchFilter, currentBlock, toBlock)
-            ]);
+            let success = false;
+            let retryCount = 0;
 
-            processEvents(singleTransfers, balances);
-            processEvents(batchTransfers, balances, true);
+            while (!success && retryCount < 3) {
+                try {
+                    const [singleTransfers, batchTransfers] = await Promise.all([
+                        contract.queryFilter(transferSingleFilter, currentBlock, toBlock),
+                        contract.queryFilter(transferBatchFilter, currentBlock, toBlock)
+                    ]);
+
+                    processEvents(singleTransfers, balances);
+                    processEvents(batchTransfers, balances, true);
+                    success = true;
+                } catch (error) {
+                    retryCount++;
+                    console.error(`Error fetching data for ${chain} from block ${currentBlock} to ${toBlock}. Retry ${retryCount}/3`);
+                    if (retryCount < 3) {
+                        await new Promise(resolve => setTimeout(resolve, 30000)); // Pause for 30 seconds
+                    }
+                }
+            }
+
+            if (!success) {
+                console.error(`Failed to fetch data for ${chain} after 3 retries. Moving to the next blockchain.`);
+                break;
+            }
 
             currentBlock += config.chunkSize;
             progressBar.update(currentBlock - config.startBlock);
+
+            // Save intermediate results
+            saveResults(results, chain, balances, currentBlock, endBlock, false);
         }
 
-        // Final update to ensure the progress bar reaches 100%
+        if (currentBlock > endBlock) {
+            saveResults(results, chain, balances, currentBlock, endBlock, true);
+        }
+
         progressBar.update(endBlock - config.startBlock);
         progressBar.stop();
-        results[chain] = balances;
     }
 
-    fs.writeFileSync('snapshot_results.json', JSON.stringify(results, (key, value) => {
-        return typeof value === 'bigint' ? value.toString() : value; // Convert BigInt to string
+    fs.writeFileSync(snapshotFilePath, JSON.stringify(results, (key, value) => {
+        return typeof value === 'bigint' ? value.toString() : value;
     }, 2));
     console.log("Snapshot created successfully for all blockchains.");
 }
-
 
 function processEvents(events, balances, isBatch) {
     for (const event of events) {
         const { operator, from, to } = event.args;
 
         if (isBatch) {
-            // Handle batch transfers
             const ids = event.args.ids.map(id => id.toString()); // Convert BigNumber to string
             const values = event.args.myValues.map(value => BigInt(value._hex)); // Convert hex BigNumber to BigInt using myValues
 
@@ -105,7 +105,6 @@ function processEvents(events, balances, isBatch) {
                 adjustBalance(balances, to, tokenId, value);
             });
         } else {
-            // Handle single transfers
             const tokenId = event.args.id.toString(); // Convert BigNumber to string
             const valueBigInt = BigInt(event.args.value._hex); // Convert hex BigNumber to BigInt
             adjustBalance(balances, from, tokenId, -valueBigInt);
@@ -122,6 +121,31 @@ function adjustBalance(balances, address, tokenId, change) {
     if (balances[address][tokenId] === BigInt(0)) delete balances[address][tokenId];
 }
 
+function loadResults() {
+    try {
+        if (fs.existsSync(snapshotFilePath)) {
+            const data = fs.readFileSync(snapshotFilePath);
+            return JSON.parse(data, (key, value) => (key && typeof value === 'string' && value.match(/^\d+n$/)) ? BigInt(value.slice(0, -1)) : value);
+        } else {
+            return {}; // Return an empty object if the file does not exist
+        }
+    } catch (error) {
+        console.error("Error loading results:", error);
+        return {};
+    }
+}
+
+function saveResults(results, chain, balances, currentBlock, endBlock, completed) {
+    results[chain] = { balances, currentBlock, endBlock, completed };
+    fs.writeFileSync(snapshotFilePath, JSON.stringify(results, (key, value) => {
+        return typeof value === 'bigint' ? `${value}n` : value; // Convert BigInt to string with 'n' suffix
+    }, 2));
+}
+
+async function getEndBlock(chain, rpcUrl) {
+    const provider = new ethers.providers.JsonRpcProvider(rpcUrl);
+    return await provider.getBlockNumber();
+}
 
 main().catch((error) => {
     console.error(error);
