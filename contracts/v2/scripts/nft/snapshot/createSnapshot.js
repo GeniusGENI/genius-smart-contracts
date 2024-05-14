@@ -1,7 +1,11 @@
+// npx hardhat run contracts/v2/scripts/nft/snapshot/createSnapshot.js
+
 const { ethers } = require("hardhat");
 const fs = require("fs");
 const path = require("path");
 require('dotenv').config();
+const cliProgress = require('cli-progress');
+const readline = require('readline');
 const settings = require('./settings');  // Import settings
 
 const snapshotFilePath = path.join(__dirname, 'snapshot_results.json');
@@ -15,9 +19,12 @@ async function main() {
         endBlocks[chain] = await getEndBlock(chain, settings[chain].rpcUrl);
     }
 
+    const maxChainNameLength = Math.max(...Object.keys(settings).map(name => name.length));
+    const padChainName = (name, length) => name + ' '.repeat(length - name.length);
+
     for (const [chain, config] of Object.entries(settings)) {
         if (results[chain]?.completed) {
-            console.log(`${chain} already completed. Skipping.`);
+            customLog(`${chain} already completed. Skipping.`);
             continue;
         }
 
@@ -40,14 +47,17 @@ async function main() {
         }, cliProgress.Presets.shades_classic);
 
         progressBar.start(endBlock - config.startBlock, currentBlock - config.startBlock);
+        let success = false;
 
         while (currentBlock <= endBlock) {
             const toBlock = Math.min(currentBlock + config.chunkSize - 1, endBlock);
-            let success = false;
             let retryCount = 0;
 
             while (!success && retryCount < 3) {
                 try {
+
+                    throw Error("WHOOPS");
+
                     const [singleTransfers, batchTransfers] = await Promise.all([
                         contract.queryFilter(transferSingleFilter, currentBlock, toBlock),
                         contract.queryFilter(transferBatchFilter, currentBlock, toBlock)
@@ -58,15 +68,15 @@ async function main() {
                     success = true;
                 } catch (error) {
                     retryCount++;
-                    console.error(`Error fetching data for ${chain} from block ${currentBlock} to ${toBlock}. Retry ${retryCount}/3`);
+//                    customLog(`Error fetching data for ${chain} from block ${currentBlock} to ${toBlock}. Retry ${retryCount}/3`, 'red');
                     if (retryCount < 3) {
-                        await new Promise(resolve => setTimeout(resolve, 30000)); // Pause for 30 seconds
+                        await new Promise(resolve => setTimeout(resolve, 3000)); // Pause for 30 seconds
                     }
                 }
             }
 
             if (!success) {
-                console.error(`Failed to fetch data for ${chain} after 3 retries. Moving to the next blockchain.`);
+//                customLog(`Failed to fetch data for ${chain} after 3 retries. Moving to the next blockchain.`, 'red');
                 break;
             }
 
@@ -81,14 +91,30 @@ async function main() {
             saveResults(results, chain, balances, currentBlock, endBlock, true);
         }
 
-        progressBar.update(endBlock - config.startBlock);
+        if (success) {
+            progressBar.update(endBlock - config.startBlock);
+        }
+
         progressBar.stop();
     }
 
     fs.writeFileSync(snapshotFilePath, JSON.stringify(results, (key, value) => {
         return typeof value === 'bigint' ? value.toString() : value;
     }, 2));
-    console.log("Snapshot created successfully for all blockchains.");
+    customLog("Snapshot created successfully for all blockchains.");
+
+    // Ensure the script exits
+    process.exit(0);
+}
+
+function customLog(message, color) {
+    readline.clearLine(process.stdout, 0);
+    readline.cursorTo(process.stdout, 0);
+    if (color === 'red') {
+        process.stdout.write(`\x1b[31m${message}\x1b[0m\n`);
+    } else {
+        process.stdout.write(`${message}\n`);
+    }
 }
 
 function processEvents(events, balances, isBatch) {
@@ -130,7 +156,7 @@ function loadResults() {
             return {}; // Return an empty object if the file does not exist
         }
     } catch (error) {
-        console.error("Error loading results:", error);
+        customLog("Error loading results:", 'red');
         return {};
     }
 }
@@ -144,10 +170,15 @@ function saveResults(results, chain, balances, currentBlock, endBlock, completed
 
 async function getEndBlock(chain, rpcUrl) {
     const provider = new ethers.providers.JsonRpcProvider(rpcUrl);
-    return await provider.getBlockNumber();
+    return withTimeout(provider.getBlockNumber(), 60000);  // 60-second timeout
+}
+
+async function withTimeout(promise, ms) {
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('Request timed out')), ms));
+    return Promise.race([promise, timeout]);
 }
 
 main().catch((error) => {
-    console.error(error);
+    customLog(error, 'red');
     process.exit(1);
 });
