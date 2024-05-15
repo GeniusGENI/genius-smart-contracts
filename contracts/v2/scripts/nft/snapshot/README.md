@@ -7,7 +7,10 @@ This repository contains scripts to create a snapshot of NFT balances and valida
 1. **settings.js**: Contains the configuration settings for different blockchain networks, including RPC URLs, start blocks, and chunk sizes.
 2. **createSnapshot.js**: Creates a snapshot of NFT balances by querying transfer events from the specified blockchains.
 3. **validateBalances.js**: Validates the NFT balances in the snapshot by comparing them with the current balances on the blockchain.
-4. **snapshot_results.json**: The output file where the snapshot results are stored. This file contains the NFT balances for each address and token ID.
+4. **createWhitelist.js**: Transforms the JSON list of blockchains, addresses, and tokens into a list of blockchains and addresses owning 5 or more NFTs.
+5. **testWhitelist.js**: Tests the whitelist to ensure it only includes addresses owning 5 or more NFTs.
+6. **snapshot_results.json**: The output file where the snapshot results are stored. This file contains the NFT balances for each address and token ID.
+7. **whitelisted.json**: The output file where the whitelist results are stored. This file contains the addresses that own 5 or more NFTs.
 
 ## How to Run the Scripts
 
@@ -30,6 +33,16 @@ This repository contains scripts to create a snapshot of NFT balances and valida
 2. **Validate Balances**:
     ```bash
     npx mocha contracts/v2/scripts/nft/snapshot/validateBalances.js
+    ```
+
+3. **Create Whitelist**:
+    ```bash
+    node contracts/v2/scripts/nft/snapshot/createWhitelist.js
+    ```
+
+4. **Test Whitelist**:
+    ```bash
+    npx mocha contracts/v2/scripts/nft/snapshot/testWhitelist.js
     ```
 
 ## settings.js
@@ -137,4 +150,66 @@ To run the script, use the following command:
 
 ```bash
 npx mocha contracts/v2/scripts/nft/snapshot/validateBalances.js
+```
+
+## testWhitelist.js
+
+This script tests the `whitelisted.json` file to ensure it only includes addresses owning 5 or more NFTs. It compares the whitelist against the balances in `snapshot_results.json`.
+
+### How it Works
+
+1. **Load Snapshot Results**: The script loads the snapshot results from `snapshot_results.json`.
+2. **Load Whitelist**: The script loads the whitelist from `whitelisted.json`.
+3. **Validate Whitelist**: For each blockchain and address in the whitelist, the script checks if the total NFT balance is 5 or more. It also checks that addresses owning less than 5 NFTs are not included in the whitelist.
+4. **Mocha and Chai**: The script uses Mocha and Chai for setting up tests and assertions to ensure the whitelist is accurate.
+
+### Script Details
+
+- **Positive Test**: For each address in the whitelist, the script validates that the address owns 5 or more NFTs.
+- **Negative Test**: For each address in the snapshot that owns less than 5 NFTs, the script ensures that the address is not included in the whitelist.
+
+### Running the Script
+
+To run the script, use the following command:
+
+```bash
+npx mocha contracts/v2/scripts/nft/snapshot/testWhitelist.js
+```
+
+## createWhitelist.js
+
+This script transforms the JSON list of blockchains, addresses, and tokens into a list of blockchains and addresses owning 5 or more NFTs. The result is saved as `whitelisted.json`.
+
+### How it Works
+
+1. **Load Snapshot Results**: The script loads the snapshot results from `snapshot_results.json`.
+2. **Filter Addresses**: The script iterates through each blockchain and address, calculating the total number of NFTs owned by each address. If the total is 5 or more, the address is added to the whitelist.
+3. **Save Whitelist**: The script saves the whitelist to `whitelisted.json`.
+
+### Script Details
+
+- **Loading Snapshot**: The script loads the snapshot results from a file named `snapshot_results.json`.
+- **Filtering Logic**: It sums up the NFTs for each address and includes addresses with a total of 5 or more NFTs in the whitelist.
+- **Saving Whitelist**: The whitelist is saved to a file named `whitelisted.json`.
+
+### Running the Script
+
+To run the script, use the following command:
+
+```bash
+node contracts/v2/scripts/nft/snapshot/createWhitelist.js
+```
+
+### Example Output
+
+```
+{
+  "ethSepolia": [
+    "0x3128CDa646bb1C8dE181AF362c9BDA2fF61f8C50",
+    "0x381E1B6cdF90cb3868E4e36c5D236d9E9f02F5B8"
+  ],
+  "polygon": [
+    "0x3128CDa646bb1C8dE181AF362c9BDA2fF61f8C50"
+  ]
+}
 ```
