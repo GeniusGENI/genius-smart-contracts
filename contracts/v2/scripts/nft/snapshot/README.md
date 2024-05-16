@@ -8,9 +8,11 @@ This repository contains scripts to create a snapshot of NFT balances and valida
 2. **createSnapshot.js**: Creates a snapshot of NFT balances by querying transfer events from the specified blockchains.
 3. **validateBalances.js**: Validates the NFT balances in the snapshot by comparing them with the current balances on the blockchain.
 4. **createWhitelist.js**: Transforms the JSON list of blockchains, addresses, and tokens into a list of blockchains and addresses owning 5 or more NFTs.
-5. **testWhitelist.js**: Tests the whitelist to ensure it only includes addresses owning 5 or more NFTs.
-6. **snapshot_results.json**: The output file where the snapshot results are stored. This file contains the NFT balances for each address and token ID.
-7. **whitelisted.json**: The output file where the whitelist results are stored. This file contains the addresses that own 5 or more NFTs.
+5. **createWhitelistWithAmounts.js**
+6. **testWhitelist.js**: Tests the whitelist to ensure it only includes addresses owning 5 or more NFTs. 
+7. **snapshot_results.json**: The output file where the snapshot results are stored. This file contains the NFT balances for each address and token ID
+8. **whitelisted.json**: The output file where the whitelist results are stored. This file contains the addresses that own 5 or more NFTs.
+9. **whitelisted.json**: The output file where the whitelist results are stored. This file contains the addresses that own 5 or more NFTs.
 
 ## How to Run the Scripts
 
@@ -212,4 +214,189 @@ node contracts/v2/scripts/nft/snapshot/createWhitelist.js
     "0x3128CDa646bb1C8dE181AF362c9BDA2fF61f8C50"
   ]
 }
+```
+
+## createWhitelistWithAmounts.js
+
+This script transforms the JSON list of blockchains, addresses, and tokens into a list of blockchains and addresses paired with the number of NFTs they are eligible to receive. The result is saved as `whitelisted_with_amounts.json`.
+
+### How it Works
+
+1. **Load Snapshot Results**: The script loads the snapshot results from `snapshot_results.json`.
+2. **Calculate NFTs**: For each address, the script calculates the total number of NFTs based on the types they own:
+   - **Ultimate Pack**: Grants 16 NFTs.
+   - **Booster Pack**: Grants 4 NFTs.
+   - **Regular NFTs**: Grant 1 NFT each.
+3. **Create Whitelist**: The script iterates through each blockchain and address, calculating the total number of NFTs owned by each address. Each address is paired with the calculated number of NFTs.
+4. **Save Whitelist**: The script saves the whitelist to `whitelisted_with_amounts.json`.
+
+### Script Details
+
+- **Loading Snapshot**: The script loads the snapshot results from a file named `snapshot_results.json`.
+- **Calculating NFT Amounts**: It sums up the NFTs for each address using the specified logic and includes the address in the whitelist with the calculated amount.
+- **Saving Whitelist**: The whitelist is saved to a file named `whitelisted_with_amounts.json`.
+
+### Running the Script
+
+To run the script, use the following command:
+
+```bash
+node contracts/v2/scripts/nft/snapshot/createWhitelistWithAmounts.js
+```
+
+### Example Output
+
+```
+{
+  "ethSepolia": {
+    "0x3128CDa646bb1C8dE181AF362c9BDA2fF61f8C50": "21",
+    "0x381E1B6cdF90cb3868E4e36c5D236d9E9f02F5B8": "7"
+  },
+  "polygon": {
+    "0x3128CDa646bb1C8dE181AF362c9BDA2fF61f8C50": "21"
+  }
+}
+
+```
+
+## testWhitelistWithAmounts.js
+
+This script tests the `whitelisted_with_amounts.json` file to ensure it only includes addresses with the correct number of NFTs they are eligible to receive. It compares the whitelist against the balances in `snapshot_results.json`.
+
+### How it Works
+
+1. **Load Snapshot Results**: The script loads the snapshot results from `snapshot_results.json`.
+2. **Load Whitelist**: The script loads the whitelist from `whitelisted_with_amounts.json`.
+3. **Validate Whitelist**:
+   - For each address in the whitelist, the script checks if the total NFT balance is correctly calculated.
+   - For each address in the snapshot that is not in the whitelist, the script ensures that the address does not qualify for the whitelist by confirming their balance is `0`.
+4. **Mocha and Chai**: The script uses Mocha and Chai for setting up tests and assertions to ensure the whitelist is accurate.
+
+### Script Details
+
+- **Positive Test**: For each address in the whitelist, the script validates that the address owns the correct number of NFTs based on the specified logic.
+- **Negative Test**: For each address in the snapshot that is not in the whitelist, the script ensures that the address does not qualify by checking that the total NFT count is `0`.
+
+### Running the Script
+
+To run the script, use the following command:
+
+```bash
+npx mocha contracts/v2/scripts/nft/snapshot/testWhitelistWithAmounts.js
+```
+
+### Example Output
+
+```
+  Whitelist with Amounts Validation
+    ethSepolia
+      ✔️ should validate that address 0x3128CDa646bb1C8dE181AF362c9BDA2fF61f8C50 owns the correct number of NFTs
+      ✔️ should validate that address 0x381E1B6cdF90cb3868E4e36c5D236d9E9f02F5B8 owns the correct number of NFTs
+      ✔️ should validate that address 0xa0608C1F820F486013457816c293e372A09468Cc does not qualify for the whitelist
+```
+
+
+## createWhitelistWithAmounts.js
+
+This script transforms the JSON list of blockchains, addresses, and tokens into a list of blockchains and addresses paired with the number of NFTs they are eligible to receive. The result is saved as `whitelisted_with_amounts.json`.
+
+### How it Works
+
+1. **Load Snapshot Results**: The script loads the snapshot results from `snapshot_results.json`.
+2. **Calculate NFTs**: For each address, the script calculates the total number of NFTs based on the types they own:
+   - **Ultimate Pack**: Grants 16 NFTs.
+   - **Booster Pack**: Grants 4 NFTs.
+   - **Regular NFTs**: Grant 1 NFT each.
+3. **Create Whitelist**: The script iterates through each blockchain and address, calculating the total number of NFTs owned by each address. Each address is paired with the calculated number of NFTs.
+4. **Save Whitelist**: The script saves the whitelist to `whitelisted_with_amounts.json`.
+
+### Script Details
+
+- **Loading Snapshot**: The script loads the snapshot results from a file named `snapshot_results.json`.
+- **Calculating NFT Amounts**: It sums up the NFTs for each address using the specified logic and includes the address in the whitelist with the calculated amount.
+- **Saving Whitelist**: The whitelist is saved to a file named `whitelisted_with_amounts.json`.
+
+### Running the Script
+
+To run the script, use the following command:
+
+```
+node contracts/v2/scripts/nft/snapshot/createWhitelistWithAmounts.js
+```
+
+### Example Output
+
+```
+{
+  "ethSepolia": {
+    "0x3128CDa646bb1C8dE181AF362c9BDA2fF61f8C50": "21",
+    "0x381E1B6cdF90cb3868E4e36c5D236d9E9f02F5B8": "7"
+  },
+  "polygon": {
+    "0x3128CDa646bb1C8dE181AF362c9BDA2fF61f8C50": "21"
+  }
+}
+
+```
+
+## whitelisted_with_amounts.json
+
+This file contains the list of blockchain addresses paired with the number of NFTs they are eligible to receive, calculated based on the types of NFTs they own. The file is generated by the `createWhitelistWithAmounts.js` script.
+
+### Format
+
+The `whitelisted_with_amounts.json` file is structured as follows:
+
+{
+  "ethSepolia": {
+    "0x3128CDa646bb1C8dE181AF362c9BDA2fF61f8C50": "21",
+    "0x381E1B6cdF90cb3868E4e36c5D236d9E9f02F5B8": "7"
+  },
+  "polygon": {
+    "0x3128CDa646bb1C8dE181AF362c9BDA2fF61f8C50": "21"
+  }
+}
+
+### Details
+
+- **Blockchain Networks**: The file includes multiple blockchain networks as keys (e.g., `ethSepolia`, `polygon`).
+- **Addresses**: Under each network, addresses are listed as keys.
+- **NFT Amounts**: Each address is paired with the number of NFTs they are eligible to receive, based on the calculation rules specified in `createWhitelistWithAmounts.js`.
+
+### Generation
+
+The file is generated by running the `createWhitelistWithAmounts.js` script:
+
+node contracts/v2/scripts/nft/snapshot/createWhitelistWithAmounts.js
+
+### Calculation Rules
+
+The script calculates the number of NFTs for each address based on the following rules:
+
+- **Ultimate Pack** (`57896044618658097711785492504343953926634992332820282019728792003956564819966`): Grants 16 NFTs.
+- **Booster Pack** (`57896044618658097711785492504343953926634992332820282019728792003956564819967`): Grants 4 NFTs.
+- **Regular NFTs**: Grant 1 NFT each.
+
+For every `z` Ultimate Pack NFTs, `y` Booster Pack NFTs, and `x` other NFTs owned by an account, the account is eligible to receive `x + 4y + 16z` new NFTs.
+
+### Validation
+
+To validate the contents of `whitelisted_with_amounts.json`, use the `testWhitelistWithAmounts.js` script. This script ensures that each address in the whitelist has the correct number of NFTs as calculated from the snapshot.
+
+### Running the Validation Script
+
+To run the validation script, use the following command:
+
+```
+npx mocha contracts/v2/scripts/nft/snapshot/testWhitelistWithAmounts.js
+```
+Example Output:
+
+```
+Whitelist with Amounts Validation
+  ethSepolia
+    ✔️ should validate that address 0x3128CDa646bb1C8dE181AF362c9BDA2fF61f8C50 owns the correct number of NFTs
+    ✔️ should validate that address 0x381E1B6cdF90cb3868E4e36c5D236d9E9f02F5B8 owns the correct number of NFTs
+    ✔️ should validate that address 0xa0608C1F820F486013457816c293e372A09468Cc does not qualify for the whitelist
+
 ```
