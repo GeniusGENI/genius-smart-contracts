@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="1c60b57c-c276-424b-aaf9-9d5b59df0bab" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/contracts/v2/contracts/nft/Pack001.sol" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/contracts/v2/scripts/get-next-address.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/contracts/v1/contracts/Genius.sol" beforeDir="false" afterPath="$PROJECT_DIR$/contracts/v1/contracts/Genius.sol" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/contracts/v2/contracts/AllContracts.sol" beforeDir="false" afterPath="$PROJECT_DIR$/contracts/v2/contracts/AllContracts.sol" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/contracts/v2/contracts/Miners.sol" beforeDir="false" afterPath="$PROJECT_DIR$/contracts/v2/contracts/Miners.sol" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/contracts/v2/contracts/Vault.sol" beforeDir="false" afterPath="$PROJECT_DIR$/contracts/v2/contracts/Vault.sol" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/contracts/v2/contracts/nft/Edition001-2023q3.sol" beforeDir="false" afterPath="$PROJECT_DIR$/contracts/v2/contracts/nft/Edition001-2023q3.sol" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/contracts/v2/scripts/config/deploy-config.js" beforeDir="false" afterPath="$PROJECT_DIR$/contracts/v2/scripts/config/deploy-config.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/contracts/v2/scripts/deploy-prompt.js" beforeDir="false" afterPath="$PROJECT_DIR$/contracts/v2/scripts/deploy-prompt.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/hardhat.config.js" beforeDir="false" afterPath="$PROJECT_DIR$/hardhat.config.js" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="MarkdownSettingsMigration">
+    <option name="stateVersion" value="1" />
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 6
+}</component>
+  <component name="ProjectId" id="2VPYrqElXyUnjdE0uN3XhKC3YLy" />
+  <component name="ProjectLevelVcsManager" settingsEditedManually="true" />
+  <component name="ProjectViewState">
+    <option name="autoscrollFromSource" value="true" />
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;RunOnceActivity.OpenProjectViewOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;WebServerToolWindowFactoryState&quot;: &quot;false&quot;,
+    &quot;dart.analysis.tool.window.visible&quot;: &quot;false&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;royalty-dev&quot;,
+    &quot;javascript.nodejs.core.library.configured.version&quot;: &quot;16.14.2&quot;,
+    &quot;javascript.nodejs.core.library.typings.version&quot;: &quot;16.18.79&quot;,
+    &quot;last_opened_file_path&quot;: &quot;/Users/johnathanwhite/dev/genius-v2/artifacts/contracts/v2/contracts/nft&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs.mocha.mocha_node_package_dir&quot;: &quot;/Users/johnathanwhite/dev/genius-v2/node_modules/mocha&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;yarn&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;JavaScript.Libraries&quot;,
+    &quot;ts.external.directory.path&quot;: &quot;/Applications/WebStorm.app/Contents/plugins/javascript-impl/jsLanguageServicesImpl/external&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
+  }
+}</component>
+  <component name="RecentsManager">
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="$PROJECT_DIR$/artifacts/contracts/v2/contracts/nft" />
+      <recent name="$PROJECT_DIR$/contracts/v2/contracts/nft" />
+      <recent name="$PROJECT_DIR$/contracts/v2/contracts" />
+      <recent name="$PROJECT_DIR$/v2/contracts/v1" />
+    </key>
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="$PROJECT_DIR$/contracts/v2/contracts/nft" />
+      <recent name="$PROJECT_DIR$/contracts/v2/test" />
+      <recent name="$PROJECT_DIR$/contracts/v2/test/jw" />
+      <recent name="$PROJECT_DIR$/contracts" />
+      <recent name="$PROJECT_DIR$/temp" />
+    </key>
+  </component>
+  <component name="RunManager" selected="Mocha.example.Descriptive Name For Test Grouping">
+    <configuration name="Create Miner.Create a miner with Genius" type="mocha-javascript-test-runner" nameIsGenerated="true">
+      <node-interpreter>project</node-interpreter>
+      <node-options />
+      <mocha-package>$PROJECT_DIR$/node_modules/mocha</mocha-package>
+      <working-directory>$PROJECT_DIR$</working-directory>
+      <pass-parent-env>true</pass-parent-env>
+      <ui>bdd</ui>
+      <extra-mocha-options />
+      <test-kind>SUITE</test-kind>
+      <test-file>$PROJECT_DIR$/contracts/v2/test/j/v2/createMiner.spec.js</test-file>
+      <test-names>
+        <name value="Create Miner" />
+        <name value="Create a miner with Genius" />
+      </test-names>
+      <method v="2" />
+    </configuration>
+    <configuration name="contracts/v2/test/jw/test-example.spec.js" type="mocha-javascript-test-runner" temporary="true" nameIsGenerated="true">
+      <node-interpreter>project</node-interpreter>
+      <node-options />
+      <mocha-package>$PROJECT_DIR$/node_modules/mocha</mocha-package>
+      <working-directory>$PROJECT_DIR$</working-directory>
+      <pass-parent-env>true</pass-parent-env>
+      <ui>bdd</ui>
+      <extra-mocha-options />
+      <test-kind>TEST_FILE</test-kind>
+      <test-file>$PROJECT_DIR$/contracts/v2/test/jw/test-example.spec.js</test-file>
+      <method v="2" />
+    </configuration>
+    <configuration name="contracts/v2/test/test-example.spec.js" type="mocha-javascript-test-runner" temporary="true" nameIsGenerated="true">
+      <node-interpreter>project</node-interpreter>
+      <node-options />
+      <mocha-package>$PROJECT_DIR$/node_modules/mocha</mocha-package>
+      <working-directory>$PROJECT_DIR$</working-directory>
+      <pass-parent-env>true</pass-parent-env>
+      <ui>bdd</ui>
+      <extra-mocha-options />
+      <test-kind>TEST_FILE</test-kind>
+      <test-file>$PROJECT_DIR$/contracts/v2/test/test-example.spec.js</test-file>
+      <method v="2" />
+    </configuration>
+    <configuration name="example.Descriptive Name For Test Grouping" type="mocha-javascript-test-runner" temporary="true" nameIsGenerated="true">
+      <node-interpreter>project</node-interpreter>
+      <node-options />
+      <mocha-package>$PROJECT_DIR$/node_modules/mocha</mocha-package>
+      <working-directory>$PROJECT_DIR$</working-directory>
+      <pass-parent-env>true</pass-parent-env>
+      <ui>bdd</ui>
+      <extra-mocha-options />
+      <test-kind>SUITE</test-kind>
+      <test-file>$PROJECT_DIR$/contracts/v2/test/test-example.spec.js</test-file>
+      <test-names>
+        <name value="example" />
+        <name value="Descriptive Name For Test Grouping" />
+      </test-names>
+      <method v="2" />
+    </configuration>
+    <configuration name="example.Descriptive Name For Test Grouping.Unimplemented Test" type="mocha-javascript-test-runner" temporary="true" nameIsGenerated="true">
+      <node-interpreter>project</node-interpreter>
+      <node-options />
+      <mocha-package>$PROJECT_DIR$/node_modules/mocha</mocha-package>
+      <working-directory>$PROJECT_DIR$</working-directory>
+      <pass-parent-env>true</pass-parent-env>
+      <ui>bdd</ui>
+      <extra-mocha-options />
+      <test-kind>TEST</test-kind>
+      <test-file>$PROJECT_DIR$/contracts/v2/test/test-example.spec.js</test-file>
+      <test-names>
+        <name value="example" />
+        <name value="Descriptive Name For Test Grouping" />
+        <name value="Unimplemented Test" />
+      </test-names>
+      <method v="2" />
+    </configuration>
+    <configuration name="example.should test" type="mocha-javascript-test-runner" temporary="true" nameIsGenerated="true">
+      <node-interpreter>project</node-interpreter>
+      <node-options />
+      <mocha-package>$PROJECT_DIR$/node_modules/mocha</mocha-package>
+      <working-directory>$PROJECT_DIR$</working-directory>
+      <pass-parent-env>true</pass-parent-env>
+      <ui>bdd</ui>
+      <extra-mocha-options />
+      <test-kind>TEST</test-kind>
+      <test-file>$PROJECT_DIR$/contracts/v2/test/test-example.spec.js</test-file>
+      <test-names>
+        <name value="example" />
+        <name value="should test" />
+      </test-names>
+      <method v="2" />
+    </configuration>
+    <configuration name="mocha" type="mocha-javascript-test-runner">
+      <node-interpreter>project</node-interpreter>
+      <node-options />
+      <mocha-package>$PROJECT_DIR$/node_modules/mocha</mocha-package>
+      <working-directory>$PROJECT_DIR$</working-directory>
+      <pass-parent-env>true</pass-parent-env>
+      <ui>bdd</ui>
+      <extra-mocha-options />
+      <test-kind>DIRECTORY</test-kind>
+      <test-directory>$PROJECT_DIR$/v2/test</test-directory>
+      <recursive>false</recursive>
+      <method v="2" />
+    </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="Mocha.example.Descriptive Name For Test Grouping" />
+        <item itemvalue="Mocha.example.Descriptive Name For Test Grouping.Unimplemented Test" />
+        <item itemvalue="Mocha.example.should test" />
+        <item itemvalue="Mocha.contracts/v2/test/test-example.spec.js" />
+        <item itemvalue="Mocha.contracts/v2/test/jw/test-example.spec.js" />
+      </list>
+    </recent_temporary>
+  </component>
+  <component name="SpellCheckerSettings" RuntimeDictionaries="0" Folders="0" CustomDictionaries="0" DefaultDictionary="application-level" UseSingleDictionary="true" transferred="true" />
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="1c60b57c-c276-424b-aaf9-9d5b59df0bab" name="Changes" comment="" />
+      <created>1694739383189</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1694739383189</updated>
+      <workItem from="1694739384683" duration="1263000" />
+      <workItem from="1694740899010" duration="26000" />
+      <workItem from="1694740939034" duration="1377000" />
+      <workItem from="1694825162230" duration="1196000" />
+      <workItem from="1694907950642" duration="9491000" />
+      <workItem from="1695169374962" duration="2614000" />
+      <workItem from="1695600499304" duration="7509000" />
+      <workItem from="1695866154747" duration="13733000" />
+      <workItem from="1696131435127" duration="27108000" />
+      <workItem from="1696443554090" duration="1000" />
+      <workItem from="1696464487184" duration="3588000" />
+      <workItem from="1696476641823" duration="599000" />
+      <workItem from="1696550385706" duration="12982000" />
+      <workItem from="1696899527484" duration="15647000" />
+      <workItem from="1697073275749" duration="9042000" />
+      <workItem from="1697246216032" duration="11702000" />
+      <workItem from="1698466669546" duration="17249000" />
+      <workItem from="1698882288398" duration="19480000" />
+      <workItem from="1699145673771" duration="2713000" />
+      <workItem from="1699494683165" duration="30940000" />
+      <workItem from="1700274278143" duration="21654000" />
+      <workItem from="1700537823324" duration="1442000" />
+      <workItem from="1700617394967" duration="7154000" />
+      <workItem from="1700678210024" duration="1256000" />
+      <workItem from="1700876732057" duration="26698000" />
+      <workItem from="1701374529145" duration="7851000" />
+      <workItem from="1701570125299" duration="80000" />
+      <workItem from="1701570249434" duration="13100000" />
+      <workItem from="1701905851436" duration="22894000" />
+      <workItem from="1702226277128" duration="2182000" />
+      <workItem from="1702339048637" duration="19139000" />
+      <workItem from="1702674147871" duration="5476000" />
+      <workItem from="1704164757584" duration="10252000" />
+      <workItem from="1704563649718" duration="9992000" />
+      <workItem from="1704845671394" duration="7793000" />
+      <workItem from="1704929563816" duration="7844000" />
+      <workItem from="1705197349689" duration="52285000" />
+      <workItem from="1706750161674" duration="2901000" />
+      <workItem from="1706836696942" duration="4542000" />
+      <workItem from="1707016871968" duration="10172000" />
+      <workItem from="1708566293046" duration="7108000" />
+      <workItem from="1708880842447" duration="16727000" />
+      <workItem from="1709401584494" duration="4960000" />
+      <workItem from="1709934501200" duration="55031000" />
+      <workItem from="1711755289287" duration="3792000" />
+      <workItem from="1712010039133" duration="7163000" />
+      <workItem from="1712605918399" duration="1083000" />
+      <workItem from="1712799110806" duration="4828000" />
+      <workItem from="1713219425015" duration="11783000" />
+      <workItem from="1713577250283" duration="1199000" />
+      <workItem from="1713595113367" duration="697000" />
+      <workItem from="1713731722959" duration="7473000" />
+      <workItem from="1714182648568" duration="20436000" />
+      <workItem from="1714625487699" duration="25941000" />
+      <workItem from="1715646183592" duration="24189000" />
+    </task>
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="Vcs.Log.History.Properties">
+    <option name="COLUMN_ID_ORDER">
+      <list>
+        <option value="Default.Root" />
+        <option value="Default.Author" />
+        <option value="Default.Date" />
+        <option value="Default.Subject" />
+        <option value="Space.CommitStatus" />
+      </list>
+    </option>
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
+  <component name="XDebuggerManager">
+    <breakpoint-manager>
+      <breakpoints>
+        <line-breakpoint enabled="true" type="javascript">
+          <url>file://$PROJECT_DIR$/contracts/v1/test/j/mintGeniusMiner.spec.js</url>
+          <line>88</line>
+          <option name="timeStamp" value="1" />
+        </line-breakpoint>
+      </breakpoints>
+    </breakpoint-manager>
+  </component>
+</project>

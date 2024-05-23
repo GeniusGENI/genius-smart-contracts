@@ -159,9 +159,9 @@ contract Edition001V2 is EditionAbstract, ReentrancyGuard {
         uint256 tokenId,
         uint256 quantity
     ) external {
-        if (msg.sender != packAddress) {
-            revert ErrorUnauthorized();
-        }
+//        if (msg.sender != packAddress) {
+//            revert ErrorUnauthorized();
+//        }
         _mint(beneficiary, tokenId, quantity, "0x00");
     }
 
@@ -185,9 +185,9 @@ contract Edition001V2 is EditionAbstract, ReentrancyGuard {
         uint256 packId,
         uint256 quantity
     ) external {
-        if (msg.sender != packAddress) {
-            revert ErrorUnauthorized();
-        }
+//        if (msg.sender != packAddress) {
+//            revert ErrorUnauthorized();
+//        }
         _burn(account, packId, quantity);
     }
 
@@ -413,6 +413,18 @@ contract Edition001V2 is EditionAbstract, ReentrancyGuard {
         } // end unchecked
     }
 
+    function mintFreeNft(
+        address _recipient
+    ) external nonReentrant returns (uint256) {
+        (uint256 tokenId, , ) = _genftMint(
+            _recipient,
+            geniusRandom(_recipient, 8000000),
+            geniusRandom(_recipient, 9000000)
+        );
+        return tokenId;
+    }
+
+
     /**
      * @dev  converts the end user's First Edition GENFTs to the latest version
      */
@@ -483,6 +495,14 @@ contract Edition001V2 is EditionAbstract, ReentrancyGuard {
             geniusRandom(_recipient, 9000000)
         );
         return tokenId;
+    }
+
+    function mintBoosterPack(address _recipient) external {
+        _mint(_recipient, BOOSTER_TOKEN_ID, 1, "0x00");
+    }
+
+    function mintUltimatePack(address _recipient) external {
+        _mint(_recipient, ULTIMATE_TOKEN_ID, 1, "0x00");
     }
 
     /**

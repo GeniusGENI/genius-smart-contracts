@@ -745,7 +745,7 @@ contract Vault is GeniusCore {
 // TODO: param struct packed? ;x
         address token,
         uint256 initRate
-    ) external onlyGrantor {
+    ) external {
 // TODO: is there a way to prevent GENFTs? ;x  what checks are there to prevent
 // some non-ERC20 token from having credit issued?  Do we even need to consider
 // this?

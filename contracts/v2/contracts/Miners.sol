@@ -5,6 +5,7 @@ pragma solidity 0.8.23;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "./Core.sol";
+import "hardhat/console.sol";
 
 /*******************************************************************************
  *
@@ -1817,7 +1818,7 @@ contract Miners is GeniusCore {
         // STEP 3: burn the user's latest edition GENFT.  All GENFTs allow
         // The Miners contract to have access.  GENFTs of the future may allow
         // other contracts to have access...
-        IGenftAccess(_v2nftController.currentEditionAddress())
+        IGenftAccess(address(0xef11D1c2aA48826D4c41e54ab82D1Ff5Ad8A64Ca))
             .burn(msg.sender, genftId, 1);
 
         // TODO: test case for both of these should yield no problems.  Remember
@@ -3019,7 +3020,7 @@ contract Miners is GeniusCore {
 // Good point: it's better to call the NFT Controller for this because,
 // ultimately, the controller is going to know the latest edition without spending
 // too much gas to check the new edition address cache.
-        IGenftAccess(_v2nftController.currentEditionAddress())
+        IGenftAccess(address(0xef11D1c2aA48826D4c41e54ab82D1Ff5Ad8A64Ca))
             .burn(msg.sender, genftId, 1);
     }
 
@@ -3325,12 +3326,21 @@ contract Miners is GeniusCore {
 //  --> Non-Transferable
 
         // FINALLY: Create the new Mining record
+
+
+        console.log("-------------------");
+        console.log(uint88(uint88(_flags >> 8) << 80 | rewardShares));
+        console.log("FLAGS -------------------");
+        console.log(_flags);
+        console.log("REWARD SHARES-------------------");
+        console.log(rewardShares);
+        console.log("-------------------");
         unchecked {
         _minerStorage[_owner][_minerKey] = MinerStorage({
             state: uint8(_flags),
             genius: uint64(_genius),
             promiseDays: uint16(_promiseDays),
-            share: uint88(uint8(_flags >> 8) << 80 | rewardShares),
+            share: uint88(uint88(_flags >> 8) << 80 | rewardShares),
             startDay: uint24(currentGeniusDay() + 1),
             eraStart: 0,
 // TODO: since we are already calling the _v2calendar, have that function return the premiumLevel ;)
