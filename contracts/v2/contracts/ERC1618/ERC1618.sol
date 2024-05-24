@@ -98,6 +98,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      **************************************************************************/
 
+    // TODO -- I think this can be removed, but there are lots of notes that may want to be saved
     struct SupplyAccountingStorage {
         // The Genius Supply's max storage size (with `overage`) is 85 bits.
         // If the digit precision is 18, then the maximum value is a little over
