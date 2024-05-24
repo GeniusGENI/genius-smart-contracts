@@ -14,6 +14,8 @@ const MAX_CONCURRENT_CALLS = 5; // Adjust this number based on your rate limits
 const BATCH_DELAY_MS = 1000; // 1 second delay between batches
 const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 30000; // 30 seconds delay for retries
+const geniusCollectablesAddress = "0x0001196f33963B1e3A93836887a8080dF3888888";
+
 
 const snapshotFilePath = path.join(__dirname, 'snapshot_results.json');
 
@@ -36,12 +38,11 @@ describe('Validate NFT Balances', function () {
     for (const [chain, config] of Object.entries(settings)) {
         describe(`${chain}`, function () {
             const provider = new ethers.providers.JsonRpcProvider(config.rpcUrl);
-            const contractAddress = "0x0001196f33963B1e3A93836887a8080dF3888888";
             const abi = [
                 "function balanceOf(address account, uint256 id) view returns (uint256)",
                 "function totalSupply(uint256 id) view returns (uint256)"
             ];
-            const contract = new ethers.Contract(contractAddress, abi, provider);
+            const contract = new ethers.Contract(geniusCollectablesAddress, abi, provider);
 
             describe('Addresses have correct balances', function () {
                 if (!results[chain]?.balances) {

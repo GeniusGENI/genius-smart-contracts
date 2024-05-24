@@ -21,8 +21,7 @@ require('dotenv').config();
 const settings = {
     eth: {
 //        rpcUrl: `https://ethereum-rpc.publicnode.com`, // 50000 block size
-//        rpcUrl: `https://rpc.ankr.com/eth`,
-        rpcUrl: `https://mainnet.gateway.tenderly.co/${process.env.TENDERLY_KEY}`,
+        rpcUrl: "https://rpc.ankr.com/eth",
         startBlock: 17903489,
         chunkSize: 3000
     },
@@ -47,6 +46,5 @@ const settings = {
         chunkSize: 2048
     }
 };
-
 
 module.exports = settings;
