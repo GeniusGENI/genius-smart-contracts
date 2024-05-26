@@ -2,7 +2,8 @@
 pragma solidity 0.8.23;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
-import "../LibGenius.sol"; // TODO -- consider making ERC1618 stripped of Genius
+// TODO -- consider making ERC1618 stripped of Genius
+import "../LibGenius.sol";
 
 /*******************************************************************************
  *
@@ -27,6 +28,7 @@ import "../LibGenius.sol"; // TODO -- consider making ERC1618 stripped of Genius
 
 // TODO: need to implement IERC1618Permit !
 abstract contract ERC1618 is IERC1618, IERC1618Errors {
+
     constructor(
         string memory name_,
         string memory symbol_,
@@ -35,6 +37,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     ) {
         _name = name_;
         _symbol = symbol_;
+
+        if (_miningAccount == _exiledAccount){
+            revert ERC1618InvalidSystemAddress();
+        }
 
 // TODO -- add appropriate if and custom error, if wanted
 // TODO any further restriction?
@@ -88,6 +94,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      **************************************************************************/
 
+    // TODO -- I think this can be removed, but there are lots of notes that may want to be saved
     struct SupplyAccountingStorage {
         // The Genius Supply's max storage size (with `overage`) is 85 bits.
         // If the digit precision is 18, then the maximum value is a little over
