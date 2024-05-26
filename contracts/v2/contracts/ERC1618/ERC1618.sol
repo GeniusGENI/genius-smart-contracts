@@ -2,7 +2,8 @@
 pragma solidity 0.8.23;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
-import "../LibGenius.sol"; // TODO -- consider making ERC1618 stripped of Genius
+// TODO -- consider making ERC1618 stripped of Genius
+import "../LibGenius.sol";
 
 /*******************************************************************************
  *
@@ -27,13 +28,17 @@ import "../LibGenius.sol"; // TODO -- consider making ERC1618 stripped of Genius
 
 // TODO: need to implement IERC1618Permit !
 abstract contract ERC1618 is IERC1618, IERC1618Errors {
+    // TODO -- note the parameter input naming convention and consider renaming
     constructor(string memory name_, string memory symbol_, address _exiledAccount, address _miningAccount,
         address _nullAccount) {
         _name = name_;
         _symbol = symbol_;
         // TODO -- add appropriate if and custom error, if wanted
         // TODO any further restriction?
-        require(_miningAccount != _nullAccount);
+
+        if (_miningAccount == _exiledAccount){
+            revert ERC1618InvalidSystemAddress();
+        }
 
         EXILED_ACCOUNT = _exiledAccount;
         MINING_ACCOUNT = _miningAccount;
@@ -77,7 +82,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // external contracts the ability to read this constant? :D  We want external contracts
 // to be able to read this value. <reply> Yes, it does. See tests.
     address public constant ERC1618_EXILED_ACCOUNT =
-        0x11ED000000000000000000000000000000000000; // TODO -- this is not used but should be. Instead, EXILED_ACCOUNT from LibGenius.sol is used;
+        // TODO -- this is not used but should be. Instead, EXILED_ACCOUNT from LibGenius.sol is used;
+        0x11ED000000000000000000000000000000000000;
     // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
     address public constant MINING_ACCOUNT = GENIUS_CONTRACT_MINERS;
 // TODO: will we really want the NULL_ACCOUNT to be public? o.O  maybe another implementation of ERC1618 desires to have

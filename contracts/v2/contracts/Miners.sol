@@ -422,7 +422,8 @@ contract Miners is GeniusCore {
 //// will say that the USER account (or the GENFT) gets the interest.
 //        bool nonTransferable;
 //        uint40 ended;
-//        uint64 principal; // in genitos (10^9)
+// // in genitos (10^9)
+//        uint64 principal;
 //        uint96 debtIssueRate;
 //    }
 
