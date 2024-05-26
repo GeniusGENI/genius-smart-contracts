@@ -2504,6 +2504,7 @@ contract Miners is GeniusCore {
 
     /**
      * @notice Internal functionality to handle Release Shares accounting
+     * @dev THIS DOES NOT ALTER GENIUS SUPPLY ACCOUNTING--Only Share Accounting!
      * @param policy is the Miner's Policy flag value
      * @param amount of shares to release
      * @param mining supply of Genius that preserved this amount of shares
@@ -2544,6 +2545,11 @@ contract Miners is GeniusCore {
     }
 
 // TODO: isn't the proper naming convention to have the contract name + function ?
+    /**
+     * @return miner the state of the Genius Miner as loaded from storage
+     * @return rsFee the Release Shares fee paid to the Release Shares caller
+     * @return rewards the total Genius Rewards earned from the Genius Shares
+     */
     function forceShutdownData(
         address _owner,
         uint256 _key,
@@ -2582,7 +2588,10 @@ contract Miners is GeniusCore {
                 );
 
                 // Miner data: need to turn this on for the Rewards contract
-                miner.share |= MINER_SHARE_RELEASED;
+//                miner.share |= MINER_SHARE_RELEASED;
+// TODO: NOOO!!!!  Do not turn it on!  This way, the Rewards contract knows
+// whether or not shares were released BEFORE this function was called.
+//                miner.share |= MINER_SHARE_RELEASED;
             }
         }
 

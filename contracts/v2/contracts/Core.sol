@@ -57,6 +57,7 @@ interface ICalendarAccess is ICalendarPublic {
     function increaseRevenue(uint256 rev) external;
 
     // Required for Genius
+    function forcedShutdownCleanup(uint256 revenue, LibGenius.MinerStorage calldata miner) external;
 
     // Required for Miners
     function moveBasicToAdvancedShares(uint256 _amount) external;
@@ -90,6 +91,9 @@ interface ICalendarAccess is ICalendarPublic {
         address caller,
         bool mintNft
     ) external returns (uint256 rewards);
+
+    function forceShutdownDecPopulation(LibGenius.MinerStorage calldata miner)
+        external;
 
     function summarizeAllPeriods(address _beneficiary, bool _mintNft) external;
 
@@ -145,10 +149,6 @@ interface IVaultAccess is IVaultPublic {
 
     // Required for Rewards
 //    function releaseShares() external;
-
-    // For Credit Miners, Forced Shutdown will need to Settle and Clear the
-    // remaining Genius Credit.
-    function settleClear(Packed_Vault_SettleClear memory param) external;
 }
 
 interface IGenftAccess is IGenftPublic {
@@ -241,7 +241,20 @@ interface IGeniusAccess is IGeniusPublic {
 
     function miningToExiled(uint256 value) external;
 
+    function distributeFsReward(
+        address caller,
+        bool callerIsOwner,
+        uint256 premium,
+        uint256 outstandingCredit,
+        LibGenius.MinerStorage calldata miner
+    ) external returns (uint256 normalSupply);
+
+    function forceShutdownNoPremium(LibGenius.MinerStorage calldata miner)
+        external returns(uint256 normalSupply);
+
     // Required for the Vault
+// TODO: WAIT! Does the Vault even need to call 'burn'?  Surely the Vault will
+// ultimately need a function to perform many other operations... and one of them CAN be 'burn'...
     function burn(address account, uint256 value) external;
 // TODO: gas optimization: do we pack these? ;x  does that help for gas? ;x
     function vaultRelease(address receiver, uint256 amount, uint256 premium)
@@ -621,7 +634,8 @@ struct PackedClearGeniusCredit {
     // slot 1
     address owner;
     // actual size is 24 bit; but standard solidity type size 32 is used
-    uint32 minerKey;
+    uint24 minerKey;
+    uint8 benevolence;
 // TODO: suggestion for naming: this could be less ambiguous by calling this
 // `credit` instead of `genius`.
     uint64 genius;
@@ -632,24 +646,17 @@ struct PackedClearGeniusCredit {
 // <reply> No because the beneficiary can also be no one, like in the instance
 // where a Miner is forced to shutdown.
     address beneficiary;
-    // actual size for `startDay` is 16, but we'll use the type 32 standard :)
-    uint32 startDay;
-    // boolean -- there are 2 ways to set a benevolent Clear Genius Credit:
-    // 1 is to set this value to be != 0 and the other way is to set the
-    // `beneficiary` address to the null account.
-    uint32 benevolence;
-// TODO: remove this if it remains unused
-    uint64 unused;
-}
+    // When benevolence is set, `normalSupply` allows the Clear Genius function
+    // to determine if Genius AI is in Phase 3.  When we are NOT in Phase 3, the
+    // Genius AI is better off making the choice to turn a "benevolence" into a
+    // situation where the entire Genius credit returned goes to the NFT Royalty
+    // Receiver.  Btw, when collateral *IS* remaining, chances are greater that
+    // the Genius AI ecosystem *IS* in Phase 3...
+    uint88 normalSupply;
+    uint8 unused;
 
-// Packed version to call the Vault's {settleClear}
-struct Packed_Vault_SettleClear {
-    // Slot 1 -- Clear
-    address owner;
-    uint32 minerKey;
-    uint64 netGenius;
-
-    // Slot 2 -- Settle
+    // Slot 3
+    // Actual size for `startDay` is 24, but we'll use the type 256 standard :)
     uint256 startDay;
 }
 
