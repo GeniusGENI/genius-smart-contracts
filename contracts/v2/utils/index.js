@@ -191,7 +191,6 @@ const ownerCappedDistGenius = (amount) => {
 //};
 //
 
-
 module.exports = {
   format,
   parse,
