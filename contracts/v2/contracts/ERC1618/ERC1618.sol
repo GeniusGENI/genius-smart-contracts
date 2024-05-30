@@ -389,10 +389,24 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
     function supply() public view override returns(SupplyAccounting memory) {
         // Extract the bits for each value
-        uint256 genius = _encapsulatedSupply & ((1 << 85) - 1);
-        uint256 mining = (_encapsulatedSupply >> 85) & ((1 << 85) - 1);
-        uint256 exiled = (_encapsulatedSupply >> 170) & ((1 << 86) - 1);
+        uint256 genius;
+        uint256 mining;
+        uint256 exiled;
 
+        unchecked {
+// TODO: gas optimization
+// Wouldn't this be faster to use an & mask and just 1 bit shift?
+// For example, mining = _encapsulatedSupply & ERC1618_MINING_SUPPLY_MASK << 85;
+            genius = _encapsulatedSupply & ((1 << 85) - 1);
+            mining = (_encapsulatedSupply >> 85) & ((1 << 85) - 1);
+            exiled = (_encapsulatedSupply >> 170) & ((1 << 86) - 1);
+        }
+
+// TODO: discuss
+// would probably be better on gas to simply return a tuple of 3 uint256's
+// ....right? ;x Let's do the thing that is less gas ;x
+//
+// Also, we do not need to check the math, right? Please use unchecked here.
         // Return the SupplyAccounting struct
         return SupplyAccounting({
             genius: genius,
@@ -1511,16 +1525,27 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 //        _encapsulatedSupply = (geniusBits) | (miningBits << 85) | (exiledBits << 170);
 //    }
 
-    /// @notice Saves the supply accounting details by packing them into a single storage slot
-    /// @dev This function packs the `genius`, `mining`, and `exiled` supply values into the `_encapsulatedSupply` storage slot.
-    ///      Each value is truncated to fit into its allocated space within the 256-bit storage slot.
-    /// @param s The supply accounting details to be saved
+    /**
+     * @notice Saves the supply accounting details by packing them into a single
+     * storage slot.  The math is not checked, so if the supply must be checked
+     * for overflow, use {_checkOverflow}.
+     *
+     * @dev This function packs the `genius`, `mining`, and `exiled` supply
+     * values into the `_encapsulatedSupply` storage slot.  Each value is
+     * truncated to fit into its allocated space within the 256-bit storage
+     * slot.
+     *
+     * @param s The supply accounting details to be saved
+     */
     function _saveSupply(SupplyAccounting memory s) internal {
         // Extract the first 85 bits of each value
         // Pack the bits into _encapsulatedSupply
-        _encapsulatedSupply = (s.genius & ((1 << 85) - 1))              // genius supply
-                              | ((s.mining & ((1 << 85) - 1)) << 85)    // mining supply
-                              | ((s.exiled & ((1 << 86) - 1)) << 170);  // exiled supply
+// TODO: probably must better to use (supply & mask) << placement
+        unchecked {
+            _encapsulatedSupply = (s.genius & ((1 << 85) - 1))
+                | ((s.mining & ((1 << 85) - 1)) << 85)
+                | ((s.exiled & ((1 << 86) - 1)) << 170);
+        }
     }
 
 
