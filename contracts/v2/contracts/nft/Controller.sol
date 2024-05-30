@@ -614,7 +614,9 @@ contract NftController is GeniusCore, IERC1155Receiver {
      * as having been read previously.  This way, the end user can save gas when
      * they decide to use claimAllNfts() :D
      */
-    function claimNft(uint256 index)
+// TODO: give the option to delete an index, too
+// 'deadClaims' will be deleted.
+    function claimNft(uint256 index, uint256[] calldata deadClaims)
         external oneClaimProcessPerBlock nonReentrant returns(uint256 genftId)
     {
         address latest = _latestEdition;
@@ -658,11 +660,14 @@ contract NftController is GeniusCore, IERC1155Receiver {
                 emit GenftClaimed(msg.sender, index, genftId);
             }
         }
+// TODO: nothing because the claim expired :(
+// Revert saying that the claim expired.  (Do not recreate the claim)
         else {
             // If the Claim's ready block is over 256 blocks ago, then we will
             // have to reset the claim's ready block.
             claimStorage[msg.sender][index].readyBlock
                 = uint40(block.number + GENFT_READY_BLOCKS);
+// TODO: rename this
             emit GenftReady(
                 msg.sender,
                 index,

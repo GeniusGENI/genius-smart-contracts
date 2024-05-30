@@ -2636,6 +2636,8 @@ contract Vault is GeniusCore, WeightedByGenius {
             // PHI_NPOW_6 (5.5%) * 1.99 (Approx. Max. Weight) = ~11.1%
             newRate = currentRate * (
                 PHI_NPOW_6 * _geniusWeight(genius)
+// TODO: gas optimization
+// Pre-calculate this precision
                 + PREMIUM_PRECISION * PHI_PRECISION
 // TODO: gas optimization
 // Will it be more optimized to pre-calculate this as a constant for the Solidity compiler?
