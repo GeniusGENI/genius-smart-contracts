@@ -218,6 +218,12 @@ contract Auctions is GeniusCore {
      * @dev offers the msg.sender's miner for auction to the public
      */
     function offerMiner(uint256 _minerKey) external nonReentrant {
+// TODO: discuss
+// We must determine whether or not Miners are allowed to transfer when they have
+// a Registered User or Mining Co Access user.  Do we make it, instead, a 2-step
+// process where the RU/CO has time to interject and disallow an Auction?  If so,
+// the RU/CO's rejection should disallow the PO (Primary Owner) from doing another
+// transfer for at least...7 days?
         MinerAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(_minerKey);
