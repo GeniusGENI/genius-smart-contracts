@@ -438,7 +438,7 @@ describe("Gift Contract", function () {
                     expect(minerNewEvent.args.genius).to.equal(packedNewGeniusMiner.amount);
                 });
 
-                /* -- todo --- confirm expected value for shares in minerNew event
+                /* -- TODO --- confirm expected value for shares in minerNew event
                 it("correct shareFlags", async function () {
                     expect(minerNewEvent.args.shareFlags, "TODO -- review").to.equal((packedNewGeniusMiner.flags >> 8));
                 });

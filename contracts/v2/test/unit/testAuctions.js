@@ -1214,13 +1214,13 @@ describe("Auctions Contract", function () {
                     await expect(auctionTransferResults[i].toAdvancedMiners).to.be.equal(toAdvancedMiners);
                 });
 
-                // todo -- what is origin address?
+                // TODO -- what is origin address?
                 it("toOriginAddress correct", async function () {
                     const toOriginAddress = -1;
                     await expect(auctionTransferResults[i].toOriginAddress).to.be.equal(toOriginAddress);
                 });
 
-                // todo -- currently not available data
+                // TODO -- currently not available data
                 it("to firstBidder correct", async function () {
                     const toFirstBidder = -1;
                     await expect(auctionTransferResults[i].toFirstBidder).to.be.equal(toFirstBidder);

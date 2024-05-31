@@ -120,8 +120,6 @@ contract Auctions is GeniusCore {
         uint40 newExpiration
     );
 
-
-
 // TODO: this may make more sense to be in the Miners contract
     event MiningAuctionTransfer(
 // TODO: do we really need to index this?  any why?

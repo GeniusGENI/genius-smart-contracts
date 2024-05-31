@@ -675,7 +675,7 @@ contract Miners is GeniusCore {
 // except GUARANTEED doesn't allow any modifications ;x
 
 
-        // todo -- temp dev functionality
+        // TODO -- temp dev functionality
 //        if (miner.state & MINER_STATE_EXODUS != 0) {
 //            revert("Miner is in Exodus state");
 //        }
@@ -700,7 +700,7 @@ contract Miners is GeniusCore {
 //            revert("Miner's promise period has expired");
 //        }
 
-        // todo -- end temp dev functionality
+        // TODO -- end temp dev functionality
 
         unchecked {
         if (
