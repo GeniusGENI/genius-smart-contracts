@@ -9,7 +9,7 @@ const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDis
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistCredit,
-        getCurrentBlockTimestamp, currentGeniusDayGivenTempo } = require('../../utils/index.js');
+        getCurrentBlockTimestamp, currentGeniusDayGivenTempo, analyzeAndPrintEvents } = require('../../utils/index.js');
 const { PHI_CALCULATED, GENFT_READY_BLOCKS, PHI_NPOW_5, PHI_PRECISION } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 require('dotenv').config();
@@ -31,7 +31,7 @@ const GENIUS_CONTRACT_NFT_ROYALTIES = '0x0165878A594ca255338adfa4d48449f69242Eb8
 
 describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
-    let gift, miners, genius, calendar, cAuctions, vault, dai, nftContract, rewardsContract;
+    let gift, miners, genius, calendar, cAuctions, vault, dai, nftContract, rewardsContract, v2Contracts;
     let owner, addr1, addr2, addrs;
     let snapshotId, amountForMiner, packedNewGeniusMiner, packedMintNft, editionContractV2;
 
@@ -54,6 +54,7 @@ describe("Auctions Contract", function () {
         dai = myContracts.v2.daiContract;
         nftContract = myContracts.v2.genftContractV2;
         editionContractV2 = myContracts.v2.editionContractV2;
+        v2Contracts = myContracts.v2;
 
 //        token = await hre.ethers.getContractFactory('contracts/v2/contracts/mocks/simpleToken.sol:SimpleToken', {signer: owner});
 //        token = await token.deploy();
@@ -128,12 +129,27 @@ describe("Auctions Contract", function () {
         let tx, events;
 
         beforeEach( async function () {
+            // * First, updated localGeniusDay by  running a miner through once. This
+
             // approve vault to transfer dai
             await dai.approve(vault.address, amountForMiner);
             await dai.connect(addr1).approve(vault.address, amountForMiner);
 
             // create miner through vault
             tx = await vault.connect(addr1).issueGeniusCredit(packedNewGeniusMiner);
+
+            // * Second, now create and track this new miner.
+
+            // advance time one day so we can have a days mining calculations.
+            await advanceBlockchainTime(ethers.provider, 24*3600);
+
+            // approve vault to transfer dai
+            await dai.approve(vault.address, amountForMiner);
+            await dai.connect(addr1).approve(vault.address, amountForMiner);
+
+            // create miner through vault
+            tx = await vault.connect(addr1).issueGeniusCredit(packedNewGeniusMiner);
+
 
             // get events, minerKey
             const rec = await tx.wait();
@@ -156,10 +172,13 @@ describe("Auctions Contract", function () {
                          .to.be.revertedWith("ERC1618InsufficientAllowance");;
         });
 
-        // TODO -- review this. It seemed that there were too many events
-        it("events under 5", async function () {
-            console.log("not sure how many there should be, but 895 seems high.")
-            await expect(events.length).to.be.lt(5);
+        it("under 20 events", async function () {
+            // Use the helper function to analyze and print events
+            analyzeAndPrintEvents(v2Contracts, events);
+
+            // Assertion for the total number of events
+            // there are 7 base events, then more for daySummaries, depending on day and implementation
+            await expect(events.length).to.be.lt(20);
         });
 
         it("should emit MinerNew event with", async function () {
