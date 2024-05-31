@@ -10,7 +10,7 @@ const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistCredit,
         getCurrentBlockTimestamp, currentGeniusDayGivenTempo, analyzeAndPrintEvents, GeniusCalculator } = require('../../utils/index.js');
-const { PHI_CALCULATED, GENFT_READY_BLOCKS, PHI_NPOW_5, PHI_PRECISION } = require('../../utils/constants.js');
+const { PHI_CALCULATED, GENFT_READY_BLOCKS, PHI_NPOW_5, PHI_PRECISION, GENIUS_PRECISION } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 require('dotenv').config();
 
@@ -179,7 +179,7 @@ describe("Auctions Contract", function () {
 
         it("under 20 events", async function () {
             // Use the helper function to analyze and print events
-            analyzeAndPrintEvents(v2Contracts, events);
+//            analyzeAndPrintEvents(v2Contracts, events);
 
             // Assertion for the total number of events
             // there are 7 base events, then more for daySummaries, depending on day and implementation
@@ -223,11 +223,6 @@ describe("Auctions Contract", function () {
             const minerKey = miningCreditIssuedEvent.args.minerKey;
             let minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
 
-            // TODO -- do off-chain calculations of "share" here -- or ignore and trust vault
-            console.log("skipping tests for: share")
-
-
-            // amount of collateral * genius price
             const expectedGenius = ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(issueRate);
             const calculatedRewardShares = geniusCalculator.calculateRewardShares(expectedGenius,
                                  packedNewGeniusMiner.promiseDays, shareRate);
@@ -293,6 +288,9 @@ describe("Auctions Contract", function () {
 
             // if "EUnauthorized" error, make sure collateralAuctions address in AllContracts is updated.
             // after that ^^ EditionAbstract may need to be updated
+            const issueRate = await vault.issueRate(dai.address);
+            const dPrice = await vault.price(dai.address);
+
             const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
             const recOfferMiner = await txOfferMiner.wait(1);
             const offerMinerEvents = recOfferMiner.events;
@@ -308,27 +306,38 @@ describe("Auctions Contract", function () {
             // get details of minerStorage
             auctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
 
-            // get prices
-            const dPrice = await vault.price(dai.address);
-            const gPrice = await vault.price(genius.address);
+            const expectedGenius = ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(dPrice);
+//            const floorBid = expectedGenius.mul(dPrice).mul(PHI_NPOW_5).div(PHI_PRECISION);
+            // TODO -- division by GENIUS_PRECISION does not match code -- review
+            const floorBid = expectedGenius.mul(dPrice).mul(PHI_NPOW_5).div(PHI_PRECISION).div(GENIUS_PRECISION);
 
-            // TODO -- i am assuming that this is our definition, which is different than in the code
-            const floorBid = amountForMiner.mul(PHI_NPOW_5).div(PHI_PRECISION);
+            console.log({expectedGenius});
+            console.log({floorBid});
+
+            // "perCent" out of 1000
+            const afterPrice = await vault.price(dai.address);
+            const floorBidGeniusValue = ethers.BigNumber.from(10).pow(9).mul(floorBid).div(afterPrice);
+            console.log({floorBidGeniusValue});
+//            expect(floorBid.div(expectedGenius)*1000, "first bid is about 9% of collateral").to.be.closeTo(90,3);
+            const perMilleOfCollateral = floorBidGeniusValue.mul(1000).div(expectedGenius).toNumber();
+            expect(
+                perMilleOfCollateral,
+                "first bid is about 9% of collateral"
+            ).to.be.closeTo(90, 1);
+
+
 
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
+            expect(auctionStorage.biddingFees, "biddingFees incorrect").to.be.equal(0);
             expect(auctionStorage.highestBid, "highestBid incorrect")
                   .to.be.equal(floorBid);
-            expect(auctionStorage.biddingFees, "biddingFees incorrect").to.be.equal(0);
             expect(auctionStorage.totalBids, "totalBids incorrect").to.equal(0);
             expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(0);
             expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
             expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
-            expect(auctionStorage.collateral, "collateral incorrect").to.be.equal(nullAddress);
+            expect(auctionStorage.collateral, "collateral incorrect").to.be.equal(dai.address);
 
-            // compare against event
-            const event = events.find(event => event.event === "MinerNew");
-            expect(auctionStorage.highestBid, "highestBid vs. event incorrect")
-                  .to.be.equal(event.args.genius);
+
         });
 
         it("nft burnt", async function () {

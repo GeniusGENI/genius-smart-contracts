@@ -2907,10 +2907,6 @@ contract Vault is GeniusCore {
         // NOTE: we don't need to do this when the collateral is GENI, but eh,
         // let's save gas for the non-GENI collateral :)
         geniusCredit = params.amount * GENIUS_PRECISION / rate;
-        console.log("IN CONTRACT VALUES");
-        console.log(params.amount);
-        console.log(rate);
-        console.log(geniusCredit);
 
         // Step 3: adjust the Genius Credit Amount if we have hit the limit for
         // credit per collateral deposit within 1 transaction.

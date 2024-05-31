@@ -4,7 +4,7 @@ const { ethers } = require("hardhat");
 const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME, PHI_CALCULATED,
         PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4, PHI_POW_PHI, PHI, GENIUS_PRECISION} = require("./constants.js");
 const { BigNumber } = require("ethers");
-const { OwnerCappedDistGenius } = require("./structures.js")
+const { OwnerCappedDistGenius, OwnerCappedDistCredit } = require("./structures.js")
 
 const genMTree = (data) => {
   result = Object.keys(data).map(
