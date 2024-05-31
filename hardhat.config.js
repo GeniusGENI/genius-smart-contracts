@@ -3,7 +3,7 @@ require("hardhat-prettier");
 require("hardhat-contract-sizer");
 require("hardhat-gas-reporter");
 require('dotenv').config();
-require('solidity-coverage');
+//require('solidity-coverage');
 const { task } = require("hardhat/config");
 
 // Define the task
@@ -55,6 +55,7 @@ module.exports = {
     },
     localhost: {
       url: "http://127.0.0.1:8545", // Or whichever port your local network is on
+
     },
     sepolia: {
       url: `https://sepolia.infura.io/v3/${process.env.INFURA_API_KEY}`,

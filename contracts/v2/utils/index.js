@@ -3,7 +3,7 @@ const keccak256 = require("keccak256");
 const { ethers } = require("hardhat");
 const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME
       } = require('./constants.js');
-
+const { BigNumber } = require('ethers');
 
 const genMTree = (data) => {
   result = Object.keys(data).map(
@@ -119,6 +119,20 @@ const getCurrentBlockTimestamp = async (ethers) => {
     return { currentBlockNumber, timestamp, readableDate: date.toUTCString() };
 }
 
+const generateSupplyEdgeCaseValues = () => {
+  let values = [];
+  for (let x = 80; x <= 85; x++) {
+    let base = BigNumber.from(2).pow(x).sub(1);
+    for (let i = -10; i <= 10; i++) {
+      let val = base.add(i);
+      if (val.lte(BigNumber.from(2).pow(85).sub(1))) {
+        values.push(val);
+      }
+    }
+  }
+  return values;
+}
+
 module.exports = {
   format,
   parse,
@@ -128,5 +142,6 @@ module.exports = {
   calculateExpectedGeniusAfterRedeemingGift,
   calculateExpectedGiftAfterMintingWithGenius,
   currentGeniusDayGivenTempo,
-  getCurrentBlockTimestamp
+  getCurrentBlockTimestamp,
+  generateSupplyEdgeCaseValues
 };

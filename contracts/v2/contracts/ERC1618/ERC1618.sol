@@ -2,6 +2,7 @@
 pragma solidity 0.8.23;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
+// TODO -- consider making ERC1618 stripped of Genius
 import "../LibGenius.sol";
 
 /*******************************************************************************
@@ -27,9 +28,21 @@ import "../LibGenius.sol";
 
 // TODO: need to implement IERC1618Permit !
 abstract contract ERC1618 is IERC1618, IERC1618Errors {
-    constructor(string memory name_, string memory symbol_) {
+    // TODO -- note the parameter input naming convention and consider renaming
+    constructor(string memory name_, string memory symbol_, address _exiledAccount, address _miningAccount,
+        address _nullAccount) {
         _name = name_;
         _symbol = symbol_;
+        // TODO -- add appropriate if and custom error, if wanted
+        // TODO any further restriction?
+
+        if (_miningAccount == _exiledAccount){
+            revert ERC1618InvalidSystemAddress();
+        }
+
+        EXILED_ACCOUNT = _exiledAccount;
+        MINING_ACCOUNT = _miningAccount;
+        NULL_ACCOUNT = _nullAccount;
     }
 
     /***************************************************************************
@@ -43,7 +56,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      **************************************************************************/
 
-// TODO: these are all internal...right?  Verify!
+    // internal values
     uint256 constant OVERAGE_MASK_GENIUS = 0x1f;
     uint256 constant OVERAGE_MASK_MINING = 0x3e0;
     uint256 constant OVERAGE_MASK_EXILED = 0xfc00;
@@ -64,16 +77,24 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     uint256 internal constant MAX_MINING_SUPPLY = 2**OVERAGE_BITS_MINING - 1;
     // Look carefully: this max bits is 86, not 85 like the prior 2 maxes
     uint256 internal constant MAX_EXILED_SUPPLY = 2**OVERAGE_BITS_EXILED - 1;
+/*
 // TODO: can this exiled account be public?  like, if we make it public, does that give
 // external contracts the ability to read this constant? :D  We want external contracts
-// to be able to read this value.
+// to be able to read this value. <reply> Yes, it does. See tests.
     address public constant ERC1618_EXILED_ACCOUNT =
+        // TODO -- this is not used but should be. Instead, EXILED_ACCOUNT from LibGenius.sol is used;
         0x11ED000000000000000000000000000000000000;
     // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
     address public constant MINING_ACCOUNT = GENIUS_CONTRACT_MINERS;
 // TODO: will we really want the NULL_ACCOUNT to be public? o.O  maybe another implementation of ERC1618 desires to have
 // this functionality be public.....
     address public constant NULL_ACCOUNT = address(0);
+  */
+
+    address public immutable EXILED_ACCOUNT;
+    address public immutable MINING_ACCOUNT;
+    address public immutable NULL_ACCOUNT;
+
 
     /***************************************************************************
      *
@@ -89,62 +110,62 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // ~38.6 Million fungible tokens.  It is recommended to use a precision
         // of 8 or 9 digits, maximum.  Using 9 digits gives a maximum Genius
         // Supply of ~38.6 Quintillion fungible tokens.
-        uint80 genius;
-
         // TODO: for the ERC1618 standard, this will simply be called the
         // "transferable" supply.  It is the supply that is transferable in only
         // 1 transaction.  The other supplies take more than 1 transaction:
         //
-        //      1. Genius Supply: requires only 1 transaction to transfer
+        //      1. Genius Supply: requires only 1 transaction to transfer.
         //          Transfer time takes 1 network block.
-        //      2. Mining Supply: requires 2-3 transactions to transfer
+        //      2. Mining Supply: requires 2-3 transactions to transfer.
         //          Transfer time can take 24-25 hours.
-        //      3. Exiled Supply: requires 2 transactions to transfer
+        //      3. Exiled Supply: requires 2 transactions to transfer.
         //          Transfer time takes at least 24 hours, but it can also take
         //          over 100,000 hours depending on the contract's policy!
         //
         // Furthermore, the contract may not be able to determine how much of
         // the Exiled Supply can be transferred.
+        uint80 genius;
 
-        // TODO: the Miners contract will keep track of the Basic Supply that
-        // locked up.  This way, with just 1 read from Supply Storage, we can
+        // TODO: the Miners contract will keep track of the Basic Supply that is
+        // locked up.  This way, with just one read from Supply Storage, we can
         // determine both the Advanced and Basic Supply.
         //
         // Therefore,
         //
         //      Adv Supply = SupplyStorage.mining - MinerContract#basicSupply
-
+        //
         // The Mining Supply's max storage size (with `overage`) is 85 bits.
         // {_lock} moves the genius supply to the mining supply, and
         // {_unlock} moves the mining supply to the genius supply.
         uint80 mining;
 
+        // TODO -- semantics:  _exileLock or _exileLocked seems clearer as names
         // This should be considered the burned (or exiled) supply.  The
         // Exiled Supply's max storage size (with `overage`) is 86 bits.
         // {_exile} moves the genius supply to the exiled supply,
         // {_lockExile} "exiles the mining supply" moves the mining supply to
         //      the exiled supply, and
         // {_admit} moves the exiled supply back to the genius supply.
-
-// When a Genius user performs Release Shares on a Miner, the mining supply is
-// moved to both the genius supply (the Release Shares reward) and the burned
-// supply (the principal that is waiting to possibly be minted again...)
-//
-// If we keep this behavior (instead of what is proposed below), can we have an
-// implemented function:
-//      {_lockExiledAndGenius}(A, B)
-//      Moves the A tokens from the mining supply to the exiled supply and the
-//          B tokens from the mining supply to the genius supply.
-//
-// PROPOSAL:
-// But will it work to simply "unlock" the Release Shares reward...?
-//
-// See Lucid Chart:
-//      GENI v2 -> Published Documents -> End Miner -> EM_06A Manage Payouts
-//
-// Linked Here:
-// https://lucid.app/lucidchart/4daebc97-9dfe-4fa4-9ff8-809f0e89eba6/edit?viewport_loc=-1640%2C-194%2C3154%2C1746%2C0_0&invitationId=inv_539d3c90-a214-4d57-bdd2-be6ee5d0e367
-
+        //
+        // When a Genius user performs Release Shares on a Miner, the mining supply is
+        // moved to both the genius supply (the Release Shares reward) and the burned
+        // supply (the principal that is waiting to possibly be minted again...)
+        //
+        // If we keep this behavior (instead of what is proposed below), can we have an
+        // implemented function:
+        //      {_lockExiledAndGenius}(A, B)
+        //      Moves the A tokens from the mining supply to the exiled supply and the
+        //          B tokens from the mining supply to the genius supply.
+        //
+        // PROPOSAL:
+        // But will it work to simply "unlock" the Release Shares reward...?
+        //
+        // See Lucid Chart:
+        //      GENI v2 -> Published Documents -> End Miner -> EM_06A Manage Payouts
+        //
+        // Linked Here:
+        // https://lucid.app/lucidchart/4daebc97-9dfe-4fa4-9ff8-809f0e89eba6/edit?viewport_loc=-1640%2C-194%2C3154%2C1746%2C0_0&invitationId=inv_539d3c90-a214-4d57-bdd2-be6ee5d0e367
+        //
         // which will remove a supply from the
         // minted Genius Supply and put it into the exiled supply.  Note that
         // there is also {_burn}, which simply removes from the genius supply and
@@ -254,6 +275,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev mint to the locked supply
      */
 // TODO: does this need an entrancy guard?  I don't think so since Open Zeppelin doesn't...
+// <reply> if this or Genius ecosystem calls to this do not also call external functions in the flow, then it is not needed
     function mintMining(uint256 value) external override {
         if (_msgSender() != MINING_ACCOUNT) {
             revert ERC1618MustUseMiningAccount();
@@ -307,6 +329,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // overflow (with unchecked overflows) any of these accounting values?  The
 // only overflows that should be possible are ones that are CHECKED and
 // prevented natively by solidity <3 :)
+
         unchecked {
             s.mining -= value;
         }
@@ -383,34 +406,21 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         });
 
         if (cache.overage > 0) {
-// TODO: make some test cases.
-// TODO: a test case can simply count a uint256 from 2^80 - 10
-// and all of the way to 2^80 + 10 to make sure it's stored in
-// proper.
-//
-// Then do from 2^81 - 10 to 2^81 + 10, and finally 2^82 -/+ 10
-// and 2^83 -/+ 10.
-
             // STEP 1: Increase Genius Supply if necessary
             // Are any bits for the Genius Supply set?  Then increase it!
             // Bits 1-5 are bits 1, 2, 4, 8, 16 = 31 (OVERAGE_MASK_GENIUS)
             //if (cache.overage & 1 || cache.overage & 2) {
             if (cache.overage & OVERAGE_MASK_GENIUS > 0) {
-// TODO: does OVERAGE_MASK_GENIUS mask the same as 0x001f ?
                 s.genius |=
-// TODO: do we need order of operations for (x & y) << z ?
-// or is it the same as x & y << z ?
                     (cache.overage & OVERAGE_MASK_GENIUS) << OVERAGE_BITS;
             }
 
-// TODO: convert these 'masks' to constants declared in some file :)
             // STEP 2: Increase Mining Supply if necessary
             // Bits 6-10 are bits 32, 64, 128, 256, 512 = 992 (OVERAGE_MASK_MINING)
             //if (s.overage & 4 || s.overage & 8) {
             if (cache.overage & OVERAGE_MASK_MINING > 0) {
-// TODO: does OVERAGE_MASK_MINING mask the same as 0x03e0 ?
                 s.mining |=
-// TODO: do we need the parenthesis for the order of operations?
+                    // parentheses needed
                     (cache.overage & OVERAGE_MASK_MINING) << OVERAGE_BITS;
             }
 
@@ -419,7 +429,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             // = 64512 (OVERAGE_MASK_EXILED)
             if (cache.overage & OVERAGE_MASK_EXILED > 0) {
                 s.exiled |=
-// TODO: order of ops?
+                    // parentheses needed
                     (cache.overage & OVERAGE_MASK_EXILED) << OVERAGE_BITS;
             }
         }
@@ -431,6 +441,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev Token Supply
      */
 
+    // TODO -- consider raising a NOTIMPLEMENTED error here and other code sections that NEED to be overwritten
+    // and defining this in Genius.sol. We can do the same for decimals, maxMining, etc
     /**
      * @dev Token Virtual Supply.  Functions here should all be overridden by
      * the child contract so that it can provide the proper data and method of
@@ -443,7 +455,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * Mining Supply.
      */
     function virtualSupply() public view virtual override returns(uint256) {
-        return 0;
+        revert ERC1618NotImplemented();
     }
 
     /**
@@ -576,7 +588,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: wait a sec!  Cannot the Mining contract simply call a "privileged"
 // function for Genius to just do all of the lock/unlock shiz that it wants? o.O
 // as in, there really is no need to do these _transferSenderIsMiningAccount kinda
-// things..........
+// things.......... <reply> i don't understand the question.
     function transfer(address to, uint256 value) public override returns(bool) {
         // All of the security rules are listed for `transfer` when the Locked
         // Account is involved.  Check out the rules on the "Mining Supply
@@ -613,6 +625,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         uint256 i;
         do {
             transfer(txs[i].to, txs[i].amount);
+            unchecked { ++i; }
         } while(i < txs.length);
 
         return true;
@@ -1169,6 +1182,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             // WARNING: The developer must not specify the locked account,
             // null account, nor the exiled account!
             if (j.genius != 0) {
+                // TODO : the null account is not always the zero address -- REVIEW
+                // decide what to do with zero adress and null account
                 if (j.account == address(0) || j.account == MINING_ACCOUNT ||
                     j.account == EXILED_ACCOUNT)
                 {
@@ -1196,6 +1211,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
             // Overflow check on the Mining and Exiled Supply will be done with
             // the ERC1618 internal function.
+            // TODO -- REVIEW -- these will increase value even when negative
             unchecked {
                 if (j.mining != 0) {
                     s.mining += _positive(j.mining);
@@ -1269,6 +1285,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // and lose gas, but instead, the contract must implement a way to handle the
 // accounts that did not have balances transferred.
             _update(txs[i].from, txs[i].to, txs[i].amount);
+            unchecked { ++i; }
         } while(i < txs.length);
 
         return true;
@@ -1491,6 +1508,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
         else {
             uint256 fromBalance = _balances[from];
+
             if (fromBalance < value) {
                 revert ERC1618InsufficientBalance(from, fromBalance, value);
             }
@@ -1620,7 +1638,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // STEP 2: is Mining supply over the max?
         if (s.mining > MAX_SUPPLY_BITS) {
             // NOTE: shift 5 bits to the left so bits are in positions 6-10
-// TODO: do these operations (and the like) benefit by being unchecked{} ?
+// TODO: do these operations (and the like) benefit by being unchecked {} ?
 // TODO: check that OVERAGE_MASK_GENIUS is the same as 0x001f
             overage |=
                 uint16(((s.mining >> OVERAGE_BITS) & OVERAGE_MASK_GENIUS) << OVERAGE_BITS_POSITION_MINING);
