@@ -87,8 +87,10 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // from Genius V1.
         address _grantor,
         address _treasury
-    ) ERC1618("Genius", "GENI", GENIUS_EXILED_ACCOUNT, GENIUS_CONTRACT_MINERS,
-      GENIUS_NULL_ACCOUNT) ERC1618Permit("Genius") {
+    )
+        ERC1618("Genius", "GENI", GENIUS_EXILED_ACCOUNT, GENIUS_CONTRACT_MINERS)
+        ERC1618Permit("Genius")
+    {
         if (_grantor == address(0) || _treasury == address(0)) {
             revert ENullAddress();
         }

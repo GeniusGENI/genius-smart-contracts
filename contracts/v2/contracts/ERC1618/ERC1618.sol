@@ -2,7 +2,8 @@
 pragma solidity 0.8.23;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
-import "../LibGenius.sol"; // TODO -- consider making ERC1618 stripped of Genius
+// TODO -- consider making ERC1618 stripped of Genius
+import "../LibGenius.sol";
 
 /*******************************************************************************
  *
@@ -27,17 +28,24 @@ import "../LibGenius.sol"; // TODO -- consider making ERC1618 stripped of Genius
 
 // TODO: need to implement IERC1618Permit !
 abstract contract ERC1618 is IERC1618, IERC1618Errors {
-    constructor(string memory name_, string memory symbol_, address _exiledAccount, address _miningAccount,
-        address _nullAccount) {
+
+    constructor(
+        string memory name_,
+        string memory symbol_,
+        address _exiledAccount,
+        address _miningAccount
+    ) {
         _name = name_;
         _symbol = symbol_;
-        // TODO -- add appropriate if and custom error, if wanted
-        // TODO any further restriction?
-        require(_miningAccount != _nullAccount);
 
-        EXILED_ACCOUNT = _exiledAccount;
-        MINING_ACCOUNT = _miningAccount;
-        NULL_ACCOUNT = _nullAccount;
+        if (_miningAccount == _exiledAccount){
+            revert ERC1618InvalidSystemAddress();
+        }
+
+// TODO -- add appropriate if and custom error, if wanted
+// TODO any further restriction?
+        ERC1618_EXILED_ACCOUNT = _exiledAccount;
+        ERC1618_MINING_ACCOUNT = _miningAccount;
     }
 
     /***************************************************************************
@@ -72,22 +80,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     uint256 internal constant MAX_MINING_SUPPLY = 2**OVERAGE_BITS_MINING - 1;
     // Look carefully: this max bits is 86, not 85 like the prior 2 maxes
     uint256 internal constant MAX_EXILED_SUPPLY = 2**OVERAGE_BITS_EXILED - 1;
-/*
-// TODO: can this exiled account be public?  like, if we make it public, does that give
-// external contracts the ability to read this constant? :D  We want external contracts
-// to be able to read this value. <reply> Yes, it does. See tests.
-    address public constant ERC1618_EXILED_ACCOUNT =
-        0x11ED000000000000000000000000000000000000; // TODO -- this is not used but should be. Instead, EXILED_ACCOUNT from LibGenius.sol is used;
-    // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
-    address public constant MINING_ACCOUNT = GENIUS_CONTRACT_MINERS;
-// TODO: will we really want the NULL_ACCOUNT to be public? o.O  maybe another implementation of ERC1618 desires to have
-// this functionality be public.....
-    address public constant NULL_ACCOUNT = address(0);
-  */
 
-    address public immutable EXILED_ACCOUNT;
-    address public immutable MINING_ACCOUNT;
-    address public immutable NULL_ACCOUNT;
+// TODO: does this really need to be public?  Just setting this to internal for now...
+    address internal immutable ERC1618_EXILED_ACCOUNT;
+    address internal immutable ERC1618_MINING_ACCOUNT;
 
 
     /***************************************************************************
@@ -230,9 +226,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
     modifier notToSystem(address to) {
         if (
-            to == NULL_ACCOUNT ||
-            to == EXILED_ACCOUNT ||
-            to == MINING_ACCOUNT
+            to == address(0) ||
+            to == ERC1618_EXILED_ACCOUNT ||
+            to == ERC1618_MINING_ACCOUNT
         ) {
             revert ERC1618InvalidReceiver(to);
         }
@@ -247,9 +243,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
     modifier notFromSystem(address from) {
         if (
-            from == NULL_ACCOUNT ||
-            from == EXILED_ACCOUNT ||
-            from == MINING_ACCOUNT
+            from == address(0) ||
+            from == ERC1618_EXILED_ACCOUNT ||
+            from == ERC1618_MINING_ACCOUNT
         ) {
             revert ERC1618InvalidSender(from);
         }
@@ -272,7 +268,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: does this need an entrancy guard?  I don't think so since Open Zeppelin doesn't...
 // <reply> if this or Genius ecosystem calls to this do not also call external functions in the flow, then it is not needed
     function mintMining(uint256 value) external override {
-        if (_msgSender() != MINING_ACCOUNT) {
+        if (_msgSender() != ERC1618_MINING_ACCOUNT) {
             revert ERC1618MustUseMiningAccount();
         }
 
@@ -287,7 +283,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
         _checkOverflow(s);
         _saveSupply(s);
-        emit Transfer(NULL_ACCOUNT, MINING_ACCOUNT, value);
+        emit Transfer(address(0), ERC1618_MINING_ACCOUNT, value);
     }
 
 /**
@@ -307,7 +303,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     function burnMining(uint256 value) external override {
 // TODO: It may be only the Collateral Vault or Rewards contract that can feasibly
 // do this.  Determine the best past with our CCC policy!
-        if (_msgSender() != MINING_ACCOUNT) {
+        if (_msgSender() != ERC1618_MINING_ACCOUNT) {
             revert ERC1618MustUseMiningAccount();
         }
 
@@ -332,7 +328,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // NOTE: we will not _checkOverflow(s) because any other overflow here
         // is not possible.
         _saveSupply(s);
-        emit Transfer(MINING_ACCOUNT, NULL_ACCOUNT, value);
+        emit Transfer(ERC1618_MINING_ACCOUNT, address(0), value);
     }
 
     /***************************************************************************
@@ -393,10 +389,24 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
     function supply() public view override returns(SupplyAccounting memory) {
         // Extract the bits for each value
-        uint256 genius = _encapsulatedSupply & ((1 << 85) - 1);
-        uint256 mining = (_encapsulatedSupply >> 85) & ((1 << 85) - 1);
-        uint256 exiled = (_encapsulatedSupply >> 170) & ((1 << 86) - 1);
+        uint256 genius;
+        uint256 mining;
+        uint256 exiled;
 
+        unchecked {
+// TODO: gas optimization
+// Wouldn't this be faster to use an & mask and just 1 bit shift?
+// For example, mining = _encapsulatedSupply & ERC1618_MINING_SUPPLY_MASK << 85;
+            genius = _encapsulatedSupply & ((1 << 85) - 1);
+            mining = (_encapsulatedSupply >> 85) & ((1 << 85) - 1);
+            exiled = (_encapsulatedSupply >> 170) & ((1 << 86) - 1);
+        }
+
+// TODO: discuss
+// would probably be better on gas to simply return a tuple of 3 uint256's
+// ....right? ;x Let's do the thing that is less gas ;x
+//
+// Also, we do not need to check the math, right? Please use unchecked here.
         // Return the SupplyAccounting struct
         return SupplyAccounting({
             genius: genius,
@@ -563,11 +573,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // Security" sheet for this Google Document:
         //
         // https://docs.google.com/spreadsheets/d/1dG0mKwubzsVSVx-wW4ZJ_jbwBcmtqDhqVU3JBaJSlD4/edit?usp=sharing
-        if (_msgSender() == MINING_ACCOUNT) {
+        if (_msgSender() == ERC1618_MINING_ACCOUNT) {
             // This complex logic will be performed by the internal function.
-            return _transferSenderIsMiningAccount(MINING_ACCOUNT, to, value);
+            return _transferSenderIsMiningAccount(ERC1618_MINING_ACCOUNT, to, value);
         }
-        else if (to == MINING_ACCOUNT) {
+        else if (to == ERC1618_MINING_ACCOUNT) {
             // Sender is NOT the Mining Account, so we do not use complex logic.
             // Therefore, the from account is also not the Mining Account.  When
             // executing {_lock}, the `to` will always be the Mining Account.
@@ -648,12 +658,12 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 //        // Security" sheet for this Google Document:
 //        //
 //        // https://docs.google.com/spreadsheets/d/1dG0mKwubzsVSVx-wW4ZJ_jbwBcmtqDhqVU3JBaJSlD4/edit?usp=sharing
-//        if (_msgSender() == MINING_ACCOUNT) {
+//        if (_msgSender() == ERC1618_MINING_ACCOUNT) {
 //            // This complex logic will be performed by the internal function.
 //            return _transferSenderIsMiningAccount(
-//                MINING_ACCOUNT, address(uint160(packed >> 96)), uint96(packed));
+//                ERC1618_MINING_ACCOUNT, address(uint160(packed >> 96)), uint96(packed));
 //        }
-//        else if (address(uint160(packed >> 96)) == MINING_ACCOUNT) {
+//        else if (address(uint160(packed >> 96)) == ERC1618_MINING_ACCOUNT) {
 //            // Sender is NOT the Mining Account, so we do not use complex logic.
 //            // Therefore, the from account is also not the Mining Account.  When
 //            // executing {_lock}, the `to` will always be the Mining Account.
@@ -670,7 +680,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * cannot be packed into 1 parameter.
      */
     function allowance(address owner, address spender) public view override returns(uint256) {
-        if (spender == MINING_ACCOUNT) {
+        if (spender == ERC1618_MINING_ACCOUNT) {
             // It makes more sense to return the maximum allowance per
             // transaction because that's the maximum that the Mining Account is
             // allowed to do.  Therefore, we will not return MAX_MINING_SUPPLY.
@@ -716,15 +726,15 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     function transferFrom(address from, address to, uint256 value)
         public override returns(bool)
     {
-        if (_msgSender() == MINING_ACCOUNT) {
+        if (_msgSender() == ERC1618_MINING_ACCOUNT) {
             // This complex logic will be performed by the internal function.
             return _transferSenderIsMiningAccount(from, to, value);
         }
-        else if (from == MINING_ACCOUNT) {
+        else if (from == ERC1618_MINING_ACCOUNT) {
             // Only the Mining Account is permitted to spend ("unlock") its tokens
             revert ERC1618DeveloperMustUnlock();
         }
-        else if (from != NULL_ACCOUNT && to == MINING_ACCOUNT) {
+        else if (from != address(0) && to == ERC1618_MINING_ACCOUNT) {
             // In this scenario, tokens are coming from an account other than
             // a reserved account (null address / Mining Account) to the Lock
             // Account.
@@ -812,16 +822,16 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // of abi.encodePacked ? (the one that doesn't 0-pad the beginning of all variables.)
 //    function transferFrom(address from, uint256 packed) public override returns(bool) {
 //// TODO: test case to determine if this saves any gas compared to transfer(to, value);
-//        if (_msgSender() == MINING_ACCOUNT) {
+//        if (_msgSender() == ERC1618_MINING_ACCOUNT) {
 //            // This complex logic will be performed by the internal function.
 //            return _transferSenderIsMiningAccount(
-//                MINING_ACCOUNT, address(uint160(packed >> 96)), uint96(packed));
+//                ERC1618_MINING_ACCOUNT, address(uint160(packed >> 96)), uint96(packed));
 //        }
-//        else if (from == MINING_ACCOUNT) {
+//        else if (from == ERC1618_MINING_ACCOUNT) {
 //            // Only the Mining Account is permitted to spend ("unlock") its tokens
 //            revert ERC1618DeveloperMustUnlock();
 //        }
-//        else if (from != NULL_ACCOUNT && address(uint160(packed >> 96)) == MINING_ACCOUNT) {
+//        else if (from != address(0) && address(uint160(packed >> 96)) == ERC1618_MINING_ACCOUNT) {
 //            // In this scenario, tokens are coming from an account other than
 //            // a reserved account (null address / Mining Account) to the Lock
 //            // Account.
@@ -864,10 +874,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // Not allowed to lock/unlock with the null address.  Both {_lock} and
         // {_unlock} already manage this restriction.
 
-        if (from != MINING_ACCOUNT && to == MINING_ACCOUNT) {
+        if (from != ERC1618_MINING_ACCOUNT && to == ERC1618_MINING_ACCOUNT) {
             _lock(from, value);
         }
-        else if (from == MINING_ACCOUNT && to != MINING_ACCOUNT) {
+        else if (from == ERC1618_MINING_ACCOUNT && to != ERC1618_MINING_ACCOUNT) {
             _unlock(to, value);
         }
         else {
@@ -880,7 +890,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     /**
-     * @dev Creates a `value` amount of tokens and assigns them to `account`, by transferring it from NULL_ACCOUNT.
+     * @dev Creates a `value` amount of tokens and assigns them to `account`, by transferring it from address(0).
      * Relies on the `_update` mechanism
      *
      * Emits a {Transfer} event with `from` set to the zero address.
@@ -888,7 +898,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * NOTE: This function is not virtual, {_update} should be overridden instead.
      */
     function _mint(address account, uint256 value) internal notToSystem(account) {
-        _update(NULL_ACCOUNT, account, value);
+        _update(address(0), account, value);
     }
 
     /**
@@ -898,7 +908,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * Emits a {Transfer} event with `to` set to the zero address.
      */
     function _burn(address account, uint256 value) internal notToSystem(account) {
-        _update(account, NULL_ACCOUNT, value);
+        _update(account, address(0), value);
     }
 
     /**
@@ -940,13 +950,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             s.mining += value;
 
             // Since the locked account is directly within SupplyAccounting, we
-            // do not modify _balances[MINING_ACCOUNT];
-            // _balances[MINING_ACCOUNT] += value;
+            // do not modify _balances[ERC1618_MINING_ACCOUNT];
+            // _balances[ERC1618_MINING_ACCOUNT] += value;
         }
 
         // FINALLY: save and log data updates
         _saveSupply(s);
-        emit Transfer(from, MINING_ACCOUNT, value);
+        emit Transfer(from, ERC1618_MINING_ACCOUNT, value);
     }
 
     /**
@@ -975,12 +985,12 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             s.mining -= value;
             s.genius += value;
             // Since the locked account is directly within Supply Accounting, we
-            // will save gas by not directly modifying _balances[MINING_ACCOUNT]
+            // will save gas by not directly modifying _balances[ERC1618_MINING_ACCOUNT]
         }
 
         // FINALLY: save and log data updates
         _saveSupply(s);
-        emit Transfer(MINING_ACCOUNT, to, value);
+        emit Transfer(ERC1618_MINING_ACCOUNT, to, value);
     }
 
     /**
@@ -1002,15 +1012,15 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
     function _exile(address account, uint256 value) internal {
         // STEP 1: account transaction restrictions
-        if (account == EXILED_ACCOUNT || account == MINING_ACCOUNT) {
+        if (account == ERC1618_EXILED_ACCOUNT || account == ERC1618_MINING_ACCOUNT) {
             revert ERC1618InvalidSender(account);
         }
 
         // STEP 2: check that account balances are sufficient.
         uint256 accountBalance;
-        // NOTE: if the account is the NULL_ACCOUNT, then we are minting a new
+        // NOTE: if the account is the address(0), then we are minting a new
         // supply into the Exiled Account, such as with Genius inflation.
-        if (account != NULL_ACCOUNT) {
+        if (account != address(0)) {
             accountBalance = _balances[account];
             if (accountBalance < value) {
                 revert ERC1618InsufficientBalance(
@@ -1021,7 +1031,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // STEP 3: transact and adjust accounting
         SupplyAccounting memory s = supply();
 
-        if (account != NULL_ACCOUNT) {
+        if (account != address(0)) {
             // Overflow not possible: value <= accountBalance <= geniusSupply.
             unchecked {
                 _balances[account] = accountBalance - value;
@@ -1048,7 +1058,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // FINALLY: save and log data updates
         _saveSupply(s);
         // NOTE: when reserving a supply that can (possibly) be minted in the
-        // future, the from 'account' will also be NULL_ACCOUNT.  See above notes.
+        // future, the from 'account' will also be address(0).  See above notes.
 // TODO:
 // maybe the exile address is something like...
 // 0x17e00000... or 0x11e 00000 ?  Use this account so that people know it was
@@ -1060,7 +1070,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 //
 // LOOK INTO "MAX SUPPLY"!  That's the fully diluted, right?  Don't we want the
 // market cap to be as close to the fully diluted market value as possible...?
-        emit Transfer(account, EXILED_ACCOUNT, value);
+        emit Transfer(account, ERC1618_EXILED_ACCOUNT, value);
     }
 
     /**
@@ -1070,7 +1080,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // STEP 1: check that account balances are sufficient.
         SupplyAccounting memory s = supply();
         if (s.mining < value) {
-            revert ERC1618InsufficientBalance(MINING_ACCOUNT, s.mining, value);
+            revert ERC1618InsufficientBalance(ERC1618_MINING_ACCOUNT, s.mining, value);
         }
 
         // STEP 2: transact and adjust accounting
@@ -1084,7 +1094,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // is not possible.  It's not possible because no new supply is being
         // introduced.
         _saveSupply(s);
-        emit Transfer(MINING_ACCOUNT, EXILED_ACCOUNT, value);
+        emit Transfer(ERC1618_MINING_ACCOUNT, ERC1618_EXILED_ACCOUNT, value);
     }
 
     /**
@@ -1109,7 +1119,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // is not possible.  It's not possible because no new supply is being
         // introduced.
         _saveSupply(s);
-        emit Transfer(EXILED_ACCOUNT, to, value);
+        emit Transfer(ERC1618_EXILED_ACCOUNT, to, value);
     }
 
 // TODO: do we need a _batchSingle ?
@@ -1152,8 +1162,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             if (j.genius != 0) {
                 // TODO : the null account is not always the zero address -- REVIEW
                 // decide what to do with zero adress and null account
-                if (j.account == address(0) || j.account == MINING_ACCOUNT ||
-                    j.account == EXILED_ACCOUNT)
+                if (j.account == address(0) || j.account == ERC1618_MINING_ACCOUNT ||
+                    j.account == ERC1618_EXILED_ACCOUNT)
                 {
                     revert ERC1618EntryGeniusRequiresAccount();
                 }
@@ -1292,8 +1302,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // is not possible.  It's not possible because no new supply is being
         // introduced.
         _saveSupply(s);
-        emit Transfer(MINING_ACCOUNT, EXILED_ACCOUNT, valueA);
-        emit Transfer(MINING_ACCOUNT, to, valueB);
+        emit Transfer(ERC1618_MINING_ACCOUNT, ERC1618_EXILED_ACCOUNT, valueA);
+        emit Transfer(ERC1618_MINING_ACCOUNT, to, valueB);
     }
 
 // TODO: remove? develop?  does not appear to be used...
@@ -1364,11 +1374,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
 // TODO: integrate the Exiled Supply
     function _approve(address owner, address spender, uint256 value, bool emitEvent) internal virtual {
-        if (owner == NULL_ACCOUNT) {
+        if (owner == address(0)) {
             revert ERC1618InvalidApprover(owner);
         }
 
-        if (spender == NULL_ACCOUNT) {
+        if (spender == address(0)) {
             revert ERC1618InvalidSpender(owner);
         }
 
@@ -1377,11 +1387,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // need to do this?  They can skip the step.
         //
         // Inform the developer that this step is not necessary for ERC1618
-        if (owner == MINING_ACCOUNT || spender == MINING_ACCOUNT) {
+        if (owner == ERC1618_MINING_ACCOUNT || spender == ERC1618_MINING_ACCOUNT) {
             revert ERC1618MiningAccountApprovalUnnecessary();
         }
 
-        if (owner == EXILED_ACCOUNT || spender == EXILED_ACCOUNT) {
+        if (owner == ERC1618_EXILED_ACCOUNT || spender == ERC1618_EXILED_ACCOUNT) {
             revert ERC1618ExiledAccountApprovalUnnecessary();
         }
 
@@ -1418,17 +1428,17 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // are both not special accounts such as the Null Address or the Lock
         // Account.
         if (
-            owner == NULL_ACCOUNT ||
-            owner == MINING_ACCOUNT ||
-            owner == EXILED_ACCOUNT
+            owner == address(0) ||
+            owner == ERC1618_MINING_ACCOUNT ||
+            owner == ERC1618_EXILED_ACCOUNT
         ) {
             revert ERC1618InvalidOwner(owner);
         }
 
         if (
-            spender == NULL_ACCOUNT ||
-            spender == MINING_ACCOUNT ||
-            spender == EXILED_ACCOUNT
+            spender == address(0) ||
+            spender == ERC1618_MINING_ACCOUNT ||
+            spender == ERC1618_EXILED_ACCOUNT
         ) {
             revert ERC1618InvalidSpender(spender);
         }
@@ -1462,12 +1472,12 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: integrate the Exiled Supply
     function _update(address from, address to, uint256 value) internal virtual {
 // TODO: shouldn't 'update' handle the mining account?
-        if (from == MINING_ACCOUNT || to == MINING_ACCOUNT) {
+        if (from == ERC1618_MINING_ACCOUNT || to == ERC1618_MINING_ACCOUNT) {
 // TODO: ...another solution is to just unlock that shiz here :D
             revert ERC1618DeveloperMustUnlock();
         }
 
-        if (from == NULL_ACCOUNT) {
+        if (from == address(0)) {
             SupplyAccounting memory s = supply();
             // Overflow check required: The rest of the code assumes that the Genius supply never overflows
             s.genius += value;
@@ -1486,7 +1496,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             }
         }
 
-        if (to == NULL_ACCOUNT) {
+        if (to == address(0)) {
             SupplyAccounting memory s = supply();
             unchecked {
                 // Overflow not possible: value <= geniusSupply or value <= fromBalance <= geniusSupply.
@@ -1515,16 +1525,27 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 //        _encapsulatedSupply = (geniusBits) | (miningBits << 85) | (exiledBits << 170);
 //    }
 
-    /// @notice Saves the supply accounting details by packing them into a single storage slot
-    /// @dev This function packs the `genius`, `mining`, and `exiled` supply values into the `_encapsulatedSupply` storage slot.
-    ///      Each value is truncated to fit into its allocated space within the 256-bit storage slot.
-    /// @param s The supply accounting details to be saved
+    /**
+     * @notice Saves the supply accounting details by packing them into a single
+     * storage slot.  The math is not checked, so if the supply must be checked
+     * for overflow, use {_checkOverflow}.
+     *
+     * @dev This function packs the `genius`, `mining`, and `exiled` supply
+     * values into the `_encapsulatedSupply` storage slot.  Each value is
+     * truncated to fit into its allocated space within the 256-bit storage
+     * slot.
+     *
+     * @param s The supply accounting details to be saved
+     */
     function _saveSupply(SupplyAccounting memory s) internal {
         // Extract the first 85 bits of each value
         // Pack the bits into _encapsulatedSupply
-        _encapsulatedSupply = (s.genius & ((1 << 85) - 1))              // genius supply
-                              | ((s.mining & ((1 << 85) - 1)) << 85)    // mining supply
-                              | ((s.exiled & ((1 << 86) - 1)) << 170);  // exiled supply
+// TODO: probably must better to use (supply & mask) << placement
+        unchecked {
+            _encapsulatedSupply = (s.genius & ((1 << 85) - 1))
+                | ((s.mining & ((1 << 85) - 1)) << 85)
+                | ((s.exiled & ((1 << 86) - 1)) << 170);
+        }
     }
 
 
@@ -1575,13 +1596,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // Instead of using this function directly, the developer should have
         // the ERC1618 contract use the {_lock} and {_unlock} functions.
 
-        // if (from == NULL_ACCOUNT || from == MINING_ACCOUNT || from == EXILED_ACCOUNT) {
-        if (from == NULL_ACCOUNT || from == EXILED_ACCOUNT) {
+        // if (from == address(0) || from == ERC1618_MINING_ACCOUNT || from == ERC1618_EXILED_ACCOUNT) {
+        if (from == address(0) || from == ERC1618_EXILED_ACCOUNT) {
             revert ERC1618InvalidSender(from);
         }
 
-        // if (to == NULL_ACCOUNT || to == MINING_ACCOUNT || to == EXILED_ACCOUNT) {
-        if (to == NULL_ACCOUNT || to == EXILED_ACCOUNT) {
+        // if (to == address(0) || to == ERC1618_MINING_ACCOUNT || to == ERC1618_EXILED_ACCOUNT) {
+        if (to == address(0) || to == ERC1618_EXILED_ACCOUNT) {
             revert ERC1618InvalidReceiver(to);
         }
         _update(from, to, value);

@@ -80,7 +80,8 @@ describe("auction.sol - auction tests", async () => {
 
         it("auctionBid and claimAuction", async () => {
 
-            await genius.connect(alice).testMint("9016994374947"); //firstBid min value
+            //firstBid min value
+            await genius.connect(alice).testMint("9016994374947");
             await genius.connect(bob).testMint("100000000000000");
             await miners.connect(bob).newGeniusMiner("100000000000000", 1, 140);
             console.log("bob balance after new miner: ", await genius.balanceOf(bob.address));
