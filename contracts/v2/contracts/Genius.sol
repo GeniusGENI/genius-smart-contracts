@@ -206,6 +206,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      *
      **************************************************************************/
 
+    address private constant NULL_ACCOUNT = address(0);
+
+
     // Genius v2
 // TODO: we may need to have the oaGrantor and oaBeneficiary functions publicly
 // available to fetch these values ;(
@@ -1097,6 +1100,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             revert DevInvalidPeriod(period);
         }
 
+        // TODO -- confirm we want NULL_ACCOUNT here, as someone removed the definition of NULL_ACCOUNT
+        /// replacing NULL_ACCOUNT in this file only
         _exile(NULL_ACCOUNT, results.minted);
         _admit(beneficiary, results.numPeriods * SUMMARY_REWARD_1_DAY);
 
