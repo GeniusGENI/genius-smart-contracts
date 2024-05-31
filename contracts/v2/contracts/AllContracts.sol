@@ -40,7 +40,6 @@ address constant GENIUS_CONTRACT_MINERS = address(0);
 address constant GENIUS_CONTRACT_NFT_CONTROLLER = address(0);
 // This *only* refers to the Genius NFT First Edition (v2)
 address constant GENIUS_CONTRACT_NFT_EDITION = address(0);
-// This is the Royalty Receiver Contract
 address constant GENIUS_CONTRACT_NFT_ROYALTIES = address(0);
 address constant GENIUS_CONTRACT_REWARDS = address(0);
 address constant GENIUS_CONTRACT_TOKEN = address(0);
