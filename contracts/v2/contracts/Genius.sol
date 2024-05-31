@@ -459,7 +459,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     }
 
     /**
-     * @dev This is {_admit} except the `to` account will be the MINING_ACCOUNT
+     * @dev This is {_admit} except the `to` account will be the GENIUS_CONTRACT_MINERS
      */
     function mintShareToken(uint256 amount) external {
         if (msg.sender != GENIUS_CONTRACT_MINERS) {
@@ -481,7 +481,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         // FINALLY: save and log these accounting changes
         // Overflow not possible because no new supply is introduced.
         _saveSupply(s);
-        emit Transfer(EXILED_ACCOUNT, MINING_ACCOUNT, amount);
+        emit Transfer(GENIUS_EXILED_ACCOUNT, GENIUS_CONTRACT_MINERS, amount);
     }
 
     /**
@@ -1124,12 +1124,12 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //        });
 //        txs[0] = TransferEvent({
 //            from: NULL_ACCOUNT,
-//            to: EXILED_ACCOUNT,
+//            to: GENIUS_EXILED_ACCOUNT,
 //            value: totalExiled
 //        });
 //
 //        journal[1] = AccountingEntry({
-//            account: EXILED_ACCOUNT,
+//            account: GENIUS_EXILED_ACCOUNT,
 //            genius: totalReward,
 //            mining: 0,
 //            exiled: -totalReward,
@@ -1137,7 +1137,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //        });
 //        txs[1] = TransferEvent({
 //            from: NULL_ACCOUNT,
-//            to: EXILED_ACCOUNT,
+//            to: GENIUS_EXILED_ACCOUNT,
 //            value: totalExiled
 //        });
 //// TODO: test cases to ensure this 'accounting entry' method does our math right :D
@@ -1148,8 +1148,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //        _batch(journal, txs);
 
         // Does {_exile} emit the Transfer log when minting to exile?  If so:
-//        emit Transfer(NULL_ACCOUNT, EXILED_ACCOUNT, results.minted);
-//        emit Transfer(EXILED_ACCOUNT, beneficiary, results.numPeriods * SUMMARY_REWARD_1_DAY);
+//        emit Transfer(NULL_ACCOUNT, GENIUS_EXILED_ACCOUNT, results.minted);
+//        emit Transfer(GENIUS_EXILED_ACCOUNT, beneficiary, results.numPeriods * SUMMARY_REWARD_1_DAY);
         // ^-- but wait!  I do not believe we are able to access the Transfer log declaraction
         // from within Genius... are we?
 
