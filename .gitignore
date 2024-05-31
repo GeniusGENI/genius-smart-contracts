@@ -17,3 +17,4 @@ package-lock.json
 *.swp
 *.swo
 scripts/future-dash.js
+yarn.lock
