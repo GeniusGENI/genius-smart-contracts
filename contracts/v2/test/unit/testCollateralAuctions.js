@@ -127,7 +127,7 @@ describe("Auctions Contract", function () {
     describe("creating Miner through Dev function", function () {
         const nftId = 1;
         const nftValue = 1;
-        let tx, events;
+        let tx, events, shareRate, dPrice, issueRate;
 
         beforeEach( async function () {
             // * First, updated localGeniusDay by  running a miner through once. This
@@ -148,9 +148,13 @@ describe("Auctions Contract", function () {
             await dai.approve(vault.address, amountForMiner);
             await dai.connect(addr1).approve(vault.address, amountForMiner);
 
+            // get prices before state changing calls
+            shareRate = await miners.shareRate();
+            dPrice = await vault.price(dai.address);
+            issueRate = await vault.issueRate(dai.address);
+
             // create miner through vault
             tx = await vault.connect(addr1).issueGeniusCredit(packedNewGeniusMiner);
-
 
             // get events, minerKey
             const rec = await tx.wait();
@@ -195,25 +199,20 @@ describe("Auctions Contract", function () {
             const expectedStartDay = geniusDay + 1;
 
             // get expected Genius
-            const dPrice = await vault.price(dai.address);
-            const expectedGenius = ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(dPrice);
+            const expectedGenius = ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(issueRate);
 
-//            const rewardShares = -1;
-            const shareRate = await miners.shareRate();
-            const rewardShares = geniusCalculator.calculateRewardShares(packedNewGeniusMiner.amount,
+            const calculatedRewardShares = geniusCalculator.calculateRewardShares(expectedGenius,
                                  packedNewGeniusMiner.promiseDays, shareRate);
             // This is the expected value that combines both flags and reward shares, bitwise
-            const expectedShares = ((packedNewGeniusMiner.flags >> 8) << 80 ) | rewardShares;
+//            const expectedShares = ((packedNewGeniusMiner.flags >> 8) << 80 ) | calculatedRewardShares;
 
             expect(powner, "powner incorrect").to.be.equal(addr1.address);
             expect(minerKey, "minerKey incorrect").to.be.equal(1);
             expect(startDay, "startDay incorrect").to.be.equal(expectedStartDay);
             expect(promiseDays, "promiseDays incorrect").to.be.equal(packedNewGeniusMiner.promiseDays);
-            // TODO -- get correct genius
-//            expect(genius, "genius incorrect").to.be.equal(expectedGenius);
-            console.log({shareFlags})
+            expect(genius, "genius incorrect").to.be.equal(expectedGenius);
             expect(shareFlags, "shareFlags incorrect").to.be.equal(packedNewGeniusMiner.flags >> 8);
-            expect(shares, "shares incorrect").to.be.equal(expectedShares);
+            expect(shares, "shares incorrect").to.be.equal(calculatedRewardShares);
         });
 
 
@@ -224,23 +223,21 @@ describe("Auctions Contract", function () {
             const minerKey = miningCreditIssuedEvent.args.minerKey;
             let minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
 
-            const dPrice = await vault.price(dai.address);
-
-
             // TODO -- do off-chain calculations of "share" here -- or ignore and trust vault
             console.log("skipping tests for: share")
 
+
             // amount of collateral * genius price
-            const expectedGenius = ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(dPrice);
-            const expectedShare = 0;
+            const expectedGenius = ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(issueRate);
+            const calculatedRewardShares = geniusCalculator.calculateRewardShares(expectedGenius,
+                                 packedNewGeniusMiner.promiseDays, shareRate);
 
             expect(miningCreditIssuedEvent, "miningCreditIssuedEvent undefined").to.not.be.undefined;
             expect(minerNewEvent, "minerNewEvent undefined").to.not.be.undefined;
-
             expect(minerStorage.state, "state mismatch").to.be.equal(0);
             expect(minerStorage.genius, "genius mismatch").to.be.equal(expectedGenius);
             expect(minerStorage.promiseDays, "promiseDays mismatch").to.be.equal(packedNewGeniusMiner.promiseDays);
-//            expect(minerStorage.share, "share mismatch").to.be.equal(expectedShare);
+            expect(minerStorage.share, "share mismatch").to.be.equal(calculatedRewardShares);
             expect(minerStorage.startDay, "startDay mismatch").to.be.equal(minerNewEvent.args.startDay);
             expect(minerStorage.eraStart, "eraStart mismatch").to.be.equal(0);
             expect(minerStorage.premiumStart, "premiumStart mismatch").to.be.equal(0);
