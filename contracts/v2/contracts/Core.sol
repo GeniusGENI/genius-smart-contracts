@@ -280,8 +280,7 @@ interface IMinersAccess is IMinersPublic {
     function delegateBurnGenft(address _account, uint256 _genftId) external;
 
     // Required for the Calendar contract
-    function activatePendingShares() external;
-    function increaseShareRate(uint64 increase) external;
+    function calendarSummarize(uint256 increase) external;
 
     // Required for Vault contract
     function newGeniusMiner(
