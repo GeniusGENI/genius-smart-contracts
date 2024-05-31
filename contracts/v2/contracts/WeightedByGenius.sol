@@ -737,6 +737,8 @@ abstract contract WeightedByGenius {
 // So then how about just load once into memory and put the value into
 // {_oomPopulation} as a 2nd parameter?
 //
+// ^-- what does this mean?  Is there a more gas efficient way?
+//
 // TODO: and make sure this is updated in the WeightedByShares contract.
                     underOrders += _oomPopulation(i);//, _figure);
                     ++i;
@@ -806,12 +808,9 @@ abstract contract WeightedByGenius {
         // However, on the off-chance that it is, the ecosystem will not be
         // significant enough for it to matter whether its percentile is 0 or
         // 50.
-// TODO: deployment
-// Should this be uncommented?  Talk about the trade-offs considering the
-// comment, above.
-//        else {
-//            perc = 50;
-//        }
+        else {
+            perc = 50;
+        }
     }
 
     /**

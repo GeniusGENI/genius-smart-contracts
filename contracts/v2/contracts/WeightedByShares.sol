@@ -688,6 +688,8 @@ abstract contract WeightedByShares {
 // So then how about just load once into memory and put the value into
 // {_oomPopulation} as a 2nd parameter?
 //
+// ^-- what does this mean?  Is there a more gas efficient way?
+//
 // TODO: and make sure this is updated in the WeightedByGenius contract.
                     underOrders += _oomPopulation(i);//, _figure);
                     ++i;
@@ -760,9 +762,9 @@ abstract contract WeightedByShares {
 // TODO: deployment
 // Should this be uncommented?  Talk about the trade-offs considering the
 // comment, above.
-//        else {
-//            perc = 50;
-//        }
+        else {
+            perc = 50;
+        }
     }
 
     /**
