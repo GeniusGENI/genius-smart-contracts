@@ -2,9 +2,9 @@ const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
 const { ethers } = require("hardhat");
 const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME, PHI_CALCULATED,
-        PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4} = require("./constants.js");
+        PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4, PHI_POW_PHI, PHI, GENIUS_PRECISION} = require("./constants.js");
 const { BigNumber } = require("ethers");
-const { OwnerCappedDistGenius, OwnerCappedDistCredit } = require("./structures.js")
+const { OwnerCappedDistGenius } = require("./structures.js")
 
 const genMTree = (data) => {
   result = Object.keys(data).map(
@@ -160,18 +160,273 @@ const ownerCappedDistGenius = (amount) => {
         amount.sub(phiNpow2.mul(2).add(phiNpow4).div(PHI_PRECISION))
     );
 
-//    console.log(dist)
-//    const v2 = ownerCappedDistGeniusV2(amount);
-//    console.log('v2 dist: ');
-//    console.log(v2)
-//    console.log(dist.owner==v2.owner.toString())
-//    console.log(dist.exile==v2.exile.toString())
-//    console.log(dist.treasury==v2.treasury.toString())
-//    console.log(dist.revenue==v2.revenue.toString())
-
     return dist;
 };
 
+// this is the reward shares used in Mining.sol
+const calculateRewardShares = (genius, promiseDays, shareRate) => {
+    const effectiveGenius =  calculateEffectiveGenius(genius, promiseDays);
+    const rewardShares = effectiveGenius
+        .mul(SHARE_PRECISION)
+        .div(shareRate);
+
+    // Assuming you want to return a uint88 value, you can mask the higher bits
+    const rewardSharesMasked = rewardShares.and(ethers.BigNumber.from("0xFFFFFFFFFFFFFFFFFFFF")); // 80 bits mask for uint88
+    if (!rewardSharesMasked.eq(rewardShares)){
+        console.log("OVERFLOW in offchain calculateRewardShares");
+    }
+    return rewardSharesMasked;
+}
+
+// Helper function to calculate the minimum of two BigNumbers
+function _min(a, b) {
+    return a.lt(b) ? a : b;
+}
+
+// Calculate the commitment bonus
+const commitmentBonus = (genius, promiseDays) => {
+    return _min(
+        genius.mul(PHI_POW_PHI).div(PHI_PRECISION),
+        genius.mul(promiseDays.sub(1)).div(1456)
+    );
+}
+
+// Calculate the genito size bonus
+const genitoSizeBonus = (genius) => {
+    return genius
+        .mul(_min(genius.mul(PHI_PRECISION), PHI.mul(ethers.BigNumber.from(10).pow(17))))
+        .div(ethers.BigNumber.from(10).pow(18))
+        .div(PHI_PRECISION);
+}
+
+// Calculate the effective genius
+const calculateEffectiveGenius = (genius, promiseDays) => {
+    // Ensure that the parameters are BigNumber instances
+    const geniusBN = BigNumber.isBigNumber(genius) ? genius : BigNumber.from(genius);
+    const promiseDaysBN = BigNumber.isBigNumber(promiseDays) ? promiseDays : BigNumber.from(promiseDays);
+
+    return geniusBN
+        .add(commitmentBonus(geniusBN, promiseDaysBN))
+        .add(genitoSizeBonus(geniusBN));
+}
+
+
+/**
+ * GeniusCalculator - A class for calculating various aspects of the Genius token economics.
+ *
+ * This class provides methods to calculate effective genius, commitment bonus, genito size bonus,
+ * reward shares, and approximate genius from reward shares.
+ *
+ * Usage:
+ * const geniusCalculator = new GeniusCalculator();
+ * const effectiveGenius = geniusCalculator.calculateEffectiveGenius(genius, promiseDays);
+ * const rewardShares = geniusCalculator.calculateRewardShares(genius, promiseDays, shareRate);
+ * const approximatedGenius = geniusCalculator.calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRate);
+ */
+class GeniusCalculator {
+    constructor() {
+        this.PHI = PHI;
+        this.PHI_POW_PHI = PHI_POW_PHI;
+        this.PHI_PRECISION = PHI_PRECISION;
+    }
+
+    /**
+     * Calculates the effective genius based on the original genius amount and the number of promise days.
+     *
+     * @param {BigNumber} genius - The original amount of genius tokens.
+     * @param {BigNumber} promiseDays - The number of days for the promise.
+     * @returns {BigNumber} - The effective genius amount.
+     */
+    calculateEffectiveGenius(genius, promiseDays) {
+        const geniusBN = BigNumber.from(genius);
+        const promiseDaysBN = BigNumber.from(promiseDays);
+
+        return geniusBN
+            .add(this.commitmentBonus(geniusBN, promiseDaysBN))
+            .add(this.genitoSizeBonus(geniusBN));
+    }
+
+    /**
+     * Calculates the commitment bonus based on the genius amount and the number of promise days.
+     *
+     * @param {BigNumber} genius - The original amount of genius tokens.
+     * @param {BigNumber} promiseDays - The number of days for the promise.
+     * @returns {BigNumber} - The commitment bonus.
+     */
+    commitmentBonus(genius, promiseDays) {
+        const bonus1 = genius.mul(this.PHI_POW_PHI).div(this.PHI_PRECISION);
+        const bonus2 = genius.mul(promiseDays.sub(1)).div(1456);
+        return _min(bonus1, bonus2);
+    }
+
+    /**
+     * Calculates the genito size bonus based on the genius amount.
+     *
+     * @param {BigNumber} genius - The original amount of genius tokens.
+     * @returns {BigNumber} - The genito size bonus.
+     */
+    genitoSizeBonus(genius) {
+        const minBonus = ethers.BigNumber.from(10).pow(17);
+        return genius
+            .mul(_min(genius.mul(this.PHI_PRECISION), this.PHI.mul(minBonus)))
+            .div(ethers.BigNumber.from(10).pow(18))
+            .div(this.PHI_PRECISION);
+    }
+
+    /**
+     * Calculates the Genius amount based on the effective Genius and the number of promise days.
+     *
+     * @param {string|number|BigNumber} effectiveGenius - The effective Genius amount.
+     * @param {string|number|BigNumber} promiseDays - The number of days for which the Genius is promised.
+     * @returns {BigNumber} The calculated Genius amount.
+     */
+    calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays) {
+        const effectiveGeniusBN = BigNumber.from(effectiveGenius);
+        const promiseDaysBN = BigNumber.from(promiseDays);
+
+        const bonus1 = effectiveGeniusBN.mul(this.PHI_PRECISION).div(this.PHI_POW_PHI);
+        const bonus2 = effectiveGeniusBN.mul(1456).div(promiseDaysBN.sub(1));
+        const approxCommitmentBonus = _min(bonus1, bonus2);
+
+        return effectiveGeniusBN.sub(approxCommitmentBonus);
+    }
+
+    /**
+     * Calculates the reward shares based on the genius amount, the number of promise days, and the share rate.
+     *
+     * @param {BigNumber} genius - The original amount of genius tokens.
+     * @param {BigNumber} promiseDays - The number of days for the promise.
+     * @param {BigNumber} shareRate - The share rate.
+     * @returns {BigNumber} - The reward shares.
+     */
+    calculateRewardShares(genius, promiseDays, shareRate) {
+        const effectiveGenius = this.calculateEffectiveGenius(genius, promiseDays);
+        const SHARE_PRECISION = ethers.BigNumber.from(10).pow(18);
+
+        const rewardShares = effectiveGenius
+            .mul(SHARE_PRECISION)
+            .div(shareRate);
+
+        // Assuming you want to return a uint88 value, you can mask the higher bits
+        const rewardSharesMasked = rewardShares.and(ethers.BigNumber.from("0xFFFFFFFFFFFFFFFFFFFF"));
+        if (!rewardSharesMasked.eq(rewardShares)){
+            console.log("OVERFLOW in class calculateRewardShares");
+        }
+        return rewardSharesMasked;
+    }
+
+    /**
+     * Converts reward shares to effective genius.
+     *
+     * @param {BigNumber} rewardShares - The reward shares.
+     * @param {BigNumber} shareRate - The share rate.
+     * @returns {BigNumber} - The effective genius amount.
+     */
+    rewardSharesToEffectiveGenius(rewardShares, shareRate) {
+        const SHARE_PRECISION = ethers.BigNumber.from(10).pow(18);
+        return rewardShares.mul(shareRate).div(SHARE_PRECISION);
+    }
+
+    /**
+     * Calculates the original genius amount from the reward shares, the number of promise days, and the share rate.
+     *
+     * @param {BigNumber} rewardShares - The reward shares.
+     * @param {BigNumber} promiseDays - The number of days for the promise.
+     * @param {BigNumber} shareRate - The share rate.
+     * @returns {BigNumber} - The original genius amount.
+     */
+    calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRate, maxIterations=25, diffThreshold =ethers.BigNumber.from(1) ) {
+        const SHARE_PRECISION = ethers.BigNumber.from(10).pow(18);
+        promiseDays = ethers.BigNumber.from(promiseDays);
+        rewardShares = ethers.BigNumber.from(rewardShares);
+        shareRate = ethers.BigNumber.from(shareRate);
+
+        // Convert reward shares to effective genius
+        const effectiveGenius = this.rewardSharesToEffectiveGenius(rewardShares, shareRate);
+
+        // Estimate the original genius amount by subtracting a portion of the bonuses
+        let estimatedOriginalGenius = effectiveGenius.sub(this.commitmentBonus(effectiveGenius, promiseDays).div(2)).sub(this.genitoSizeBonus(effectiveGenius).div(2));
+
+        // Refine the estimate by iteratively adjusting for the bonuses
+        let iterations = 0;
+        while (iterations < maxIterations) {
+            let calculatedEffectiveGenius = this.calculateEffectiveGenius(estimatedOriginalGenius, promiseDays);
+            let difference = calculatedEffectiveGenius.sub(effectiveGenius);
+
+            if (difference.abs().lte(diffThreshold)) {
+                break;
+            }
+
+            estimatedOriginalGenius = estimatedOriginalGenius.sub(difference.div(2));
+            iterations++;
+        }
+
+        return estimatedOriginalGenius;
+    }
+} // end genius class
+
+// TODO -- I'm not  sure this is accurate. Docs conflict w/ smart contracts.
+/**
+ * Extracts share data and flags from a bigNumber. Bits:
+ *
+ *   | bit 88 | bit 87 | bit 86   | bit 85    | bit 84      | bit 82 - 83 | bit 81  | bit 80 ... bit 1  |
+ *   | Policy | Credit | Released | CO Access | Beneficiary | Reserved    | mintNft | Shares            |
+ *
+ * @param {BigInt|string} shareData - The big number, either as a BigInt or a string that can be parsed as BigInt,
+ *                                    representing the encoded shares and flags.
+ * @returns {Object} An object containing the shares amount and boolean values for each flag.
+*/
+const getSharesFlags = (shareData) => {
+  // Ensure shareData is a BigInt, even if passed as a string
+  const bigNumber = typeof shareData === 'string' ? BigInt(shareData) : shareData;
+
+  // Extract flags
+  const flags = Number(bigNumber >> BigInt(80));  // Extract flags and convert to a standard integer
+
+  // Extract shares
+  const shares = bigNumber & (BigInt(1) << BigInt(80)) - BigInt(1); // Mask the first 83 bits to get the shares
+
+  // Decode each flag
+  const policy = (flags >> 7) & 1;
+  const credit = (flags >> 6) & 1;
+  const released = (flags >> 5) & 1;
+  const coAccess = (flags >> 4) & 1;
+  const beneficiary = (flags >> 3) & 1;
+  const mintNft = (flags >> 0) & 1;
+
+  return {
+    shares,
+    mintNft: Boolean(mintNft),
+    beneficiary: Boolean(beneficiary),
+    coAccess: Boolean(coAccess),
+    released: Boolean(released),
+    credit: Boolean(credit),
+    policy: Boolean(policy)
+  };
+};
+
+
+/**
+ * Constructs the shareFlags integer from the given boolean flags.
+ * Each flag is represented as one of the 5 least significant bits, with the order
+ * from most significant to least significant: Policy, Credit, Released, CO Access, Beneficiary.
+ *
+ * @param {Object} flags - An object containing boolean values for each flag.
+ * @returns {number} The integer representing the encoded 5-bit share flags.
+ */
+const constructShareFlags = (flags) => {
+  let shareFlags = 0;
+
+  // Set each flag in its bit position using bitwise OR (|)
+  if (flags.policy) shareFlags |= (1 << 7);        // Bit 7 (most significant)
+  if (flags.credit) shareFlags |= (1 << 6);        // Bit 6
+  if (flags.released) shareFlags |= (1 << 5);      // Bit 5
+  if (flags.coAccess) shareFlags |= (1 << 4);      // Bit 4
+  if (flags.beneficiary) shareFlags |= (1 << 3);   // Bit 3
+  if (flags.mintNft) shareFlags |= (1 << 0);       // Bit 0 (least significant)
+
+  return shareFlags;
+};
 
 function ownerCappedDistCredit(amount) {
     const phiNpow2 = amount.mul(PHI_NPOW_2);
@@ -180,25 +435,6 @@ function ownerCappedDistCredit(amount) {
 
     return new OwnerCappedDistCredit(owner, vault);
 }
-
-
-//// v2 results in slightly different revenue (off by like 0.00000000001%)
-//const ownerCappedDistGenius = (amount) => {
-//    console.log('amount: ', amount)
-//    const phiNpow2 = amount/PHI_CALCULATED**2;
-//    const phiNpow4 = amount/PHI_CALCULATED**4;
-//
-//    console.log('phiNpow2', phiNpow2.toString())
-//
-//    const dist = new OwnerCappedDistGenius(
-//        ethers.BigNumber.from(Math.floor(phiNpow2)),
-//        ethers.BigNumber.from(Math.floor(phiNpow2)),
-//        ethers.BigNumber.from(Math.floor(phiNpow4)),
-//        ethers.BigNumber.from(Math.floor(amount - (phiNpow2*2 + phiNpow4)))
-//    );
-//    console.log(dist)
-//    return dist;
-//};
 
 /**
  * @notice Analyzes and prints event information from a list of events and contracts.
@@ -269,7 +505,6 @@ function analyzeAndPrintEvents(contracts, events) {
 }
 
 
-
 module.exports = {
   format,
   parse,
@@ -284,5 +519,10 @@ module.exports = {
   advanceBlockchainTime,
   ownerCappedDistGenius,
   ownerCappedDistCredit,
-  analyzeAndPrintEvents
+  analyzeAndPrintEvents,
+  calculateRewardShares,
+  calculateEffectiveGenius,
+  GeniusCalculator,
+  getSharesFlags,
+  constructShareFlags
 };
