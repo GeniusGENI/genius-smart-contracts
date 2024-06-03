@@ -192,7 +192,7 @@ const ownerCappedDistGenius = (amount) => {
 //
 
 // WeightedByShares Functions
-const WBSFunctions = {
+const WbsFunctions = {
     weight: (perc) => {
         let x1, x2, y1, y2;
 
@@ -262,7 +262,8 @@ const WBSFunctions = {
             y2 = 1998894442726;
         }
 
-        return Math.floor((y1 + (y2 - y1) * (perc - x1) / (x2 - x1)) / (10**12 / PREMIUM_PRECISION));
+        return Math.floor((y1 + (y2 - y1) * (perc - x1) / (x2 - x1)) /
+                          (10**12 / PREMIUM_PRECISION));
     }
 }
 

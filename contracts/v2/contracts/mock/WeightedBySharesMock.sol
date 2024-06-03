@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity 0.8.23;
+// Genius is NOT LICENSED FOR COPYING.
+// Genius (C) 2022-2024. All Rights Reserved.pragma solidity 0.8.23;
 
 import "../WeightedByShares.sol";
 
