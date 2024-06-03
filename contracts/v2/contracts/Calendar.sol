@@ -319,67 +319,67 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      *
      **************************************************************************/
-
-    // GENIUS V1 - For Exodus purposes
-// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
-// If they remain, move them to the Memory Data Structures section.
-    struct v1_GeniusDaySummaryCache {
-        uint256 newInflation;
-        uint256 redistribution;
-        uint256 basicShares;
-        uint256 advShares;
-    }
-
-    struct v1_GeniusDaySummaryStore {
-        uint64 newInflation;
-        uint80 redistribution;
-        uint96 basicShares;
-        uint96 advShares;
-    }
-
-// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
-// If they remain, move them to the Memory Data Structures section.
-    struct v1_Genius10DaySummaryCache {
-        uint256 newInflation;
-        uint256 redistribution;
-        uint256 basicPayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
-
-    struct v1_Genius10DaySummaryStore {
-        uint72 newInflation;
-        uint80 redistribution;
-        uint104 basicPayoutPerShare;
-        uint104 advPayoutPerShare;
-    }
-
-// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
-// If they remain, move them to the Memory Data Structures section.
-    struct v1_Genius100DaySummaryCache {
-        uint256 newInflation;
-        uint256 redistribution;
-        uint256 basicPayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
-
-    struct v1_Genius100DaySummaryStore {
-        uint72 newInflation;
-        uint88 redistribution;
-        uint104 basicPayoutPerShare;
-        uint104 advPayoutPerShare;
-    }
-
-// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
-// If they remain, move them to the Memory Data Structures section.
-    struct v1_Genius1000DaySummaryCache {
-        uint256 basicPayoutPerShare;
-        uint256 advPayoutPerShare;
-    }
-
-    struct v1_Genius1000DaySummaryStore {
-        uint104 basicPayoutPerShare;
-        uint104 advPayoutPerShare;
-    }
+//
+//    // GENIUS V1 - For Exodus purposes
+//// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
+//// If they remain, move them to the Memory Data Structures section.
+//    struct v1_GeniusDaySummaryCache {
+//        uint256 newInflation;
+//        uint256 redistribution;
+//        uint256 basicShares;
+//        uint256 advShares;
+//    }
+//
+//    struct v1_GeniusDaySummaryStore {
+//        uint64 newInflation;
+//        uint80 redistribution;
+//        uint96 basicShares;
+//        uint96 advShares;
+//    }
+//
+//// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
+//// If they remain, move them to the Memory Data Structures section.
+//    struct v1_Genius10DaySummaryCache {
+//        uint256 newInflation;
+//        uint256 redistribution;
+//        uint256 basicPayoutPerShare;
+//        uint256 advPayoutPerShare;
+//    }
+//
+//    struct v1_Genius10DaySummaryStore {
+//        uint72 newInflation;
+//        uint80 redistribution;
+//        uint104 basicPayoutPerShare;
+//        uint104 advPayoutPerShare;
+//    }
+//
+//// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
+//// If they remain, move them to the Memory Data Structures section.
+//    struct v1_Genius100DaySummaryCache {
+//        uint256 newInflation;
+//        uint256 redistribution;
+//        uint256 basicPayoutPerShare;
+//        uint256 advPayoutPerShare;
+//    }
+//
+//    struct v1_Genius100DaySummaryStore {
+//        uint72 newInflation;
+//        uint88 redistribution;
+//        uint104 basicPayoutPerShare;
+//        uint104 advPayoutPerShare;
+//    }
+//
+//// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
+//// If they remain, move them to the Memory Data Structures section.
+//    struct v1_Genius1000DaySummaryCache {
+//        uint256 basicPayoutPerShare;
+//        uint256 advPayoutPerShare;
+//    }
+//
+//    struct v1_Genius1000DaySummaryStore {
+//        uint104 basicPayoutPerShare;
+//        uint104 advPayoutPerShare;
+//    }
 
     /***************************************************************************
      *
@@ -397,7 +397,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         // The number of days that have been summarized.  The index of the last
         // Summarized day / period is this stored value minus 1.
 
-// TODO: create test cases on the expectations outlined in the below comment(s)
         // NOTE: when all available periods have been summarized, the "Current
         // Genius Day" is at least the summary count.  For the most recent
         // Genius Day, regardless of the number of summaries built, use
@@ -485,13 +484,13 @@ contract Calendar is GeniusCore, WeightedByShares {
 //      - mapping (as it currently is)
 //
 // ^-- Answer: better to store it as a fixed array.
-
-    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
-    mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
-    mapping(uint256 => v1_Genius100DaySummaryStore)
-        public genius100DaySummaryStore;
-    mapping(uint256 => v1_Genius1000DaySummaryStore)
-        public genius1000DaySummaryStore;
+//
+//    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
+//    mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
+//    mapping(uint256 => v1_Genius100DaySummaryStore)
+//        public genius100DaySummaryStore;
+//    mapping(uint256 => v1_Genius1000DaySummaryStore)
+//        public genius1000DaySummaryStore;
 
     /***************************************************************************
      *
@@ -512,7 +511,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     // Genius v2
     TodayStorage public today;
     PerformanceStorage[CALENDAR_MAX_DAYS] public forDay;
-    PerformanceStorage[CALENDAR_MAX_PERIODS] public for10day;
+    PerformanceStorage[CALENDAR_MAX_PERIODS] public for10day; // TODO -- not name convention difference (day vs Day)
     PerformanceStorage[CALENDAR_MAX_PERIODS] public for100day;
     PerformanceStorage[CALENDAR_MAX_PERIODS] public for1000day;
 
@@ -598,6 +597,50 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
 
+//    PerformanceStorage[CALENDAR_MAX_DAYS] public forDay;
+//    PerformanceStorage[CALENDAR_MAX_PERIODS] public for10day;
+//    PerformanceStorage[CALENDAR_MAX_PERIODS] public for100day;
+//    PerformanceStorage[CALENDAR_MAX_PERIODS] public for1000day;
+    /**
+     * @dev Increases the daily revenue accounting
+     */
+
+
+    // TODO -- REMOVE AFTER DEVELOPMENT vv
+    function stagePeriods() external forDevelopment {
+        uint256 STAGING = 1003;
+        uint256 i= today.daySummaries + 1;
+        PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
+        PerformanceStorage memory my10Day = PerformanceStorage({basic: 10, advanced:10});
+        PerformanceStorage memory my100Day = PerformanceStorage({basic: 100, advanced:100});
+        PerformanceStorage memory my1000Day = PerformanceStorage({basic: 1000, advanced:1000});
+        do{
+            forDay[i] = myDay;
+            if(i%10==0){
+                for10day[i/10] = my10Day;
+            }
+            if(i%100==0){
+                for100day[i/100] = my100Day;
+            }
+            if(i%1000==0){
+                for1000day[i/1000] = my1000Day;
+            }
+
+            unchecked{++i;}
+        } while(i <= STAGING + today.daySummaries);
+
+        today = TodayStorage({
+            revenue: uint128((STAGING + today.daySummaries)),
+            premium: uint32(0),
+            daySummaries: uint32((STAGING + today.daySummaries)),
+            _10daySummaries: uint16((STAGING + today.daySummaries)/10),
+            _100daySummaries: uint16((STAGING + today.daySummaries)/100),
+            _1000daySummaries: uint16((STAGING + today.daySummaries)/1000),
+            unused: 0
+        });
+
+    }
+
     /***************************************************************************
      *
      *
@@ -666,7 +709,9 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: SERIOUSLY need to pack MinerEnd
         LibGenius.MinerEnd calldata miner
     ) external returns(LibGenius.RewardSummary memory) {
-        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+        // TODO -- remove DEVELOPMENT_MODE
+        // TODO -- it looks like this function is called by REWARDS CONTRACT -- NO MINERS
+        if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();
         }
 
@@ -676,6 +721,9 @@ contract Calendar is GeniusCore, WeightedByShares {
         rewardSummary.premiumLevel = t.premium;
 // TODO: update... Isn't the PPS now a different base?  Like an extra precision?
 // UPDATE IT!
+// TODO -- accumulator could be used here instead of summing
+
+// TODO -- do we know that these values have already been calculated?
         rewardSummary.rewards = miner.shares
 // TODO: if overflow is not possible, then unchecked {}
 // TODO: rename this to _minerTotalPerformance (it's less ambiguous)
@@ -691,57 +739,57 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         // if the miner is ending early OR the miner is ending beyond the grace period...
         unchecked {
-        if (
-            miner.servedDays < miner.promiseDays
-            || miner.startDay + miner.promiseDays + 6 < packed.cgd
-        ) {
-            _summarizeAllPeriods(t, packed);
+            if (
+                miner.servedDays < miner.promiseDays
+                || miner.startDay + miner.promiseDays + 6 < packed.cgd
+            ) {
+                _summarizeAllPeriods(t, packed);
 
-            // Calculate the premiums for ending early or late.
-            rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
-                cgd: uint24(packed.cgd),
-                totalRewards: uint88(rewardSummary.rewards),
-// TODO: this is 1 read from storage =X  I do not believe we can get around it...
-// but if there's a way... let's discuss!
-                premiumLevel: uint32(t.premium),//premiumLevel),
-                unused: 0
-            }));
-        }
+                // Calculate the premiums for ending early or late.
+                rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
+                    cgd: uint24(packed.cgd),
+                    totalRewards: uint88(rewardSummary.rewards),
+    // TODO: this is 1 read from storage =X  I do not believe we can get around it...
+    // but if there's a way... let's discuss!
+                    premiumLevel: uint32(t.premium),//premiumLevel),
+                    unused: 0
+                }));
+            }
 
-        // Else the miner is ending on time
-        else {
-            // NOTE: when the miner ends "on-time", we won't catch-up and
-            // summarize every single day, 10-day, 100-day, and 1,000-day
-            // period summary.  Instead, since the owner of the miner was a
-            // "good end user" and did the "good thing" by ending on-time, we
-            // will only summarize the days and periods that enclose the days
-            // served.
-            //
-            // Therefore, we must do this before we calculate the Total PPS and
-            // rewards:
-            //
-            // 1) summarize all single-day summaries: only summarize the served
-            //    days that have not yet been summarized.
+            // Else the miner is ending on time
+            else {
+                // NOTE: when the miner ends "on-time", we won't catch-up and
+                // summarize every single day, 10-day, 100-day, and 1,000-day
+                // period summary.  Instead, since the owner of the miner was a
+                // "good end user" and did the "good thing" by ending on-time, we
+                // will only summarize the days and periods that enclose the days
+                // served.
+                //
+                // Therefore, we must do this before we calculate the Total PPS and
+                // rewards:
+                //
+                // 1) summarize all single-day summaries: only summarize the served
+                //    days that have not yet been summarized.
 
-            // NOTE: lastSummarizedDay = today.daySummaries - 1
+                // NOTE: lastSummarizedDay = today.daySummaries - 1
 
-// TODO: gas optimization: will be save any more than 4 bytes if we cache today's
-// daySummaries?  Also, allocating that memory does not guarantee that we will save
-// gas unless we are able to know whether or not the condition (below) is true.
-//
-// Seems like the UI can help us save gas by informing us whether or not to cache
-// this value.  However, is the 4 pips of gas ever going to be cumulative and worth
-// the efforts?
+    // TODO: gas optimization: will be save any more than 4 bytes if we cache today's
+    // daySummaries?  Also, allocating that memory does not guarantee that we will save
+    // gas unless we are able to know whether or not the condition (below) is true.
+    //
+    // Seems like the UI can help us save gas by informing us whether or not to cache
+    // this value.  However, is the 4 pips of gas ever going to be cumulative and worth
+    // the efforts?
 
-// TODO: gas optimization: it's possible we only need to pass the packed.lastDayServed
-// (LAST DAY SERVED) here :)
-// TODO: it looks like this functionality actually belongs in the Calendar...:)
-// implement it here instead.
+    // TODO: gas optimization: it's possible we only need to pass the packed.lastDayServed
+    // (LAST DAY SERVED) here :)
+    // TODO: it looks like this functionality actually belongs in the Calendar...:)
+    // implement it here instead.
 
-            _summarizeServedPeriods(t, packed, miner);
-//            _summarizeServedPeriods(packed.msgSender, miner.startDay,
-//                miner.promiseDays, packed.mintNft);
-        }
+                _summarizeServedPeriods(t, packed, miner);
+    //            _summarizeServedPeriods(packed.msgSender, miner.startDay,
+    //                miner.promiseDays, packed.mintNft);
+            } // end else
         } // end unchecked
 
         return rewardSummary;
@@ -797,9 +845,16 @@ contract Calendar is GeniusCore, WeightedByShares {
 //
 // When there's a Miner's "active reward", we can Emit a log or something.  Then the UI
 // can determine all passive AND active earnings of a Miner? ;x
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+
+        // TODO -- remove DEVELOPMENT MODE
+        // TODO -- currently, this function isn't getting called by genius Contract --
+        if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
+
+//        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+//            revert EUnauthorized();
+//        }
 
         if (packed.period != 1) {
             revert DevInvalidPeriod(packed.period);
@@ -813,9 +868,12 @@ contract Calendar is GeniusCore, WeightedByShares {
 // Does this help on gas???
         TodayStorage memory t = today;
 
+//        uint256 cgd = currentGeniusDay();
+
         if (currentGeniusDay() <= t.daySummaries) {
             revert ENo1daySummaryWork();
         }
+
         results = _summarizeGeniusDay(t, packed, _v2miners.shareSummary());
 
 // TODO: pass the mining variables ;x well, since we don't have them... set them to
@@ -838,9 +896,15 @@ contract Calendar is GeniusCore, WeightedByShares {
 // I believe the Miners contract should do this -- but if that contract is
 // filled too much, than it makes sense. Having the Mining contract call this
 // allows Miners contract to quickly check if the end user has Miners ;x
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+
+        // TODO -- remove DEVELOPMENT MODE
+        if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
+//        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+//            revert EUnauthorized();
+//        }
+
 
         TodayStorage memory t = today;
 
@@ -1004,6 +1068,28 @@ contract Calendar is GeniusCore, WeightedByShares {
      **************************************************************************/
 
     /**
+     * @notice Fetches value in forXDay given index, period, and policy
+     * @param index, index of forDay
+     *        period, some element in [1, 10, 100, 1000] -- to select forXDay
+     *        policy, 0 or 1 (basic or advanced)
+     *      - uint128 policy
+     * @return returns uint256 the value in respective forXDay
+     */
+function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal view returns (uint256) {
+    if (policy == 0) {
+        return (period == 1) ? forDay[index].basic :
+               (period == 10) ? for10day[index].basic :
+               (period == 100) ? for100day[index].basic :
+               for1000day[index].basic;
+    } else {
+        return (period == 1) ? forDay[index].advanced :
+               (period == 10) ? for10day[index].advanced :
+               (period == 100) ? for100day[index].advanced :
+               for1000day[index].advanced;
+    }
+}
+
+    /**
      * @notice Fetches the Total PPS for a given range of Genius Days
      * @param packed parameters:
      *      - uint64 startDay
@@ -1016,6 +1102,67 @@ contract Calendar is GeniusCore, WeightedByShares {
     {
         pps = _totalPps(packed.startDay, packed.lastDayServed, packed.policy);
     }
+
+    // TODO -- confirm --
+    // 0  goes into for10day[0]
+    // days 0 <= x <= 9  go into for10day[1]
+    // days 10 <= x <= 19  go into for10day[2]
+    // TODO -- if use, refactor for gas efficiency
+    function _totalPpsNew(uint256 startDay, uint256 lastDayServed, uint256 policy)
+        internal view returns(uint256 pps)
+    {
+        uint16[4] memory periods = [1, 10, 100, 1000];
+        uint256 currentDay = startDay;
+        uint256 periodIndex = 0;
+        uint256 period = periods[periodIndex];
+
+        // upward
+        while (currentDay <= lastDayServed && periodIndex < periods.length) {
+            period = periods[periodIndex];
+
+            uint256 nextPeriodStart = ((currentDay / (period*10) + 1)) * period*10; // inclusive
+            uint256 endDay = (nextPeriodStart > lastDayServed) ? lastDayServed: nextPeriodStart; // exclusive
+
+            if (nextPeriodStart >= lastDayServed){
+//                console.log("Skipping as we are at the end of upward");
+                break;
+            }
+
+            uint256 day;
+            for (day = currentDay; day < endDay; day+=period) {
+                uint256 isFirst = (day % (period * 10)) == 0 ? 1 : 0;
+
+                if (isFirst ==1 && (lastDayServed >= day + period*10)){
+//                    console.log("skipping period: ", period);
+                    break;
+                }
+
+                uint256 index = (periodIndex == 0) ? day : (day / period);
+                pps += _getPpsValue(index, period, policy);
+            }
+            currentDay = day;
+            if (currentDay % period == 0) {
+                periodIndex++;
+            }
+            else {
+//                console.log("DOES THIS EVER HAPPEN ???======================");
+                break;
+            }
+        }
+
+        // Downward
+        while (period !=0) {
+            while (currentDay + period <= (period == 1 ? lastDayServed + 1 : lastDayServed) ) {
+// TODO double check
+                uint256 index = (period == 1) ? currentDay : (currentDay / period);
+                pps += _getPpsValue(index, period, policy);
+                currentDay += period;
+            }
+            period /= 10;
+        }
+    }
+
+
 
     function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
         internal view returns(uint256 pps)
@@ -1039,7 +1186,9 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         do {
             // PART 1: find the offset day to start reading from
-            if (offset != 0) {
+            // TODO -- vv this causes panic on i=0 and offset !=0
+            // TODO -- vv "offset" might be an error ? maybe should be "i"
+            if (i != 0) {
                 unchecked {
 // TODO: gas efficiency: which is faster? offset = offset + ? or offset += ?
                     offset += p[i - 1] * reads;
@@ -1176,20 +1325,29 @@ contract Calendar is GeniusCore, WeightedByShares {
         // call the Calendar contract functions are doing it for the incentive.
         // The intention is for Miners to pay less in gas.
 
-        console.log("IN THE CONTRACT.");
+        // TODO -- it is more gas efficient to rewrite currentGeniusDay() here, as it is likely treated as a ccc
+        /// it was implemented and tested, but removed because currentGeniusDay() is dev mode
+        uint256 cgd = currentGeniusDay();
 
         // TODO -- what if this isn't true? Return nothing?
-        if (currentGeniusDay() > t.daySummaries) {
-            // Gas: this becomes a "warm" read and is +100 gas instead of +2100
+        // externally function filters for this not being true, raises error
+        if (cgd > t.daySummaries) {
             uint256 localGeniusDay = t.daySummaries;
-            uint256 cgd = currentGeniusDay();
 
+            // if maxWork invalid, set it to maximum possible work
+// TODO -- should this be:
+///                    packed.maxWork = uint16(cgd - localGeniusDay) + 1;
+// TODO -- should we be able to calculate the forDay of the current genius day?
+/// we have conflicting math. The below unchecked assignment of packed.maxWork
+/// will only permit calculations of forDay up to the day before currentGeniusDay()
+/// however, the if statement allows t.daySummaries equal to currentGeniusDay
             unchecked {
                 if (packed.maxWork == 0 || packed.maxWork > cgd - localGeniusDay) {
                     packed.maxWork = uint16(cgd - localGeniusDay);
                 }
             }
 
+// TODO -- review safeguards as these values are set externally
             // If we do not have the Reserved Supply amounts, under the
             // circumstance where the Genius contract was not the caller of this
             // function, then grab them from the Genius contract directly, here.
@@ -1222,10 +1380,16 @@ contract Calendar is GeniusCore, WeightedByShares {
                         / PHI_PRECISION;
                 }
 
+                // cap newInflation at MAX_DAILY_INFLATION
                 if (newInflation > MAX_DAILY_INFLATION) {
                     newInflation = MAX_DAILY_INFLATION;
                 }
 
+                // TODO -- review overflows, consider making this unchecked
+                // TODO -- at some point, this seems like it will overflow
+                packed.reserveSupply += uint88(newInflation);
+
+                // TODO -- create bulk minter to avoid multiple CCCs
                 if (packed.mintNft != 0) {
                     unchecked {
 // TODO: why not pack the summarizer in with the PackedMintNft data?
@@ -1239,7 +1403,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                     }
                 }
 
-                // Write the Performance Per Share to storage
+                // Calculate the Performance Per Share
                 PerformanceStorage memory perf = PerformanceStorage({
                     advanced: uint128(calculatePps(true, localGeniusDay, newInflation,
 // TODO: update dailyPenalties to hold the revenue amount ;x where do we store that???
@@ -1251,6 +1415,8 @@ contract Calendar is GeniusCore, WeightedByShares {
                     basic: uint128(calculatePps(false, localGeniusDay, newInflation,
                         t.revenue, shares.advanced, shares.basic))
                 });
+
+                // Write the Performance Per Share to storage
                 forDay[localGeniusDay] = perf;
 
 // TODO: since we are already calculating the basic/adv PPS, will it make sense to save
@@ -1278,6 +1444,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                     uint112(perf.basic)
                 );
 
+                // TODO -- "Stack Too Deep" is fixed by viaIR compiler setting
                 // NOTE: these logs were broken up because of Stack Too Deep :(
                 emit PerformanceDay(
                     uint24(localGeniusDay),
@@ -1300,20 +1467,18 @@ contract Calendar is GeniusCore, WeightedByShares {
 
                 // STEP ___________: reset daily count variables
 
-                if (shares.advancedPending != 0 || shares.basicPending != 0) {
-                    if (shares.advancedPending != 0) {
-                        unchecked {
-                            shares.advanced += shares.advancedPending;
-                        }
-                        shares.advancedPending = 0;
+                if (shares.advancedPending != 0) {
+                    unchecked {
+                        shares.advanced += shares.advancedPending;
                     }
+                    shares.advancedPending = 0;
+                }
 
-                    if (shares.basicPending != 0) {
-                        unchecked {
-                            shares.basic += shares.basicPending;
-                        }
-                        shares.basicPending = 0;
+                if (shares.basicPending != 0) {
+                    unchecked {
+                        shares.basic += shares.basicPending;
                     }
+                    shares.basicPending = 0;
                 }
 
                 // Avoid an unnecessary update (write) operation
@@ -1353,6 +1518,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 //      1. = CalendarResults({ ... }); ?
 //      or...
 //      2. results.minted = ..., results.shareRateInc = ... etc. ?
+// TODO -- results.minted seems like it should be an accumulated amount of newInflation
             results.minted = uint128(newInflation);
             results.shareRateInc = uint64(shareRateInc);
             results.numPeriods = uint32(packed.maxWork);
@@ -1373,7 +1539,6 @@ contract Calendar is GeniusCore, WeightedByShares {
                 _v2miners.activatePendingShares();
                 _v2miners.increaseShareRate(results.shareRateInc);
             }
-
             unchecked {
                 if (packed.maxWork > 1) {
                     today.daySummaries += uint32(packed.maxWork);
@@ -1384,6 +1549,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             } // end unchecked
         } // end if (currentGeniusDay() > t.daySummaries)
 // TODO: ^-- for solidity's sake, do we still need to set shareRateInc = 0 ?
+/// <reply> for what purpose? I don't see a benefit of shareRateInc = 0
     }
 
     /**
@@ -1623,6 +1789,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         PackedCalendarSummarize memory packed
     ) internal returns(uint256) {
         uint256 maxSummaries;
+        // TODO -- replace today with "t"
         unchecked {
             maxSummaries = today.daySummaries / 1000;
         }
@@ -1732,6 +1899,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // Note that any summaries that are fetched (and have not yet been created) will
 // result in 0 PPS for the Miner.
 
+// TODO -- consider combining functionality with _summariseAllPeriods as there is much overlap
     /**
      * @notice use this for Miners that are Ending Normally!
      * @dev Runs the summary calculations for all periods served by the Miner.
@@ -2033,6 +2201,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             } // end if _advShares == 0 / else
         }
 
+        // TODO -- Rename Step, as this is not a new step, as it is either Basic or advanced not one then the other
         // STEP 3: calculate the Performance Per Share for Basic Miners
         else {
             // The Basic Mining policy
@@ -2261,5 +2430,4 @@ contract Calendar is GeniusCore, WeightedByShares {
             emit PremiumDecrease(t.premium);
         }
     }
-
 }

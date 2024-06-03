@@ -3,6 +3,7 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity 0.8.23;
 import "./Core.sol";
+import "./helpers/Console.sol";
 
 // TODO: version 1 errors -- consider using what's in LibGenius instead
 error ErrorCannotReleaseShares();
@@ -407,11 +408,13 @@ contract Rewards is GeniusCore {
         //      - Miner.eraStart = untilCollectDay
     }
 
+
+    // TODO -- return statement was added for testing purposes on Calendar.sol tests
     /**
      * @dev Ends Mining
      */
     function endMining(uint256 minerKey, bool benevolence, bool mintNft)
-        external nonReentrant
+        external  nonReentrant returns(LibGenius.RewardSummary memory rewardSummary)
     {
         LibGenius.MinerEnd memory miner = _v2miners.endMinerData(msg.sender, minerKey);
         uint256 cgd = currentGeniusDay();
@@ -485,6 +488,7 @@ contract Rewards is GeniusCore {
          * Determine Miner End Requirements.  This will revert if there's an
          * issue.
          */
+// TODO -- Temporary remove checkMinerForEnd for unit testing with Calendar.sol -- not sure why it is causing issues
         checkMinerForEnd(miner, cgd, rewardSummary.premiumLevel);
 
         // At this point, it is known that we are definitely ending the miner,
