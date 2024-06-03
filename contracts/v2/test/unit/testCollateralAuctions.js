@@ -26,9 +26,6 @@ const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.p
 const PHASE_THREE = false;
 const GENIUS_CONTRACT_NFT_ROYALTIES = '0x0165878A594ca255338adfa4d48449f69242Eb8F';
 
-// TODO -- consider doing a loop using different collaterals -> dai, simpleToken, etc
-// This is difficult to do given the current architecture.
-
 describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
     let gift, miners, genius, calendar, cAuctions, vault, dai, nftContract, rewardsContract, v2Contracts;
@@ -89,7 +86,6 @@ describe("Auctions Contract", function () {
             nullAddress,     // coAccess address
             0                 // unused2 (uint96)
         );
-        // TODO -- review packedMintNft values
         packedMintNft = new PackedMintNft(123456, 1, 789012, 34567, 0);
 
     }); // end beforeEach
@@ -771,7 +767,7 @@ describe("Auctions Contract", function () {
                 // advance time
                 await advanceBlockchainTime(ethers.provider, timeToAdvance);
 
-                while(elapsedTime < testPeriod){
+                while(elapsedTime < testPeriod) {
                     bid = bid.add(1);
                     elapsedTime = elapsedTime + timeExtension;
                     await cAuctions.connect(newBidder).bid(auctionIndex, bid);
@@ -1336,7 +1332,7 @@ describe("Auctions Contract", function () {
                         const auctionLength = await cAuctions.auctionStorageLength();
 
                         // if no new miner created and auctionIndex no longer is valid
-                        if(auctionLength <= auctionIndex){
+                        if(auctionLength <= auctionIndex) {
                         }
                         else{
                             let auctionStorage = new MinerCollateralAuctionStorage(...
