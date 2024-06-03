@@ -6,7 +6,7 @@ import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
 import "./WeightedByShares.sol";
 import "./helpers/Console.sol";
-// TODO -- optimize for gas
+
 /*******************************************************************************
  *
  * Genius Calendar
@@ -610,6 +610,50 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
 
+//    PerformanceStorage[CALENDAR_MAX_DAYS] public forDay;
+//    PerformanceStorage[CALENDAR_MAX_PERIODS] public for10day;
+//    PerformanceStorage[CALENDAR_MAX_PERIODS] public for100day;
+//    PerformanceStorage[CALENDAR_MAX_PERIODS] public for1000day;
+    /**
+     * @dev Increases the daily revenue accounting
+     */
+
+
+    // TODO -- REMOVE AFTER DEVELOPMENT vv
+    function stagePeriods() external forDevelopment {
+        uint256 STAGING = 1003;
+        uint256 i= today.daySummaries + 1;
+        PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
+        PerformanceStorage memory my10Day = PerformanceStorage({basic: 10, advanced:10});
+        PerformanceStorage memory my100Day = PerformanceStorage({basic: 100, advanced:100});
+        PerformanceStorage memory my1000Day = PerformanceStorage({basic: 1000, advanced:1000});
+        do{
+            forDay[i] = myDay;
+            if(i%10==0){
+                for10day[i/10] = my10Day;
+            }
+            if(i%100==0){
+                for100day[i/100] = my100Day;
+            }
+            if(i%1000==0){
+                for1000day[i/1000] = my1000Day;
+            }
+
+            unchecked{++i;}
+        } while(i <= STAGING + today.daySummaries);
+
+        today = TodayStorage({
+            revenue: uint128((STAGING + today.daySummaries)),
+            premium: uint32(0),
+            daySummaries: uint32((STAGING + today.daySummaries)),
+            _10daySummaries: uint16((STAGING + today.daySummaries)/10),
+            _100daySummaries: uint16((STAGING + today.daySummaries)/100),
+            _1000daySummaries: uint16((STAGING + today.daySummaries)/1000),
+            unused: 0
+        });
+
+    }
+
     /***************************************************************************
      *
      *
@@ -679,6 +723,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         LibGenius.MinerEnd calldata miner
     ) external returns(LibGenius.RewardSummary memory) {
 // TODO -- remove DEVELOPMENT_MODE
+// TODO -- it looks like this function is called by REWARDS CONTRACT -- NO MINERS
         if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();
         }
@@ -690,6 +735,8 @@ contract Calendar is GeniusCore, WeightedByShares {
         rewardSummary.premiumLevel = t.premium;
 // TODO: update... Isn't the PPS now a different base?  Like an extra precision?
 // UPDATE IT!
+// TODO -- accumulator could be used here instead of summing
+// TODO -- do we know that these values have already been calculated?
         rewardSummary.rewards = miner.shares
 // TODO: if overflow is not possible, then unchecked {}
 // TODO: rename this to _minerTotalPerformance (it's less ambiguous)
@@ -815,6 +862,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // can determine all passive AND active earnings of a Miner? ;x
 
 // TODO -- remove DEVELOPMENT MODE
+// TODO -- currently, this function isn't getting called by genius Contract --
         if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
@@ -1032,6 +1080,28 @@ contract Calendar is GeniusCore, WeightedByShares {
      **************************************************************************/
 
     /**
+     * @notice Fetches value in forXDay given index, period, and policy
+     * @param index, index of forDay
+     *        period, some element in [1, 10, 100, 1000] -- to select forXDay
+     *        policy, 0 or 1 (basic or advanced)
+     *      - uint128 policy
+     * @return returns uint256 the value in respective forXDay
+     */
+function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal view returns (uint256) {
+    if (policy == 0) {
+        return (period == 1) ? forDay[index].basic :
+               (period == 10) ? for10day[index].basic :
+               (period == 100) ? for100day[index].basic :
+               for1000day[index].basic;
+    } else {
+        return (period == 1) ? forDay[index].advanced :
+               (period == 10) ? for10day[index].advanced :
+               (period == 100) ? for100day[index].advanced :
+               for1000day[index].advanced;
+    }
+}
+
+    /**
      * @notice Fetches the Total PPS for a given range of Genius Days
      * @param packed parameters:
      *      - uint64 startDay
@@ -1044,6 +1114,67 @@ contract Calendar is GeniusCore, WeightedByShares {
     {
         pps = _totalPps(packed.startDay, packed.lastDayServed, packed.policy);
     }
+
+    // TODO -- confirm --
+    // 0  goes into for10day[0]
+    // days 0 <= x <= 9  go into for10day[1]
+    // days 10 <= x <= 19  go into for10day[2]
+    // TODO -- if use, refactor for gas efficiency
+    function _totalPpsNew(uint256 startDay, uint256 lastDayServed, uint256 policy)
+        internal view returns(uint256 pps)
+    {
+        uint16[4] memory periods = [1, 10, 100, 1000];
+        uint256 currentDay = startDay;
+        uint256 periodIndex = 0;
+        uint256 period = periods[periodIndex];
+
+        // upward
+        while (currentDay <= lastDayServed && periodIndex < periods.length) {
+            period = periods[periodIndex];
+
+            uint256 nextPeriodStart = ((currentDay / (period*10) + 1)) * period*10; // inclusive
+            uint256 endDay = (nextPeriodStart > lastDayServed) ? lastDayServed: nextPeriodStart; // exclusive
+
+            if (nextPeriodStart >= lastDayServed){
+//                console.log("Skipping as we are at the end of upward");
+                break;
+            }
+
+            uint256 day;
+            for (day = currentDay; day < endDay; day+=period) {
+                uint256 isFirst = (day % (period * 10)) == 0 ? 1 : 0;
+
+                if (isFirst ==1 && (lastDayServed >= day + period*10)){
+//                    console.log("skipping period: ", period);
+                    break;
+                }
+
+                uint256 index = (periodIndex == 0) ? day : (day / period);
+                pps += _getPpsValue(index, period, policy);
+            }
+            currentDay = day;
+            if (currentDay % period == 0) {
+                periodIndex++;
+            }
+            else {
+//                console.log("DOES THIS EVER HAPPEN ???======================");
+                break;
+            }
+        }
+
+        // Downward
+        while (period !=0) {
+            while (currentDay + period <= (period == 1 ? lastDayServed + 1 : lastDayServed) ) {
+// TODO double check
+                uint256 index = (period == 1) ? currentDay : (currentDay / period);
+                pps += _getPpsValue(index, period, policy);
+                currentDay += period;
+            }
+            period /= 10;
+        }
+    }
+
+
 
     function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
         internal view returns(uint256 pps)
@@ -1067,7 +1198,9 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         do {
             // PART 1: find the offset day to start reading from
-            if (offset != 0) {
+// TODO -- vv this causes panic on i=0 and offset !=0
+// TODO -- vv "offset" might be an error ? maybe should be "i"
+            if (i != 0) {
                 unchecked {
 // TODO: gas efficiency: which is faster? offset = offset + ? or offset += ?
                     offset += p[i - 1] * reads;
@@ -1204,18 +1337,29 @@ contract Calendar is GeniusCore, WeightedByShares {
         // call the Calendar contract functions are doing it for the incentive.
         // The intention is for Miners to pay less in gas.
 
-// TODO -- what if this isn't true? Return nothing?
-        if (currentGeniusDay() > t.daySummaries) {
-            // Gas: this becomes a "warm" read and is +100 gas instead of +2100
-            uint256 localGeniusDay = t.daySummaries;
-            uint256 cgd = currentGeniusDay();
+        // TODO -- it is more gas efficient to rewrite currentGeniusDay() here, as it is likely treated as a ccc
+        /// it was implemented and tested, but removed because currentGeniusDay() is dev mode
+        uint256 cgd = currentGeniusDay();
 
+        // TODO -- what if this isn't true? Return nothing?
+        // externally function filters for this not being true, raises error
+        if (cgd > t.daySummaries) {
+            uint256 localGeniusDay = t.daySummaries;
+
+            // if maxWork invalid, set it to maximum possible work
+// TODO -- should this be:
+///                    packed.maxWork = uint16(cgd - localGeniusDay) + 1;
+// TODO -- should we be able to calculate the forDay of the current genius day?
+/// we have conflicting math. The below unchecked assignment of packed.maxWork
+/// will only permit calculations of forDay up to the day before currentGeniusDay()
+/// however, the if statement allows t.daySummaries equal to currentGeniusDay
             unchecked {
                 if (packed.maxWork == 0 || packed.maxWork > cgd - localGeniusDay) {
                     packed.maxWork = uint16(cgd - localGeniusDay);
                 }
             }
 
+// TODO -- review safeguards as these values are set externally
             // If we do not have the Reserved Supply amounts, under the
             // circumstance where the Genius contract was not the caller of this
             // function, then grab them from the Genius contract directly, here.
@@ -1248,12 +1392,16 @@ contract Calendar is GeniusCore, WeightedByShares {
                         / PHI_PRECISION;
                 }
 
+                // cap newInflation at MAX_DAILY_INFLATION
                 if (newInflation > MAX_DAILY_INFLATION) {
                     newInflation = MAX_DAILY_INFLATION;
                 }
 
-// TODO -- this is going to call potentially _v2nftController many times
-                //// consider implementing and using a bulkMintNFT function
+// TODO -- review overflows, consider making this unchecked
+// TODO -- at some point, this seems like it will overflow
+                packed.reserveSupply += uint88(newInflation);
+
+// TODO -- create bulk minter to avoid multiple CCCs
                 if (packed.mintNft != 0) {
                     unchecked {
 // TODO: why not pack the summarizer in with the PackedMintNft data?
@@ -1267,7 +1415,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                     }
                 }
 
-                // Write the Performance Per Share to storage
+                // Calculate the Performance Per Share
                 PerformanceStorage memory perf = PerformanceStorage({
                     advanced: uint128(calculatePps(true, localGeniusDay, newInflation,
 // TODO: update dailyPenalties to hold the revenue amount ;x where do we store that???
@@ -1279,6 +1427,8 @@ contract Calendar is GeniusCore, WeightedByShares {
                     basic: uint128(calculatePps(false, localGeniusDay, newInflation,
                         t.revenue, shares.advanced, shares.basic))
                 });
+
+                // Write the Performance Per Share to storage
                 forDay[localGeniusDay] = perf;
 
 // TODO: since we are already calculating the basic/adv PPS, will it make sense to save
@@ -1306,6 +1456,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                     uint112(perf.basic)
                 );
 
+                // TODO -- "Stack Too Deep" is fixed by viaIR compiler setting
                 // NOTE: these logs were broken up because of Stack Too Deep :(
                 emit PerformanceDay(
                     uint24(localGeniusDay),
@@ -1328,20 +1479,18 @@ contract Calendar is GeniusCore, WeightedByShares {
 
                 // STEP ___________: reset daily count variables
 
-                if (shares.advancedPending != 0 || shares.basicPending != 0) {
-                    if (shares.advancedPending != 0) {
-                        unchecked {
-                            shares.advanced += shares.advancedPending;
-                        }
-                        shares.advancedPending = 0;
+                if (shares.advancedPending != 0) {
+                    unchecked {
+                        shares.advanced += shares.advancedPending;
                     }
+                    shares.advancedPending = 0;
+                }
 
-                    if (shares.basicPending != 0) {
-                        unchecked {
-                            shares.basic += shares.basicPending;
-                        }
-                        shares.basicPending = 0;
+                if (shares.basicPending != 0) {
+                    unchecked {
+                        shares.basic += shares.basicPending;
                     }
+                    shares.basicPending = 0;
                 }
 
                 // Avoid an unnecessary update (write) operation
@@ -1400,7 +1549,6 @@ contract Calendar is GeniusCore, WeightedByShares {
                 _v2miners.activatePendingShares();
                 _v2miners.increaseShareRate(results.shareRateInc);
             }
-
             unchecked {
                 if (packed.maxWork > 1) {
                     today.daySummaries += uint32(packed.maxWork);
@@ -1411,6 +1559,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             } // end unchecked
         } // end if (currentGeniusDay() > t.daySummaries)
 // TODO: ^-- for solidity's sake, do we still need to set shareRateInc = 0 ?
+/// <reply> for what purpose? I don't see a benefit of shareRateInc = 0
     }
 
     /**
@@ -1654,6 +1803,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         PackedCalendarSummarize memory packed
     ) internal returns(uint256) {
         uint256 maxSummaries;
+        // TODO -- replace today with "t"
         unchecked {
             maxSummaries = today.daySummaries / 1000;
         }
@@ -1765,6 +1915,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // Note that any summaries that are fetched (and have not yet been created) will
 // result in 0 PPS for the Miner.
 
+// TODO -- consider combining functionality with _summariseAllPeriods as there is much overlap
     /**
      * @notice use this for Miners that are Ending Normally!
      * @dev Runs the summary calculations for all periods served by the Miner.
@@ -2066,6 +2217,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             } // end if _advShares == 0 / else
         }
 
+// TODO -- Rename Step, as this is not a new step, as it is either Basic or advanced not one then the other
         // STEP 3: calculate the Performance Per Share for Basic Miners
         else {
             // The Basic Mining policy
@@ -2507,5 +2659,4 @@ contract Calendar is GeniusCore, WeightedByShares {
             emit PremiumDecrease(t.premium);
         }
     }
-
 }

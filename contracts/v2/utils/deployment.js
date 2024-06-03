@@ -328,6 +328,10 @@ const deployAll = async (verbose = false) => {
     calendarContractV2 = await calendarContractV2.deploy();
     await calendarContractV2.deployed();
 
+    rewardsContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Rewards.sol:Rewards', {signer: GENIUS_CONTRACT_REWARDS});
+    rewardsContractV2 = await rewardsContractV2.deploy();
+    await rewardsContractV2.deployed();
+
     giftTokenContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Gift.sol:Gift', {signer: GENIUS_CONTRACT_GIFT_TOKEN});
     giftTokenContractV2 = await giftTokenContractV2.deploy();
     await giftTokenContractV2.deployed();
@@ -361,6 +365,7 @@ const deployAll = async (verbose = false) => {
         console.log('vaultContractV2', vaultContractV2.address)
         console.log('minersContractV2', minersContractV2.address)
         console.log('genftContractV2', genftContractV2.address)
+        console.log('rewardsContractV2', rewardsContractV2.address)
         console.log('---------------------------------------------------')
     }
 
@@ -368,7 +373,7 @@ const deployAll = async (verbose = false) => {
         "v1": { daiContract, legacyContract, geniusContractV1, stabilityPoolV1, auctionsContractV1, calendarContractV1,
                 penaltyContractV1, minersContractV1, hexodusContractV1, genftContractV1},
         "v2": { daiContract, auctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2,
-                minersContractV2, genftContractV2, geniusContractV2}
+                minersContractV2, genftContractV2, geniusContractV2, rewardsContractV2}
     }
 
 };
