@@ -211,7 +211,6 @@ contract Auctions is GeniusCore {
      *
      **************************************************************************/
 
-
     /**
      * @dev offers the msg.sender's miner for auction to the public
      */
@@ -310,7 +309,6 @@ contract Auctions is GeniusCore {
     function firstBid(uint256 index)
         external prohibitFirstIndex(index)
     {
-
 // TODO: does this need to be non reentrant?  can crazy shiz happen, like
 // someone place the first bid on every single user...?
 
@@ -388,7 +386,6 @@ contract Auctions is GeniusCore {
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
-
 
         if (index > auctionStorage.length - 1){
             revert ErrorNoAuction();
@@ -571,7 +568,6 @@ contract Auctions is GeniusCore {
 // TODO V2:
 // Maybe someone gets a free GENFT if they are not the owner or prior owner of
 // the Miner?
-
         if (index > auctionStorage.length - 1){
             revert ErrorNoAuction();
         }
