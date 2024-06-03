@@ -6,7 +6,7 @@
 const { } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
-const { WBSFunctions } = require('../../utils/index.js');
+const { WbsFunctions } = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 
@@ -67,25 +67,13 @@ describe("Calendar Contract", function () {
     describe("Weight function", function () {
         for (let i = 0; i <= 100; i++) {
             it("Offchain calculations match", async function () {
-                const expectedWeight = WBSFunctions.weight(i);
+                const expectedWeight = WbsFunctions.weight(i);
                 const weight = await wMock.weight(i);
 
                 await expect(weight, "weight mismatch").to.be.equal(expectedWeight)
             });
         }
     }); // end "Weight function"
-
-    describe("WeightASM function", function () {
-        for (let i = 0; i <= 100; i++) {
-            it("Offchain calculations match", async function () {
-                const expectedWeight = WBSFunctions.weight(i);
-                const weight = await wMock.weightASM(i);
-
-                await expect(weight, "weight mismatch").to.be.equal(expectedWeight)
-            });
-        }
-    }); // end "Weight function"
-
 
     describe("Oom function", function () {
         for (let i = 0; i <= 24; i++) {

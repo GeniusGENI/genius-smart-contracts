@@ -282,5 +282,5 @@ module.exports = {
   generateSupplyEdgeCaseValues,
   advanceBlockchainTime,
   ownerCappedDistGenius,
-  WBSFunctions
+  WbsFunctions
 };
