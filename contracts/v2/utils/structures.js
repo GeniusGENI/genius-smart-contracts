@@ -187,7 +187,7 @@ class CalendarResults {
     }
 }
 
-class PPSCalculationParams {
+class PpsCalculationParams {
     constructor(policy = 0, dayIndex = 0, minted = 0, revenue = 0, advShares = 0, basicShares = 0) {
         this.policy = policy;
         this.dayIndex = dayIndex;
@@ -202,5 +202,5 @@ class PPSCalculationParams {
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
-                   PackedTotalPps, CalendarResults, PPSCalculationParams
+                   PackedTotalPps, CalendarResults, PpsCalculationParams
                  };

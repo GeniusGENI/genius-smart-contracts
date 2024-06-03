@@ -239,7 +239,7 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      **************************************************************************/
 
-    // TODO -- test indexed vs non-index uint/address, as some articles say these are cheaper
+// TODO -- test indexed vs non-index uint/address, as some articles say these are cheaper
     /**
      * @dev The performance for the Day -- these performance metrics are *NOT*
      * summarized, and therefore, they will be emitted separately.
@@ -445,7 +445,7 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      **************************************************************************/
 
-    struct PPSCalculationParams {
+    struct PpsCalculationParams {
         bool policy;
         uint256 dayIndex;
         uint256 minted;
@@ -497,13 +497,13 @@ contract Calendar is GeniusCore, WeightedByShares {
 //
 // ^-- Answer: better to store it as a fixed array.
 
-    // TODO -- A lot of these appear to be unused -- verify if we need them; implement or remove
-//    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
-//    mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
-//    mapping(uint256 => v1_Genius100DaySummaryStore)
-//        public genius100DaySummaryStore;
-//    mapping(uint256 => v1_Genius1000DaySummaryStore)
-//        public genius1000DaySummaryStore;
+// TODO -- These are currently unused, but were requested to remain
+    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
+    mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
+    mapping(uint256 => v1_Genius100DaySummaryStore)
+        public genius100DaySummaryStore;
+    mapping(uint256 => v1_Genius1000DaySummaryStore)
+        public genius1000DaySummaryStore;
 
     /***************************************************************************
      *
@@ -521,7 +521,6 @@ contract Calendar is GeniusCore, WeightedByShares {
 
     // Genius v1
 
-    // TODO -- confirm array is cheapest approach (vs Mapping)
     // Genius v2
     TodayStorage public today;
     PerformanceStorage[CALENDAR_MAX_DAYS] public forDay;
@@ -638,7 +637,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: ensure no reentrancy attack
 
 //        if (msg.sender != GENIUS_CONTRACT_MINERS) {
-        // TODO -- REMOVE DEVELOPMENT_MODE
+// TODO -- REMOVE DEVELOPMENT_MODE
         if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();
         }
@@ -671,9 +670,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         }
     }
 
-
-
-
     /**
      * @dev Prepares "end mining" data for the Rewards contract.
      */
@@ -682,12 +678,12 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: SERIOUSLY need to pack MinerEnd
         LibGenius.MinerEnd calldata miner
     ) external returns(LibGenius.RewardSummary memory) {
-        // TODO -- remove DEVELOPMENT_MODE
+// TODO -- remove DEVELOPMENT_MODE
         if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();
         }
 
-        // TODO -- "t" can be written to only cache today under certain conditions -- not every time
+// TODO -- "t" can be written to only cache today under certain conditions -- not every time
         TodayStorage memory t = today;
         LibGenius.RewardSummary memory rewardSummary;
 
@@ -715,7 +711,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         ) {
             _summarizeAllPeriods(t, packed);
 
-            // TODO -- this rewrites rewardSummary -- we can likely skip some of the earlier assignment
+// TODO -- this rewrites rewardSummary -- we can likely skip some of the earlier assignment
             //// and do it on the "else"
             // Calculate the premiums for ending early or late.
             rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
@@ -818,7 +814,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // When there's a Miner's "active reward", we can Emit a log or something.  Then the UI
 // can determine all passive AND active earnings of a Miner? ;x
 
-        // TODO -- remove DEVELOPMENT MODE
+// TODO -- remove DEVELOPMENT MODE
         if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
@@ -865,7 +861,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // filled too much, than it makes sense. Having the Mining contract call this
 // allows Miners contract to quickly check if the end user has Miners ;x
 
-        // TODO -- remove DEVELOPMENT MODE
+// TODO -- remove DEVELOPMENT MODE
         if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
@@ -1208,7 +1204,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         // call the Calendar contract functions are doing it for the incentive.
         // The intention is for Miners to pay less in gas.
 
-        // TODO -- what if this isn't true? Return nothing?
+// TODO -- what if this isn't true? Return nothing?
         if (currentGeniusDay() > t.daySummaries) {
             // Gas: this becomes a "warm" read and is +100 gas instead of +2100
             uint256 localGeniusDay = t.daySummaries;
@@ -1256,7 +1252,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                     newInflation = MAX_DAILY_INFLATION;
                 }
 
-                // TODO -- this is going to call potentially _v2nftController many times
+// TODO -- this is going to call potentially _v2nftController many times
                 //// consider implementing and using a bulkMintNFT function
                 if (packed.mintNft != 0) {
                     unchecked {
@@ -1500,7 +1496,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             });
             for10day[i] = new10daySummary;
 
-            // TODO -- this is going to call potentially _v2nftController many times
+// TODO -- this is going to call potentially _v2nftController many times
             //// consider implementing and using a bulkMintNFT function
             if (packed.mintNft != 0) {
                 _v2nftController.mintNft(packed.summarizer, PackedMintNft({
@@ -1611,7 +1607,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             });
             for100day[i] = new100daySummary;
 
-            // TODO -- this is going to call potentially _v2nftController many times
+// TODO -- this is going to call potentially _v2nftController many times
             //// consider implementing and using a bulkMintNFT function
             if (packed.mintNft != 0) {
                 _v2nftController.mintNft(packed.summarizer, PackedMintNft({
@@ -1714,7 +1710,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             });
             for1000day[i] = new1000daySummary;
 
-            // TODO -- this is going to call potentially _v2nftController many times
+// TODO -- this is going to call potentially _v2nftController many times
             //// consider implementing and using a bulkMintNFT function
             if (packed.mintNft != 0) {
                 _v2nftController.mintNft(packed.summarizer, PackedMintNft({
@@ -2065,7 +2061,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                 unchecked {
                     pps = (
                         _minted + _revenue - summaryRewards - basicPerformance
-                    ) * PPS_EXTRA_PRECISION * SHARE_PRECISION / _advShares;
+                    ) * PPS_EXTRA_AND_SHARE_PRECISION / _advShares;
                 }
             } // end if _advShares == 0 / else
         }
@@ -2145,10 +2141,9 @@ contract Calendar is GeniusCore, WeightedByShares {
         }
     }
 
-
     /**
      * @dev Calculates the Performance Per Share, depending on many variables!
-     * @param ppsArgs
+     * @param params
      **  .policy true if the Mining policy is Advanced
      **  .dayIndex is the Genius Day (starting with 0)
      **  .minted is the *gross* amount of Genius minted for this `dayIndex`
@@ -2164,14 +2159,14 @@ contract Calendar is GeniusCore, WeightedByShares {
 //        uint256 _revenue,
 //        uint256 _advShares,
 //        uint256 _basicShares
-    PPSCalculationParams calldata ppsArgs
+    PpsCalculationParams calldata params
 // TODO: wait, shouldn't this be 'internal' ?  Well, we can give this function
 // to the DAPP if contract space permits.
     ) public returns(uint256 pps) {
         // STEP 1: calculate the tokens that were minted to the Genius Supply
         // for this day.  These are the tokens that were sent to the owner of
         // the Miner's wallet, directly.
-        if (ppsArgs.dayIndex == 0) {
+        if (params.dayIndex == 0) {
             // Neither policy performed on Day 0
             return 0;
         }
@@ -2179,13 +2174,13 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 summaryRewards;
         unchecked {
             // Overflow from Modulus is not possible since we are using uint256
-            if (ppsArgs.dayIndex % 1000 == 0) {
+            if (params.dayIndex % 1000 == 0) {
                 summaryRewards = SUMMARY_REWARD_TOTAL_MOD_1000;
             }
-            else if (ppsArgs.dayIndex % 100 == 0) {
+            else if (params.dayIndex % 100 == 0) {
                 summaryRewards = SUMMARY_REWARD_TOTAL_MOD_100;
             }
-            else if (ppsArgs.dayIndex % 10 == 0) {
+            else if (params.dayIndex % 10 == 0) {
                 summaryRewards = SUMMARY_REWARD_TOTAL_MOD_10;
             }
             else {
@@ -2194,9 +2189,9 @@ contract Calendar is GeniusCore, WeightedByShares {
         }
 
         // STEP 2: calculate the Performance Per Share for Advanced Miners
-        if (ppsArgs.policy) {
+        if (params.policy) {
             // The Advanced Mining Policy
-            if (ppsArgs.advShares == 0) {
+            if (params.advShares == 0) {
                 return 0;
             }
             else {
@@ -2204,7 +2199,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // make this calculation whether the PPS we're calculating is
                 // for Basic Mining (obviously) or Advanced Mining.
                 uint256 basicPerformance;
-                if (ppsArgs.basicShares != 0) {
+                if (params.basicShares != 0) {
                     /**
                      *  (Day Summary Inflation - Daily Incentive)
                      *      * MIN(
@@ -2216,10 +2211,10 @@ contract Calendar is GeniusCore, WeightedByShares {
                     // Overflow not possible.  Check the notes within the last
                     // 'else' scope of this entire function.
                     unchecked {
-                        basicPerformance = (ppsArgs.minted - summaryRewards)
+                        basicPerformance = (params.minted - summaryRewards)
                             * _min(
                                 PHI_NPOW_3,
-                                PHI_NPOW_3 * ppsArgs.basicShares / ppsArgs.advShares)
+                                PHI_NPOW_3 * params.basicShares / params.advShares)
                             / PHI_PRECISION;
                     }
 
@@ -2260,7 +2255,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // Or: 3.1 * 10^26 (barely over 88 bits)
                 //      * PPS_EXTRA_PRECISION (101.28 bits)
                 //      * SHARE_PRECISION (161.08 bits)
-                //      / ppsArgs.advShares (minimum value of 1 -- still 161.08 bits!)
+                //      / params.advShares (minimum value of 1 -- still 161.08 bits!)
                 //
                 // Also, if Basic Performance is the largest it can become,
                 // theoretically (150 bits), then we do risk this number going
@@ -2276,20 +2271,20 @@ contract Calendar is GeniusCore, WeightedByShares {
 // and get great pay :)
                 unchecked {
                     pps = (
-                        ppsArgs.minted + ppsArgs.revenue - summaryRewards - basicPerformance
-                    ) * PPS_EXTRA_PRECISION * SHARE_PRECISION / ppsArgs.advShares;
+                        params.minted + params.revenue - summaryRewards - basicPerformance
+                    ) * PPS_EXTRA_AND_SHARE_PRECISION / params.advShares;
                 }
-            } // end if ppsArgs.advShares == 0 / else
+            } // end if params.advShares == 0 / else
         }
 
         // STEP 3: calculate the Performance Per Share for Basic Miners
         else {
             // The Basic Mining policy
-            if (ppsArgs.basicShares == 0) {
+            if (params.basicShares == 0) {
                 // No need to set pps to 0 -- just return 0!
                 return 0;
             }
-            else if (ppsArgs.advShares == 0) {
+            else if (params.advShares == 0) {
                 // This Basic Miners will earn everything left over from the
                 // rewards summary.  ANY AMOUNT OF REVENUE EARNED FOR THE DAY
                 // CANNOT BE CAPTURED BY ADVANCED MINERS, and therefore, it will
@@ -2299,10 +2294,10 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // max value = (2^64 - 1) * 10^4 * 10^18 (137.08 bits)
                 //      / (minimum basic shares = 1) (137.08 bits)
                 unchecked {
-                    pps = (ppsArgs.minted - summaryRewards)
+                    pps = (params.minted - summaryRewards)
                         * PPS_EXTRA_PRECISION
                         * SHARE_PRECISION
-                        / ppsArgs.basicShares;
+                        / params.basicShares;
                 }
             }
             else {
@@ -2318,14 +2313,14 @@ contract Calendar is GeniusCore, WeightedByShares {
                 //      / PHI_PRECISION
                 //      * PPS_EXTRA_PRECISION
                 //      * SHARE_PRECISION
-                //      / ppsArgs.basicShares
+                //      / params.basicShares
                 //
                 // max value = (2^64 - 1) * (10^26.4 * (2^88 - 1) / 1)
                 // Evaluates to: ~1.4 * 10^72, or 239.69 bits!
                 //      / PHI_PRECISION (150 bits)
                 //      * PPS_EXTRA_PRECISION (163.29 bits)
                 //      * SHARE_PRECISION (223.08 bits!)
-                //      / ppsArgs.basicShares (135.08 bits)
+                //      / params.basicShares (135.08 bits)
                 //
                 // ^-- NOTE!  Please exercise best practices when changing the
                 // value of any constant :)  Such as searching the entire code-
@@ -2338,17 +2333,17 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // operations scale up to then divide those Genitos among a
                 // population of Basic Miners (by their Share amounts).
                 unchecked {
-                    pps = (ppsArgs.minted - summaryRewards)
+                    pps = (params.minted - summaryRewards)
                         * _min(
                             PHI_NPOW_3,
-                            PHI_NPOW_3 * ppsArgs.basicShares / ppsArgs.advShares)
+                            PHI_NPOW_3 * params.basicShares / params.advShares)
                         / PHI_PRECISION
                         * PPS_EXTRA_PRECISION
                         * SHARE_PRECISION
-                        / ppsArgs.basicShares;
+                        / params.basicShares;
 
                 }
-            } // end if ppsArgs.basicShares == 0 / else if ppsArgs.advShares == 0 / else
+            } // end if params.basicShares == 0 / else if params.advShares == 0 / else
         } // end if policy / else
 
         // This is only done because it is theoretically possible.

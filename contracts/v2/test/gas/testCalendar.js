@@ -3,7 +3,7 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { PackedNewGeniusMiner, PPSCalculationParams, PackedCalendarSummarize } = require('../../utils/structures.js');
+const { PackedNewGeniusMiner, PpsCalculationParams, PackedCalendarSummarize } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateRewardShares } = require('../../utils/index.js');
@@ -163,11 +163,11 @@ describe("Calendar Contract", function () {
     }); // end "Weight Gas cost comparison"
 
     describe("calculatePps Gas Cost", function () {
-//const paramsWithNulls = new PPSCalculationParams();
+//const paramsWithNulls = new PpsCalculationParams();
         it("simple", async function () {
             let functionTx;
 //            functionTx = await calendar.connect(addr1).calculatePps(...Object.values(paramsWithValues));
-            const paramsWithValues = new PPSCalculationParams(true, 1, 1000, 500, 200, 300);
+            const paramsWithValues = new PpsCalculationParams(true, 1, 1000, 500, 200, 300);
 //            functionTx = await calendar.connect(addr1).calculatePpsMODIFIED(paramsWithValues);
 //            functionTx = await calendar.connect(addr1).calculatePpsMODIFIED(paramsWithValues);
             functionTx = await calendar.connect(addr1).calculatePps(...Object.values(paramsWithValues));
@@ -178,7 +178,7 @@ describe("Calendar Contract", function () {
 
     // TODO -- need to get beyond revert: DevInvalidPeriod(10)
     describe("miningCalculations Gas Cost", function () {
-//const paramsWithNulls = new PPSCalculationParams();
+//const paramsWithNulls = new PpsCalculationParams();
         it("simple", async function () {
             let functionTx;
 //            functionTx = await calendar.connect(addr1).calculatePps(...Object.values(paramsWithValues));
