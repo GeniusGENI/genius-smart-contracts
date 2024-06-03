@@ -35,7 +35,7 @@ const compilers = [
     version: "0.8.23",
     settings: {
       ...commonSettings,
-      viaIR: true,
+      viaIR: false,
     },
   },
   {
