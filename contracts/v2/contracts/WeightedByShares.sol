@@ -389,7 +389,6 @@ contract WeightedByShares {
 
 // WOW!!!!! this adds 2,947 bytes to the code @.@
 // TODO: To save space, consider moving the Genius NFT Abilities to another contract
-// TODO -- see if _decMinerPopulation and _incMinerPopulation functionalities can be combined
 //    function _decMinerPopulation(uint256 _genius, uint256 _shares) internal {
     function _decMinerPopulation(uint256 _shares) internal {
         unchecked {
@@ -450,46 +449,6 @@ contract WeightedByShares {
             }
         } // end unchecked
     }
-
-    // TODO -- this is an alternate version of increasing or decreasing minor population, about the same gas (slightly less efficient)
-    function _incOrDecMinerPopulation(uint256 _shares, bool increase) internal {
-        unchecked {
-            // STEP 1: Adjust the total population
-            totalPopulation = increase ? totalPopulation + 1 : totalPopulation - 1;
-
-            // STEP 2: Adjust the population by the Miner's Shares OOM
-            uint256 order = _findOom(_shares);
-
-            // Using the ternary operator for cleaner code
-            if (order == 24) { _sharesPopulation._15._24 = increase ? _sharesPopulation._15._24 + 1 : _sharesPopulation._15._24 - 1; }
-            else if (order == 23) { _sharesPopulation._15._23 = increase ? _sharesPopulation._15._23 + 1 : _sharesPopulation._15._23 - 1; }
-            else if (order == 22) { _sharesPopulation._15._22 = increase ? _sharesPopulation._15._22 + 1 : _sharesPopulation._15._22 - 1; }
-            else if (order == 21) { _sharesPopulation._15._21 = increase ? _sharesPopulation._15._21 + 1 : _sharesPopulation._15._21 - 1; }
-            else if (order == 20) { _sharesPopulation._15._20 = increase ? _sharesPopulation._15._20 + 1 : _sharesPopulation._15._20 - 1; }
-            else if (order == 19) { _sharesPopulation._15._19 = increase ? _sharesPopulation._15._19 + 1 : _sharesPopulation._15._19 - 1; }
-            else if (order == 18) { _sharesPopulation._15._18 = increase ? _sharesPopulation._15._18 + 1 : _sharesPopulation._15._18 - 1; }
-            else if (order == 17) { _sharesPopulation._15._17 = increase ? _sharesPopulation._15._17 + 1 : _sharesPopulation._15._17 - 1; }
-            else if (order == 16) { _sharesPopulation._15._16 = increase ? _sharesPopulation._15._16 + 1 : _sharesPopulation._15._16 - 1; }
-            else if (order == 15) { _sharesPopulation._15._15 = increase ? _sharesPopulation._15._15 + 1 : _sharesPopulation._15._15 - 1; }
-            else if (order == 14) { _sharesPopulation._10._14 = increase ? _sharesPopulation._10._14 + 1 : _sharesPopulation._10._14 - 1; }
-            else if (order == 13) { _sharesPopulation._10._13 = increase ? _sharesPopulation._10._13 + 1 : _sharesPopulation._10._13 - 1; }
-            else if (order == 12) { _sharesPopulation._10._12 = increase ? _sharesPopulation._10._12 + 1 : _sharesPopulation._10._12 - 1; }
-            else if (order == 11) { _sharesPopulation._10._11 = increase ? _sharesPopulation._10._11 + 1 : _sharesPopulation._10._11 - 1; }
-            else if (order == 10) { _sharesPopulation._10._10 = increase ? _sharesPopulation._10._10 + 1 : _sharesPopulation._10._10 - 1; }
-            else if (order == 9) { _sharesPopulation._06._09 = increase ? _sharesPopulation._06._09 + 1 : _sharesPopulation._06._09 - 1; }
-            else if (order == 8) { _sharesPopulation._06._08 = increase ? _sharesPopulation._06._08 + 1 : _sharesPopulation._06._08 - 1; }
-            else if (order == 7) { _sharesPopulation._06._07 = increase ? _sharesPopulation._06._07 + 1 : _sharesPopulation._06._07 - 1; }
-            else if (order == 6) { _sharesPopulation._06._06 = increase ? _sharesPopulation._06._06 + 1 : _sharesPopulation._06._06 - 1; }
-            else if (order == 5) { _sharesPopulation._03._05 = increase ? _sharesPopulation._03._05 + 1 : _sharesPopulation._03._05 - 1; }
-            else if (order == 4) { _sharesPopulation._03._04 = increase ? _sharesPopulation._03._04 + 1 : _sharesPopulation._03._04 - 1; }
-            else if (order == 3) { _sharesPopulation._03._03 = increase ? _sharesPopulation._03._03 + 1 : _sharesPopulation._03._03 - 1; }
-            else if (order == 2) { _sharesPopulation._00._02 = increase ? _sharesPopulation._00._02 + 1 : _sharesPopulation._00._02 - 1; }
-            else if (order == 1) { _sharesPopulation._00._01 = increase ? _sharesPopulation._00._01 + 1 : _sharesPopulation._00._01 - 1; }
-            else { _sharesPopulation._00._00 = increase ? _sharesPopulation._00._00 + 1 : _sharesPopulation._00._00 - 1; }
-        }
-    }
-
-
 
 //    function _getGeniusOrder(uint256 _genius)
 //        internal view returns(uint256 order)
@@ -863,7 +822,7 @@ contract WeightedByShares {
 
     // TODO -- this is an alternative version of weight, slightly more efficient in gas
 // gas: 22074 (versus 22392) on average of calls from 0 to 100
-    function _weightASM(uint256 perc) internal pure returns (uint256 weight) {
+    function _weightAsm(uint256 perc) internal pure returns (uint256 weight) {
         assembly {
             let x1 := mul(div(perc, 5), 5)
             if gt(x1, 95) { x1 := 95 }
@@ -955,7 +914,8 @@ contract WeightedByShares {
             }
 
             let tenPowerTwelve := exp(10, 12)
-            weight := div(mul(add(y1, div(mul(sub(y2, y1), sub(perc, x1)), sub(x2, x1))), PREMIUM_PRECISION), tenPowerTwelve)
+            weight := div(mul(add(y1, div(mul(sub(y2, y1), sub(perc, x1)),
+                          sub(x2, x1))), PREMIUM_PRECISION), tenPowerTwelve)
         }
     }
 
