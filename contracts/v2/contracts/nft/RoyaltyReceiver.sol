@@ -11,24 +11,26 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 //import {LibGenius} from "../LibGenius.sol";
 import "../LibGenius.sol";
+import "../Core.sol";
 
-    struct Miner {
-        // Slow 1: 256 bits
-        bool policy;
-        bool auctioned;
-        bool exodus;
-        uint16 startDay;
-        uint16 promiseDays;
-        uint16 lemClaimDay;
-        uint88 rewardShares;
-        uint96 penaltyDelta;
-
-        // Slot 2: 208 bits
-        uint8 transferFlags;
-        uint40 ended;
-        uint64 principal;
-        uint96 debtIssueRate;
-    }
+    // TODO -- this seems like it should be in LibGenius, but the one there does not match
+//    struct Miner {
+//        // Slow 1: 256 bits
+//        bool policy;
+//        bool auctioned;
+//        bool exodus;
+//        uint16 startDay;
+//        uint16 promiseDays;
+//        uint16 lemClaimDay;
+//        uint88 rewardShares;
+//        uint96 penaltyDelta;
+//
+//        // Slot 2: 208 bits
+//        uint8 transferFlags;
+//        uint40 ended;
+//        uint64 principal;
+//        uint96 debtIssueRate;
+//    }
 
 struct EcosystemContracts {
     address calendarAddress;
@@ -55,42 +57,10 @@ interface IMiners {
         bool mintNft
     ) external;
 
+// TODO -- function does not exist on Miners and also Miner structure seems stale
     function minerStore(address owner, uint256 minerIndex)
-        external view returns(Miner memory miner);
+        external view returns(LibGenius.Miner memory miner);
 }
-
-// TODO -- remove after compiling is successful (transition to LibGenius Complete)
-/// Remove and use LibGenius's IVaultPublic
-//interface IStability {
-//    function issueGeniusDebt(
-//        address collateralToken,
-//        uint256 collateralAmount,
-//        uint256 promiseDays,
-//        bool mintNft
-//    ) external payable;
-//
-//    function maxSystemDebt(uint256 supply) external view returns (uint256);
-//
-//    function totalIssuedGenitos() external view returns (uint256);
-//
-//    function issueRate(address token) external view returns (uint256);
-//
-//    function maxTxDebt(uint256 supply) external view returns (uint256);
-//
-//    function claimRefund() external;
-//
-//    function expireOwnRefund() external;
-//
-//    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
-//    external
-//    view
-//    returns (
-//        uint256 localMaxSystemDebt,
-//        uint256 rate,
-//        uint256 totalIssuedGenitos,
-//        uint256 maxTxDebt
-//    );
-//}
 
 interface IPenalty {
     function minerWeight(uint256 _principal) external view returns (uint256);
@@ -522,7 +492,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
             // TODO -- this function does not seem to exist
             /// all we are finding out if this is within grace or not, so could potentially get this information elsewhere,
             /// like on .endMiner of external contract
-            Miner memory miner = IMiners(minersAddress).minerStore(address(this),
+            LibGenius.Miner memory miner = IMiners(minersAddress).minerStore(address(this),
                 nextMinerToEndCached);
 
             // TODO -- this could potentially be done locally -- if tempo is only for development
@@ -712,7 +682,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
             if (token == address(0)) {
                 // TODO -- consider having "90" a constant in LibGenius
                 // TODO -- this function doesn't seem to exist
-                IVaultPublic(stabilityAddress).issueGeniusDebt{ value: balance }(
+                IVaultAccess(stabilityAddress).issueGeniusDebt{ value: balance }(
                     token, balance, 90, false
                 );
             }
@@ -724,7 +694,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
                 }
 
                 // TODO -- this function doesn't seem to exist
-                IVaultPublic(stabilityAddress).issueGeniusDebt(token, balance, 90, false);
+                IVaultAccess(stabilityAddress).issueGeniusDebt(token, balance, 90, false);
             }
 
             unchecked { ++totalMiners; }
@@ -760,12 +730,12 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // TODO -- if we expect phase3 to never go back to previous phases and for this function
         /// to be called in the first scenario multiple times, we can cache the result to avoid a CCC
         if (contractLocked && IGenius(geniAddress).phase3()) {
-            IVaultPublic(stabilityAddress).expireOwnRefund();
+            IVaultAccess(stabilityAddress).expireOwnRefund();
             return;
         }
 
         // If there is any issue, function will revert ErrorNativeTokenTransfer
-        IVaultPublic(stabilityAddress).claimRefund();
+        IVaultAccess(stabilityAddress).claimRefund();
     }
 
 
@@ -883,7 +853,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // Call the new function to fetch all metrics in one go
         (uint256 localMaxSystemDebt, uint256 rate, uint256 totalIssuedGenitos, uint256 maxTxDebt) =
-            IVaultPublic(stabilityAddress).getStabilityMetricsForRoyaltyReceiver(rSupply, token);
+            IVaultAccess(stabilityAddress).getStabilityMetricsForRoyaltyReceiver(rSupply, token);
 
         uint256 geniusDebtAmount = amount * GENIUS_PRECISION / rate;
 

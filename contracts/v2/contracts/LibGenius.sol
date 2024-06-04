@@ -402,16 +402,6 @@ interface IVaultPublic {
     // And Auctions
     function newMinerCollateralToken(address owner, address token, uint256 minerKey) external;
 
-    // used by RoyaltyReceiver
-    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
-    external
-    view
-    returns (
-        uint256 localMaxSystemDebt,
-        uint256 rate,
-        uint256 totalIssuedGenitos,
-        uint256 maxTxDebt
-    );
 }
 
 interface IMinersPublic {
@@ -618,12 +608,6 @@ uint256 constant GENFT_READY_BLOCKS = 2;
 uint256 constant EXODUS_DEADLINE_DAY = 554;
 
 
-/**
- * @dev constants from Royalty Rewards
- */
-uint256 constant MAX_ISSUED_GENITOS = 2**254 - 1;
-    // TODO -- find replacement in LibGenius or move this there
-    uint256 constant WEIGHT_PRECISION = 10**12; // Use LibGenius // PREMIUM_PRECISION????
     // replaced with existing variable: MINER_MAX_GENIUS
 //    uint256 internal constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
 
