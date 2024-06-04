@@ -1236,8 +1236,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 otherPps = _totalPpsAccumulator(packed.startDay, packed.lastDayServed, packed.policy);
         // TODO -- REMOVE AFTER TESTING
         if(pps!= otherPps){
-            console.log(pps);
-            console.log(otherPps);
             revert("TOTALPPS MISMATCH WITH ACCUMULATOR");
         }
     }
@@ -1260,18 +1258,20 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @notice Fetches the Total PPS for a given range of Genius Days using the accumulator
      * @param startDay The beginning day in the range for which to fetch the PPS.
      * @param lastDayServed The last day in the range for which PPS has been served.
-     * @param policy Determines which type of PPS data to fetch; 0 for 'advanced', otherwise 'basic'.
+     * @param policy Determines which type of PPS data to fetch; 1 for 'advanced', otherwise 'basic'.
      * @return The total Performance Per Share for this policy's range
      */
     function _totalPpsAccumulator(uint64 startDay, uint64 lastDayServed, uint128 policy)
         internal view returns (uint256)
     {
-        return policy == 0
-            ? forDayAccumulator[lastDayServed].advanced - forDayAccumulator[startDay - 1].advanced
-            : forDayAccumulator[lastDayServed].basic - forDayAccumulator[startDay - 1].basic;
+        unchecked {
+        return policy == 1
+            ? forDayAccumulator[lastDayServed].advanced -
+              forDayAccumulator[_subLimit0(startDay, 1)].advanced
+            : forDayAccumulator[lastDayServed].basic -
+              forDayAccumulator[_subLimit0(startDay, 1)].basic;
+        }
     }
-
-
 
     function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
         internal view returns(uint256 pps)
@@ -1280,7 +1280,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         // Each Genius "Period" (p) will be either 1, 10, 100, or 1000.  We will
         // uint16 because it will consume 7x less gas than uint256[].
         uint16[7] memory p = [1, 10, 100, 1000, 100, 10, 1];
-
 
 // TODO: test cases:
 // consider making a spreadsheet for all of these calculations, and go by each
@@ -1322,7 +1321,6 @@ contract Calendar is GeniusCore, WeightedByShares {
             // PART 2: find the number of days to read from (and including) this
             // offset until the next period's offset day.
             if (i != 3) {
-
 //                uint256 nextOffset = offset[i]
 //                    + (p[i] * 10 - (offset[i] % (p[i] * 10)));
 //                uint256 minValue = nextOffset < endDay ? nextOffset : endDay;
@@ -1340,7 +1338,6 @@ contract Calendar is GeniusCore, WeightedByShares {
 
             // Else if this is the 1000-day period (3)
             else {
-
                 // Since we know this is the 1000-day period, we can simply
                 // replace `p[i]` with 1000.  No need to use extra gas :)
                 unchecked {
@@ -1517,8 +1514,10 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // (instead of storing indices) to find the most recent or closest accumulated value
                 // Accumulator
                 forDayAccumulator[localGeniusDay] = PerformanceStorage({
-                    advanced: forDayAccumulator[localGeniusDay - 1].advanced + perf.advanced,
-                    basic: forDayAccumulator[localGeniusDay - 1].basic + perf.basic
+                    advanced: forDayAccumulator[_subLimit0(localGeniusDay, 1)]
+                             .advanced + perf.advanced,
+                    basic: forDayAccumulator[_subLimit0(localGeniusDay, 1)]
+                          .basic + perf.basic
                 });
 
 // TODO: since we are already calculating the basic/adv PPS, will it make sense to save
