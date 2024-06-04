@@ -512,10 +512,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     PerformanceStorage[CALENDAR_MAX_PERIODS] public for1000day;
 // ^-- make groups of 9, 67, and 9*67 ???
 
-
-// TODO -- move to separate areas after choosing more gas efficient version
-//mapping(uint256 => PerformanceStorage) public forDayAccumulator; // needs more gas
-PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
+    PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
 
 
     /***************************************************************************
