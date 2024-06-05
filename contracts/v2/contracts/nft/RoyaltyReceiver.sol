@@ -2,32 +2,34 @@
 // Genius is NOT LICENSED FOR COPYING.
 // This Royalty Receiver Contract is NOT LICENSED FOR COPYING.
 // (C) 2023. All Rights Reserved.
-pragma solidity 0.8.4;
+pragma solidity 0.8.23;
 
 import "./GeniusAccessor.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
-//import "../LibGenius.sol";
+import "../LibGenius.sol";
+import "../Core.sol";
 
-    struct Miner {
-        // Slow 1: 256 bits
-        bool policy;
-        bool auctioned;
-        bool exodus;
-        uint16 startDay;
-        uint16 promiseDays;
-        uint16 lemClaimDay;
-        uint88 rewardShares;
-        uint96 penaltyDelta;
-
-        // Slot 2: 208 bits
-        uint8 transferFlags;
-        uint40 ended;
-        uint64 principal;
-        uint96 debtIssueRate;
-    }
+    // TODO -- this seems like it should be in LibGenius, but the one there does not match
+//    struct Miner {
+//        // Slow 1: 256 bits
+//        bool policy;
+//        bool auctioned;
+//        bool exodus;
+//        uint16 startDay;
+//        uint16 promiseDays;
+//        uint16 lemClaimDay;
+//        uint88 rewardShares;
+//        uint96 penaltyDelta;
+//
+//        // Slot 2: 208 bits
+//        uint8 transferFlags;
+//        uint40 ended;
+//        uint64 principal;
+//        uint96 debtIssueRate;
+//    }
 
 struct EcosystemContracts {
     address calendarAddress;
@@ -64,11 +66,45 @@ interface IVaultPublic {
         bool mintNft
     ) external payable;
 
-    function issueGeniusCredit(PackedNewGeniusMiner calldata params) external payable;
+    function minerStore(address owner, uint256 minerIndex)
+        external view returns(Miner memory miner);
+}
 
-    function expireOwnRefund() external;
-    function claimRefund() external;
-    function geniusWeight(uint256 _genius) external view returns (uint256);
+// TODO -- remove after compiling is successful (transition to LibGenius Complete)
+/// Remove and use LibGenius's IVaultPublic
+//interface IStability {
+//    function issueGeniusDebt(
+//        address collateralToken,
+//        uint256 collateralAmount,
+//        uint256 promiseDays,
+//        bool mintNft
+//    ) external payable;
+//
+//    function maxSystemDebt(uint256 supply) external view returns (uint256);
+//
+//    function totalIssuedGenitos() external view returns (uint256);
+//
+//    function issueRate(address token) external view returns (uint256);
+//
+//    function maxTxDebt(uint256 supply) external view returns (uint256);
+//
+//    function claimRefund() external;
+//
+//    function expireOwnRefund() external;
+//
+//    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
+//    external
+//    view
+//    returns (
+//        uint256 localMaxSystemDebt,
+//        uint256 rate,
+//        uint256 totalIssuedGenitos,
+//        uint256 maxTxDebt
+//    );
+//}
+
+interface IPenalty {
+    function minerWeight(uint256 _principal) external view returns (uint256);
 }
 
 interface IGenftAbstract {
@@ -102,17 +138,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
     error ErrorBurnAmountInvalid();
     error ErrorInvalidNFTAndAmounts();
     error ErrorContractLocked();
-
-    // could not readily import these from LibGenius because of Solidity Version conflict
-    // constants
-    uint256 constant PHI = 1618033988749894848204586834;
-    uint256 constant MAX_ISSUED_GENITOS = 2**254 - 1;
-    uint256 constant WEIGHT_PRECISION = 10**12; // Use LibGenius // PREMIUM_PRECISION????
-    uint64 constant MINER_MAX_GENIUS = 4444000000000000000;
-    uint256 constant GENIUS_PRECISION = 10 ** 9;
-    uint256 constant PHI_PRECISION = 10 ** 27;
-    uint256 constant PHI_DIV_10 = PHI / 10;
-    uint256 constant PHI_NPOW_4 = 145898033750315455386239496;
 
     // Variables
     uint256 public nextMinerToEnd;
@@ -324,7 +349,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
      *       Approves a token transfer for the upgrade.
      * @param  _contracts Ecosystem contracts
      */
-    function updateEcosystemContracts(EcosystemContracts memory _contracts) external onlyGrantor {
+    function updateEcosystemContracts(EcosystemContracts memory _contracts) external forDevelopment onlyGrantor {
 
         // STEP 0: enforce that this function can only be called once.
         calendarAddress = _contracts.calendarAddress;
@@ -768,11 +793,11 @@ contract RoyaltyReceiver is ReentrancyGuard {
         // TODO -- if we expect phase3 to never go back to previous phases and for this function
         /// to be called in the first scenario multiple times, we can cache the result to avoid a CCC
         if (contractLocked && IGenius(geniAddress).phase3()) {
-            IVaultPublic(stabilityAddress).expireOwnRefund();
+            IVaultAccess(stabilityAddress).expireOwnRefund();
             return;
         }
         // If there is any issue, function will revert ErrorNativeTokenTransfer
-        IVaultPublic(stabilityAddress).claimRefund();
+        IVaultAccess(stabilityAddress).claimRefund();
     }
 
     /**
@@ -945,7 +970,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // Call the new function to fetch all metrics in one go
         (uint256 localMaxSystemDebt, uint256 rate, uint256 totalIssuedGenitos, uint256 maxTxDebt) =
-            IVaultPublic(stabilityAddress).getStabilityMetricsForRoyaltyReceiver(rSupply, token);
+            IVaultAccess(stabilityAddress).getStabilityMetricsForRoyaltyReceiver(rSupply, token);
 
         uint256 geniusDebtAmount = amount * GENIUS_PRECISION / rate;
 

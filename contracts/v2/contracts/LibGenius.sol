@@ -605,15 +605,7 @@ uint256 constant GENFT_READY_BLOCKS = 2;
 // TODO: consider putting this into Core.sol -- maybe the public has no
 // need for this?
 uint256 constant EXODUS_DEADLINE_DAY = 554;
-
-
-/**
- * @dev constants from Royalty Rewards
- */
-uint256 constant MAX_ISSUED_GENITOS = 2**254 - 1;
-    // TODO -- find replacement in LibGenius or move this there
-    uint256 constant WEIGHT_PRECISION = 10**12; // Use LibGenius // PREMIUM_PRECISION????
-    // replaced with existing variable: MINER_MAX_GENIUS
+// replaced with existing variable: MINER_MAX_GENIUS
 //    uint256 internal constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
 
 
