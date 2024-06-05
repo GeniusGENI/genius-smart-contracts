@@ -75,7 +75,7 @@ describe("Calendar Contract", function () {
 
         // advance time to match number of staged periods, currentGeniusDay
         await advanceBlockchainTime(ethers.provider, 9556*24*3600);
-        for(let i=0;i<25;i++){
+        for(let i=0;i<10;i++){
             await calendar.stagePeriods();
         }
         // adv
@@ -435,6 +435,7 @@ describe("Calendar Contract", function () {
             } // end for loop of name and time
         }); // end "endMining Function"
 
+// TODO -- this doesn't appear to be a function anymore. What to do? Delete?
 
 // TODO -- calculations test-cases are based on historical results -- needs review
 // TODO -- minting does not accumulate on-chain

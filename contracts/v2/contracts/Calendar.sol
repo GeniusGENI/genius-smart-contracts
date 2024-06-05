@@ -280,63 +280,63 @@ contract Calendar is GeniusCore, WeightedByShares {
     // GENIUS V1 - For Exodus purposes
 // TODO remove all Cache structs for v1 (if they remain unused with the exodus),
 // If they remain, move them to the Memory Data Structures section.
-//    struct v1_GeniusDaySummaryCache {
-//        uint256 newInflation;
-//        uint256 redistribution;
-//        uint256 basicShares;
-//        uint256 advShares;
-//    }
-//
-//    struct v1_GeniusDaySummaryStore {
-//        uint64 newInflation;
-//        uint80 redistribution;
-//        uint96 basicShares;
-//        uint96 advShares;
-//    }
+    struct v1_GeniusDaySummaryCache {
+        uint256 newInflation;
+        uint256 redistribution;
+        uint256 basicShares;
+        uint256 advShares;
+    }
+
+    struct v1_GeniusDaySummaryStore {
+        uint64 newInflation;
+        uint80 redistribution;
+        uint96 basicShares;
+        uint96 advShares;
+    }
 
 // TODO remove all Cache structs for v1 (if they remain unused with the exodus),
 // If they remain, move them to the Memory Data Structures section.
-//    struct v1_Genius10DaySummaryCache {
-//        uint256 newInflation;
-//        uint256 redistribution;
-//        uint256 basicPayoutPerShare;
-//        uint256 advPayoutPerShare;
-//    }
-//
-//    struct v1_Genius10DaySummaryStore {
-//        uint72 newInflation;
-//        uint80 redistribution;
-//        uint104 basicPayoutPerShare;
-//        uint104 advPayoutPerShare;
-//    }
+    struct v1_Genius10DaySummaryCache {
+        uint256 newInflation;
+        uint256 redistribution;
+        uint256 basicPayoutPerShare;
+        uint256 advPayoutPerShare;
+    }
+
+    struct v1_Genius10DaySummaryStore {
+        uint72 newInflation;
+        uint80 redistribution;
+        uint104 basicPayoutPerShare;
+        uint104 advPayoutPerShare;
+    }
 
 // TODO remove all Cache structs for v1 (if they remain unused with the exodus),
 // If they remain, move them to the Memory Data Structures section.
-//    struct v1_Genius100DaySummaryCache {
-//        uint256 newInflation;
-//        uint256 redistribution;
-//        uint256 basicPayoutPerShare;
-//        uint256 advPayoutPerShare;
-//    }
-//
-//    struct v1_Genius100DaySummaryStore {
-//        uint72 newInflation;
-//        uint88 redistribution;
-//        uint104 basicPayoutPerShare;
-//        uint104 advPayoutPerShare;
-//    }
+    struct v1_Genius100DaySummaryCache {
+        uint256 newInflation;
+        uint256 redistribution;
+        uint256 basicPayoutPerShare;
+        uint256 advPayoutPerShare;
+    }
+
+    struct v1_Genius100DaySummaryStore {
+        uint72 newInflation;
+        uint88 redistribution;
+        uint104 basicPayoutPerShare;
+        uint104 advPayoutPerShare;
+    }
 
 // TODO remove all Cache structs for v1 (if they remain unused with the exodus),
 // If they remain, move them to the Memory Data Structures section.
-//    struct v1_Genius1000DaySummaryCache {
-//        uint256 basicPayoutPerShare;
-//        uint256 advPayoutPerShare;
-//    }
-//
-//    struct v1_Genius1000DaySummaryStore {
-//        uint104 basicPayoutPerShare;
-//        uint104 advPayoutPerShare;
-//    }
+    struct v1_Genius1000DaySummaryCache {
+        uint256 basicPayoutPerShare;
+        uint256 advPayoutPerShare;
+    }
+
+    struct v1_Genius1000DaySummaryStore {
+        uint104 basicPayoutPerShare;
+        uint104 advPayoutPerShare;
+    }
 
     /***************************************************************************
      *
@@ -428,6 +428,23 @@ contract Calendar is GeniusCore, WeightedByShares {
 // And if we set the max share rate to 2^64-1, then this is like saying that the
 // maximum-sized miner is only able to get...like 4 shares.  And mining that is
 // smaller than that will have fractions of a share.
+
+// TODO V2: is it more optimal to have this be uint24 => Struct?  Since the
+// maximum number of days Genius will run is capped at ~16.7 million...
+//
+// TODO: which is the best way to store this?
+//      - fixed array (2^24-1 elements!)
+//      - dynamic array
+//      - mapping (as it currently is)
+//
+// ^-- Answer: better to store it as a fixed array.
+
+    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
+    mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
+    mapping(uint256 => v1_Genius100DaySummaryStore)
+        public genius100DaySummaryStore;
+    mapping(uint256 => v1_Genius1000DaySummaryStore)
+        public genius1000DaySummaryStore;
 
     /***************************************************************************
      *
@@ -1054,15 +1071,19 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @notice Fetches the Total PPS for a given range of Genius Days using the accumulator
      * @param startDay The beginning day in the range for which to fetch the PPS.
      * @param lastDayServed The last day in the range for which PPS has been served.
-     * @param policy Determines which type of PPS data to fetch; 0 for 'advanced', otherwise 'basic'.
+     * @param policy Determines which type of PPS data to fetch; 1 for 'advanced', otherwise 'basic'.
      * @return The total Performance Per Share for this policy's range
      */
     function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
         internal view returns (uint256)
     {
-        return policy == 0
-            ? forDayAccumulator[lastDayServed].advanced - forDayAccumulator[startDay - 1].advanced
-            : forDayAccumulator[lastDayServed].basic - forDayAccumulator[startDay - 1].basic;
+        unchecked {
+        return policy == 1
+            ? forDayAccumulator[lastDayServed].advanced -
+              forDayAccumulator[_subLimit0(startDay, 1)].advanced
+            : forDayAccumulator[lastDayServed].basic -
+              forDayAccumulator[_subLimit0(startDay, 1)].basic;
+        }
     }
 
 
@@ -1174,8 +1195,10 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // (instead of storing indices) to find the most recent or closest accumulated value
                 // Accumulator
                 forDayAccumulator[localGeniusDay] = PerformanceStorage({
-                    advanced: forDayAccumulator[localGeniusDay - 1].advanced + perf.advanced,
-                    basic: forDayAccumulator[localGeniusDay - 1].basic + perf.basic
+                    advanced: forDayAccumulator[_subLimit0(localGeniusDay, 1)]
+                             .advanced + perf.advanced,
+                    basic: forDayAccumulator[_subLimit0(localGeniusDay, 1)]
+                          .basic + perf.basic
                 });
 
 // TODO: since we are already calculating the basic/adv PPS, will it make sense to save
@@ -1452,8 +1475,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         }
     }
 
-
-
     /**
      * @notice all periods within the SERVED DAYS are summarized
      * @dev define it as private so it can cost gas less than inernal
@@ -1507,7 +1528,6 @@ contract Calendar is GeniusCore, WeightedByShares {
             }
         }
     }
-
 
     /**
      * @dev Calculates the Performance Per Share, depending on many variables!
