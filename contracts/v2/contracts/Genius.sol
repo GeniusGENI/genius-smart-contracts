@@ -9,9 +9,7 @@ import "./ERC1618/ERC1618.sol";
 import "./Core.sol";
 import "./LibGenius.sol";
 import "./ERC1618/extensions/ERC1618Permit.sol";
-// TODO V2: remove irrelevant console comments
 //import "@openzeppelin/contracts/utils/Strings.sol";
-//import "hardhat/console.sol";
 
 /*******************************************************************************
  *

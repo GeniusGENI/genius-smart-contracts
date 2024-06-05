@@ -665,7 +665,6 @@ contract WeightedByShares {
         } // end if totalPopulation != 0
 
 // TODO V2: no need to store this variable, just return it!
-        //console.log("going to return the percentile");
 
 // This was the original calculation
 //        return shareOrder < shareOrder2
