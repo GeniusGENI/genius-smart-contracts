@@ -1488,43 +1488,41 @@ contract Calendar is GeniusCore, WeightedByShares {
     // TODO -- maybe implement
     /// the intention of this function is to make sure that the endpoints of a miner are calculate
     /// and perhaps to return that calculated value
+    /// this will be useful if we are not calculate summaries for every day
     function _summarizeServedEndpoints(
         TodayStorage memory t,
         PackedCalendarEndMining memory packed
-//        LibGenius.MinerEnd memory miner
     ) internal {
 
-// TODO: wait... do we even NEED `shares` for the multi-day summaries? o.O
-// do the values need to update?
-
-        LibGenius.PackedCalendarSummarize memory sumPacked
-            = LibGenius.PackedCalendarSummarize({
-                mintNft: packed.mintNft ? 1 : 0,
-                summarizer: packed.msgSender,
-                // `miningSupply` and `reserveSupply` will remain at 0 to signal for
-                // the final internal function loads this data itself.
-                miningSupply: 0,
-                maxWork: 0,
-                period: 1,
-                reserveSupply: 0
-            });
-
-        // STEP 1: calculate the number of days that require summarization, i.e.
-        // the number of "Periods that Require Summarization" (PRS).  Note: the
-        // "last day summarized" is the index minus 1.
-        if (t.daySummaries <= packed.lastDayServed) {
-            // {_summarizeGeniusDay} requires `shares`.  We will keep it blank
-            // so that the function will load this necessary data itself.
-            LibGenius.ShareSummary memory shares;
-
-            // Set the maximum amount of work (days to summarize) as the PRS.
-            unchecked {
-                sumPacked.maxWork = uint16(
-                    packed.lastDayServed - t.daySummaries + 1);
-                t.daySummaries += uint32(
-                    _summarizeGeniusDay(t, sumPacked, shares).numPeriods);
-            }
-        }
+//
+//        LibGenius.PackedCalendarSummarize memory sumPacked
+//            = LibGenius.PackedCalendarSummarize({
+//                mintNft: packed.mintNft ? 1 : 0,
+//                summarizer: packed.msgSender,
+//                // `miningSupply` and `reserveSupply` will remain at 0 to signal for
+//                // the final internal function loads this data itself.
+//                miningSupply: 0,
+//                maxWork: 0,
+//                period: 1,
+//                reserveSupply: 0
+//            });
+//
+//        // STEP 1: calculate the number of days that require summarization, i.e.
+//        // the number of "Periods that Require Summarization" (PRS).  Note: the
+//        // "last day summarized" is the index minus 1.
+//        if (t.daySummaries <= packed.lastDayServed) {
+//            // {_summarizeGeniusDay} requires `shares`.  We will keep it blank
+//            // so that the function will load this necessary data itself.
+//            LibGenius.ShareSummary memory shares;
+//
+//            // Set the maximum amount of work (days to summarize) as the PRS.
+//            unchecked {
+//                sumPacked.maxWork = uint16(
+//                    packed.lastDayServed - t.daySummaries + 1);
+//                t.daySummaries += uint32(
+//                    _summarizeGeniusDay(t, sumPacked, shares).numPeriods);
+//            }
+//        }
     }
 
     /**
