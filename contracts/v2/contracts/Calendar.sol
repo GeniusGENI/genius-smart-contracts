@@ -958,18 +958,15 @@ contract Calendar is GeniusCore, WeightedByShares {
         TodayStorage memory t = today;
 
         unchecked {
-        if (packed.period == 1) {
+// TODO -- we removed the check for packed.period to be one. We actually should never need to use period again,
+/// so we can likely remove it from the contract and our structure.
 // TODO: test that this works!
             if (currentGeniusDay() == t.daySummaries) {
-                revert ENo1daySummaryWork();
+                revert ENoWorkNeeded();
             }
 // TODO: CCC policy
             rewards = SUMMARY_REWARD_1_DAY * _summarizeGeniusDay(
                 t, packed, _v2miners.shareSummary()).numPeriods;
-        }
-        else {
-            revert DevInvalidPeriod(packed.period);
-        }
         } // end unchecked
 
         // STEP 3: log an event that this Miner earned an Active reward
@@ -1189,7 +1186,6 @@ contract Calendar is GeniusCore, WeightedByShares {
                         t.revenue, shares.advanced, shares.basic))
                 });
 
-                // TODO -- localGeniusDay of 0 is a problem -- review if it ever gets called
                 // TODO -- in this version, it is fine to assume that the previous day exists
                 // however, in future versions, when it might not, we may best be served by a binary search
                 // (instead of storing indices) to find the most recent or closest accumulated value
@@ -1345,10 +1341,12 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @param promiseDays the number of days the miner promised to serve.
      * @param mintNft if true, the end user has a chance of minting an NFT.
      */
+
 // TODO: the Rewards contract may also need privileged access to this
 // functionality so that ERA mining will calculate a Miner's Total PPS properly.
 // Note that any summaries that are fetched (and have not yet been created) will
 // result in 0 PPS for the Miner.
+
     /**
      * @notice use this for Miners that are Ending Normally!
      * @dev Runs the summary calculations for all periods served by the Miner.
