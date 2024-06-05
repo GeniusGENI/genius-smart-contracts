@@ -4,7 +4,6 @@
 pragma solidity 0.8.23;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "./LibGenius.sol";
-import "./helpers/Console.sol";
 
 // TODO: remove this AND ALL CODE WRAPPED WITH IT before deploy
 bool constant DEVELOPMENT_MODE = true;
@@ -150,6 +149,17 @@ interface IVaultAccess is IVaultPublic {
     // For Credit Miners, Forced Shutdown will need to Settle and Clear the
     // remaining Genius Credit.
     function settleClear(Packed_Vault_SettleClear memory param) external;
+
+    // used by RoyaltyReceiver
+    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
+    external
+    view
+    returns (
+        uint256 localMaxSystemDebt,
+        uint256 rate,
+        uint256 totalIssuedGenitos,
+        uint256 maxTxDebt
+    );
 }
 
 interface IGenftAccess is IGenftPublic {
@@ -821,15 +831,9 @@ abstract contract GeniusCore is ReentrancyGuard {
 // 'treasury' with cache, and Grantor can just not be grantor: it just costs more
 // for the CCC.
     modifier onlyGrantor {
-       // TODO -- this is a temp override since .grantor is no longer implemented
-        /// implement _v2genius.grantor() or similar
-        // TODO --  there are other onlyGrantor functions in other files. Have them all use one modifier from Core or LibGenius
-        if (DEVELOPMENT_MODE){
-            if(msg.sender != address(0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266)) {
-                revert EUnauthorized();
-            }
-        }
-        else if (msg.sender != _v2genius.grantor()) {
+// TODO implement _v2genius.grantor() or similar
+// TODO --  there are other onlyGrantor functions in other files. Have them all use one modifier from Core or LibGenius
+        if (msg.sender != _v2genius.grantor()) {
             revert EUnauthorized();
         }
         _;

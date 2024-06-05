@@ -401,30 +401,6 @@ interface IVaultPublic {
     // USED BY MINERS.SOL
     // And Auctions
     function newMinerCollateralToken(address owner, address token, uint256 minerKey) external;
-
-    // used by RoyaltyReceiver
-    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
-    external
-    view
-    returns (
-        uint256 localMaxSystemDebt,
-        uint256 rate,
-        uint256 totalIssuedGenitos,
-        uint256 maxTxDebt
-    );
-
-    // TODO -- UPDATE/CREATE THE BELOW FUNCTIONS
-    // FUNCTIONS THAT NO LONGER EXIST
-    /// EITHER BECAUSE THEY HAVE NOT BEEN CREATED
-    /// OR HAVE BEEN MODIFIED
-    function issueGeniusDebt(
-        address collateralToken,
-        uint256 collateralAmount,
-        uint256 promiseDays,
-        bool mintNft
-    ) external payable;
-    function expireOwnRefund() external;
-    function claimRefund() external;
 }
 
 interface IMinersPublic {

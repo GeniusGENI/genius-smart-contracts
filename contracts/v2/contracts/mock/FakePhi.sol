@@ -73,10 +73,6 @@ contract FakePhi is AssemblyERC20 {
         edition = _edition;
     }
 
-    function issueGeniusDebt(address _token, uint256 _balance, uint256 _unkown, bool _unknownTwo) external {
-    }
-
-
     function burnBatch(
         address account,
         uint256[] memory ids,
