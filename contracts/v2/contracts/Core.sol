@@ -95,6 +95,8 @@ interface ICalendarAccess is ICalendarPublic {
 
     // Required for the NFT Controller
     function shareWeight(uint256 shares) external returns(uint256 weight);
+
+    function getCurrentGeniusDay() external view returns (uint256);
 }
 
 interface ICollateralAuctionsAccess is ICollateralAuctionsPublic {}
@@ -160,6 +162,12 @@ interface IVaultAccess is IVaultPublic {
         uint256 totalIssuedGenitos,
         uint256 maxTxDebt
     );
+
+    function issueGeniusCredit(LibGenius.PackedNewGeniusMiner calldata params) external payable;
+
+    function expireOwnRefund() external;
+    function claimRefund() external;
+    function geniusWeight(uint256 genius) external view returns(uint256 w);
 }
 
 interface IGenftAccess is IGenftPublic {
@@ -177,6 +185,20 @@ interface IGenftAccess is IGenftPublic {
         uint256[] calldata ids,
         uint256[] calldata amounts
     ) external;
+}
+
+interface IGenftController {
+    struct Edition {
+        address editionAddress;
+        uint56 id;
+        uint40 startTime;
+    }
+
+    function currentEdition() external view
+        returns (IGenftController.Edition memory);
+
+    // upgraded call
+    function currentEditionAddress() external view returns (address);
 }
 
 interface IGeniusAccess is IGeniusPublic {
@@ -257,6 +279,20 @@ interface IGeniusAccess is IGeniusPublic {
 // TODO: gas optimization: do we pack these? ;x  does that help for gas? ;x
     function vaultRelease(address receiver, uint256 amount, uint256 premium)
         external;
+
+    function proofOfBenevolence(
+        uint256 tokenAmount,
+        address callbackContract,
+        uint256 params,
+        bool mintNft
+    ) external;
+
+    function PHI() external view returns (uint256);
+}
+
+interface IRewards {
+    function endMining(uint256 minerKey, bool benevolence, bool mintNft)
+        external;
 }
 
 interface IGiftAccess is IGiftPublic {
@@ -309,6 +345,9 @@ interface IMinersAccess is IMinersPublic {
         uint256 rsFee,
         uint256 rewards
     );
+
+    function getMiners(address owner, uint256 offset, uint256 length)
+        external view returns(LibGenius.MinerStorage[] memory);
 
 //    function activeGetMiner(PackedMinersActiveGetMiner calldata packed)
 //        external view returns(LibGenius.MinerStorage memory miner);

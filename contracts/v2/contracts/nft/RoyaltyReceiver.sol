@@ -9,8 +9,8 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
-import "../LibGenius.sol";
 import "../Core.sol";
+import "../LibGenius.sol";
 
     // TODO -- this seems like it should be in LibGenius, but the one there does not match
 //    struct Miner {
@@ -45,78 +45,6 @@ struct Settings {
     uint128 subWeeklyBurnCost;
     uint128 subMonthlyBurnCost;
 }
-
-// TODO -- review if interfaces can be added to GeniusAccessor
-interface IVaultPublic {
-    // used by RoyaltyReceiver
-    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
-    external
-    view
-    returns (
-        uint256 localMaxSystemDebt,
-        uint256 rate,
-        uint256 totalIssuedGenitos,
-        uint256 maxTxDebt
-    );
-
-    function issueGeniusDebit(
-        address collateralToken,
-        uint256 collateralAmount,
-        uint256 promiseDays,
-        bool mintNft
-    ) external payable;
-
-    function minerStore(address owner, uint256 minerIndex)
-        external view returns(Miner memory miner);
-}
-
-// TODO -- remove after compiling is successful (transition to LibGenius Complete)
-/// Remove and use LibGenius's IVaultPublic
-//interface IStability {
-//    function issueGeniusDebt(
-//        address collateralToken,
-//        uint256 collateralAmount,
-//        uint256 promiseDays,
-//        bool mintNft
-//    ) external payable;
-//
-//    function maxSystemDebt(uint256 supply) external view returns (uint256);
-//
-//    function totalIssuedGenitos() external view returns (uint256);
-//
-//    function issueRate(address token) external view returns (uint256);
-//
-//    function maxTxDebt(uint256 supply) external view returns (uint256);
-//
-//    function claimRefund() external;
-//
-//    function expireOwnRefund() external;
-//
-//    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
-//    external
-//    view
-//    returns (
-//        uint256 localMaxSystemDebt,
-//        uint256 rate,
-//        uint256 totalIssuedGenitos,
-//        uint256 maxTxDebt
-//    );
-//}
-
-interface IPenalty {
-    function minerWeight(uint256 _principal) external view returns (uint256);
-}
-
-interface IGenftAbstract {
-    function burn(address account, uint256 id, uint256 amount) external;
-
-    function burnBatch(
-        address account,
-        uint256[] memory ids,
-        uint256[] memory amounts
-    ) external;
-}
-
 
 contract RoyaltyReceiver is ReentrancyGuard {
     using SafeERC20 for IERC20;
@@ -349,7 +277,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
      *       Approves a token transfer for the upgrade.
      * @param  _contracts Ecosystem contracts
      */
-    function updateEcosystemContracts(EcosystemContracts memory _contracts) external forDevelopment onlyGrantor {
+    function updateEcosystemContracts(EcosystemContracts memory _contracts) external
+        onlyGrantor {
 
         // STEP 0: enforce that this function can only be called once.
         calendarAddress = _contracts.calendarAddress;
@@ -511,7 +440,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         subscription[msg.sender] = subscriptionTime;
 
         // Finally: accept the payment :)
-        IGenftAbstract(edition).burnBatch(msg.sender, genftIds, amounts);
+        IGenftAccess(edition).burnBatch(msg.sender, genftIds, amounts);
     }
 
     /// TODO -- There are a lot of functions named 'endMiner' and 'endMining', which leads to confusion
@@ -543,12 +472,12 @@ contract RoyaltyReceiver is ReentrancyGuard {
         {
             /// all we are finding out if this is within grace or not, so could potentially get this information elsewhere,
             /// like from the return of IRewards(rewardsAddress).endMining(nextMinerToEndCached, true, false);
-            MinerStorage memory miner = IMiners(minersAddress).getMiners(address(this),
+            LibGenius.MinerStorage memory miner = IMinersAccess(minersAddress).getMiners(address(this),
                 nextMinerToEndCached, 1)[0];
 
             // TODO -- this could potentially be done locally -- if tempo is only for development
             /// and geniusDay only depends on one constant. Thus, we could avoid one CCC.
-            uint256 cgd = ICalendar(calendarAddress).getCurrentGeniusDay();
+            uint256 cgd = ICalendarAccess(calendarAddress).getCurrentGeniusDay();
             bool subscribed;
 
             // if the next miner to end is within the 7-day grace period, require
@@ -608,7 +537,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
 
         // STEP 3: accept the payment :)
-        IGenftAbstract(edition).burnBatch(msg.sender, genftIds, amounts);
+        IGenftAccess(edition).burnBatch(msg.sender, genftIds, amounts);
 
         // STEP 4: pay out rewards to msg.sender
         // caller will receive ~14.5% of the balance of all tokens specified.
@@ -722,7 +651,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
 
         // Step 2A: Burn the GENFT token
-        IGenftAbstract(edition).burn(msg.sender, genft, 1);
+        IGenftAccess(edition).burn(msg.sender, genft, 1);
 
         // Step 3: Create a Miner
 
@@ -733,8 +662,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
         if (token != geniAddress) {
             if (token == address(0)) {
                 // TODO -- consider having "90" a constant in LibGenius
-                IVaultPublic(stabilityAddress).issueGeniusCredit{ value: balance }(
-                    PackedNewGeniusMiner({
+                IVaultAccess(stabilityAddress).issueGeniusCredit{ value: balance }(
+                    LibGenius.PackedNewGeniusMiner({
                         token: token,
                         amount: uint96(balance),
                         beneficiary: msg.sender,
@@ -753,8 +682,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
                     revert ErrorApproval();
                 }
 
-                IVaultPublic(stabilityAddress).issueGeniusCredit(
-                    PackedNewGeniusMiner({
+                IVaultAccess(stabilityAddress).issueGeniusCredit(
+                    LibGenius.PackedNewGeniusMiner({
                         token: token,
                         amount: uint96(balance),
                         beneficiary: msg.sender,
@@ -772,7 +701,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
 
         // Scenario 2: Proof of Benevolence GENI tokens.
-        IGenius(geniAddress).proofOfBenevolence(
+        IGeniusAccess(geniAddress).proofOfBenevolence(
             balance, // tokenAmount
             address(0), // callBack function
             0, // params
@@ -792,7 +721,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // TODO -- if we expect phase3 to never go back to previous phases and for this function
         /// to be called in the first scenario multiple times, we can cache the result to avoid a CCC
-        if (contractLocked && IGenius(geniAddress).phase3()) {
+        if (contractLocked && IGeniusAccess(geniAddress).phase3()) {
             IVaultAccess(stabilityAddress).expireOwnRefund();
             return;
         }
@@ -858,12 +787,12 @@ contract RoyaltyReceiver is ReentrancyGuard {
     }
 
     /// @dev Checks if the provided address is a valid Genius contract by trying to access its PHI value.
-    /// The function attempts to call the `PHI` function of the `IGenius` interface on the given address.
+    /// The function attempts to call the `PHI` function of the `IGeniusAccess` interface on the given address.
     /// @param _contractAddress The address of the contract to verify as a Genius contract.
     /// @return Returns `true` if the contract at `_contractAddress` implements the `PHI` function and it returns a non-zero value.
     /// If the `PHI` function call fails or returns zero, the function returns `false`.
     function _isValidGeniusContract(address _contractAddress) private view returns (bool) {
-        try IGenius(_contractAddress).PHI() returns (uint256 phi) {
+        try IGeniusAccess(_contractAddress).PHI() returns (uint256 phi) {
             // TODO -- this could check against the actual PHI value,
             /// however, if precision changes, this would be an issue
             return phi != 0;
@@ -934,7 +863,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
                 : balance;
         }
 
-        uint256 weight = IVaultPublic(stabilityAddress).geniusWeight(geniCreditAmount);
+        uint256 weight = IVaultAccess(stabilityAddress).geniusWeight(geniCreditAmount);
         eligibleForReward = (weight > WEIGHT_PRECISION && reward > 0);
 
         return (balance, reward, eligibleForReward);
@@ -944,8 +873,9 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
 /// @dev Ensures that the caller of the function is the grantor of the geniContract.
 /// Reverts with ErrorNotAllowed if the caller is not the grantor.
-    function requireIsGrantor() internal view {
-        if (msg.sender != IGenius(geniAddress).oaGrantor()) {
+    // TODO -- change back to view once oaGrantor function is created
+    function requireIsGrantor() internal {
+        if (msg.sender != IGeniusAccess(geniAddress).oaGrantor()) {
             revert ErrorNotAllowed();
         }
     }
@@ -961,7 +891,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
         returns (uint256)
     {
         // TODO -- review change form reserveSupply to entireSupply
-        uint256 rSupply = IGenius(geniAddress).entireSupply();
+        uint256 rSupply = IGeniusAccess(geniAddress).entireSupply();
 // TODO -- keeping these 4 calls to stabilityContract until they are fully implemented by getStabilityMetricsForRoyaltyReceiver
 //        uint256 localMaxSystemDebt = stabilityContract.maxSystemDebt(rSupply);
 //        uint256 rate = stabilityContract.issueRate(token);
