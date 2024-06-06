@@ -43,16 +43,12 @@ describe("Migration Contract", function () {
         // GENIUS_OA wallet
         geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
 
-        console.log("geniusOAWallet address: ", geniusOAWallet.address);
-
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
 
-// TODO -- error is stemming from deployAll (geniusOA gate)
         myContracts = await deployAll(false);
 
-        console.log("---------A");
         FakePhi = await ethers.getContractFactory("FakePhi");
 
         genius = myContracts.v2.geniusContractV2;
@@ -67,12 +63,12 @@ describe("Migration Contract", function () {
         royalty = myContracts.v2.royaltyReceiverContractV2;
         edition = myContracts.v2.editionContractV2;
 
-        console.log("calendar contract: ", calendar.address)
-        console.log("royalty contract: ", royalty.address)
-        console.log("genius contract: ", genius.address)
-        console.log("miners contract: ", miners.address)
-        console.log("vault contract: ", vault.address)
-        console.log("rewards contract: ", rewards.address)
+//        console.log("calendar contract: ", calendar.address)
+//        console.log("royalty contract: ", royalty.address)
+//        console.log("genius contract: ", genius.address)
+//        console.log("miners contract: ", miners.address)
+//        console.log("vault contract: ", vault.address)
+//        console.log("rewards contract: ", rewards.address)
 
 //        geniusV1 = myContracts.v1.geniusContractV1;
 
@@ -264,7 +260,7 @@ describe("Migration Contract", function () {
             it("should revert if caller is not the grantor", async function () {
                 // Assuming onlyGrantor modifier is used to restrict access
                 await expect(royalty.connect(addr1).setBurnCosts(5, 15))
-                            .to.be.revertedWith("ErrorNotGrantor");
+                            .to.be.revertedWith("EUnauthorized");
             });
         });
 
@@ -290,15 +286,15 @@ describe("Migration Contract", function () {
         describe("Reversion", function() {
             it("should revert if called by a non-grantor", async function () {
                 // Assuming `onlyGrantor` modifier is correctly implemented to restrict this function
-                await expect(royalty.connect(addr1).lockContract()).to.be.revertedWith("ErrorNotGrantor");
+                await expect(royalty.connect(addr1).lockContract()).to.be.revertedWith("EUnauthorized");
             });
 
             it("should revert if the contract is already locked", async function () {
                 // First call to lock the contract
-                await royalty.connect(addr1).lockContract();
+                await royalty.connect(geniusOAWallet).lockContract();
 
                 // Second call should fail
-                await expect(royalty.connect(addr1).lockContract()).to.be.revertedWith("ErrorContractLocked");
+                await expect(royalty.connect(geniusOAWallet).lockContract()).to.be.revertedWith("ErrorContractLocked");
             });
         }); // end "Access Control"
 
@@ -371,7 +367,7 @@ describe("Migration Contract", function () {
                 // Resetting the state for clarity in test
                 const weekCost = 2; // Set costs explicitly for clarity
                 const monthCost = 7;
-                await royalty.connect(addr1).setBurnCosts(weekCost, monthCost);
+                await royalty.connect(geniusOAWallet).setBurnCosts(weekCost, monthCost);
 
                 await royalty.connect(addr1).subscribe(editionAddress, [1], [weekCost]);
                 let subscriptionTime = await royalty.subscription(addr1.address);
@@ -425,7 +421,7 @@ describe("Migration Contract", function () {
                 rewardsAddress: rewardsAddress
             };
 
-            await royalty.updateEcosystemContracts(ecosystemContracts);
+            await royalty.connect(geniusOAWallet).updateEcosystemContracts(ecosystemContracts);
         });
 
         describe("Function Behavior Based on Contract Lock and GENI Phase", function() {
