@@ -82,6 +82,7 @@ interface IGeniusV1 {
  *
  ******************************************************************************/
 
+// TODO -- _grantor and _treasury not used. Decide if we want them or not.
 contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     constructor(
 // TODO: JOHNATHAN: remove the grantor/treasury parameters...we will grab them

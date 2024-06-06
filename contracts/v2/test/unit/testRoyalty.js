@@ -43,11 +43,16 @@ describe("Migration Contract", function () {
         // GENIUS_OA wallet
         geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
 
+        console.log("geniusOAWallet address: ", geniusOAWallet.address);
+
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
 
+// TODO -- error is stemming from deployAll (geniusOA gate)
         myContracts = await deployAll(false);
+
+        console.log("---------A");
         FakePhi = await ethers.getContractFactory("FakePhi");
 
         genius = myContracts.v2.geniusContractV2;
@@ -70,8 +75,6 @@ describe("Migration Contract", function () {
         console.log("rewards contract: ", rewards.address)
 
 //        geniusV1 = myContracts.v1.geniusContractV1;
-
-
 
         // mint free genius
         await genius.connect(owner).mintFree();

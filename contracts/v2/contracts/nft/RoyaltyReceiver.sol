@@ -46,7 +46,7 @@ struct Settings {
     uint128 subMonthlyBurnCost;
 }
 
-contract RoyaltyReceiver is ReentrancyGuard {
+contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
     using SafeERC20 for IERC20;
 
     // Errors
@@ -183,12 +183,12 @@ contract RoyaltyReceiver is ReentrancyGuard {
      *
      **************************************************************************/
 
-    /// @notice Modifier to restrict function access to the grantor of the geniContract only.
-    /// @dev Uses the internal function requireIsGrantor to perform the check.
-    modifier onlyGrantor() {
-        requireIsGrantor();
-        _;
-    }
+//    /// @notice Modifier to restrict function access to the grantor of the geniContract only.
+//    /// @dev Uses the internal function requireIsGrantor to perform the check.
+//    modifier onlyGrantor() {
+//        requireIsGrantor();
+//        _;
+//    }
 
     /**
      * @dev  wrapper to only allow the current edition to be specified
@@ -871,14 +871,15 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
 
 
-/// @dev Ensures that the caller of the function is the grantor of the geniContract.
-/// Reverts with ErrorNotAllowed if the caller is not the grantor.
-    // TODO -- change back to view once oaGrantor function is created
-    function requireIsGrantor() internal {
-        if (msg.sender != IGeniusAccess(geniAddress).oaGrantor()) {
-            revert ErrorNotAllowed();
-        }
-    }
+///// @dev Ensures that the caller of the function is the grantor of the geniContract.
+///// Reverts with ErrorNotAllowed if the caller is not the grantor.
+//    // TODO -- change back to view once oaGrantor function is created
+//    function requireIsGrantor() internal {
+//        return;
+//        if (msg.sender != IGeniusAccess(geniAddress).oaGrantor()) {
+//            revert ErrorNotAllowed();
+//        }
+//    }
 
     /**
      * @dev    calculate Genius debt to be issued - internal function
