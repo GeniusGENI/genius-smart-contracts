@@ -11,6 +11,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "../Core.sol";
 import "../LibGenius.sol";
+import "hardhat/console.sol";
 
     // TODO -- this seems like it should be in LibGenius, but the one there does not match
 //    struct Miner {

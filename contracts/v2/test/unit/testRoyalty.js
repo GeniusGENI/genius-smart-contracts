@@ -568,7 +568,7 @@ describe("Migration Contract", function () {
                     approvalAddress: approvalAddress
                 };
 
-                await royalty.updateEcosystemContracts(ecosystemContracts);
+                await royalty.connect(geniusOAWallet).updateEcosystemContracts(ecosystemContracts);
 
             });
 
@@ -610,6 +610,9 @@ describe("Migration Contract", function () {
                 });
 
                 it("should not revert if the user subscription is valid and miner ending before grace period", async function() {
+
+                    console.log("rewards contract addy");
+                    console.log(rewards.address)
                     let arguments = [[], edition.address, [1], [1]];
 
                     // advance a day to make colleral viable for auction (must wait a day)
