@@ -11,26 +11,6 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "../Core.sol";
 import "../LibGenius.sol";
-import "hardhat/console.sol";
-
-    // TODO -- this seems like it should be in LibGenius, but the one there does not match
-//    struct Miner {
-//        // Slow 1: 256 bits
-//        bool policy;
-//        bool auctioned;
-//        bool exodus;
-//        uint16 startDay;
-//        uint16 promiseDays;
-//        uint16 lemClaimDay;
-//        uint88 rewardShares;
-//        uint96 penaltyDelta;
-//
-//        // Slot 2: 208 bits
-//        uint8 transferFlags;
-//        uint40 ended;
-//        uint64 principal;
-//        uint96 debtIssueRate;
-//    }
 
 struct EcosystemContracts {
     address calendarAddress;
@@ -78,9 +58,7 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
     address public minersAddress;
     address public stabilityAddress;
     address public rewardsAddress;
-
     address public currentEditionCache;
-
 
     /**
      * RRC Subscriber: these users can claim the revenue opportunities.
@@ -176,6 +154,7 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
         rewardsAddress = _rewardsAddress;
     }
 
+
     /***************************************************************************
      *
      *
@@ -183,13 +162,6 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
      *
      *
      **************************************************************************/
-
-//    /// @notice Modifier to restrict function access to the grantor of the geniContract only.
-//    /// @dev Uses the internal function requireIsGrantor to perform the check.
-//    modifier onlyGrantor() {
-//        requireIsGrantor();
-//        _;
-//    }
 
     /**
      * @dev  wrapper to only allow the current edition to be specified
@@ -266,7 +238,6 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
         contractLocked = true;
     }
 
-    // TODO -- DEVELOPMENT MODE ; REMOVE updateEcosystemContracts function after development
     /**
      *
      * @notice Upgrades the contract by setting new contract addresses.
@@ -279,7 +250,7 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
      * @param  _contracts Ecosystem contracts
      */
     function updateEcosystemContracts(EcosystemContracts memory _contracts) external
-        onlyGrantor {
+        onlyGrantor forDevelopment {
 
         // STEP 0: enforce that this function can only be called once.
         calendarAddress = _contracts.calendarAddress;
@@ -289,73 +260,6 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
         stabilityAddress = _contracts.stabilityAddress;
         rewardsAddress = _contracts.rewardsAddress;
     }
-
-
-
-// NO LONGER NEEDED
-//    /**
-//     *
-//     * @notice Upgrades the contract by setting new contract addresses.
-//     * @dev  Allows the Grantor one chance to change/update the contract
-//     *       addresses.  This will be only for a future upgrade. Reverts
-//     *       if the contract is already locked, the caller is not the grantor,
-//     *       any of the new addresses match the old ones, or if `_approvalAddress`
-//     *       is zero. Verifies each new contract has Genius-specific functionality.
-//     *       Approves a token transfer for the upgrade.
-//     * @param  _contracts Ecosystem contracts
-//     */
-//    function upgrade(EcosystemContracts memory _contracts) external onlyGrantor {
-//        // STEP 0: enforce that this function can only be called once.
-//        if (contractLocked) {
-//            revert ErrorAlreadyUpgraded();
-//        }
-//
-//        // STEP 1: only the Genius Grantor (of the current Genius contract) can
-//        // call this. This is done by onlyGrantor modifier.
-//
-//        // When upgrading, these contracts *must* have a new contract address
-//        //
-//        // Also, none of the new contract addresses can be equal to the prior
-//        // contract addresses.  Mixing old contracts with new contracts will
-//        // simply not function properly will the upgrade.
-//        else if (
-//            _contracts.calendarAddress == calendarAddress ||
-//            _contracts.geniAddress == geniAddress ||
-//            _contracts.genftControllerAddress == genftControllerAddress ||
-//            _contracts.stabilityAddress == stabilityAddress ||
-//            _contracts.minersAddress == minersAddress ||
-//            _contracts.penaltyAddress == penaltyAddress ||
-//            _contracts.approvalAddress == address(0)
-//        ) {
-//            revert ErrorInvalidGenius();
-//        }
-//
-//        // STEP 2: verify all contracts.  They must have Genius-specific
-//        // functionality to pass verification.
-//
-//        // Check if this is an ecosystem contract by seeing if PHI function exists
-//        _checkForGenius(_contracts);
-//
-//        // STEP 3: approve upgrade contract to spend 1 Quadrillion of the
-//        // current Genius token (prior to calling this function) for this
-//        // contract.
-//        IERC20(_contracts.geniAddress).approve(_contracts.approvalAddress, 10**24);
-//
-//        // STEP 4: update contracts to their upgraded version
-//        // upgrade addresses
-//        calendarAddress = _contracts.calendarAddress;
-//        genftControllerAddress = _contracts.genftControllerAddress;
-//        geniAddress = _contracts.geniAddress;
-//        minersAddress = _contracts.minersAddress;
-//        penaltyAddress = _contracts.penaltyAddress;
-//        stabilityAddress = _contracts.stabilityAddress;
-//
-//        // Emit the event after successfully updating all addresses
-//        emit ContractAddressesUpdated(_contracts);
-//
-//        // Lock contract
-//        contractLocked = true;
-//    }
 
     /**
      * @dev    Subscribes msg.sender through burning genfts. Subscription time
@@ -584,7 +488,7 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
         }
     }
 
-
+// TODO -- why isn't this called createMiner or similar?
 /**
  * @dev Executes a "token deployment" process which can result in either creating a collateral miner
  * or performing a Proof of Benevolence for Genius tokens, depending on the asset type.
@@ -829,7 +733,6 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
      *
      **************************************************************************/
 
-
     /**
      * @dev Calculates the balance of the provided token, the potential reward, and determines if the sender is
      * eligible for the reward based on the token balance and miner weight.
@@ -869,18 +772,6 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
 
         return (balance, reward, eligibleForReward);
     }
-
-
-
-///// @dev Ensures that the caller of the function is the grantor of the geniContract.
-///// Reverts with ErrorNotAllowed if the caller is not the grantor.
-//    // TODO -- change back to view once oaGrantor function is created
-//    function requireIsGrantor() internal {
-//        return;
-//        if (msg.sender != IGeniusAccess(geniAddress).oaGrantor()) {
-//            revert ErrorNotAllowed();
-//        }
-//    }
 
     /**
      * @dev    calculate Genius debt to be issued - internal function

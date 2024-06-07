@@ -1450,6 +1450,9 @@ contract Calendar is GeniusCore, WeightedByShares {
 
                 // NOTE: these logs were broken up because of Stack Too Deep :(
 // TODO: can this also emit the APY for basic and advanced miners?
+
+// TODO shares.basicMining is getting a very large value, 2**88, causing an underflow
+/// This is happening in RoyaltyReceiver.endMining() (see unit tests)
                 emit PerformanceDay(
                     uint24(localGeniusDay),
                     uint64(newInflation),
