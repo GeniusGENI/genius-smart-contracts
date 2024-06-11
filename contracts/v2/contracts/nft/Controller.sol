@@ -535,13 +535,16 @@ contract NftController is GeniusCore, IERC1155Receiver {
 
         // ^-- I completely agree with this.
 
+// TODO: gas optimization
+// Is it faster to have a bool memory array and do if (!authorized[CONTRACT]) revert EUnauthorized(); ?
         if (
 // TODO: verify that ONLY the addresses that call mintNft are within this condition
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_CALENDAR &&
             msg.sender != GENIUS_CONTRACT_MINERS &&
             msg.sender != GENIUS_CONTRACT_VAULT &&
-            msg.sender != GENIUS_CONTRACT_TOKEN
+            msg.sender != GENIUS_CONTRACT_TOKEN &&
+            msg.sender != GENIUS_CONTRACT_REWARDS
         ) {
             revert EUnauthorized();
         }
@@ -568,10 +571,15 @@ contract NftController is GeniusCore, IERC1155Receiver {
                 // is merely an estimate, and that is OK.  The Shares amount
                 // is passed to the Calendar's Weighting system to get the
                 // latest weight by Shares.
+// TODO: inspect CCC policy for this...
+// TODO: consider using the _v2vault.geniusWeight (or {weight}) since the mode is for the
+// GENIUS weight!
                 weight = _v2calendar.shareWeight(_packed.weight
                     * SHARE_PRECISION / ds.shareRate);
             }
             else if (_packed.mode == MODE_SHARES) {
+// TODO: inspect CCC policy for this... consider using {weight} since I believe that is
+// the name of the function anyways =X
                 weight = _v2calendar.shareWeight(_packed.weight);
             }
             else {
@@ -606,7 +614,9 @@ contract NftController is GeniusCore, IERC1155Receiver {
      * as having been read previously.  This way, the end user can save gas when
      * they decide to use claimAllNfts() :D
      */
-    function claimNft(uint256 index)
+// TODO: give the option to delete an index, too
+// 'deadClaims' will be deleted.
+    function claimNft(uint256 index, uint256[] calldata deadClaims)
         external oneClaimProcessPerBlock nonReentrant returns(uint256 genftId)
     {
         address latest = _latestEdition;
@@ -650,11 +660,14 @@ contract NftController is GeniusCore, IERC1155Receiver {
                 emit GenftClaimed(msg.sender, index, genftId);
             }
         }
+// TODO: nothing because the claim expired :(
+// Revert saying that the claim expired.  (Do not recreate the claim)
         else {
             // If the Claim's ready block is over 256 blocks ago, then we will
             // have to reset the claim's ready block.
             claimStorage[msg.sender][index].readyBlock
                 = uint40(block.number + GENFT_READY_BLOCKS);
+// TODO: rename this
             emit GenftReady(
                 msg.sender,
                 index,

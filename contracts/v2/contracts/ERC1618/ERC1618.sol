@@ -88,6 +88,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         0x11ED000000000000000000000000000000000000;
     // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
 // TODO: consider giving these the ERC1618_ prefix.
+// TODO: definitely do this --^
     address public constant MINING_ACCOUNT = GENIUS_CONTRACT_MINERS;
 // TODO: will we really want the NULL_ACCOUNT to be public? o.O  maybe another implementation of ERC1618 desires to have
 // this functionality be public.....
@@ -223,8 +224,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     // This replaces ERC20's uint256 private _totalSupply.  This state variable
     // is private because it's important that the data is unpacked properly.
     SupplyAccountingStorage private _supplyStorage;
-    mapping(address => uint256) private _balances;
     mapping(address => mapping(address => uint256)) private _allowances;
+    // Setting this to 'internal' so that Genius is allowed to perform bulk
+    // accounting operations.
+    mapping(address => uint256) internal _balances;
 
     /***************************************************************************
      *

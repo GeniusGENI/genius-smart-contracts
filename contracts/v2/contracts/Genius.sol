@@ -250,6 +250,181 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      *
      **************************************************************************/
 
+    /**
+     * @notice Forced Shutdown functionality when no reward will be distributed
+     * @param miner storage data
+     */
+    function forceShutdownNoPremium(
+        LibGenius.MinerStorage calldata miner
+    ) external returns(uint256 normalSupply) {
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+        // Handle Mining Supply accounting if shares had not been released for
+        // this Miner.
+        SupplyAccounting memory s = supply();
+        normalSupply = s.normal;
+        if (miner.share & MINER_SHARE_RELEASED == 0) {
+            // Overflow not possible: the Miner's Genius is not newly minted and
+            // therefore already had an overflow check.
+// TODO: discuss
+// When new tokens are minted, we are not checking the ENTIRE supply for overflow :|
+// And technically, anything will overflow if it is greater than the 85/86-bit limit.
+// How do we ensure there is never an overflow?  What is the greatest supply in the
+// future?  (1000-year lifespan limit.)
+            unchecked {
+                s.mining -= miner.genius;
+                s.exiled += miner.genius;
+            }
+            _saveSupply(s);
+            emit Transfer(MINING_ACCOUNT, EXILED_ACCOUNT, miner.genius);
+        }
+    }
+
+    /**
+     * @notice Distributes the Forced Shutdown reward
+     * @param caller account to be rewarded
+     * @param callerIsOwner of the miner
+     * @param premium amount of GENI to be distributed
+     * @param miner storage structure data (LibGenius.Miner)
+     *
+     * https://lucid.app/lucidchart/340ad238-4ded-48f0-bb54-61e8f41ebd62/edit?beaconFlowId=0DF275B4EF0ED788&invitationId=inv_4ea42ee1-1eed-4cca-b435-88883d76b31f&page=0_0#
+     */
+    function distributeFsReward(
+// TODO: optimization
+// Clean up parameters for all that's necessary.  The goal is to have the
+// function's parameter payload be as little memory as possible.
+        address caller,
+        bool callerIsOwner,
+        uint256 premium,
+        uint256 outstandingCredit,
+        LibGenius.MinerStorage calldata miner
+    ) external returns (uint256 normalSupply) {
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+
+// TODO: gas optimization
+// Is it possible to do less contract calls here? :(  I don't think
+// there is a way since information MUST be grabbed from the contracts
+// before calling this function :(  Is there a way to verify the values
+// before actually grabbing them?  For example, instead of calling the
+// contract from the beginning, we can allow the UI to pass the value.  When we
+// finally go to the contract that has that value, then if the UI was wrong, we
+// revert.  NOTE: if the value will be a "high traffic" item, then won't the UI-
+// supplied value potentially be wrong?  And always revert?  Ouch :(
+//
+// NEW CCC POLICY!  Require the UI to pass certain contract values, and if any
+// of those contract values determine to have been WRONG, then revert :D  This
+// will prevent us from reading values BEFORE we need to :D  Fuck yea!
+
+        // STEP 1: amount to distribute to other account balances
+// if this is phase3 OR a credit miner...
+        uint256 payReward;
+        // If this is a credit miner or if Genius is in phase 3, then a payout
+        // reward of GENI will be granted.
+// TODO: gas optimization
+// Can we grab any of this stuff without the extra calls?
+        SupplyAccounting memory s = supply();
+        if (callerIsOwner ||
+            miner.share & MINER_SHARE_CREDIT != 0 ||
+// TODO: gas optimization
+// CCC Policy: force the UI to pass the outstanding credit value?
+            s.normal < outstandingCredit
+//            s.normal < _v2vault.outstandingCredit()
+        ) {
+            unchecked {
+                payReward = premium * PHI_NPOW_1 / PHI_PRECISION;
+            }
+        }
+
+        uint256 revenue;
+        uint256 payTreasury;
+
+        unchecked {
+            revenue = (premium - payReward) * PHI_NPOW_1 / PHI_PRECISION;
+            payTreasury = (premium - payReward) * PHI_NPOW_4 / PHI_PRECISION;
+        }
+
+        // STEP 2: Manage Genius Supply Accounting
+
+        // Normal Supply:
+        // --------------
+        // The caller only receives GENI tokens if:
+        //      - They are the owner of the Miner, OR
+        //      - This is Phase 3.
+
+        // Mining Supply:
+        // --------------
+        // The Miner's Genius is deducted from the Mining Supply.  This value is
+        // only deducted if:
+        //      - Shares of not already been released.  (Is the Mining contract
+        //        doing the accounting for this?  I believe so!)
+
+        // Exiled Supply:
+        // --------------
+        // Everything that is paid to the Caller and the Treasury will
+        // ultimately come from the Exiled Supply.
+
+        unchecked {
+            s.normal += payReward + payTreasury;
+            normalSupply = s.normal;
+            // If the shares were NOT previously released, then ensure that the
+            // Miner's Genius is removed from the Mining Supply.
+            if (miner.share & MINER_SHARE_RELEASED == 0) {
+                s.mining -= miner.genius;
+                s.exiled += miner.genius;
+
+// TODO: gas optimization
+// Is it *really* required within the ecosystem that we do this? ;(  I guess so...
+                emit Transfer(
+// TODO: will be renamed to ERC1618_MINING_ACCOUNT
+                    MINING_ACCOUNT,
+                    ERC1618_EXILED_ACCOUNT,
+                    miner.genius
+                );
+            }
+// TODO: gas optimization
+// Will gas be more optimized to save the calculation into memory? =X
+            s.exiled -= payReward + payTreasury;
+        }
+// TODO: overflow note!  Prove there is no need to check for overflow =X
+//        _checkOverflow(s);
+        _saveSupply(s);
+
+        // STEP 4: perform actual balance transfers
+
+        // Pay the Caller
+// TODO: move this up to the if condition for whether payReward is set :)
+        unchecked {
+            if (payReward != 0) {
+                _balances[caller] += payReward;
+            }
+            emit Transfer(ERC1618_EXILED_ACCOUNT, caller, payReward);
+        }
+
+        // Pay the Miners their share of extra revenue
+// TODO: CCC Policy
+// Conditionally, we may be calling this contract twice within the Rewards
+// {forcedShutdown} function!  To prevent this, use the CCC Policy to Read User,
+// Write Verify (RUWV).
+
+        // Genius Treasury Address--save gas and loadits address from storage!
+        address _treasury;
+        if (revenue != 0) {
+            _v2calendar.forcedShutdownCleanup(revenue, miner);
+
+            // Pay the Treasury -- save gas by loading its address from storage.
+            if (payTreasury != 0) {
+                _treasury = treasury;
+                unchecked {
+                    _balances[_treasury] += payTreasury;
+                }
+                emit Transfer(ERC1618_EXILED_ACCOUNT, _treasury, payTreasury);
+            }
+        }
+    }
 
     // TODO -- consider updating _transfer to internal in ERC1618.sol and using that here
     //// as it has certain gates -- can't transfer to/from null/exile
@@ -1167,6 +1342,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         uint256 premiumGenius;
         uint256 treasuryGenius;
 
+// TODO: gas optimization
+// The accounting can definitely be "batched" here.
+
         unchecked {
 // TODO: implement:
 // We may want {clearGeniusCredit} to also return the settlement fee?  This is
@@ -1180,11 +1358,16 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
                 PackedClearGeniusCredit({
                     owner: owner,
                     minerKey: miner.key,
+// TODO: inspect
+// We must ensure that 'benevolence' is exactly the value 1 instead of any other positive number.
+                    benevolence: benevolence == 0 ? 0 : 1,
                     genius: miner.data.genius,
                     beneficiary: miner.beneficiary,
-                    startDay: miner.data.startDay,
-                    benevolence: benevolence,
-                    unused: 0
+// TODO: gas optimization
+// There may be an extra read of the "normal" supply here.
+                    normalSupply: benevolence == 0 ? 0 : uint88(supply().normal),
+                    unused: 0,
+                    startDay: miner.data.startDay
                 })
             );
 
@@ -1303,6 +1486,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // the beginning of the if/else ?   Or is it better to have the condition that
 // refrains from negating the condition?  (e.g. using !, !=, etc.)
             if (netGenius == 0) {
+// TODO: inspecet this
+// _burnMining should only happen if the shares were not released.
                 _burnMining(miner.data.genius);
             }
             else {
@@ -1395,11 +1580,16 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
                 PackedClearGeniusCredit({
                     owner: owner,
                     minerKey: miner.key,
+// TODO: inspect
+// We must ensure that 'benevolence' is exactly the value 1 instead of any other positive number.
+                    benevolence: benevolence == 0 ? 0 : 1,
                     genius: miner.data.genius,
                     beneficiary: miner.beneficiary,
-                    startDay: miner.data.startDay,
-                    benevolence: benevolence,
-                    unused: 0
+// TODO: gas optimization
+// There may be an extra read of the "normal" supply here.
+                    normalSupply: benevolence == 0 ? 0 : uint88(supply().normal),
+                    unused: 0,
+                    startDay: miner.data.startDay
                 })
             );
 
@@ -1742,16 +1932,18 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      *         will be used benevolently.
      * @param  callbackContract callback contract, pass address(0) if there is
      *         no callback.
-     * @param  params  extra parameters that the caller wants to send to the
-     *         callback contract--the receiver.
      * @param  mintNft  If true, the end user has a chance of minting an NFT.
      */
+//     * @param  params  extra parameters that the caller wants to send to the
+//     *         callback contract--the receiver.
     function proofOfBenevolence(
         uint256 tokenAmount,
 // TODO V2: removed
 //        address settleCollateral,
         address callbackContract,
-        uint256 params,
+// TODO: implement
+// Pass the parameters so people can use them.
+//        uint256 params,
         bool mintNft
     ) external nonReentrant {
 // TODO V2: removed settleCollateral
