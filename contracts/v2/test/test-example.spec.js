@@ -56,8 +56,5 @@ describe('example', async () => {
         it('Implimented Test', async () => {
             await expect(1+1, "sum of one and one should equal two").to.equal(2);
         });
-    });
-
-  });
-
-})
+    }); // end "Descriptive Name For Test Grouping"
+}); // end "Example"
