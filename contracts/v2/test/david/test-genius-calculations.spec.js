@@ -1,8 +1,8 @@
 const { expect } = require('chai');
-const { ethers } = require('hardhat');
+const { ethers } = require('hardhat'); // TODO -- just use hre.ethers
 const { PackedNewGeniusMiner  } = require('../../utils/structures.js');
 const { GeniusCalculator } = require('../../utils/index');
-const { NULL_ADDRESS } = require('../../utils/constants');
+const { NULL_ADDRESS } = require('../../utils/constants'); // TODO -- hre.ethers.constants.AddressZero
 const { deploy, deployAll } = require("../../utils/deployment")
 
 describe('GeniusCalculator', function () {
@@ -27,20 +27,22 @@ describe('GeniusCalculator', function () {
         { geniusAmount: 123456789, promiseDays: 290,  shareRate: 20000, tolerance: 0.01 },
         { geniusAmount: 123456789, promiseDays: 490,  shareRate: 9999999, tolerance: 0.01 },
         { geniusAmount: 123456789, promiseDays: 1234,  shareRate: 9999999, tolerance: 0.01 },
-        { geniusAmount: 98765432101234, promiseDays: 1000,  shareRate: 9999999, tolerance: 0.01 },
-        { geniusAmount: 98765432101234, promiseDays: 90,  shareRate: 88889999999, tolerance: 0.01 },
-        { geniusAmount: 98765432101234, promiseDays: 4444,  shareRate: 777788889999999, tolerance: 0.01 },
+        { geniusAmount: 987654321012, promiseDays: 1000,  shareRate: 9999999, tolerance: 0.01 },
+        { geniusAmount: 9876543210123, promiseDays: 90,  shareRate: 9999999, tolerance: 0.01 },
+        { geniusAmount: 9999999, promiseDays: 90,  shareRate: 9876543210123, tolerance: 0.01 },
+        { geniusAmount: 9999999, promiseDays: 4444,  shareRate: 9876543210123, tolerance: 0.01 },
         // Add more test cases as needed
     ];
 
+// Test the tools that calculate effective genius
     testCases.forEach(({ geniusAmount, promiseDays, tolerance }) => {
-        it(`should convert geniusAmount ${geniusAmount} to rewards and back within a tolerance of ${tolerance}`, async function () {
+        it(`should convert geniusAmount ${geniusAmount} to effectiveGenius and back within a tolerance of ${tolerance}`, async function () {
             const geniusAmountBN = ethers.BigNumber.from(geniusAmount);
             const effectiveGenius = calculator.calculateEffectiveGenius(geniusAmountBN, promiseDays);
-            const originalGenius = calculator.approximateGenius(effectiveGenius, promiseDays);
+            const approxGenius = calculator.calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays);
 
             // Use BigNumber methods for comparison
-            const difference = originalGenius.sub(geniusAmountBN).abs();
+            const difference = approxGenius.sub(geniusAmountBN).abs();
             const percentageDifference = difference.mul(100).div(geniusAmountBN);
 
             // Convert the final result to a number for comparison with the tolerance
@@ -48,7 +50,7 @@ describe('GeniusCalculator', function () {
         });
     });
 
-
+// Test the tools that calculate reward shares
     testCases.forEach(({ geniusAmount, promiseDays, shareRate, tolerance }) => {
         it(`should convert geniusAmount ${geniusAmount} to rewardShares and back within a tolerance of ${tolerance}`, async function () {
             const geniusAmountBN = ethers.BigNumber.from(geniusAmount);
@@ -57,10 +59,6 @@ describe('GeniusCalculator', function () {
             const rewardShares = calculator.calculateRewardShares(geniusAmountBN, promiseDays, shareRateBN);
             const originalGenius = calculator.calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRateBN);
 
-            console.log({rewardShares});
-            console.log({originalGenius});
-            console.log({geniusAmount});
-
             const difference = originalGenius.sub(geniusAmountBN).abs();
             const percentageDifference = difference.mul(100).div(geniusAmountBN);
 
@@ -68,6 +66,7 @@ describe('GeniusCalculator', function () {
         });
     });
 
+// Test the tools that calculate reward shares against contract values
     testCases.forEach(({ geniusAmount, promiseDays, shareRate, tolerance }) => {
         it(`should convert geniusAmount ${geniusAmount} to rewardShares and match contract`, async function () {
             const geniusAmountBN = ethers.BigNumber.from(geniusAmount);

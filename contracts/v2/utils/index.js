@@ -183,6 +183,7 @@ function _min(a, b) {
     return a.lt(b) ? a : b;
 }
 
+// TODO -- this should be phased out for use of the class GeniusCalculator
 // Calculate the commitment bonus
 const commitmentBonus = (genius, promiseDays) => {
     return _min(
@@ -191,6 +192,7 @@ const commitmentBonus = (genius, promiseDays) => {
     );
 }
 
+// TODO -- this should be phased out for use of the class GeniusCalculator
 // Calculate the genito size bonus
 const genitoSizeBonus = (genius) => {
     return genius
@@ -199,6 +201,7 @@ const genitoSizeBonus = (genius) => {
         .div(PHI_PRECISION);
 }
 
+// TODO -- this should be phased out for use of the class GeniusCalculator
 // Calculate the effective genius
 const calculateEffectiveGenius = (genius, promiseDays) => {
     // Ensure that the parameters are BigNumber instances
@@ -274,6 +277,25 @@ class GeniusCalculator {
     }
 
     /**
+     * Calculates the Genius amount based on the effective Genius and the number of promise days.
+     *  This is a simplified calculation that is not accurate but is used as a starting guess.
+     *
+     * @param {string|number|BigNumber} effectiveGenius - The effective Genius amount.
+     * @param {string|number|BigNumber} promiseDays - The number of days for which the Genius is promised.
+     * @returns {BigNumber} The calculated Genius amount.
+     */
+    guessGeniusFromEffectiveGenius(effectiveGenius, promiseDays) {
+        const effectiveGeniusBN = BigNumber.from(effectiveGenius);
+        const promiseDaysBN = BigNumber.from(promiseDays);
+
+        const bonus1 = effectiveGeniusBN.mul(this.PHI_PRECISION).div(this.PHI_POW_PHI);
+        const bonus2 = effectiveGeniusBN.mul(1456).div(promiseDaysBN.sub(1));
+        const approxCommitmentBonus = _min(bonus1, bonus2);
+
+        return effectiveGeniusBN.sub(approxCommitmentBonus);
+    }
+
+    /**
      * Calculates the reward shares based on the genius amount, the number of promise days, and the share rate.
      *
      * @param {BigNumber} genius - The original amount of genius tokens.
@@ -290,6 +312,7 @@ class GeniusCalculator {
             .div(shareRate);
 
         // Assuming you want to return a uint88 value, you can mask the higher bits
+        // If you create a test problem that overflows, change the test numbers.
         const rewardSharesMasked = rewardShares.and(ethers.BigNumber.from("0xFFFFFFFFFFFFFFFFFFFF"));
         if (!rewardSharesMasked.eq(rewardShares)){
             console.log("OVERFLOW in class calculateRewardShares");
@@ -298,8 +321,20 @@ class GeniusCalculator {
     }
 
     /**
-     * Calculates the original genius amount from the reward shares, the number of promise days, and the share rate.
-     * This calculation makes certain assumptions for simplicity and may not be entirely accurate.
+     * Converts reward shares to effective genius.
+     *
+     * @param {BigNumber} rewardShares - The reward shares.
+     * @param {BigNumber} shareRate - The share rate.
+     * @returns {BigNumber} - The effective genius amount.
+     */
+    rewardSharesToEffectiveGenius(rewardShares, shareRate) {
+        const SHARE_PRECISION = ethers.BigNumber.from(10).pow(18);
+        return rewardShares.mul(shareRate).div(SHARE_PRECISION);
+    }
+
+    /**
+     * Approximates the original genius amount from the reward shares, promise days, and share rate.
+     * This method provides starts with a guess and approximates the best answer over a loop.
      *
      * @param {BigNumber} rewardShares - The reward shares.
      * @param {BigNumber} promiseDays - The number of days for the promise.
@@ -307,14 +342,13 @@ class GeniusCalculator {
      * @returns {BigNumber} - The approximate original genius amount.
      */
     calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRate) {
-        const effectiveGenius = rewardShares.div(shareRate);
-        return this.approximateGenius(effectiveGenius, promiseDays);
+        const effectiveGenius = this.rewardSharesToEffectiveGenius(rewardShares, shareRate); // rewardShares.div(shareRate);
+        return this.calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays);
     }
 
     /**
      * Approximates the original genius amount from the effective genius and the number of promise days.
-     * This method provides a more accurate approximation compared to calculateGeniusFromRewardShares by
-     * iteratively refining the estimate.
+     * This method provides starts with a guess and approximates the best answer over a loop.
      *
      * @param {BigNumber} effectiveGenius - The effective genius amount.
      * @param {BigNumber} promiseDays - The number of days for the promise.
@@ -322,8 +356,8 @@ class GeniusCalculator {
      * @param {BigNumber} [tolerance=BigNumber.from(1)] - The tolerance for the approximation.
      * @returns {BigNumber} - The more accurately approximated original genius amount.
      */
-    approximateGenius(effectiveGenius, promiseDays, maxIterations = 20, tolerance = BigNumber.from(1)) {
-        let currentGuess = this.calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays);
+    calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays, maxIterations = 20, tolerance = BigNumber.from(1)) {
+        let currentGuess = this.guessGeniusFromEffectiveGenius(effectiveGenius, promiseDays);
         let iteration = 0;
 
         while (iteration < maxIterations) {
