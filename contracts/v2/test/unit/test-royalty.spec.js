@@ -34,7 +34,23 @@ describe("Migration Contract", function () {
     const geniusCalculator = new GeniusCalculator();
 
     const collAuctionFlags = 49152;
-    const geniusAuctionFlags = 32768; // TODO -- I am assuming this is a basic miner flag
+// TODO -- I am assuming this is a basic miner flag
+/// We can use the Class MinerFlags to set our exact flags and get a number
+    const geniusAuctionFlags = 32768;
+
+
+// TODO -- adjust these once we know how to make them high and low
+/// TODO -- minerWeight is not functional -- only returns 1
+    // Define scenarios
+    const highLowWeightScenarios = [
+        { weightType: "low", ethValue: ethers.utils.parseEther("0.1"),
+          daiValue: ethers.BigNumber.from("1000000000000"),
+          geniusValue: ethers.BigNumber.from("500000000") },
+        { weightType: "high", ethValue: ethers.utils.parseEther("1"),
+          daiValue: ethers.BigNumber.from("1000000000000000"),
+          geniusValue: ethers.BigNumber.from("50000000000000") }
+    ];
+
 
     before(async function () {
         // get addresses from ethers
@@ -256,7 +272,6 @@ describe("Migration Contract", function () {
                             .to.be.revertedWith("ErrorBurnAmountInvalid");
             });
 
-            // TODO -- this is failing because DEVELOPMENT_MODE override because onlyGrantor isn't working -- DNE
             it("should revert if caller is not the grantor", async function () {
                 // Assuming onlyGrantor modifier is used to restrict access
                 await expect(royalty.connect(addr1).setBurnCosts(5, 15))
@@ -306,7 +321,7 @@ describe("Migration Contract", function () {
                 expect(isLocked).to.be.true;
             });
 
-            // TODO -- verify we want event or not. Audits will likely want it.
+// TODO -- confirm whether we want event or not. Audits will likely want it.
             it("should emit event", async function () {
                 this.skip();
                 await expect(royalty.connect(geniusOAWallet).lockContract())
@@ -345,7 +360,7 @@ describe("Migration Contract", function () {
         }); // end "Input Validation"
 
         describe("Token Amount Validation", function() {
-            // TODO -- this results in panic code 0x11 -- underflow -- how to proceed?
+// TODO -- this results in panic code 0x11 -- underflow -- how to proceed?
             it("should revert when sending more than have", async function () {
                 this.skip();
                 // Assuming subWeeklyBurnCost and subMonthlyBurnCost are set in the contract
@@ -495,7 +510,7 @@ describe("Migration Contract", function () {
             });
         }); // end "Function Behavior Based on Contract Lock and GENI Phase"
 
-        // TODO -- test _processRefund state changes via vault or here
+// TODO -- test _processRefund state changes via vault or here
         describe("State Changes and External Interactions", function() {
             it("refund (in vault?) is set to zero", async function () {
                 this.skip();
@@ -504,9 +519,9 @@ describe("Migration Contract", function () {
         }); // end "State Changes and External Interactions"
     }); // end "unlockCvRefund Function"
 
-    // TODO -- finalize endMiner and then review
-    // TODO -- test burning
-    // TODO -- test receiving of funds
+// TODO -- finalize endMiner and then review
+// TODO -- test burning
+// TODO -- test receiving of funds
     // may not be up to date. Let it fail in tests
     describe("endMiner Function", function () {
         const tokenId = 1;
@@ -543,7 +558,7 @@ describe("Migration Contract", function () {
                 // get miner info
                 minerStorage = new MinerStorage(... (await miners.getMiners(royalty.address, 0, 1))[0]);
 
-                // TODO -- remove mock once calendar has currentGeniusDay implemented
+// TODO -- remove mock once calendar has currentGeniusDay implemented
                 // set mock contracts for failing functionality
                 fakePhiNew = await FakePhi.deploy();
 
@@ -595,7 +610,7 @@ describe("Migration Contract", function () {
                     await expect(royalty.connect(addr2).endMiner(...arguments));
                 });
 
-                // TODO -- not currently how code functions, but this would avoid race conditions and other issues
+// TODO -- not currently how code functions, but this would avoid race conditions and other issues
                 it("should revert if the user subscription is valid and before miner ends", async function() {
                     let arguments = [[], edition.address, [1], [1]];
 
@@ -655,8 +670,8 @@ describe("Migration Contract", function () {
                     await expect(nextMinerToEndFinal).to.be.equal(nextMinerToEndInit + 1);
                 });
 
-                // TODO -- this type of event check may not work
-                // TODO -- we may need to have 2-3 scenarios and calculations:
+// TODO -- this type of event check may not work
+// TODO -- we may need to have 2-3 scenarios and calculations:
                 /// before end, withing grace, after grace, depending on how the calculations work
                 it("should emit a MiningEnd event with the correct parameters", async function () {
                     let arguments = [[], edition.address, [1], [1]];
@@ -696,11 +711,14 @@ describe("Migration Contract", function () {
                     const powner = addr1.address;
                     const minerKey = 0;
                     const genius = expectedGenius;
-                    const grossRewards = expectedReward; // TODO -- confirm if this is the same
-                    const shareFlags = 49152; // TODO -- confirm
+// TODO -- confirm if this is the same
+                    const grossRewards = expectedReward;
+// TODO -- confirm
+                    const shareFlags = 49152;
                     const shares = expectedShares;
                     const promiseDays = 90;
-                    const state = -1; // TODO
+// TODO -- get state
+                    const state = -1;
                     const beneficiary = nullAddress;
                     const startDay = minerStorage.startDay;
                     const endDay = minerStorage.startDay + daysToAdvance - 1;
@@ -720,7 +738,7 @@ describe("Migration Contract", function () {
                 });
             }); // end "when no targetTokens -- phase 1"
 
-            // TODO -- review after panic code is fixed in Calendar.sol
+// TODO -- review after panic code is fixed in Calendar.sol
             describe("Phase 2", function () {
                 let minerStorage;
                 let addresses = new Array(7);  // Placeholder for 6 combinations
@@ -793,7 +811,7 @@ describe("Migration Contract", function () {
 
                 describe("Edge Cases", function () {
 
-                    // TODO -- verify behavior
+// TODO -- verify behavior
                     it("should revert when burning 0 of some NFTs", async function () {
                         let arguments = [[dai.address], edition.address, [1, 1], [1, 0]];
 
@@ -809,7 +827,7 @@ describe("Migration Contract", function () {
                         await royalty.connect(addr1).endMiner(...arguments);
                     });
 
-                    // TODO -- create a second NFT
+// TODO -- create a second NFT
                     it("should NOT revert with duplicates of same edition", async function () {
                         let arguments = [[dai.address], edition.address, [1, 2], [1, 1]];
 
@@ -825,8 +843,8 @@ describe("Migration Contract", function () {
                 }); // end "Edge Cases"
             }); // end "Phase 2"
 
-            // TODO -- what happens when targetTokens has duplicates?
-            // TODO -- Phase 3 -- checking burn and rewards
+// TODO -- what happens when targetTokens has duplicates?
+// TODO -- Phase 3 -- checking burn and rewards
             describe("Phase 3", function () {
 
             }); // end "Phase 3"
@@ -874,9 +892,9 @@ describe("Migration Contract", function () {
             beforeEach(async function () {
                 royalty.connect(owner).lockContract();
             });
-            // TODO -- I don't understand the intention of this aspect of the function
-            /// it looks like we can remove it or it is not correct
-            /// we can add more comprehensive tests if needed
+// TODO -- I don't understand the intention of this aspect of the function
+/// it looks like we can remove it or it is not correct
+/// we can add more comprehensive tests if needed
             it("cache gets updated", async function() {
                 // get current cache
                 const currentEditionCache = await royalty.currentEditionCache();
@@ -905,19 +923,8 @@ describe("Migration Contract", function () {
             await dai.connect(owner).transfer(royalty.address, 12345678);
         });
 
-        // TODO -- adjust these
-        /// TODO -- minerWeight is not functional -- only returns 1
-        const scenarios = [
-            { weightType: "low", ethValue: ethers.utils.parseEther("0.1"),
-              daiValue: ethers.BigNumber.from("1000000000000"),
-              geniusValue: ethers.BigNumber.from("500000000") },
-            { weightType: "high", ethValue: ethers.utils.parseEther("1"),
-              daiValue: ethers.BigNumber.from("1000000000000000"),
-              geniusValue: ethers.BigNumber.from("50000000000000") }
-        ];
-
         // Loop through each scenario
-        scenarios.forEach(({ weightType, ethValue, daiValue, geniusValue }) => {
+        highLowWeightScenarios.forEach(({ weightType, ethValue, daiValue, geniusValue }) => {
             // only focus on dai for now
             if (weightType == "low"){
                 describe("low weights (below threshold)", function () {
@@ -960,7 +967,7 @@ describe("Migration Contract", function () {
                     });
                 });
             }
-        }); // end scenarios
+        }); // end highLowWeightScenarios
     }); // end "calculateRewardAndEligibility"
 
     describe("deployToken Function", function () {
@@ -1074,20 +1081,8 @@ describe("Migration Contract", function () {
             });
         }); // end "Reversions"
 
-        // Define scenarios
-        // TODO -- adjust these
-        /// TODO -- minerWeight is not functional -- only returns 1
-        const scenarios = [
-            { weightType: "low", ethValue: ethers.utils.parseEther("0.1"),
-              daiValue: ethers.BigNumber.from("1000000000000"),
-              geniusValue: ethers.BigNumber.from("500000000") },
-            { weightType: "high", ethValue: ethers.utils.parseEther("1"),
-              daiValue: ethers.BigNumber.from("1000000000000000"),
-              geniusValue: ethers.BigNumber.from("50000000000000") }
-        ];
-
         // Loop through each scenario
-        scenarios.forEach(({ weightType, ethValue, daiValue, geniusValue }) => {
+        highLowWeightScenarios.forEach(({ weightType, ethValue, daiValue, geniusValue }) => {
 
             describe(`Token Operations with ${weightType} weight`, function() {
                 beforeEach(async function () {
@@ -1122,7 +1117,7 @@ describe("Migration Contract", function () {
                         const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
                         const expectedStartDay = geniusDay + 1;
 
-                        // TODO -- confirm flags
+// TODO -- confirm flags
                         const leftEightFlags = 192;
                         await expect(royalty.connect(addr1).deployToken(nullAddress, edition.address, 1, true))
                                     .to.emit(miners, "MinerNew")
@@ -1207,7 +1202,7 @@ describe("Migration Contract", function () {
                         const geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
                         const expectedStartDay = geniusDay + 1;
 
-                        // TODO -- confirm
+// TODO -- confirm
                         const leftEightFlags = 192;
                         await expect(royalty.connect(addr1).deployToken(dai.address, edition.address, 1, true))
                                     .to.emit(miners, "MinerNew")
@@ -1269,7 +1264,7 @@ describe("Migration Contract", function () {
                         expectedReward = weightType == "low" ? 0 : rrBalance.mul(PHI_DIV_10).div(PHI_PRECISION);
                     });
 
-                    // TODO -- clarify if event should be tx.origin or msg.sender (currently msg.sender -- thus RR contract)
+// TODO -- clarify if event should be tx.origin or msg.sender (currently msg.sender -- thus RR contract)
                     it("should proofOfBenevolence with correct amount of GENI, address", async function() {
                         // contract should not start w/ zero balance
                         await expect(rrBalance, "rr balance should not be zero").to.not.equal(0);
@@ -1282,7 +1277,7 @@ describe("Migration Contract", function () {
                                     .withArgs(royalty.address, amountForPoB);
                     });
 
-                    // TODO -- clarify expectations
+// TODO -- clarify expectations
                     it("should give correct reward", async function() {
                          // get balances
                         const initBalance = await genius.balanceOf(addr1.address);
