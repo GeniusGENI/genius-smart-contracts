@@ -3,7 +3,6 @@
 // Genius (C) 2022-2023. All Rights Reserved.
 pragma solidity 0.8.23;
 import "./Core.sol";
-import "./helpers/Console.sol";
 
 // TODO: version 1 errors -- consider using what's in LibGenius instead
 error ErrorCannotReleaseShares();
@@ -409,7 +408,8 @@ contract Rewards is GeniusCore {
     }
 
 
-    // TODO -- return statement was added for testing purposes on Calendar.sol tests
+// TODO -- return statement was added for testing purposes on Calendar.sol tests
+/// please review usefulness of keeping it and consider removing it
     /**
      * @dev Ends Mining
      */
@@ -488,7 +488,9 @@ contract Rewards is GeniusCore {
          * Determine Miner End Requirements.  This will revert if there's an
          * issue.
          */
-// TODO -- Temporary remove checkMinerForEnd for unit testing with Calendar.sol -- not sure why it is causing issues
+
+// TODO -- checkMinerForEnd was causing issues (errors?) during unit tests of Calendar.sol
+/// it was temporarily commented out. Please verify that this function is working correctly and remove comment if so.this
         checkMinerForEnd(miner, cgd, rewardSummary.premiumLevel);
 
         // At this point, it is known that we are definitely ending the miner,

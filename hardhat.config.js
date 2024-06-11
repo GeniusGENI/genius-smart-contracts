@@ -59,7 +59,8 @@ module.exports = {
   networks: {
     hardhat: {
       blockGasLimit: 352450000,
-      allowUnlimitedContractSize: true
+//      allowUnlimitedContractSize: true,
+//      loggingEnabled: true, // Enable detailed logging
     },
     sepolia: {
       url: `https://sepolia.infura.io/v3/${process.env.INFURA_API_KEY}`,

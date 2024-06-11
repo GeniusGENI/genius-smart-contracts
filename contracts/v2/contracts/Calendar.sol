@@ -5,7 +5,6 @@ pragma solidity 0.8.23;
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
 import "./WeightedByShares.sol";
-import "./helpers/Console.sol";
 
 /*******************************************************************************
  *
@@ -398,7 +397,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         // The number of days that have been summarized.  The index of the last
         // Summarized day / period is this stored value minus 1.
 
-// TODO: create test cases on the expectations outlined in the below comment(s)
         // NOTE: when all available periods have been summarized, the "Current
         // Genius Day" is at least the summary count.  For the most recent
         // Genius Day, regardless of the number of summaries built, use
@@ -609,16 +607,9 @@ contract Calendar is GeniusCore, WeightedByShares {
         today.revenue += uint128(rev);
     }
 
-
-//    PerformanceStorage[CALENDAR_MAX_DAYS] public forDay;
-//    PerformanceStorage[CALENDAR_MAX_PERIODS] public for10day;
-//    PerformanceStorage[CALENDAR_MAX_PERIODS] public for100day;
-//    PerformanceStorage[CALENDAR_MAX_PERIODS] public for1000day;
     /**
      * @dev Increases the daily revenue accounting
      */
-
-
     // TODO -- REMOVE AFTER DEVELOPMENT vv
     function stagePeriods() external forDevelopment {
         uint256 STAGING = 1003;
@@ -1136,7 +1127,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             uint256 endDay = (nextPeriodStart > lastDayServed) ? lastDayServed: nextPeriodStart; // exclusive
 
             if (nextPeriodStart >= lastDayServed){
-//                console.log("Skipping as we are at the end of upward");
                 break;
             }
 
@@ -1145,7 +1135,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 uint256 isFirst = (day % (period * 10)) == 0 ? 1 : 0;
 
                 if (isFirst ==1 && (lastDayServed >= day + period*10)){
-//                    console.log("skipping period: ", period);
                     break;
                 }
 
@@ -1157,7 +1146,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 periodIndex++;
             }
             else {
-//                console.log("DOES THIS EVER HAPPEN ???======================");
                 break;
             }
         }
@@ -1173,8 +1161,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             period /= 10;
         }
     }
-
-
 
     function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
         internal view returns(uint256 pps)
@@ -1346,13 +1332,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
         if (cgd > t.daySummaries) {
             uint256 localGeniusDay = t.daySummaries;
 
-            // if maxWork invalid, set it to maximum possible work
-// TODO -- should this be:
-///                    packed.maxWork = uint16(cgd - localGeniusDay) + 1;
-// TODO -- should we be able to calculate the forDay of the current genius day?
-/// we have conflicting math. The below unchecked assignment of packed.maxWork
-/// will only permit calculations of forDay up to the day before currentGeniusDay()
-/// however, the if statement allows t.daySummaries equal to currentGeniusDay
             unchecked {
                 if (packed.maxWork == 0 || packed.maxWork > cgd - localGeniusDay) {
                     packed.maxWork = uint16(cgd - localGeniusDay);
@@ -1397,11 +1376,13 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                     newInflation = MAX_DAILY_INFLATION;
                 }
 
+// TODO -- create bulk minter to avoid multiple CCCs
 // TODO -- review overflows, consider making this unchecked
 // TODO -- at some point, this seems like it will overflow
-                packed.reserveSupply += uint88(newInflation);
-
-// TODO -- create bulk minter to avoid multiple CCCs
+                unchecked {
+                    packed.reserveSupply += uint88(newInflation);
+                }
+                // TODO -- create bulk minter to avoid multiple CCCs
                 if (packed.mintNft != 0) {
                     unchecked {
 // TODO: why not pack the summarizer in with the PackedMintNft data?
@@ -1456,7 +1437,6 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                     uint112(perf.basic)
                 );
 
-                // TODO -- "Stack Too Deep" is fixed by viaIR compiler setting
                 // NOTE: these logs were broken up because of Stack Too Deep :(
                 emit PerformanceDay(
                     uint24(localGeniusDay),
@@ -2129,6 +2109,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
         }
 
         // STEP 2: calculate the Performance Per Share for Advanced Miners
+        // Scenario 1: Advanced Mining
         if (_policy) {
             // The Advanced Mining Policy
             if (_advShares == 0) {
@@ -2217,10 +2198,8 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             } // end if _advShares == 0 / else
         }
 
-// TODO -- Rename Step, as this is not a new step, as it is either Basic or advanced not one then the other
-        // STEP 3: calculate the Performance Per Share for Basic Miners
+        // Scenario 2: Basic Mining
         else {
-            // The Basic Mining policy
             if (_basicShares == 0) {
                 // No need to set pps to 0 -- just return 0!
                 return 0;
