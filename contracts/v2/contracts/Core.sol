@@ -150,9 +150,11 @@ interface IVaultAccess is IVaultPublic {
     // Required for Rewards
 //    function releaseShares() external;
 
+// TODO -- I'm not sure where settleClear and PackedVaultSettleClear came from and it it is an error from Github during merge
+/// Originally, it had more of a python naming convention
     // For Credit Miners, Forced Shutdown will need to Settle and Clear the
     // remaining Genius Credit.
-    function settleClear(Packed_Vault_SettleClear memory param) external;
+    function settleClear(PackedVaultSettleClear memory param) external;
 
     function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
     external
@@ -680,6 +682,17 @@ struct PackedClearGeniusCredit {
 
     // Slot 3
     // Actual size for `startDay` is 24, but we'll use the type 256 standard :)
+    uint256 startDay;
+}
+
+// Packed version to call the Vault's {settleClear}
+struct PackedVaultSettleClear {
+    // Slot 1 -- Clear
+    address owner;
+    uint32 minerKey;
+    uint64 netGenius;
+
+    // Slot 2 -- Settle
     uint256 startDay;
 }
 
