@@ -1943,7 +1943,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         address callbackContract,
 // TODO: implement
 // Pass the parameters so people can use them.
-//        uint256 params,
+        uint256 params,
         bool mintNft
     ) external nonReentrant {
 // TODO V2: removed settleCollateral
