@@ -580,6 +580,33 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
     /**
+     * @dev The ending stages of Forced Shutdown (distributing revenue)
+     */
+    function forcedShutdownCleanup(
+        uint256 revenue,
+        LibGenius.MinerStorage calldata miner
+    ) external {
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+            revert EUnauthorized();
+        }
+
+        if (revenue != 0) {
+            today.revenue += uint128(revenue);
+        }
+        _decPopulation(miner.share & MINER_SHARE_MASK_AMOUNT);
+    }
+
+    function forceShutdownDecPopulation(
+        LibGenius.MinerStorage calldata miner
+    ) external {
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+        _decPopulation(miner.share & MINER_SHARE_MASK_AMOUNT);
+    }
+
+
+    /**
      * @dev Increases the daily revenue accounting
      */
     function increaseRevenue(uint256 rev) external {
@@ -1539,10 +1566,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // The Genius contract executed this function, and therefore,
                 // execute all necessary Mining contract daily updates in one
                 // single CCC.
-// TODO: is it possible to combine this into 1 CCC ?  We are already (possibly)
-// calling the function above.  Maybe it is unavoidable... :(
-                _v2miners.activatePendingShares();
-                _v2miners.increaseShareRate(results.shareRateInc);
+                _v2miners.calendarSummarize(results.shareRateInc);
             }
 
             unchecked {
@@ -1714,7 +1738,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
 // TODO: for all of these summarizations, is this condition even possible?
 // Research this, and if it is not possible, then remove it.
-        if (today._10daySummaries < (num100daySummaries + packed.maxWork) * 10) {
+        if (t._10daySummaries < (num100daySummaries + packed.maxWork) * 10) {
             revert ENotEnoughSummaries();
 // TODO: are we sure we need to revert?  Many functions are depending on this functionality
 // and it's probably better to just RETURN to the external function...
@@ -1798,9 +1822,9 @@ contract Calendar is GeniusCore, WeightedByShares {
     ) internal returns(uint256) {
         uint256 maxSummaries;
         unchecked {
-            maxSummaries = today.daySummaries / 1000;
+            maxSummaries = t.daySummaries / 1000;
         }
-        uint256 num1000daySummaries = today._1000daySummaries;
+        uint256 num1000daySummaries = t._1000daySummaries;
 
         if (maxSummaries <= num1000daySummaries) {
             return 0;
@@ -1815,7 +1839,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             packed.maxWork = uint16(maxSummaries - num1000daySummaries);
         }
 
-        if (today._100daySummaries < (num1000daySummaries + packed.maxWork) * 10) {
+        if (t._100daySummaries < (num1000daySummaries + packed.maxWork) * 10) {
             revert ENotEnoughSummaries();
         }
 

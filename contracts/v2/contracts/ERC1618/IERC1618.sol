@@ -101,6 +101,7 @@ interface IERC1618 {
      * @dev Returns the ERC standard :)  It's the developers responsibility to
      * know what this standard is capable of! :)
      */
+// TODO: is it possible that this is just a useless idea for a function? :)
     function erc() external view returns(uint16);
 
     /**
@@ -122,6 +123,8 @@ interface IERC1618 {
     /**
      * @dev Returns the maximum tokens that can be locked per transaction.
      */
+// TODO: consider NOT implementing/interfacing this.  It should be Genius's
+// responsibility alone to manage this, NOT a standard!
     function maxMining() external pure returns(uint256);
 
     /**
@@ -215,6 +218,9 @@ interface IERC1618 {
      * can now save the gas expense of an additional cross-contract call when
      * a function requires an account to be emptied.  See: {transfer}
      */
+// TODO: is this even necessary?  The UI should read the balance and then
+// specify the entire amount.  However, this can signal that the ENTIRE
+// account balance had been transferred...
     function transferAll(address to) external returns(bool);
 
     function batchTx(BatchTx[] calldata txs) external returns(bool);

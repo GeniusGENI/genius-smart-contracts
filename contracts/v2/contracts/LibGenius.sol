@@ -503,9 +503,9 @@ uint256 constant PHI_PRECISION = 10 ** 27;
 // amount of gas.
 uint256 constant PHI_PRECISION_100 = PHI_PRECISION * 100;
 uint256 constant PHI_PRECISION_DIV_10 = PHI_PRECISION / 10;
-// This was 12 before... why 18?
+// TODO: this was 12 before... why 18? (probably simply because it CAN be)
 uint256 constant SHARE_PRECISION = 10 ** 18;
-uint256 constant PREMIUM_PRECISION = 10 ** 4;
+uint256 constant PREMIUM_PRECISION = 10 ** 6;
 uint256 constant PERCENTILE_PRECISION = 100;
 
 // The decimal precision of the Vault's Issue Rate and Redeem Rate
@@ -542,7 +542,7 @@ uint256 constant PHI_POW_2 = 2618033988749894848204586834;
 // PHI ^ 1.275 (when converted to a percent, this is ~1.84%)
 uint256 constant PHI_POW_1_275 = 1846967448267348537935309369;
 uint256 constant PHI_POW_1_275_DIV_100 = PHI_POW_1_275 / 100;
-uint256 constant PHI_2_POW_2 = 2 * PHI_POW_2;
+uint256 constant PHI_2_POW_2 = PHI_POW_2 * 2;
 // Genius Credit annual (and minimum) premium by PHI_PRECISION
 uint256 constant PHI_2_POW_2_DIV_100 = PHI_2_POW_2 / 100;
 
