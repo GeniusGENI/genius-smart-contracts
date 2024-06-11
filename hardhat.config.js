@@ -51,7 +51,8 @@ module.exports = {
   networks: {
     hardhat: {
       blockGasLimit: 352450000,
-      allowUnlimitedContractSize: true
+//      allowUnlimitedContractSize: true,
+//      loggingEnabled: true, // Enable detailed logging
     },
     localhost: {
       url: "http://127.0.0.1:8545", // Or whichever port your local network is on
