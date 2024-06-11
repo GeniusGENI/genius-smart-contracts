@@ -120,8 +120,6 @@ contract Auctions is GeniusCore {
         uint40 newExpiration
     );
 
-
-
 // TODO: this may make more sense to be in the Miners contract
     event MiningAuctionTransfer(
 // TODO: do we really need to index this?  any why?
@@ -213,11 +211,16 @@ contract Auctions is GeniusCore {
      *
      **************************************************************************/
 
-
     /**
      * @dev offers the msg.sender's miner for auction to the public
      */
     function offerMiner(uint256 _minerKey) external nonReentrant {
+// TODO: discuss
+// We must determine whether or not Miners are allowed to transfer when they have
+// a Registered User or Mining Co Access user.  Do we make it, instead, a 2-step
+// process where the RU/CO has time to interject and disallow an Auction?  If so,
+// the RU/CO's rejection should disallow the PO (Primary Owner) from doing another
+// transfer for at least...7 days?
         MinerAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(_minerKey);
@@ -306,7 +309,6 @@ contract Auctions is GeniusCore {
     function firstBid(uint256 index)
         external prohibitFirstIndex(index)
     {
-
 // TODO: does this need to be non reentrant?  can crazy shiz happen, like
 // someone place the first bid on every single user...?
 
@@ -385,7 +387,6 @@ contract Auctions is GeniusCore {
         external nonReentrant prohibitFirstIndex(index)
     {
 
-
         if (index > auctionStorage.length - 1){
             revert ErrorNoAuction();
         }
@@ -420,6 +421,8 @@ contract Auctions is GeniusCore {
         // time of the auction to now.
         unchecked {
             if (_bid == type(uint80).max) {
+// TODO: discuss
+// should this if be == ?  or > ?
                 // 1 second is subtracted from the timestamp to prevent any bots
                 // (similar to MEV bots) from sniping the auction after this
                 // user places the bid, which would result in the user losing
@@ -433,6 +436,27 @@ contract Auctions is GeniusCore {
             // TODO -- consider adding conditions to prevent grief attack
             // IE, someone infinitely extending auction
             // Example: the auction only extends if totalBids < 10000
+// TODO: implement
+// The following will be implemented...
+//
+// Solution #1: after 24 hours, the owner may claim their $$$ any time.
+//      - any bid over their claim is additionally distributed when the winner
+//          claims their Miner.
+//      - for collateral auctions, the collateral is sent to the Vault if GENI
+//          is in Phase 3, otherwise it is sent to the RRC.
+//
+// Solution #2: require a minimum bid increase to prevent bid response attacks
+// that simply up the bid by 1 atomic unit.
+//      - Consider a rise of PHI/100 percent (1.618%) of the current bid.
+//
+// Solution #3: auction owners are allowed to bid on their own Auction as a
+// GENFT ability.
+//      - Owners really shouldn't be allowed to bid, as this artificially ups
+//          the bids.  However, the owner may also desire to actually change
+//          their mind and buy-back their Auction, which is just weird :)
+//      - Since owners may want to cancel, how about they must pay a fee to the
+//          bidders?  It may only be possible to pay the highest bidder :(
+//          But this can also be used to improve the Vault / Miner Revenue.
             else if (auction.endingOn - block.timestamp < 5 minutes) {
                 auction.endingOn = uint40(block.timestamp + 5 minutes);
             }
@@ -544,7 +568,6 @@ contract Auctions is GeniusCore {
 // TODO V2:
 // Maybe someone gets a free GENFT if they are not the owner or prior owner of
 // the Miner?
-
         if (index > auctionStorage.length - 1){
             revert ErrorNoAuction();
         }

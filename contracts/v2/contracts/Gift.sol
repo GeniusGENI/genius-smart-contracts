@@ -213,19 +213,20 @@ contract Gift is GeniusCore, AssemblyERC20 {
      * Dapp can use this function to give the end user an estimate on how much
      * Genius they will receive from the GIFT.
      *
-     * @param _amount of GIFT
+     * @param _giftAmount of GIFT -- this is not allowed to be >128 bits
      * @param _shareRate right now
      * @return genius token amount to be expected upon redeeming the GIFT now
      */
-    function giftGenius(uint256 _amount, uint256 _shareRate)
+    function giftGenius(uint256 _giftAmount, uint256 _shareRate)
         public pure returns(uint256 genius)
     {
+        // TODO -- the math in the notes is not the math in the calculation --order matters. Please confirm/recalculate overflow poss
         // Overflow not possible:
         // Max value = (2^128-1) * INITIAL_SHARE_RATE --> ~169.3 bits
         //      / SHARE_PRECISION * INITIAL_SHARE_RATE --> ~150.7 bits
         //      / MAX_SHARE_RATE * (PHI_PRECISION - PHI_DIV_100) --> ~176.3 bits
         unchecked {
-            genius = _amount * INITIAL_SHARE_RATE / SHARE_PRECISION
+            genius = _giftAmount * INITIAL_SHARE_RATE / SHARE_PRECISION
                 // STEP 2: calculate the amount of Genius after decay
                 * INITIAL_SHARE_RATE / _shareRate
                 // STEP 3: remove the GIFT premium from the Genius calculation

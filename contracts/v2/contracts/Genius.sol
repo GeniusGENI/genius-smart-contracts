@@ -87,7 +87,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // from Genius V1.
         address _grantor,
         address _treasury
-    ) ERC1618("Genius", "GENI") ERC1618Permit("Genius") {
+    ) ERC1618("Genius", "GENI", EXILED_ACCOUNT, MINING_ACCOUNT,
+      NULL_ACCOUNT) ERC1618Permit("Genius") {
         if (_grantor == address(0) || _treasury == address(0)) {
             revert ENullAddress();
         }
@@ -177,7 +178,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         }
     }
 
-// TODO: DEVELOPMENT_MODE: remove this entire function {mintFree}
+// TODO: DEVELOPMENT_MODE: remove this entire function {mintFreeHuge}
     function mintFreeHuge() external nonReentrant {
         if (DEVELOPMENT_MODE) {
             // Mints 12,987,555 GENI

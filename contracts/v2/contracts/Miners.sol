@@ -422,7 +422,8 @@ contract Miners is GeniusCore {
 //// will say that the USER account (or the GENFT) gets the interest.
 //        bool nonTransferable;
 //        uint40 ended;
-//        uint64 principal; // in genitos (10^9)
+// // in genitos (10^9)
+//        uint64 principal;
 //        uint96 debtIssueRate;
 //    }
 
@@ -674,7 +675,7 @@ contract Miners is GeniusCore {
 // except GUARANTEED doesn't allow any modifications ;x
 
 
-        // todo -- temp dev functionality
+        // TODO -- temp dev functionality
 //        if (miner.state & MINER_STATE_EXODUS != 0) {
 //            revert("Miner is in Exodus state");
 //        }
@@ -699,7 +700,7 @@ contract Miners is GeniusCore {
 //            revert("Miner's promise period has expired");
 //        }
 
-        // todo -- end temp dev functionality
+        // TODO -- end temp dev functionality
 
         unchecked {
         if (
@@ -2462,7 +2463,7 @@ contract Miners is GeniusCore {
     }
 
 
-    // todo -- this is meant only as a temporary version to help with testing
+    // TODO -- this is meant only as a temporary version to help with testing
     /**
      * @notice get miner from private _minerStorage mapping
      */

@@ -106,7 +106,7 @@ const deployV1 = async (daiContract=null, verbose = false) => {
             penaltyContractV1, minersContractV1, hexodusContractV1, genftContractV1;
 }
 
-//todo -- for some reason, this causes genius to not compile
+//TODO -- for some reason, this causes genius to not compile
 const deployV2 = async (daiContract = null, verbose = false) => {
     let auctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2, minersContractV2, genftContractV2, geniusContractV2;
 

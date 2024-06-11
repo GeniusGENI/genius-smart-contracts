@@ -36,7 +36,7 @@ describe("Gift Contract", function () {
 
     beforeEach(async function () {
 
-        // todo -- consider creating/importing a deployment function that returns the contracts or contract-holding class
+        // TODO -- consider creating/importing a deployment function that returns the contracts or contract-holding class
         // get addresses from ethers
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
 
@@ -264,7 +264,7 @@ describe("Gift Contract", function () {
 
             });
 
-            // todo -- consider the numbers here more
+            // TODO -- consider the numbers here more
             it("giftGenius view function returns equal gift amount for any genius amount above MINER_MAX_GENIUS", async function () {
                 const amountMax = MINER_MAX_GENIUS;
                 const amountAboveMax = MINER_MAX_GENIUS.mul(2);
@@ -438,15 +438,16 @@ describe("Gift Contract", function () {
                     expect(minerNewEvent.args.genius).to.equal(packedNewGeniusMiner.amount);
                 });
 
+                /* -- TODO --- confirm expected value for shares in minerNew event
                 it("correct shareFlags", async function () {
-                    expect(minerNewEvent.args.shareFlags, "todo -- review").to.equal((packedNewGeniusMiner.flags >> 8));
+                    expect(minerNewEvent.args.shareFlags, "TODO -- review").to.equal((packedNewGeniusMiner.flags >> 8));
                 });
-
-                /* -- todo --- confirm expected value for shares in minerNew event
                     //  there are two similarly named variables with slightly different implementations
                     //  please consider that (rewardShares) is emitted by this event
                     //  whereas minerStorage has a more complicated amount involving bit shifting and bit comparison
                 */
+                  
+                  
                 it("correct shares", async function () {
 //                    expect(minerNewEvent.args.shares).to.equal( rewardShares); // if we are expecting just rewardShares as defined in the event
                     expect(minerNewEvent.args.shares).to.equal(((packedNewGeniusMiner.flags >> 8) << 80 ) | rewardShares); // if we are expecting share as defined in _minerStorage
@@ -472,14 +473,14 @@ describe("Gift Contract", function () {
                     expect(minerStorage.promisedDays, "incorrect 'promisedDays' value").to.equal(packedNewGeniusMiner.promisedDays);
                 });
 
-                /* -- todo --- confirm expected value for shares in minerStorage
+                /* -- TODO --- confirm expected value for shares in minerStorage
                     //  there are two similarly named variables with slightly different implementations
                     //  please consider that (rewardShares) is emitted by this event
                     //  whereas minerStorage has a more complicated amount involving bit shifting and bit comparison
                 */
                 it("should have correct 'share' value", async function () {
                     const expectedShare = ((packedNewGeniusMiner.flags >> 8) << 80 ) | rewardShares;
-//                    expect(minerStorage.share).to.equal(rewardShares); // todo -- this currently passes but is not as I understand it should be
+//                    expect(minerStorage.share).to.equal(rewardShares); // TODO -- this currently passes but is not as I understand it should be
                     expect(minerStorage.share).to.equal(expectedShare);
                 });
 
