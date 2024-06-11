@@ -1,5 +1,5 @@
 // To run:
-// npx mocha testWhitelist.js
+// npx mocha contracts/v2/scripts/nft/snapshot/testWhitelist.js
 
 const fs = require('fs');
 const path = require('path');
