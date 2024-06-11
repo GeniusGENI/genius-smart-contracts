@@ -152,7 +152,6 @@ const deployV2 = async (daiContract = null, verbose = false) => {
     collateralAuctionsContractV2 = await collateralAuctionsContractV2.deploy();
     await collateralAuctionsContractV2.deployed();
 
-
     console.log("DEPLOYING GENIUS...")
     geniusContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Genius.sol:Genius', {signer: GENIUS_CONTRACT_TOKEN});
     geniusContractV2 = await geniusContractV2.deploy(GENIUS_OA, GENIUS_OA);

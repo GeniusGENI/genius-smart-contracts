@@ -12,8 +12,6 @@
  *
  ******************************************************************************/
 
-
-const hre = require('hardhat');
 const {beginCollateral} = require('../utils');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
@@ -28,7 +26,9 @@ describe('example', async () => {
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
 
       // deploy all contracts
-      myContracts = await deployAll(false);
+      console.log("deploying...")
+      myContracts = await deployAll(true);
+      console.log("deployed...")
       genius = myContracts.v2.geniusContractV2;
 
       // snapshot of evm to save time. Do all intial setup before here
@@ -56,5 +56,5 @@ describe('example', async () => {
         it('Implimented Test', async () => {
             await expect(1+1, "sum of one and one should equal two").to.equal(2);
         });
-    }); // end "Descriptive Name For Test Grouping"
-}); // end "Example"
+    });
+})
