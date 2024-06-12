@@ -4,6 +4,8 @@
 // (C) 2023. All Rights Reserved.
 pragma solidity 0.8.23;
 
+// TODO -- GeniusAccessor seems like it is supposed to be phased out. Confirm and remove file.
+/// use imports from Core.sol ?
 import "./GeniusAccessor.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
@@ -32,6 +34,7 @@ import "../Core.sol";
 //        uint96 debtIssueRate;
 //    }
 
+// TODO -- this will be removed as there will be constants used instead
 struct EcosystemContracts {
     address calendarAddress;
     address geniAddress;
@@ -656,7 +659,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // the weight of the miner we are about to create is larger
         // than the average miner, and therefore the msg.sender will receive a reward.
-        if (weight > WEIGHT_PRECISION && reward > 0) {
+        if (weight > PREMIUM_PRECISION && reward > 0) {
             // send msg.sender their reward
             if (token == address(0)) {
                 _payEoaNativeToken(reward);

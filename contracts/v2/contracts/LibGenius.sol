@@ -605,6 +605,7 @@ uint256 constant GENFT_READY_BLOCKS = 2;
  */
 // TODO: consider putting this into Core.sol -- maybe the public has no
 // need for this?
+// TODO -- UPDATE/Increase EXODUS_DEADLINE_DAY
 uint256 constant EXODUS_DEADLINE_DAY = 554;
 
 
