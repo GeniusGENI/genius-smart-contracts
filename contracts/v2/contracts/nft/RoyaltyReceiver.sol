@@ -177,7 +177,7 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
                 registeredEdition = IGenftController(genftControllerAddress)
                     .currentEditionAddress();
             }
-            // TODO -- review this as benefit is not clear
+// TODO -- review this as benefit is not clear
             else {
                 registeredEdition = IGenftController(genftControllerAddress)
                     .currentEdition().editionAddress;
@@ -210,8 +210,8 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
      *
      **************************************************************************/
 
-    // TODO -- from how the math works in subscription(), it would make sense for monthly
-    // amount to be at least 3x the weekly. However, it will function when this is not so.
+// TODO -- from how the math works in subscription(), it would make sense for monthly
+// amount to be at least 3x the weekly. However, it will function when this is not so.
     /// @notice Update both the weekly and monthly burn costs in GENFT tokens.
     /// @param _weeklyAmount The amount of GENFT tokens to set as the weekly burn cost.
     /// @param _monthlyAmount The amount of GENFT tokens to set as the monthly burn cost.
@@ -348,7 +348,7 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
         IGenftAccess(edition).burnBatch(msg.sender, genftIds, amounts);
     }
 
-    /// TODO -- There are a lot of functions named 'endMiner' and 'endMining', which leads to confusion
+/// TODO -- There are a lot of functions named 'endMiner' and 'endMining', which leads to confusion
     /**
      * @dev  End a collateral miner, current miner index increased.  The msg
      *       sender receives a reward of the collateral (or all) of their choice
@@ -371,8 +371,8 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
         }
         uint256 totalTargetedTokens = targetTokens.length;
 
-        // TODO -- "Step 1" does not match the code
-        /// anyone can end the miner after 7 days. They just don't get a reward
+// TODO -- "Step 1" does not match the code
+/// anyone can end the miner after 7 days. They just don't get a reward
         // STEP 1: only allow subscribers to end miners
         {
             /// all we are finding out if this is within grace or not, so could potentially get this information elsewhere,
@@ -380,15 +380,15 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
             LibGenius.MinerStorage memory miner = IMinersAccess(minersAddress).getMiners(address(this),
                 nextMinerToEndCached, 1)[0];
 
-            // TODO -- this could potentially be done locally -- if tempo is only for development
-            /// and geniusDay only depends on one constant. Thus, we could avoid one CCC.
+// TODO -- this could potentially be done locally -- if tempo is only for development
+/// and geniusDay only depends on one constant. Thus, we could avoid one CCC.
             uint256 cgd = ICalendarAccess(calendarAddress).getCurrentGeniusDay();
             bool subscribed;
 
             // if the next miner to end is within the 7-day grace period, require
             // that the msg.sender is subscribed in order to call this function.
-            // TODO -- consider making "7" into a constant, like MINING_GRACE_PERIOD, and declare it elsewhere, in LibGenius or top of this function
-            // TODO -- as is, this can be called any time -- even before the miner has completely served its promiseDays
+// TODO -- consider making "7" into a constant, like MINING_GRACE_PERIOD, and declare it elsewhere, in LibGenius or top of this function
+// TODO -- as is, this can be called any time -- even before the miner has completely served its promiseDays
             if (cgd < miner.startDay + miner.promiseDays + 7) {
                 // always true (reverts otherwise)
                 subscribed = _checkUserSubscription();
@@ -408,8 +408,8 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
             // STEP 1B: handle the GENFT "burn payment" -- depending on how many
             // token rewards were claimed.  The msg.sender will not receive a reward
             // if they did not specify any tokens OR if they have not subscribed!
-            // TODO -- review logic of subscribed, which is never false
-            // TODO -- contradictory directions with "Step 1". Do we end the miner or not if not subscribed?
+// TODO -- review logic of subscribed, which is never false
+// TODO -- contradictory directions with "Step 1". Do we end the miner or not if not subscribed?
             if (totalTargetedTokens == 0 || !subscribed) {
                 return;
             }
@@ -429,7 +429,7 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
                     tokensToBurn += amounts[i];
                     ++i;
                 }
-                // TODO -- consider checking for 0 amount and reverting
+// TODO -- consider checking for 0 amount and reverting
             }
 
             // NOTE: the amount of tokens to be burned is allowed to be more
@@ -450,22 +450,22 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
         // NOTE: RoyaltyReceiver must have a balance of at least 7 of the smallest
         // units in order for msg.sender to receive any reward.
 
-        // TODO -- why not just create a new miner and have user reap the rewards that way.
-        ///     function deployToken(address token, address edition, uint256 genft, bool force
-        //    )
-        // and override the need to have a genft burned, and force = true (which should never happen)
-        // we would need to make an internal function _deployToken, which only takes token and bool
+// TODO -- why not just create a new miner and have user reap the rewards that way.
+///     function deployToken(address token, address edition, uint256 genft, bool force
+//    )
+// and override the need to have a genft burned, and force = true (which should never happen)
+// we would need to make an internal function _deployToken, which only takes token and bool
 
-        // TODO -- to pay out 14.6% of the whole contract balance seems enormously huge
-        /// Shouldn't this number be constrained to the balance of a particular miner?
-        /// Attack vector examples: I create 10 minimal miners, let them go beyond 7 days, then call
-        /// this.endMiner() to drain most of the rewards from the entire contract
+// TODO -- to pay out 14.6% of the whole contract balance seems enormously huge
+/// Shouldn't this number be constrained to the balance of a particular miner?
+/// Attack vector examples: I create 10 minimal miners, let them go beyond 7 days, then call
+/// this.endMiner() to drain most of the rewards from the entire contract
         for (uint256 i = 0; i < totalTargetedTokens;) {
             uint256 balance = targetTokens[i] == address(0)
                 ? address(this).balance
                 : IERC20(targetTokens[i]).balanceOf(address(this));
-            // TODO -- consider making this 7 a constant state variable and put in LibGenius
-            /// However, this 7 is different than the other 7s in this contract
+// TODO -- consider making this 7 a constant state variable and put in LibGenius
+/// However, this 7 is different than the other 7s in this contract
             if (balance < 7) {
                 unchecked { ++i; }
                 continue;
@@ -566,13 +566,14 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
         // token to issue credit or if there are any other issues.
         if (token != geniAddress) {
             if (token == address(0)) {
-                // TODO -- consider having "90" a constant in LibGenius
+// TODO -- consider having "90" a constant in LibGenius
                 IVaultAccess(stabilityAddress).issueGeniusCredit{ value: balance }(
                     LibGenius.PackedNewGeniusMiner({
                         token: token,
                         amount: uint96(balance),
                         beneficiary: msg.sender,
-                        flags: 49152, // TODO -- get the right flags
+// TODO -- get the right flags
+                        flags: 49152,
                         promiseDays: 90,
                         unused1: 0,
                         coAccess: address(0x0),
@@ -592,7 +593,8 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
                         token: token,
                         amount: uint96(balance),
                         beneficiary: msg.sender,
-                        flags: 49152, // TODO -- get the right flags
+// TODO -- get the right flags
+                        flags: 49152,
                         promiseDays: 90,
                         unused1: 0,
                         coAccess: address(0x0),
@@ -624,8 +626,8 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
         // meaning that the ability to expire one's own refund BEFORE THE
         // EXPIRATION TIME will be available.
 
-        // TODO -- if we expect phase3 to never go back to previous phases and for this function
-        /// to be called in the first scenario multiple times, we can cache the result to avoid a CCC
+// TODO -- if we expect phase3 to never go back to previous phases and for this function
+/// to be called in the first scenario multiple times, we can cache the result to avoid a CCC
         if (contractLocked && IGeniusAccess(geniAddress).phase3()) {
             IVaultAccess(stabilityAddress).expireOwnRefund();
             return;
@@ -698,17 +700,17 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
     /// If the `PHI` function call fails or returns zero, the function returns `false`.
     function _isValidGeniusContract(address _contractAddress) private view returns (bool) {
         try IGeniusAccess(_contractAddress).PHI() returns (uint256 phi) {
-            // TODO -- this could check against the actual PHI value,
-            /// however, if precision changes, this would be an issue
+// TODO -- this could check against the actual PHI value,
+/// however, if precision changes, this would be an issue
             return phi != 0;
         } catch {
             return false;
         }
     }
 
-    // TODO -- msg.sender should not be used if we expect these to be called by a another contract
-    /// consider adding an address parameter
-    // TODO -- review functions that use this for reentrancy-attacks vectors
+// TODO -- msg.sender should not be used if we expect these to be called by a another contract
+/// consider adding an address parameter
+// TODO -- review functions that use this for reentrancy-attacks vectors
     /**
      * @dev    Pay the EOA an amount of native tokens as a reward.  Before
      *         calling this function, check that the 'reward' is greater than
@@ -783,7 +785,7 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
         view
         returns (uint256)
     {
-        // TODO -- review change from reserveSupply to entireSupply
+// TODO -- review change from reserveSupply to entireSupply
         uint256 rSupply = IGeniusAccess(geniAddress).entireSupply();
 // TODO -- keeping these 4 calls to stabilityContract until they are fully implemented by getStabilityMetricsForRoyaltyReceiver
 //        uint256 localMaxSystemDebt = stabilityContract.maxSystemDebt(rSupply);
