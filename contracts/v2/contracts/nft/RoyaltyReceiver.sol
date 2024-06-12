@@ -783,7 +783,7 @@ contract RoyaltyReceiver is ReentrancyGuard, GeniusCore {
         view
         returns (uint256)
     {
-        // TODO -- review change form reserveSupply to entireSupply
+        // TODO -- review change from reserveSupply to entireSupply
         uint256 rSupply = IGeniusAccess(geniAddress).entireSupply();
 // TODO -- keeping these 4 calls to stabilityContract until they are fully implemented by getStabilityMetricsForRoyaltyReceiver
 //        uint256 localMaxSystemDebt = stabilityContract.maxSystemDebt(rSupply);

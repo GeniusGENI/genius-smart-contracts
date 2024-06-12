@@ -40,7 +40,6 @@ describe("Migration Contract", function () {
 
 
 // TODO -- adjust these once we know how to make them high and low
-/// TODO -- minerWeight is not functional -- only returns 1
     // Define scenarios
     const highLowWeightScenarios = [
         { weightType: "low", ethValue: ethers.utils.parseEther("0.1"),
@@ -625,7 +624,6 @@ describe("Migration Contract", function () {
                 });
 
                 it("should not revert if the user subscription is valid and miner ending before grace period", async function() {
-
                     let arguments = [[], edition.address, [1], [1]];
 
                     // advance a day to make colleral viable for auction (must wait a day)
@@ -670,9 +668,8 @@ describe("Migration Contract", function () {
                     await expect(nextMinerToEndFinal).to.be.equal(nextMinerToEndInit + 1);
                 });
 
-// TODO -- this type of event check may not work
 // TODO -- we may need to have 2-3 scenarios and calculations:
-                /// before end, withing grace, after grace, depending on how the calculations work
+/// before end, withing grace, after grace, depending on how the calculations work
                 it("should emit a MiningEnd event with the correct parameters", async function () {
                     let arguments = [[], edition.address, [1], [1]];
                     const daysToAdvance = 90;
@@ -713,11 +710,11 @@ describe("Migration Contract", function () {
                     const genius = expectedGenius;
 // TODO -- confirm if this is the same
                     const grossRewards = expectedReward;
-// TODO -- confirm
+// TODO -- confirm shareFlags
                     const shareFlags = 49152;
                     const shares = expectedShares;
                     const promiseDays = 90;
-// TODO -- get state
+// TODO -- get state -- I don't know what state is expected
                     const state = -1;
                     const beneficiary = nullAddress;
                     const startDay = minerStorage.startDay;
@@ -827,7 +824,6 @@ describe("Migration Contract", function () {
                         await royalty.connect(addr1).endMiner(...arguments);
                     });
 
-// TODO -- create a second NFT
                     it("should NOT revert with duplicates of same edition", async function () {
                         let arguments = [[dai.address], edition.address, [1, 2], [1, 1]];
 
@@ -845,7 +841,15 @@ describe("Migration Contract", function () {
 
 // TODO -- what happens when targetTokens has duplicates?
 // TODO -- Phase 3 -- checking burn and rewards
+// TODO -- The rewards were not finalized at this time. Suggestions have been made.
             describe("Phase 3", function () {
+                it("rewards are received as expected", async function () {
+                    await expect(0, "test not implemented").to.be.equal(1);
+                });
+
+                it("tokens burned as expected", async function () {
+                    await expect(0, "test not implemented").to.be.equal(1);
+                });
 
             }); // end "Phase 3"
 
