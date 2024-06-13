@@ -428,7 +428,6 @@ uint256 constant SUMMARY_REWARD_1000_DAYS = 100 * SUMMARY_REWARD_1_DAY;
  */
 uint256 constant MAX_ISSUED_GENITOS = 2**254 - 1;
 // TODO -- find replacement in LibGenius or move this there
-uint256 constant WEIGHT_PRECISION = 10**12; // Use LibGenius // PREMIUM_PRECISION????
 
 
 /*******************************************************************************
