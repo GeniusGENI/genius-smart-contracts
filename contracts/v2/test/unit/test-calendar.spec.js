@@ -11,8 +11,8 @@ const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCal
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares,
-      CalendarDaySummarizer, getCurrentBlockTimestamp, currentGeniusDayGivenTempo
-      } = require('../../utils/index.js');
+      CalendarDaySummarizer, getCurrentBlockTimestamp, currentGeniusDayGivenTempo,
+      analyzeAndPrintEvents} = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
@@ -39,6 +39,7 @@ const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 DEVELOPMENT_MODE = true
 
 describe("Calendar Contract", function () {
+    let myContracts;
     let Gift, Miners, Genius;
     let gift, miners, genius, calendar, auctions;
     let owner, addr1, addr2, addrs;
@@ -58,7 +59,7 @@ describe("Calendar Contract", function () {
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
 
-        const myContracts = await deployAll(false);
+        myContracts = await deployAll(false);
         genius = myContracts.v2.geniusContractV2;
         miners = myContracts.v2.minersContractV2;
         auctions = myContracts.v2.auctionsContractV2;
@@ -897,7 +898,12 @@ describe("Calendar Contract", function () {
                     expect(event.args.basicMining, 'PerformanceDay event basicMining mismatch').to.equal(basicMining);
                 });
 
-// TODO -- add nft mint event to contract
+// TODO -- add nft mint event to contract??
+// Currently, "GenftReady" is emitted -- is that sufficient?
+// This is a bit strange because there is a Mint event in the NFT contract as well
+// TODO -- we will need to adjust how we find this event if it is not included in the contract.
+// we can modify analyzeAndPrintEvents to return an array of events, but that may be overkill
+// best to review other methods that have been successful, buried in the PRs
                 it('should emit NFT creation event with correct values', async function () {
                     // Call the function that should emit the event
                     const tx = await calendar.connect(addr1).miningCalculations(packed);
@@ -905,6 +911,8 @@ describe("Calendar Contract", function () {
                     // Get the event from the transaction
                     const receipt = await tx.wait();
                     const event = receipt.events.find(e => e.event === 'Mint');
+
+                    analyzeAndPrintEvents(myContracts.v2, receipt.events);
 
                     // Check if the event exists
                     expect(event, 'Mint event not emitted').to.not.be.undefined;
@@ -917,6 +925,7 @@ describe("Calendar Contract", function () {
                     expect(event.args.variety, 'Mint event "variety" mismatch').to.equal(33);
                 });
             }); // end "Emits events correctly"
+
         });  // end "miningCalculations Calculations"
 
 // TODO -- current test are created based on output. IE, they don't test if they work correctly only that they are the same
@@ -1164,7 +1173,6 @@ describe("Calendar Contract", function () {
             await expect(allZero, "all values should be zero").to.be.equal(true);
         });
     }); // end "snapshot array getters"
-
     }); // end "Non Dev mode"
 }); // // end "Calendar Contract"
 
