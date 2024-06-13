@@ -47,7 +47,8 @@ describe("Calendar Contract", function () {
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
     const collAuctionFlags = 49152;
-    const geniusAuctionFlags = 32768; // TODO -- I am assuming this is a basic miner flag
+// TODO -- I am assuming this is a basic miner flag
+    const geniusAuctionFlags = 32768;
 
     before(async function () {
         // get addresses from ethers
@@ -115,6 +116,7 @@ describe("Calendar Contract", function () {
 
     describe("Basic Tests", function () {
 // TODO -- review. xSummaryStore were commented out because they were not used in the contract
+// however, it was mentioned that they were needed. So, once implemented, these need to be added and tested
 //        it("should access public mapping 'geniusDaySummaryStore'", async function () {
 //            await expect(calendar.geniusDaySummaryStore(0)).not.to.be.reverted;
 //        });
@@ -248,7 +250,7 @@ describe("Calendar Contract", function () {
         }); // end "newMiner Function"
 
 
-// TODO -- review this as it is not working as expected
+// TODO -- review this as it is not working as expected. Review after endMining process is finalized
 /// one issue is that there is a mismatch between shares being stored in advanced and retrieved as basic
 /// this seems to stem from _v2miners.endMinerData
 /// another issue that may exist is how and when the data is calculated in endMining. It may be summing before calculations are done
@@ -332,7 +334,7 @@ describe("Calendar Contract", function () {
 
                         calculatedResults = calendarDaySummarizer.calculateInflationAndPerformanceOverNDays(reserveSupply, shares, t, n);
 
-                        // TODO -- review why this works with +1 for the latter. I believe it is because we don't calc on geniusDay
+// TODO -- review why this works with +1 for the latter. I believe it is because we don't calc on geniusDay
                         expNumPerformanceDayEvents = (time < promiseDays || myMiner.startDay + myMiner.promiseDays + 6 < geniusDay)
                             ? (geniusDay - lastDay)
                             : (lastDayServed - lastDay + 1);
@@ -373,7 +375,7 @@ describe("Calendar Contract", function () {
                         });
                     }
 
-                    // TODO --
+// TODO -- Review and update placeholder values
                     it("RewardSummary returned correctly", async function () {
 //                        lastDayServed
                         console.log({simEndMiningRet});
@@ -591,6 +593,7 @@ describe("Calendar Contract", function () {
                 }); // end "miningCalculationsResults Test case"
             }); // end "miningCalculations Calculations "
 
+// TODO -- confirm this is expected to behave as test indicates
             it("maxwork 1,1 has same effect as 2", async function () {
                 let input = new PackedCalendarSummarize(1, nullAddress, 1000, 2, 1,0);
 
@@ -665,6 +668,7 @@ describe("Calendar Contract", function () {
                     const tempo = await calendar.getTempo();
                     const timestamp = (await getCurrentBlockTimestamp(ethers)).timestamp;
                     geniusDay = currentGeniusDayGivenTempo(tempo, timestamp);
+                    // Difference up to but not including current genius day
                     n = geniusDay - lastDay;
 
                     const simulatedReturn = await calendar.connect(addr1).callStatic
@@ -673,8 +677,6 @@ describe("Calendar Contract", function () {
                 });
 
                 it("maxWork set to maxPossible and numPeriods updates correspondingly", async function () {
-                    // TODO -- review if this should include the last day or if we are off by 1
-                    //// notes made in code around unchecked assignment of packed.maxWork
                     await expect(numPeriods, "num periods should equal n").to.be.equal(n);
                 });
 
@@ -690,7 +692,7 @@ describe("Calendar Contract", function () {
 
 
 // TODO -- switch to rewards contract when contract is ready
-// TODO -- review, test actual expectations of  how premium should increase
+// TODO -- review, test actual expectations of how premium should increase
 // TODO -- _increasePremium does not increase by much in this scenario. weight returns 1
             it("premium decreases on 90th days", async function () {
                 let t = new TodayStorage(...await calendar.today());
@@ -762,10 +764,12 @@ describe("Calendar Contract", function () {
                 await expect(t.revenue).to.be.equal(0);
             });
 
-            // TODO -- test for long gap causes gas error??
-            // TODO -- run this and make not of when overflow -- may not cause error
-            // TODO -- the issue we are concerned about is the supply overflowing  -- packed.reserveSupply
-            // TODO -- this overflow check may happen outside of the contract, like in Genius.sol
+// TODO -- test for long gap causes gas error??
+// TODO -- run this and make note of when overflow -- may not cause error
+// TODO -- the issue we are concerned about is the supply overflowing  -- packed.reserveSupply
+// TODO -- this overflow check may happen outside of the contract, like in Genius.sol
+            // This is a very long test that should be run only once not every time
+            /// it checks that we are able to run the calendar for 1000 years before overflow
             it("1000 years before overflow", async function () {
                 this.skip();
                 const daysToAdvance = 365*1000;
@@ -784,13 +788,13 @@ describe("Calendar Contract", function () {
 
                     await calendar.connect(addr1).miningCalculations(tempInput);
                     let entireSupply = await genius.entireSupply(); // same as reserveSupply
-                    // TODO -- this is staying the same -- CONFIRM, as seems incorrect
+// TODO -- this is staying the same -- CONFIRM, as seems incorrect
                     console.log({entireSupply});
                     await expect(MAX_SUPPLY.gte(entireSupply)).to.be.equal(true);
                 }
             });
 
-            // TODO -- confirm
+// TODO -- confirm -- how does the supply increase?
             it("entireSupply increases (by...?)", async function () {
                 const tempInput = {...myInput};
                 tempInput.maxWork = 10; // 1000?
@@ -893,7 +897,7 @@ describe("Calendar Contract", function () {
                     expect(event.args.basicMining, 'PerformanceDay event basicMining mismatch').to.equal(basicMining);
                 });
 
-                // TODO -- add nft mint event to contract
+// TODO -- add nft mint event to contract
                 it('should emit NFT creation event with correct values', async function () {
                     // Call the function that should emit the event
                     const tx = await calendar.connect(addr1).miningCalculations(packed);
@@ -915,94 +919,6 @@ describe("Calendar Contract", function () {
             }); // end "Emits events correctly"
         });  // end "miningCalculations Calculations"
 
-
-
-        // TODO -- skip as this may be outdated
-        // all this tests is how many units of the given type were created
-        describe('makeGeniusSummary Calculations', function () {
-            // TODO -- add back in
-            console.log("skipping 'makeGeniusSummary Calculations' test");
-            return;
-
-            let minerKey;
-            let cumulativeInputs = [];
-
-            beforeEach(async function () {
-                // get miner key
-                let simulatedReturn = await miners.connect(addr1).callStatic
-                                       .newGeniusMiner(packedNewGeniusMiner, nullAddress, packedNewGeniusMiner.amount);
-                minerKey = simulatedReturn.minerKey;
-
-                // create miner
-                await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, packedNewGeniusMiner.amount);
-
-                // advance time
-                await advanceBlockchainTime(ethers.provider, (packedNewGeniusMiner.promiseDays + 1)*86400);
-
-                // simulate endMinerData results
-                simulatedReturn = await miners.connect(addr1).callStatic
-                                           .endMinerData(addr1.address, minerKey);
-
-                // end miner
-                await miners.connect(addr1).endMinerData(addr1.address, minerKey);
-            });
-
-// TODO -- looks like we stopped using hardcoded tests and made them programmatic
-//            makeGeniusSummaryResults.forEach(({ input, expectedOutput }, index) => {
-//                it(`Test case ${index + 1}: should return correct newPeriods`, async function () {
-//                    // Add the current input to the cumulative inputs
-//                    cumulativeInputs.push(input);
-//
-//                    // Process all accumulated inputs
-//                    for (let i = 0; i < cumulativeInputs.length; i++) {
-//                        await calendar.makeGeniusSummary(cumulativeInputs[i]);
-//                    }
-//
-//                    // Get the result of the last input
-//                    const simulatedReturn = await calendar.connect(addr1).callStatic.makeGeniusSummary(input);
-//                    const newPeriods = simulatedReturn;
-//
-//                    // Reset the contract state if needed (if your contract supports it)
-//                    // await calendar.resetState();
-//
-//                    console.log({newPeriods});
-//
-//                    expect(newPeriods.toString(), `Test case ${index + 1}: newPeriods value mismatch`)
-//                          .to.equal(expectedOutput.newPeriods.toString());
-//                });
-//            });
-
-            // TODO -- skip as this may be outdated
-            describe("10-day summaries", function () {
-                const unitArray = [1,9,113]
-                unitArray.forEach((units) => {
-                    it(`should create ${units} summaries successfully`, async function () {
-                        const input = new PackedCalendarSummarize(0, "0x0000000000000000000000000000000000000000", "2000000000000000000000", units, 10, "1000000000000000000000");
-                        const result = await calendar.connect(addr1).callStatic.makeGeniusSummary(input);
-                        await expect(result).to.equal(units);
-                    });
-                });
-
-                it(`should fail when trying to create too many summaries`, async function () {
-                    const input = new PackedCalendarSummarize(0, "0x0000000000000000000000000000000000000000", "2000000000000000000000", packedNewGeniusMiner.promiseDays, 10, "1000000000000000000000");
-                    await expect(calendar.makeGeniusSummary(input)).to.be.revertedWith(Error);
-                });
-            }); // end "10-day summaries"
-
-            describe("100-day summaries", function () {
-                it("test a", async function () {
-                   await expect(0, "test not implemented").to.be.equal(1);
-                });
-            }); // end "100-day summaries"
-
-            describe("1000-day summaries", function () {
-                it("test a", async function () {
-                   await expect(0, "test not implemented").to.be.equal(1);
-                });
-            }); // end "1000-day summaries"
-
-        }); // end "makeGeniusSummary Calculations"
-
 // TODO -- current test are created based on output. IE, they don't test if they work correctly only that they are the same
         describe('calculatePps Calculations', function () {
             calculatePpsResults.forEach(({ input, expectedOutput }, index) => {
@@ -1022,8 +938,6 @@ describe("Calendar Contract", function () {
             });
         });  // end "calculatePps Calculations"
 
-
-// TODO -- stagePeriods may affect other tests
         describe("TotalPPS Calculation DEV", function () {
             describe("Comprehensive Testing", function () {
                 it("Async Comprehensive Testing single test", async function () {
@@ -1203,7 +1117,6 @@ describe("Calendar Contract", function () {
             });
         }); // end "miningCalculations"
 
-    // TODO -- determine if we want to test more than blank values
     describe("snapshot array getters", function () {
         const offset = 0;
         const length = 3;
