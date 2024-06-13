@@ -19,7 +19,8 @@ var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
 const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
 DEVELOPMENT_MODE = true
-
+// We wanted to compare to v1 as our v2 results seemed strange
+const COMPARE_TO_V1 = false;
 
 describe("Calendar Contract", function () {
     let wMock, penContract;
@@ -181,8 +182,9 @@ describe("Calendar Contract", function () {
             await expect(shares).to.be.equal(0)
         });
 
-        // TODO -- same results when shares = 1 or shares = 10
-        // make sure we clarify expectations
+// TODO -- same results when shares = 1 or shares = 10
+// make sure we clarify expectations
+// ie, I believe the percentile is "4" in both cases, which is not intuitive
         describe("percentile correct", function () {
             let mySnapshot = null;
             // 2nd snapshot did not work, so brute forcing each time
@@ -207,40 +209,36 @@ describe("Calendar Contract", function () {
     }); // end "percentile function"
 
 
-    // TO run this, you need to comment out the gate in penalty.incMinerPopulation
-    describe("percentile function from Penalty contract", function () {
-        it("population of zero returns 0", async function () {
-            const population = 0;
-            const shares = await penContract.getPercentile(population);
-            await expect(shares).to.be.equal(0)
-        });
-
-        describe("percentile correct", function () {
-            let mySnapshot = null;
-            // 2nd snapshot did not work, so brute forcing each time
-            beforeEach(async function () {
-                // create a population with one in each slot
-                    for (let i = 0; i <= 24; i++) {
-                        // increase population
-                        const shares = ethers.BigNumber.from(10).pow(i);
-                        await penContract.incMinerPopulation(shares);
-                    }
+    if(COMPARE_TO_V1){
+        // TO run this, you need to comment out the gate in penalty.incMinerPopulation
+        // This was created to compare results from the v1 contract
+        describe("percentile function from Penalty contract", function () {
+            it("population of zero returns 0", async function () {
+                const population = 0;
+                const shares = await penContract.getPercentile(population);
+                await expect(shares).to.be.equal(0)
             });
 
-            for (let i = 0; i <= 24; i++) {
-                const shares = ethers.BigNumber.from(10).pow(i);
-                it(`order ${i} should be ${i}/25th percentile`, async function () {
-//                    const percentile = await penContract.percentile(shares);
-                    const percentile = await penContract.getPercentile(shares);
-                    await expect(percentile).to.be.equal(100*i/25);
+            describe("percentile correct", function () {
+                let mySnapshot = null;
+                // 2nd snapshot did not work, so brute forcing each time
+                beforeEach(async function () {
+                    // create a population with one in each slot
+                        for (let i = 0; i <= 24; i++) {
+                            // increase population
+                            const shares = ethers.BigNumber.from(10).pow(i);
+                            await penContract.incMinerPopulation(shares);
+                        }
                 });
-            }
-        }); // end "percentile correct"
-    }); // end "percentile function"
 
-
-
+                for (let i = 0; i <= 24; i++) {
+                    const shares = ethers.BigNumber.from(10).pow(i);
+                    it(`order ${i} should be ${i}/25th percentile`, async function () {
+                        const percentile = await penContract.getPercentile(shares);
+                        await expect(percentile).to.be.equal(100*i/25);
+                    });
+                }
+            }); // end "percentile correct"
+        }); // end "percentile function"
+    }; // end if compare to v1
 }); // // end "Calendar Contract"
-
-
-
