@@ -1099,7 +1099,12 @@ contract Miners is GeniusCore {
 
     /**
      * @dev Registers another user account to be able to manage access for any
-     * Genius Miner with RU Access permission.
+     * Genius Miner with RU Access permission.  For more information on RUs,
+     * visit https://geni.to/upgrades
+     *      -> Unlocked Features
+     *          -> Genius
+     *              -> Sub-Accounts
+     * @param user is the EOA/contract that will have RU permission
      */
     function registerUserAccount(address user) external {
         LibGenius.MinerAccount memory account = _cacheMinerAccount(msg.sender);
@@ -1759,7 +1764,12 @@ contract Miners is GeniusCore {
 // TODO: upgrade this to use v2 miner data
 
     /**
-     * @dev GENFT Ability to extend the length of a Miner's promise.
+     * @dev GENFT Ability to extend the length of a Miner's promise.  Note that
+     * the end user will not be allowed to extend their Miner's promise if their
+     * shares were released ;(
+     * @param minerKey is the user's miner index to locate the Miner to extend
+     * @param extraDays the number of days to the Miner's Promise Days
+     * @param genftId to burn for payment of this action
      */
     function extendMinerPromise(
         uint256 minerKey,
@@ -1976,7 +1986,7 @@ contract Miners is GeniusCore {
     /**
      * @dev  Upgrades a Basic Miner to an Advanced Miner
      * @param  minerKey  the user's miner
-     * @param  genftId  the GENFT necessary for "extra functionality"
+     * @param  genftId  the GENFT being paid (burnt) for this functionality
      */
 // TODO: upgrade this to use v2 miner data
     function upgradeToAdvanced(
@@ -2091,6 +2101,7 @@ contract Miners is GeniusCore {
     /**
      * @dev  Sets the Miner nonTransferable attribute to True.
      * @param  minerKey  the end user's miner ID.
+     * @param  genftId  the GENFT being paid (burnt) for this functionality
      */
 // TODO: upgrade this to use v2 miner data
 // TODO: Can this AND Guaranteed be combined?
@@ -2701,6 +2712,8 @@ contract Miners is GeniusCore {
     }
 
 // TODO: pack the params?
+// TODO: make sure all commands that can be called by an RU contract receive a
+// value that tells them how much THEY were paid!
     function endMiningData(address owner, uint256 minerKey)
         external returns(LibGenius.MinerEndResults memory miner)
     {
@@ -2746,6 +2759,13 @@ contract Miners is GeniusCore {
     }
 
 // TODO: pack parameters 160 / 96 ?
+    /**
+     * @dev Returns the results of the Miner ending now, such as how much GENI
+     * the owner will have received, how much earnings they will receive, etc.
+     * @param owner of the Miner
+     * @param minerKey of the Miner
+     * @return LibGenius.MinerEndResults
+     */
     function minerEndResults(address owner, uint256 minerKey)
         public view returns(LibGenius.MinerEndResults memory miner)
     {
@@ -2907,6 +2927,10 @@ contract Miners is GeniusCore {
 
     /**
      * @notice the "lean" version merely returns the exact data from Storage.
+     * @param owner of the Miner
+     * @param offset is starting index location of the Miner data
+     * @param length is the number of Miner records to return
+     * @return LibGenius.MinerStorage[]
      */
     function getMiners(address owner, uint256 offset, uint256 length)
         external view returns(LibGenius.MinerStorage[] memory)
@@ -3094,6 +3118,9 @@ contract Miners is GeniusCore {
 // they get more GENI?  Eh, it may not be as great of an idea as just making a
 // miner, lawlz.
 
+// TODO: implement
+// TODO: David
+// PROOF OF EXODUS WILL LIKELY BE MOVED TO GENIUS.SOL (for CCC items)
 
     /**
      * @dev    public facing, sets all miners owned by the sender as exodus
@@ -3112,7 +3139,15 @@ contract Miners is GeniusCore {
 // TODO: this can probably be simplified and moved to the Genius contract.
     function proofOfExodus(address callbackContract, bool mintNft)
         external nonReentrant
+// TODO: does this really need to be nonReentrant?
+// Actually PROBABLY YES since any `callbackContract` can be specified.
+// Perhaps we can avoid the extra expense by using an internal function that
+// applies the nonReentrant mutex?
     {
+
+// TODO: CCC policy
+// Probably better to put this into Genius to prevent unnecessary CCCs?
+// Or put into Miners?
         uint256 balance = _v2genius.balanceOf(msg.sender);
         if (balance > 0) {
             _v2genius.exile(msg.sender, balance);
@@ -3288,7 +3323,10 @@ contract Miners is GeniusCore {
 //    }
 
     /**
-     * @dev Replaces the account's registered user
+     * @notice Replaces the account's registered user -- the Miner's RU will
+     * use this function to resign and specify a new RU.
+     * @dev TODO: the new RU should run a transaction (before this function is
+     * authorized) to approve their appointment as the new RU.
      * @param accountOwner owner of the mining account
      * @param accountUser registered user for the mining account
      */
@@ -3349,9 +3387,10 @@ contract Miners is GeniusCore {
 // too be too big? :(
 
     /**
-     * @dev Assigns a user who is registered to transfer ownership of an owner's
-     * Miner at any time.
-     *
+     * @notice Assigns a user who is registered to transfer ownership of an
+     * owner's Miner at any time.
+     * @dev TODO shouldn't this also be used to replace an RU? ;x  or allow the
+     * RU to resign?
      * @param accountUser registered user for this miner
      */
     function accountUserRegistration(address accountUser) external {
