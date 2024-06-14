@@ -191,6 +191,33 @@ const ownerCappedDistGenius = (amount) => {
 //};
 //
 
+
+/**
+ * Extracts and returns all events of a specific type from a transaction receipt.
+ *
+ * @param {Contract} contract - An ethers.js contract instance.
+ * @param {TransactionReceipt} receipt - The transaction receipt containing logs.
+ * @param {string} eventName - The name of the event to filter for.
+ * @returns {Array} An array of event objects with decoded arguments.
+ */
+async function getEventsByName(contract, receipt, eventName) {
+    // Get the event topic hash from the event name
+    const eventTopic = contract.interface.getEventTopic(eventName);
+
+    // Filter the logs to find events with the matching topic
+    const eventLogs = receipt.logs.filter(log => log.topics[0] === eventTopic);
+
+    // Decode each log to get a readable event object
+    const events = eventLogs.map(log => contract.interface.parseLog(log));
+
+    // Extract the parsed event data
+    return events.map(event => ({
+        eventName: event.name,
+        args: event.args
+    }));
+}
+
+
 module.exports = {
   format,
   parse,
@@ -203,5 +230,6 @@ module.exports = {
   getCurrentBlockTimestamp,
   generateSupplyEdgeCaseValues,
   advanceBlockchainTime,
-  ownerCappedDistGenius
+  ownerCappedDistGenius,
+  getEventsByName
 };

@@ -8,7 +8,7 @@ const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDis
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius,
-        getCurrentBlockTimestamp, currentGeniusDayGivenTempo } = require('../../utils/index.js');
+        getCurrentBlockTimestamp, currentGeniusDayGivenTempo, getEventsByName } = require('../../utils/index.js');
 const { PHI_CALCULATED, GENFT_READY_BLOCKS } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 const { auctionTransferResults } = require("./calculatedResults/auctions.js")
@@ -917,7 +917,8 @@ describe("Auctions Contract", function () {
                 });
 
                 it("Transfer events are correct", async function () {
-                    transferEvents = events.filter(event => event.event === "Transfer");
+//                    transferEvents = events.filter(event => event.event === "Transfer");
+                    const transferEvents = getEventsByName(genius, txReceipt, "Transfer");
 
                     expect(transferEvents.length, "expected two transfer events").to.be.equal(2);
                     const expectedReturns = [
@@ -1034,7 +1035,10 @@ describe("Auctions Contract", function () {
                     let events = txReceipt.events;
 
                     // Assuming 'events' is an array of events from the transaction
-                    const genftReadyEvent = events.find(event => event.event === "GenftReady");
+                    const myEvents = getEventsByName(nftContract, txReceipt, "GenftReady");
+                    const genftReadyEvent = myEvents[0];
+
+//                    const genftReadyEvent = events.find(event => event.event === "GenftReady");
 
                     // Check if the GenftReady event was emitted
                     expect(genftReadyEvent, "GenftReady event not found").to.not.be.undefined;
@@ -1061,7 +1065,9 @@ describe("Auctions Contract", function () {
                     let events = txReceipt.events;
 
                     // Assuming 'events' is an array of events from the transaction
-                    const genftReadyEvent = events.find(event => event.event === "GenftReady");
+                    const myEvents = getEventsByName(nftContract, txReceipt, "GenftReady");
+                    const genftReadyEvent = myEvents[0];
+//                    const genftReadyEvent = events.find(event => event.event === "GenftReady");
 
                     // Check if the GenftReady event was emitted
                     expect(genftReadyEvent, "GenftReady event found").to.be.undefined;
@@ -1076,7 +1082,10 @@ describe("Auctions Contract", function () {
                     let events = txReceipt.events;
 
                     // Assuming 'events' is an array of events from the transaction
-                    const genftReadyEvent = events.find(event => event.event === "GenftReady");
+                    const myEvents = getEventsByName(nftContract, txReceipt, "GenftReady");
+                    const genftReadyEvent = myEvents[0];
+
+//                    const genftReadyEvent = events.find(event => event.event === "GenftReady");
 
                     // Check if the GenftReady event was emitted
                     expect(genftReadyEvent, "GenftReady event found").to.be.undefined;
@@ -1091,7 +1100,10 @@ describe("Auctions Contract", function () {
                     let events = txReceipt.events;
 
                     // Assuming 'events' is an array of events from the transaction
-                    const genftReadyEvent = events.find(event => event.event === "GenftReady");
+                    const myEvents = getEventsByName(nftContract, txReceipt, "GenftReady");
+                    const genftReadyEvent = myEvents[0];
+
+//                    const genftReadyEvent = events.find(event => event.event === "GenftReady");
 
                     // Check if the GenftReady event was emitted
                     expect(genftReadyEvent, "GenftReady event found").to.be.undefined;
