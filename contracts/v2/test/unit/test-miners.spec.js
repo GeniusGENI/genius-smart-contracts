@@ -223,12 +223,58 @@ describe("Miners Contract", function () {
         }); // end testCases loop
 
 
+        // this is hard to test without extra functions, so skipping
+        it("auction > MAX_MINER_KEY reverts with EInvalidMinerKey", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
         it("...", async function () {
             expect(0, "not implemented").to.be.equal(1);
         });
+
+
+// TODO -- do for both genius and collateral
+// Do a loop over flag type and adjust newMiner???
+        describe("when successful", function () {
+            let minerStorage, firstBid;
+
+            beforeEach(async function () {
+                const newMiner = { ...packedNewGeniusMiner, flags: BASIC_MINER_FLAGS, beneficiary: addr2.address };
+
+                // create new Genius Miner
+                let tx = await miners.connect(addr1).newGeniusMiner(newMiner, addr1.address, newMiner.amount);
+                const txReceipt = await tx.wait();
+                const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+
+// TODO -- this is gated. We can look at the value created in the auctions
+//                firstBid = await miners.connect(addr1).callStatic.auctionOfferMiner(addr1.address, minerKey, newMiner.token);
+
+                // get details of minerStorage
+                minerStorage = new MinerStorage(...
+                    (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+
+            });
+
+            it("auction flags shows in auction", async function () {
+                console.log({minerStorage});
+                const myState = minerStorage.state;
+                const expectedState = -1;
+                expect(myState).to.be.equal(expectedState);
+            });
+
+            it("firstBid is correct", async function () {
+                // if genius, firstBid =
+                // if dai, firstBid =
+                // to above( firstBid must be at least 1)
+                const expectedFirstBid = -1;
+                console.log({firstBid});
+                expect(firstBid).to.be.equal(expectedFirstBid);
+            });
+
+
+        }); // end "when successful"
     }); // end "auctionOfferMiner function"
-
-
 
     describe("auctionCancel function", function () {
         // there may be an easier way to test this
