@@ -276,8 +276,48 @@ class MinerFlags {
 }
 
 
+
+class PackedMintNft {
+    constructor(chances, mode, weight, salt, unused = 0) {
+        this.chances = chances;
+        this.mode = mode;
+        this.weight = weight;
+        this.salt = salt;
+        this.unused = unused;
+    }
+}
+
+
+class OwnerCappedDistCredit {
+    constructor(owner, vault) {
+        this.owner = owner; // number
+        this.vault = vault;
+    }
+
+    total() {
+        return this.owner.add(this.vault);
+    }
+
+}
+
+
+class MinerCollateralAuctionStorage {
+    constructor(highestBidder, highestBid, biddingFees, totalBids, endingOn, minerKey, owner, collateral) {
+        this.highestBidder = highestBidder;
+        this.highestBid = highestBid;
+        this.biddingFees = biddingFees;
+        this.totalBids = totalBids;
+        this.endingOn = endingOn;
+        this.minerKey = minerKey;
+        this.owner = owner;
+        this.collateral = collateral;
+    }
+}
+
+
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
-                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, MinerFlags
+                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, MinerFlags,
+                   MinerCollateralAuctionStorage, PackedMintNft, OwnerCappedDistCredit
                  };

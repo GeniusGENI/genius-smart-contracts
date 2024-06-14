@@ -4,10 +4,11 @@
 // Coverage Tests: npx hardhat coverage
 
 const { PackedNewGeniusMiner, AdvShareStorage, BasicShareStorage, MinerAccountStorage, MinerFlags,
-        MinerStorage} = require('../../utils/structures.js');
+        MinerStorage, MinerAuctionStorage, MinerCollateralAuctionStorage} = require('../../utils/structures.js');
 const { expect } = require("chai");
-const { advanceBlockchainTime } = require('../../utils/index.js');
-const { COLLATERAL_MINER_FLAGS, BASIC_MINER_FLAGS } = require('../../utils/constants.js');
+const { advanceBlockchainTime, analyzeAndPrintEvents, getEventsByName } = require('../../utils/index.js');
+const { COLLATERAL_MINER_FLAGS, BASIC_MINER_FLAGS, PHI_CALCULATED, PHI_NPOW_5, PHI_PRECISION, GENIUS_PRECISION
+      } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 require('dotenv').config();
 
@@ -35,12 +36,12 @@ describe("Miners Contract", function () {
         genius = myContracts.v2.geniusContractV2;
         miners = myContracts.v2.minersContractV2;
         auctions = myContracts.v2.auctionsContractV2;
-//        cAuctions = myContracts.v2.collateralAuctionsContractV2;
+        cAuctions = myContracts.v2.collateralAuctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
-//        vault = myContracts.v2.vaultContractV2
+        vault = myContracts.v2.vaultContractV2
         dai = myContracts.v2.daiContract;
-//        nftContract = myContracts.v2.genftContractV2;
-//        editionContractV2 = myContracts.v2.editionContractV2;
+        nftContract = myContracts.v2.genftContractV2;
+        editionContractV2 = myContracts.v2.editionContractV2;
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -229,15 +230,8 @@ describe("Miners Contract", function () {
             expect(0, "not implemented").to.be.equal(1);
         });
 
-        it("...", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-
-// TODO -- do for both genius and collateral
-// Do a loop over flag type and adjust newMiner???
-        describe("when successful", function () {
-            let minerStorage, firstBid;
+        describe("after auctioning basic miner", function () {
+            let minerStorageBefore, minerStorageAfter;
 
             beforeEach(async function () {
                 const newMiner = { ...packedNewGeniusMiner, flags: BASIC_MINER_FLAGS, beneficiary: addr2.address };
@@ -245,137 +239,111 @@ describe("Miners Contract", function () {
                 // create new Genius Miner
                 let tx = await miners.connect(addr1).newGeniusMiner(newMiner, addr1.address, newMiner.amount);
                 const txReceipt = await tx.wait();
+
                 const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
-// TODO -- this is gated. We can look at the value created in the auctions
-//                firstBid = await miners.connect(addr1).callStatic.auctionOfferMiner(addr1.address, minerKey, newMiner.token);
-
                 // get details of minerStorage
-                minerStorage = new MinerStorage(...
+                minerStorageBefore = new MinerStorage(...
+                    (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+
+                await auctions.connect(addr1).offerMiner(minerKey);
+
+                minerStorageAfter = new MinerStorage(...
                     (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
 
             });
 
             it("auction flags shows in auction", async function () {
-                console.log({minerStorage});
-                const myState = minerStorage.state;
-                const expectedState = -1;
-                expect(myState).to.be.equal(expectedState);
+                const MINER_STATE_AUCTION_FLAGS = 2**6
+                const myState = minerStorageAfter.state;
+                const expectedState = minerStorageBefore.state + MINER_STATE_AUCTION_FLAGS;
+                expect(minerStorageAfter.state).to.be.equal(expectedState);
             });
 
+            // we can't check firstBid directly, but it gets assigned to the highestBid
+            // which we can check
             it("firstBid is correct", async function () {
-                // if genius, firstBid =
-                // if dai, firstBid =
-                // to above( firstBid must be at least 1)
-                const expectedFirstBid = -1;
-                console.log({firstBid});
+                const expectedFirstBid = Math.floor(amountForMiner * PHI_CALCULATED**-5)
+                auctionStorage = new MinerAuctionStorage(...
+                    (await auctions.connect(addr1).auctionStorage(1)));
+                const firstBid = auctionStorage.highestBid;
                 expect(firstBid).to.be.equal(expectedFirstBid);
             });
+        }); // end "after auctioning basic miner"
 
+        // TODO -- need to add the freemint function
+        describe("after auctioning collateral miner", function () {
+            let nftId = 1;
+            let minerStorageBefore, minerStorageAfter, dPrice;
 
-        }); // end "when successful"
+            beforeEach(async function () {
+                 // approve vault to transfer dai
+                await dai.approve(vault.address, amountForMiner);
+                await dai.connect(addr1).approve(vault.address, amountForMiner);
+
+                // needed to manually updated collateral address in AllContracts.sol
+//                console.log("collateral address: ", cAuctions.address)
+                // mint NFT with dev function
+                await editionContractV2.connect(addr1).freeMint(addr1.address, nftId, 3);
+
+                // Adjust miner parameters
+                const newMiner = { ...packedNewGeniusMiner, flags: COLLATERAL_MINER_FLAGS, beneficiary: addr2.address, token: dai.address };
+
+                // create miner through vault
+                let tx = await vault.connect(addr1).issueGeniusCredit(newMiner);
+                const txReceipt = await tx.wait();
+
+//                analyzeAndPrintEvents(myContracts.v2, txReceipt.events)
+                const minerEvent = (await getEventsByName(miners, txReceipt, "MinerNew"))[0];
+                const minerKey = minerEvent.args.minerKey;
+
+                // get details of minerStorage
+                minerStorageBefore = new MinerStorage(...
+                    (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+
+                // get price before offeringMiner
+                dPrice = await vault.price(dai.address);
+
+                await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+
+                minerStorageAfter = new MinerStorage(...
+                    (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+            });
+
+            it("auction flags shows in auction", async function () {
+                const MINER_STATE_AUCTION_FLAGS = 2**6
+                const myState = minerStorageAfter.state;
+                const expectedState = minerStorageBefore.state + MINER_STATE_AUCTION_FLAGS;
+                expect(minerStorageAfter.state).to.be.equal(expectedState);
+            });
+
+            // we can't check firstBid directly, but it gets assigned to the highestBid
+            // which we can check
+            it("firstBid is correct", async function () {
+                console.log("--------A");
+                const expectedGenius = hre.ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(dPrice);
+                console.log("--------B");
+// TODO -- division by GENIUS_PRECISION does not match code -- review
+                const expectedFirstBid = expectedGenius.mul(dPrice).mul(PHI_NPOW_5).div(PHI_PRECISION).div(GENIUS_PRECISION);
+
+                auctionStorage = new MinerCollateralAuctionStorage(...
+                    (await cAuctions.connect(addr1).collateralAuction(1)));
+                const firstBid = auctionStorage.highestBid;
+
+                expect(firstBid).to.be.equal(expectedFirstBid);
+            });
+        }); // end "after auctioning collateral miner"
     }); // end "auctionOfferMiner function"
 
     describe("auctionCancel function", function () {
         // there may be an easier way to test this
-        it("auctionCancel ...", async function () {
-            const expectedGenius = hre.ethers.BigNumber.from("10000");
-            let credit = packedNewGeniusMiner.amount;
-
-            // newGeniusMiners calls calendar.newMiner which calls calendar._summarizeGeniusDay which calls miners.activatePendingShares
-            await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
-
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("Bob can't unauction Alice's miner", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        // adding these in case we want same checks as auctionOfferMiner
-        it("miner key over MAX_MINER_KEY reverts with EInvalidMinerKey", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("non-at-auction miners are not now auctioned", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("direct call reverts with EUnauthorized", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("miner now has auction flag", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("first bid for genius correct", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("first bid for dai correct", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("small-genius auction doesn't cause 0 firstBid", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
 
         it("...", async function () {
             expect(0, "not implemented").to.be.equal(1);
         });
-    }); // end "auctionCancel function"
+    }); // end "xyz function"
 
-    describe("auctionMiningTransfer function", function () {
-        // there may be an easier way to test this
-        it("auctionMiningTransfer ...", async function () {
-            const expectedGenius = hre.ethers.BigNumber.from("10000");
-            let credit = packedNewGeniusMiner.amount;
-
-            // newGeniusMiners calls calendar.newMiner which calls calendar._summarizeGeniusDay which calls miners.activatePendingShares
-            await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
-
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("Bob can't unauction Alice's miner", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        // adding these in case we want same checks as auctionOfferMiner
-        it("miner key over MAX_MINER_KEY reverts with EInvalidMinerKey", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("non-at-auction miners are not now auctioned", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("direct call reverts with EUnauthorized", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("miner now has auction flag", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("first bid for genius correct", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("first bid for dai correct", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("small-genius auction doesn't cause 0 firstBid", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("...", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-    }); // end "auctionMiningTransfer function"
-}); // // end "Auctions Contract"
+}); // // end "Miners Contract"
 
 
 

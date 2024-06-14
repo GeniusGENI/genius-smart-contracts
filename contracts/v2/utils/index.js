@@ -239,6 +239,288 @@ const calculateEffectiveGenius = (genius, promiseDays) => {
         .add(genitoSizeBonus(geniusBN));
 }
 
+/**
+ * This class summarizes daily activity and calculates performance metrics.
+ */
+class CalendarDaySummarizer {
+    /**
+     * Initializes class attributes with global constants.
+     */
+    constructor() {
+        this.SUMMARY_REWARD_TOTAL_MOD_1000 = SUMMARY_REWARD_TOTAL_MOD_1000;
+        this.SUMMARY_REWARD_TOTAL_MOD_100 = SUMMARY_REWARD_TOTAL_MOD_100;
+        this.SUMMARY_REWARD_TOTAL_MOD_10 = SUMMARY_REWARD_TOTAL_MOD_10;
+        this.SUMMARY_REWARD_1_DAY = SUMMARY_REWARD_1_DAY;
+        this.PHI = PHI;
+        this.PHI_NPOW_1 = PHI_NPOW_1;
+        this.PHI_NPOW_3 = PHI_NPOW_3;
+        this.PHI_PRECISION = PHI_PRECISION;
+        this.PPS_EXTRA_PRECISION = PPS_EXTRA_PRECISION;
+        this.SHARE_PRECISION = SHARE_PRECISION;
+        this.CALENDAR_MAX_PPS = CALENDAR_MAX_PPS;
+        this.GENIUS_RATIO = GENIUS_RATIO;
+        this.MAX_DAILY_INFLATION = MAX_DAILY_INFLATION;
+        this.PHI__TO__GENIUS_PRECISION = PHI__TO__GENIUS_PRECISION;
+    }
+
+
+    /**
+     * Calculates daily inflation and performance per share over n days.
+     *
+     * @param {number} initialReserveSupply: ethers.BigNumber - Initial reserve supply.
+     * @param {Object} shares: ShareSummary - Contains the advanced and basic shares for each day. .
+     * @param {Object} t - Contains the revenue for each day.
+     * @param {number} n - Number of days to calculate over.
+     */
+    calculateInflationAndPerformanceOverNDays(initialReserveSupply, shares, t, n) {
+        let reserveSupply = initialReserveSupply;
+        let performanceOverNDays = {}; // Change to an object
+        let shareRateInc = ethers.BigNumber.from('0');
+        let minted = 0;
+
+        // force to big number
+        t.premium = BigNumber.from(t.premium);
+
+        for (let day = 0; day < n; day++) {
+            let localGeniusDay = parseInt(t.daySummaries);
+            let res = this.calculateInflationAndPerformance(reserveSupply, shares, t);
+            let dailyPerf = res.perf;
+            minted += res.newInflation;
+
+            shareRateInc = shareRateInc.add(this.PHI.mul(Math.floor(localGeniusDay / 360) + 1));
+
+            if (localGeniusDay % 90 === 0) {
+                t.premium = t.premium.mul(this.PHI_NPOW_1).div(this.PHI_PRECISION);
+            }
+
+            const previousReserveSupply = reserveSupply;
+            reserveSupply = reserveSupply.add(reserveSupply.mul(this.GENIUS_RATIO).div(this.PHI_PRECISION));
+
+            if (reserveSupply.sub(previousReserveSupply).gt(this.MAX_DAILY_INFLATION)) {
+                reserveSupply = previousReserveSupply.add(this.MAX_DAILY_INFLATION);
+            }
+
+            shares.advanced = shares.advanced.add(shares.advancedPending);
+            shares.basic = shares.basic.add(shares.basicPending);
+            shares.advancedPending = ethers.BigNumber.from(0);
+            shares.basicPending = ethers.BigNumber.from(0);
+
+            performanceOverNDays[localGeniusDay] = dailyPerf; // Store performance with the day as the key
+
+            t.daySummaries += 1;
+        }
+
+        return {
+            minted: reserveSupply.sub(initialReserveSupply),
+            shareRateInc: shareRateInc.div(this.PHI__TO__GENIUS_PRECISION),
+            numPeriods: n,
+            premiumLevel: t.premium,
+            perf: performanceOverNDays
+        };
+    }
+
+   /**
+     * Calculates daily inflation and performance per share based on mining and reserve supply.
+     *
+     * @param {Object} packed - Object containing current day's data.
+     * @param {number} miningSupply - Total mining supply for the day.
+     * @param {number} reserveSupply - Total reserve supply for the day.
+     * @param {number} localGeniusDay - Index of the current day being processed.
+     * @param {Object} shares - Contains the advanced and basic shares for the day.
+     * @param {Object} t - Contains the revenue for the day.
+     */
+    calculateInflationAndPerformance(reserveSupply, shares, t) {
+        let newInflation = reserveSupply.mul(this.GENIUS_RATIO).div(this.PHI_PRECISION);
+        const localGeniusDay = t.daySummaries;
+
+        if (newInflation > this.MAX_DAILY_INFLATION) {
+            newInflation = this.MAX_DAILY_INFLATION;
+        }
+
+        let perf = {
+            advanced: this.calculatePps(true, localGeniusDay, newInflation, t.revenue, shares.advanced, shares.basic),
+            basic: this.calculatePps(false, localGeniusDay, newInflation, t.revenue, shares.advanced, shares.basic)
+        };
+
+//        console.log("OFF CONTRACT perf values");
+//        console.log("perf: ", perf);
+
+        return {
+            perf: perf,
+            newInflation: newInflation
+        };
+    }
+
+    /**
+     * Calculates the Performance Per Share (PPS) for a given day, depending on policy, shares, and revenue.
+     *
+     * @param {boolean} _policy - Indicates whether the mining policy is advanced (true) or basic (false).
+     * @param {number} _dayIndex - The index of the current day being processed.
+     * @param {number} _minted - The gross amount of tokens minted for the day.
+     * @param {number} _revenue - The revenue earned by the economy for the day.
+     * @param {number} _advShares - The total advanced shares actively mining for the day.
+     * @param {number} _basicShares - The total basic shares actively mining for the day.
+     * @returns {number} The calculated PPS for the given day.
+     */
+    calculatePps(_policy, _dayIndex, _minted, _revenue, _advShares, _basicShares) {
+        if (_dayIndex === 0) {
+            return BigNumber.from(0);
+        }
+
+        // Convert parameters to BigNumber if they are not already
+        _minted = BigNumber.from(_minted);
+        _revenue = BigNumber.from(_revenue);
+        _advShares = BigNumber.from(_advShares);
+        _basicShares = BigNumber.from(_basicShares);
+
+        let summaryRewards;
+        if (_dayIndex % 1000 === 0) {
+            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_1000;
+        } else if (_dayIndex % 100 === 0) {
+            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_100;
+        } else if (_dayIndex % 10 === 0) {
+            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_10;
+        } else {
+            summaryRewards = this.SUMMARY_REWARD_1_DAY;
+        }
+
+        let pps = BigNumber.from(0);
+        // advanced shares
+        if (_policy) {
+            if (_advShares.isZero()) {
+                return BigNumber.from(0);
+            } else {
+                let basicPerformance = BigNumber.from(0);
+                if (!_basicShares.isZero()) {
+                    basicPerformance = _minted.sub(summaryRewards)
+                        .mul(this.PHI_NPOW_3.min(
+                            this.PHI_NPOW_3.mul(_basicShares).div(_advShares)
+                        )).div(this.PHI_PRECISION);
+                }
+
+                pps = _minted.add(_revenue).sub(summaryRewards).sub(basicPerformance)
+                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION).div(_advShares);
+            }
+        // basic shares
+        } else {
+            if (_basicShares.isZero()) {
+                return BigNumber.from(0);
+            } else if (_advShares.isZero()) {
+                pps = _minted.sub(summaryRewards)
+                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION)
+                    .div(_basicShares);
+            } else {
+                pps = _minted.sub(summaryRewards)
+                    .mul(this.PHI_NPOW_3.min(
+                        this.PHI_NPOW_3.mul(_basicShares).div(_advShares)
+                    )).div(this.PHI_PRECISION)
+                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION)
+                    .div(_basicShares);
+            }
+        }
+
+        if (pps.gt(this.CALENDAR_MAX_PPS)) {
+            pps = this.CALENDAR_MAX_PPS;
+        }
+
+        return pps;
+    }
+}
+
+
+/**
+ * @notice Analyzes and prints event information from a list of events and contracts.
+ *           This is particularly useful to see where events are coming from and what they are
+ *          when they would have been not formatted into human-readable form due to cross-chain calls.
+ * @param {Object} contracts - An object containing contract instances keyed by their names.
+ * @param {Array} events - An array of events to analyze.
+ */
+function analyzeAndPrintEvents(contracts, events) {
+    // Helper function to get event name from topic
+    const getEventNameFromTopic = (contractAbis, topic) => {
+        for (const abi of contractAbis) {
+            const abiInterface = new ethers.utils.Interface(abi);
+            try {
+                const eventFragment = abiInterface.getEvent(topic);
+                return eventFragment.name;
+            } catch (error) {
+                // Continue if this ABI doesn't decode the topic
+                continue;
+            }
+        }
+        return undefined;
+    };
+
+    // Collect all ABIs from the contracts
+    const contractAbis = Object.values(contracts).map(contract => contract.interface.format(ethers.utils.FormatTypes.json));
+
+    // Initialize a map to keep track of event counts by contract and event name
+    const eventCounts = {};
+
+    // Process each event to categorize and count them
+    events.forEach((event) => {
+        const eventName = getEventNameFromTopic(contractAbis, event.topics[0]);
+        const eventAddress = event.address;
+
+        // Find the contract name from the address
+        let contractName = "Unknown Contract";
+        for (const [name, contract] of Object.entries(contracts)) {
+            if (contract.address === eventAddress) {
+                contractName = name;
+                break;
+            }
+        }
+
+        // Initialize nested structure if not already done
+        if (!eventCounts[contractName]) {
+            eventCounts[contractName] = {};
+        }
+        if (!eventCounts[contractName][eventName]) {
+            eventCounts[contractName][eventName] = 0;
+        }
+
+        // Increment the event count
+        eventCounts[contractName][eventName]++;
+    });
+
+    // Log the categorized event counts
+    console.log("Event Counts by Contract and Event Name:");
+    for (const contractName in eventCounts) {
+        console.log(`Contract: ${contractName}`);
+        for (const eventName in eventCounts[contractName]) {
+            console.log(`  Event: ${eventName || 'Unknown Event'}, Count: ${eventCounts[contractName][eventName]}`);
+        }
+    }
+
+    // Log the total number of events
+    console.log("number of events: ", events.length);
+}
+
+/**
+ * Extracts and returns all events of a specific type from a transaction receipt.
+ *
+ * @param {Contract} contract - An ethers.js contract instance.
+ * @param {TransactionReceipt} receipt - The transaction receipt containing logs.
+ * @param {string} eventName - The name of the event to filter for.
+ * @returns {Array} An array of event objects with decoded arguments.
+ */
+async function getEventsByName(contract, receipt, eventName) {
+    // Get the event topic hash from the event name
+    const eventTopic = contract.interface.getEventTopic(eventName);
+
+    // Filter the logs to find events with the matching topic
+    const eventLogs = receipt.logs.filter(log => log.topics[0] === eventTopic);
+
+    // Decode each log to get a readable event object
+    const events = eventLogs.map(log => contract.interface.parseLog(log));
+
+    // Extract the parsed event data
+    return events.map(event => ({
+        eventName: event.name,
+        args: event.args
+    }));
+}
+
 
 module.exports = {
   format,
@@ -254,5 +536,8 @@ module.exports = {
   advanceBlockchainTime,
   ownerCappedDistGenius,
   calculateRewardShares,
-  calculateEffectiveGenius
+  calculateEffectiveGenius,
+  CalendarDaySummarizer,
+  analyzeAndPrintEvents,
+  getEventsByName
 };
