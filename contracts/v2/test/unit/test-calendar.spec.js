@@ -901,9 +901,6 @@ describe("Calendar Contract", function () {
 // TODO -- add nft mint event to contract??
 // Currently, "GenftReady" is emitted -- is that sufficient?
 // This is a bit strange because there is a Mint event in the NFT contract as well
-// TODO -- we will need to adjust how we find this event if it is not included in the contract.
-// we can modify analyzeAndPrintEvents to return an array of events, but that may be overkill
-// best to review other methods that have been successful, buried in the PRs
                 it('should emit NFT creation event with correct values', async function () {
                     // Call the function that should emit the event
                     const tx = await calendar.connect(addr1).miningCalculations(packed);
