@@ -1835,14 +1835,6 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         }
     }
 
-    /***************************************************************************
-     *
-     *
-     * EXTERNAL FUNCTIONALITY for the user's interface
-     *
-     *
-     **************************************************************************/
-
 // TODO: research contracts using this function so we can avoid those contracts
 // unnecessarily having multiple CCCs.
     function virtualSupply() public view override returns(uint256) {
@@ -1856,6 +1848,14 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         SupplyAccounting memory s = supply();
         return s.normal < _v2vault.outstandingCredit();
     }
+
+    /***************************************************************************
+     *
+     *
+     * EXTERNAL FUNCTIONALITY for the user's interface
+     *
+     *
+     **************************************************************************/
 
     /**
      * @dev Claims for initial GENI distribution
