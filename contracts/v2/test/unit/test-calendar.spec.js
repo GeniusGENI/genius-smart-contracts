@@ -12,7 +12,7 @@ const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares,
       CalendarDaySummarizer, getCurrentBlockTimestamp, currentGeniusDayGivenTempo,
-      analyzeAndPrintEvents} = require('../../utils/index.js');
+      analyzeAndPrintEvents, getEventsByName} = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
@@ -910,9 +910,11 @@ describe("Calendar Contract", function () {
 
                     // Get the event from the transaction
                     const receipt = await tx.wait();
-                    const event = receipt.events.find(e => e.event === 'Mint');
 
-                    analyzeAndPrintEvents(myContracts.v2, receipt.events);
+//                    analyzeAndPrintEvents(myContracts.v2, receipt.events);
+//                    const myEvents = await getEventsByName(myContracts.v2.genftContractV2, receipt, "GenftReady");
+                    const myEvents = await getEventsByName(myContracts.v2.genftContractV2, receipt, "Mint");
+                    const event = myEvents[0];
 
                     // Check if the event exists
                     expect(event, 'Mint event not emitted').to.not.be.undefined;
