@@ -133,12 +133,6 @@ contract Auctions is GeniusCore {
         uint80 extraRevenue
     );
 
-    // These events are not directly emitted by the contract
-    // They are needed to readily see the events from the indirect event emission
-    event Transfer(address indexed from, address indexed to, uint256 value);
-    event GenftReady(address indexed account, uint256 index, uint40 readyBlock);
-
-
     /***************************************************************************
      *
      *

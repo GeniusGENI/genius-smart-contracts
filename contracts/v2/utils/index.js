@@ -529,7 +529,6 @@ async function getEventsByName(contract, receipt, eventName) {
     }));
 }
 
-
 module.exports = {
   format,
   parse,
