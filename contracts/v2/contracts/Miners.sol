@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022-2023. All Rights Reserved.
+// Genius (C) 2022-2024. All Rights Reserved.
 pragma solidity 0.8.23;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
@@ -1092,7 +1092,12 @@ contract Miners is GeniusCore {
 
     /**
      * @dev Registers another user account to be able to manage access for any
-     * Genius Miner with RU Access permission.
+     * Genius Miner with RU Access permission.  For more information on RUs,
+     * visit https://geni.to/upgrades
+     *      -> Unlocked Features
+     *          -> Genius
+     *              -> Sub-Accounts
+     * @param user is the EOA/contract that will have RU permission
      */
     function registerUserAccount(address user) external {
         LibGenius.MinerAccount memory account = _cacheMinerAccount(msg.sender);

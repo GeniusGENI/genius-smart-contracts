@@ -204,10 +204,80 @@ class BasicShareStorage {
     }
 }
 
+// TODO -- add more details to dev notes
+/**
+ * Class to manage and encode the state of various miner flags into a 16-bit integer.
+ * Each flag corresponds to a specific bit in the 16-bit integer, allowing compact
+ * storage of multiple boolean flags in a single number.
+ *
+ * Flags are distributed as follows:
+ * - Bits 0-7: General miner state flags
+ * - Bits 8-15: Share-related flags, with specific bits (9, 10) unused in current configuration
+ *
+ * @property {boolean} era - Flag for the miner state era.
+ * @property {boolean} exodus - Flag marking the exodus state.
+ * @property {boolean} reserved - Flag to allow access to reserved data.
+ * @property {boolean} lemClaim - Flag related to LEM claims.
+ * @property {boolean} noTx - Flag marking "do not transfer".
+ * @property {boolean} ruAccess - Flag to allow Registered User access.
+ * @property {boolean} auction - Flag related to auctions.
+ * @property {boolean} guaranteed - Flag marking guaranteed state.
+ * @property {boolean} mintNft - Flag for minting NFT.
+ * @property {boolean} beneficiary - Flag for beneficiary conditions.
+ * @property {boolean} coAccess - Flag for co-owner access.
+ * @property {boolean} released - Flag marking the release state.
+ * @property {boolean} credit - Flag marking credit acquisition.
+ * @property {boolean} policy - Flag marking policy state.
+ */
+class MinerFlags {
+    constructor() {
+        this.era = false;
+        this.exodus = false;
+        this.reserved = false;
+        this.lemClaim = false;
+        this.noTx = false;
+        this.ruAccess = false;
+        this.auction = false;
+        this.guaranteed = false;
+        this.mintNft = false;
+        this.beneficiary = false;
+        this.coAccess = false;
+        this.released = false;
+        this.credit = false;
+        this.policy = false;
+    }
+
+    /**
+     * Encodes the state of each flag into a single 16-bit integer. This method
+     * applies bit manipulation to set the appropriate bits based on the boolean
+     * states of each flag property.
+     *
+     * @returns {number} Encoded 16-bit integer representing all flags.
+     */
+    encodeFlags() {
+        let flags = 0;
+        if (this.era) flags |= (1 << 0);
+        if (this.exodus) flags |= (1 << 1);
+        if (this.reserved) flags |= (1 << 2);
+        if (this.lemClaim) flags |= (1 << 3);
+        if (this.noTx) flags |= (1 << 4);
+        if (this.ruAccess) flags |= (1 << 5);
+        if (this.auction) flags |= (1 << 6);
+        if (this.guaranteed) flags |= (1 << 7);
+        if (this.mintNft) flags |= (1 << 8);
+        if (this.beneficiary) flags |= (1 << 11);
+        if (this.coAccess) flags |= (1 << 12);
+        if (this.released) flags |= (1 << 13);
+        if (this.credit) flags |= (1 << 14);
+        if (this.policy) flags |= (1 << 15);
+
+        return flags;
+    }
+}
 
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
-                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage
+                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, MinerFlags
                  };

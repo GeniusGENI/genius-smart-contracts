@@ -3,7 +3,8 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { PackedNewGeniusMiner, AdvShareStorage, BasicShareStorage, MinerAccountStorage } = require('../../utils/structures.js');
+const { PackedNewGeniusMiner, AdvShareStorage, BasicShareStorage, MinerAccountStorage, MinerFlags,
+        MinerStorage} = require('../../utils/structures.js');
 const { expect } = require("chai");
 const { advanceBlockchainTime } = require('../../utils/index.js');
 const { COLLATERAL_MINER_FLAGS, BASIC_MINER_FLAGS } = require('../../utils/constants.js');
@@ -33,6 +34,7 @@ describe("Miners Contract", function () {
         myContracts = await deployAll(false);
         genius = myContracts.v2.geniusContractV2;
         miners = myContracts.v2.minersContractV2;
+        auctions = myContracts.v2.auctionsContractV2;
 //        cAuctions = myContracts.v2.collateralAuctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
 //        vault = myContracts.v2.vaultContractV2
@@ -157,49 +159,69 @@ describe("Miners Contract", function () {
 
 
     describe("auctionOfferMiner function", function () {
-        // there may be an easier way to test this
-        it("auctionOfferMiner ...", async function () {
-            const expectedGenius = hre.ethers.BigNumber.from("10000");
-            let credit = packedNewGeniusMiner.amount;
+        // Case 1 -- create loop over subset of all possible flags to check if they are reverted correctly
+        const flagNames = [
+            "noTx",
+            "guaranteed",
+            "mintNft",
+            "beneficiary"
+        ];
+        const testCases = [];
+        const totalCases = 2**flagNames.length;
 
-            // newGeniusMiners calls calendar.newMiner which calls calendar._summarizeGeniusDay which calls miners.activatePendingShares
-            await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
+        for (let i = 0; i < totalCases; i++) {
+            const minerFlags = new MinerFlags();
+            let expectedToPass = true;
 
-            expect(0, "not implemented").to.be.equal(1);
-        });
+            flagNames.forEach((flag, index) => {
+                if (i & (1 << index)) {
+                    minerFlags[flag] = true;
+                    if (flag === "exodus" || flag === "noTx" || flag === "auction" || flag === "guaranteed") {
+                        expectedToPass = false;
+                    }
+                }
+            });
 
-        it("Bob can't auction Alice's miner", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
+            const flags = minerFlags.encodeFlags();
+            testCases.push({ minerFlags, flags, expectedToPass });
+        }
 
+        testCases.forEach((testCase, index) => {
+            it(`should ${testCase.expectedToPass ? "allow" : "not allow"} miner with flags ${index.toString(2).padStart(6, '0')} to be auctioned`, async function () {
+                const newMiner = { ...packedNewGeniusMiner, flags: testCase.flags, beneficiary: addr2.address };
 
-        it("miner key over MAX_MINER_KEY reverts with EInvalidMinerKey", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
+                try {
+                    // create new Genius Miner
+                    let tx = await miners.connect(addr1).newGeniusMiner(newMiner, addr1.address, newMiner.amount);
+                    const txReceipt = await tx.wait();
+                    const minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
 
-        it("only miners with correct flags can proceed", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
+                    // get details of minerStorage
+                    let minerStorage = new MinerStorage(...
+                        (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
 
-        it("miner now has auction flag", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
+                    // auction miner
+                    if (testCase.expectedToPass) {
+                        await auctions.connect(addr1).offerMiner(minerKey);
+                    } else {
+                        await expect(auctions.connect(addr1).offerMiner(minerKey))
+                            .to.be.revertedWith("EInvalidMinerForAuction");
+                    }
+                } catch (error) {
+                        console.error(testCase.minerFlags);
+                    if (testCase.expectedToPass) {
+                        console.error(`Flags ${index.toString(2).padStart(6, '0')} should have been allowed`);
+                    } else {
+                        if (!error.message.includes("EInvalidMinerForAuction")) {
+                            console.error(`Flags ${index.toString(2).padStart(6, '0')} should not have been allowed`);
+                        }
+                    }
+                    console.error(`Error: ${error.message}`);
+                    throw error;
+                }
+            });
+        }); // end testCases loop
 
-        it("first bid for genius correct", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("first bid for dai correct", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("small-genius auction doesn't cause 0 firstBid", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-
-        it("direct call reverts with EUnauthorized", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
 
         it("...", async function () {
             expect(0, "not implemented").to.be.equal(1);
