@@ -190,17 +190,17 @@ class CalendarResults {
 
 class AdvShareStorage {
     constructor(amount, pending, rate) {
-        this.amount = BigInt(amount);
-        this.pending = BigInt(pending);
-        this.rate = BigInt(rate);
+        this.amount = amount;
+        this.pending = pending;
+        this.rate = rate;
     }
 }
 
 class BasicShareStorage {
     constructor(amount, pending, mining) {
-        this.amount = BigInt(amount);
-        this.pending = BigInt(pending);
-        this.mining = BigInt(mining);
+        this.amount = amount;
+        this.pending = pending;
+        this.mining = mining;
     }
 }
 

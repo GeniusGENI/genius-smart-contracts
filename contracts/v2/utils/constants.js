@@ -17,6 +17,10 @@ const PHI_POW_PHI = ethers.BigNumber.from('2178457567937599147372545702');
 const GENIUS_PRECISION = ethers.BigNumber.from('10').pow(9);
 const GENFT_READY_BLOCKS = 2;
 
+// TODO -- make a better description of the type of miner. Implement more.
+const COLLATERAL_MINER_FLAGS = 49152;
+const BASIC_MINER_FLAGS = 32768;
+
 module.exports = {
     INITIAL_SHARE_RATE,
     SHARE_PRECISION,
@@ -32,5 +36,7 @@ module.exports = {
     PHI_NPOW_4,
     PHI_POW_PHI,
     GENIUS_PRECISION,
-    GENFT_READY_BLOCKS
+    GENFT_READY_BLOCKS,
+    COLLATERAL_MINER_FLAGS,
+    BASIC_MINER_FLAGS
 };
