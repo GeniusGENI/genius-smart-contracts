@@ -27,6 +27,7 @@ import "./WeightedByShares.sol";
  ******************************************************************************/
 
 // There are not enough summaries to create a multi-day summary
+// TODO: likely need to deprecate this
 error ENotEnoughSummaries();
 
 /*******************************************************************************
@@ -564,7 +565,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
 // DEVELOPMENT MODE
     function setTempo(uint256 daySizeInSeconds)
-        external forDevelopment onlyGrantor
+        external DEVELOPMENT_ONLY onlyGrantor
     {
         uint256 tempo = devDayTempo;
         if (tempo != 0 && daySizeInSeconds > devDayTempo) {
@@ -578,7 +579,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
 
 // DEVELOPMENT MODE
-    function getTempo() external forDevelopment view returns(uint256 tempo) {
+    function getTempo() external DEVELOPMENT_ONLY view returns(uint256 tempo) {
         tempo = devDayTempo;
     }
 
@@ -598,7 +599,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
 
     // TODO -- REMOVE AFTER DEVELOPMENT vv
-    function stagePeriods() external forDevelopment {
+    function stagePeriods() external DEVELOPMENT_ONLY {
         uint256 STAGING = 300;
         uint256 i= today.daySummaries + 1;
         PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
