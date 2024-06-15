@@ -1941,11 +1941,18 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //        address settleCollateral,
         address callbackContract,
 // TODO: implement
-// Pass the parameters so people can use them.
+// Pass the parameters so people can use them.  How about array of bytes?  That
+// way any app can use any amount of params...
 //        uint256 params,
         bool mintNft
     ) external nonReentrant {
-// TODO V2: removed settleCollateral
+// TODO: gas optimization
+// We do not need the mutex, do we?  Actually yea, we probably do if there is
+// a callback... maybe...?  If the callback is a problem, which it probably is,
+// then maybe have an internal nonReentrant?
+// TODO: implement
+// Make another version of this external function that is nonReentrant (for the
+// callback contract).
         _proofOfBenevolence(tokenAmount, mintNft);//settleCollateral, mintNft);
         if (callbackContract == address(0)) {
             return;
@@ -2190,6 +2197,12 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: redo all {mintNft}
             _v2nftController.mintNft(msg.sender, PackedMintNft({
                 chances: uint96(PHI_DIV_100),
+// TODO: look at all of these items.  MODE_PRECALC should not be used any more
+// because it will be problematic.  I propose 2 other modes be created:
+//      - CALC_GENIUS -- takes the 'weight' as the token amount and calculates
+//          the Genius weight.
+//      - CALC_SHARES -- takes the 'weight' as the share amount and calculates
+//          the Share weight.
                 mode: MODE_PRECALC,
                 weight: uint88(tokenAmount),
                 salt: 123000,
@@ -2205,6 +2218,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         uint256 toAdv = tokenAmount * PHI_PRECISION / PHI;
         uint256 burnedIndefinitely = tokenAmount * PHI_NPOW_3 / PHI_PRECISION;
         uint256 toOa = tokenAmount - toAdv - burnedIndefinitely;
+
+// TODO: simplify accounting!  This is the GENI contract, and it can do things
+// as manually as it wants! :)
 
         // NOTE: if the settle collateral is the GENI token itself, then POB
         // will not settle Stability Pool debt.  Instead, it will redistribute

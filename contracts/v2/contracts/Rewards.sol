@@ -596,6 +596,11 @@ contract Rewards is GeniusCore {
      * @dev Ends Mining
      */
 // TODO: pack parameters?
+// TODO: need to return the amount of total tokens going back to the user (or
+// contract) that called this.  For example, if an RU contract transfers a
+// Miner and ends a miner on behalf of the Miner's PO, that RU contract needs
+// to know how much GENI (of the RU contract's balance) belongs to the RU /
+// Trust.
     function endMining(uint256 minerKey, bool benevolence, bool mintNft)
         external nonReentrant
     {

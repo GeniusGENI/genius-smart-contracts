@@ -3,115 +3,139 @@
 // This Royalty Receiver Contract is NOT LICENSED FOR COPYING.
 // (C) 2023. All Rights Reserved.
 pragma solidity 0.8.23;
-
-// TODO -- GeniusAccessor seems like it is supposed to be phased out. Confirm and remove file.
-/// use imports from Core.sol ?
-import "./GeniusAccessor.sol";
+import "../Core.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
-//import {LibGenius} from "../LibGenius.sol";
-import "../LibGenius.sol";
-import "../Core.sol";
 
-    // TODO -- this seems like it should be in LibGenius, but the one there does not match
-//    struct Miner {
-//        // Slow 1: 256 bits
-//        bool policy;
-//        bool auctioned;
-//        bool exodus;
-//        uint16 startDay;
-//        uint16 promiseDays;
-//        uint16 lemClaimDay;
-//        uint88 rewardShares;
-//        uint96 penaltyDelta;
-//
-//        // Slot 2: 208 bits
-//        uint8 transferFlags;
-//        uint40 ended;
-//        uint64 principal;
-//        uint96 debtIssueRate;
-//    }
+/*******************************************************************************
+ *
+ * GENFT Royalty Receiver Contract
+ *
+ * This contract receives all payments (including royalty payments) related to
+ * all Genius Edition NFTs.  It is a benevolent actor for the Genius AI economy.
+ *
+ ******************************************************************************/
 
-// TODO -- this will be removed as there will be constants used instead
-struct EcosystemContracts {
-    address calendarAddress;
-    address geniAddress;
-    address genftControllerAddress;
-    address stabilityAddress;
-    address minersAddress;
-    address penaltyAddress;
-    address approvalAddress;
-}
+/*******************************************************************************
+ *
+ * PRIVATE ERRORS SPECIFIC TO THIS CONTRACT
+ *
+ ******************************************************************************/
+
+error ErrorTransfer();
+error ErrorZeroBalance();
+error ErrorApproval();
+error ErrorIssuedGenitosInvalid();
+error ErrorNotEnoughWeight();
+error ErrorNoMinersToEnd();
+error ErrorNoSubscription();
+error ErrorExpiredSubscription();
+error ErrorBurnAmountInvalid();
+error ErrorInvalidNFTAndAmounts();
+
+/*******************************************************************************
+ *
+ * PRIVATE INTERFACES SPECIFIC TO THIS CONTRACT
+ *
+ ******************************************************************************/
+
+/*******************************************************************************
+ *
+ * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
+ *
+ ******************************************************************************/
+
+/*******************************************************************************
+ *
+ *
+ * CONTRACT IMPLEMENTATION
+ *
+ *
+ ******************************************************************************/
 
 struct Settings {
     uint128 subWeeklyBurnCost;
     uint128 subMonthlyBurnCost;
 }
 
-interface IMiners {
-    // The locked contract version for POB.  For the unlocked version, use the
-    // dynamic calling method (function signature).
-    function proofOfBenevolence(
-        uint256 tokenAmount,
-        address callbackContract,
-        uint256 params,
-        bool mintNft
-    ) external;
 
-// TODO -- function does not exist on Miners and also Miner structure seems stale
-    function minerStore(address owner, uint256 minerIndex)
-        external view returns(LibGenius.Miner memory miner);
-}
-
-interface IPenalty {
-    function minerWeight(uint256 _principal) external view returns (uint256);
-}
-
-interface IGenftAbstract {
-    function burn(address account, uint256 id, uint256 amount) external;
-
-    function burnBatch(
-        address account,
-        uint256[] memory ids,
-        uint256[] memory amounts
-    ) external;
-}
-
-
-contract RoyaltyReceiver is ReentrancyGuard {
+contract RoyaltyReceiver is GeniusCore {
     using SafeERC20 for IERC20;
 
-    // Errors
-    error ErrorTransfer();
-    error ErrorNotAllowed();
-    error ErrorNullAddress();
-    error ErrorZeroBalance();
-    error ErrorApproval();
-    error ErrorIssuedGenitosInvalid();
-    error ErrorNotEnoughWeight();
-    error ErrorInvalidGenius();
-    error ErrorAlreadyUpgraded();
-    error ErrorNoMinersToEnd();
-    error ErrorInvalidEdition();
-    error ErrorNoSubscription();
-    error ErrorExpiredSubscription();
-    error ErrorBurnAmountInvalid();
-    error ErrorInvalidNFTAndAmounts();
-    error ErrorContractLocked();
+// TODO: is the proper thing to do REALLY 'payable' here?  Or "contract Name is payable" ?
+    // Payable constructor allows the contract to receive Ether
+    constructor() payable {
+        _v2vault = IVaultPublic(GENIUS_CONTRACT_VAULT);
+        _v2rewards = IRewardsPublic(GENIUS_CONTRACT_REWARDS);
+    }
+
+    /***************************************************************************
+     *
+     *
+     * GENIUS CONTRACTS
+     * TODO: remove this comment line after reading: append name with v1/v2
+     *
+     *
+     **************************************************************************/
+
+    IVaultPublic internal immutable _v2vault;
+    IRewardsPublic internal immutable _v2rewards;
+
+    /***************************************************************************
+     *
+     *
+     * Event Logging
+     *
+     * TODO: is it possible to put events into the Genius Library?  This will
+     * allow us to publicize all events.  Then again, maybe that's not a good
+     * idea for people to use our events...?  Could it mess with our UIs
+     *
+     **************************************************************************/
+
+    // Event to emit when the settings are successfully changed
+    event SettingsChanged(uint128 newWeeklyBurnCost, uint128 newMonthlyBurnCost);
+
+    /***************************************************************************
+     *
+     *
+     * Storage Data Structures
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * Memory Data Structures
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     * PUBLIC ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
 
     // Variables
+// TODO: gas optimization
+// Combine these!
     uint256 public nextMinerToEnd;
     uint256 public totalMiners; // that are owned by RoyaltyReceiver
 
-    address public calendarAddress;
-    address public currentEditionCache;
-    address public genftControllerAddress;
-    address public geniAddress;
-    address public minersAddress;
-    address public penaltyAddress;
-    address public stabilityAddress;
+    // Initialize directly in the declaration
+    Settings public subscriptionSettings = Settings({
+        subWeeklyBurnCost: 2,
+        subMonthlyBurnCost: 7
+    });
 
     /**
      * RRC Subscriber: these users can claim the revenue opportunities.
@@ -120,151 +144,48 @@ contract RoyaltyReceiver is ReentrancyGuard {
      */
     mapping(address => uint256) public subscription;
     // The (default) cost to subscribe to this contract's revenue features.
+// TODO: Allow the Special Access NFTs to have a free 1 month subscription
 
-    // Initialize directly in the declaration
-    Settings public subscriptionSettings = Settings({
-        subWeeklyBurnCost: 2,
-        subMonthlyBurnCost: 7
-    });
+    /***************************************************************************
+     *
+     * INTERNAL ACCESS STATE DATA
+     *
+     * This is state data from Genius v1 that will be re-used for Genius v2.
+     * This section is meant to help the developer understand what legacy data
+     * we will re-use and is compatible with Genius v1.  Compatibility does not
+     * matter; however, being aware of how the state data changes (or does not
+     * change) is useful.
+     *
+     **************************************************************************/
 
-    // Once the upgrade is applied, this flag will prevent the contract from
-    // being upgraded again.
-    bool public contractLocked;
+    // Data that appears in both Genius v1 and v2
+
+    // Genius v1
+
+    // Genius v2
+
+    /***************************************************************************
+     *
+     * PRIVATE STATE DATA -- Abstract Contracts ONLY!!!
+     *
+     * For abstract contracts, the private members will be within their very own
+     * section.  If this contract is not abstract, do not implement private
+     * members, and remove this comment block!
+     *
+     **************************************************************************/
 
     /***************************************************************************
      *
      *
-     * Events
+     * FUNCTION MODIFIERS
      *
      *
      **************************************************************************/
 
-    // used during update when all contracts get changed
-    event ContractAddressesUpdated(EcosystemContracts contracts);
-
-    // Event to emit when the settings are successfully changed
-    event SettingsChanged(uint128 newWeeklyBurnCost, uint128 newMonthlyBurnCost);
-
-
     /***************************************************************************
      *
      *
-     * Fallback Functions
-     *
-     *
-     **************************************************************************/
-
-    /**
-     * @dev Fallback function must be declared as external
-     */
-    fallback() external payable {}
-
-    /**
-     *  @dev  Receive is a variant of fallback that is triggered when msg.data
-     *        is empty.
-     */
-    receive() external payable {}
-
-
-    /***************************************************************************
-     *
-     *
-     * Constructor
-     *
-     *
-     **************************************************************************/
-
-    // Payable constructor allows the contract to receive Ether
-    constructor(
-        address _calendarAddress,
-        address _geniAddress,
-        address _genftControllerAddress,
-        address _minersAddress,
-        address _penaltyAddress,
-        address _stabilityAddress
-    ) payable {
-        // Since we cannot "Check for Genius" (the next function implemented)
-        // at this point, checking for a zero address will suffice.  It is the
-        // 'upgrade' function that will inevitably do a valid "Check for
-        // Genius".
-        if (
-            _calendarAddress == address(0) ||
-            _geniAddress == address(0) ||
-            _stabilityAddress == address(0) ||
-            _minersAddress == address(0) ||
-            _penaltyAddress == address(0) ||
-            _genftControllerAddress == address(0)
-        ) {
-            revert ErrorNullAddress();
-        }
-
-        calendarAddress = _calendarAddress;
-        genftControllerAddress = _genftControllerAddress;
-        geniAddress = _geniAddress;
-        minersAddress = _minersAddress;
-        penaltyAddress = _penaltyAddress;
-        stabilityAddress = _stabilityAddress;
-    }
-
-
-
-    /***************************************************************************
-     *
-     *
-     * MODIFIERS
-     *
-     *
-     **************************************************************************/
-
-    /// @notice Modifier to restrict function access to the grantor of the geniContract only.
-    /// @dev Uses the internal function requireIsGrantor to perform the check.
-    modifier onlyGrantor() {
-        requireIsGrantor();
-        _;
-    }
-
-    /**
-     * @dev  wrapper to only allow the current edition to be specified
-     * @param  _edition  the ERC-1155 contract address
-     */
-    modifier editionIsCurrent(address _edition) {
-        address currentEditionCacheMemory = currentEditionCache;
-        if (_edition != currentEditionCacheMemory) {
-            // The latest edition could have been updated, so grab the latest
-            // value from Genius!
-            address registeredEdition;
-            if (contractLocked) {
-                registeredEdition = IGenftController(genftControllerAddress)
-                    .currentEditionAddress();
-            }
-            else {
-                registeredEdition = IGenftController(genftControllerAddress)
-                    .currentEdition().editionAddress;
-            }
-
-            // update cache if not current
-            if (registeredEdition != currentEditionCacheMemory){
-                currentEditionCache = registeredEdition;
-            }
-
-            // revert if edition argument still doesn't match
-            if (registeredEdition != _edition) {
-                revert ErrorInvalidEdition();
-            }
-            _;
-        }
-        else {
-            // if the _edition parameter is address(0), we do not need to revert
-            // because the null address will never issue GENFTs :D  ...right? ;)
-            _;
-        }
-    }
-
-
-    /***************************************************************************
-     *
-     *
-     * EXTERNAL FUNCTIONALITY
+     * GRANTOR OR CONTRACT-PRIVILEGED EXTERNAL FUNCTIONALITY
      *
      *
      **************************************************************************/
@@ -287,81 +208,40 @@ contract RoyaltyReceiver is ReentrancyGuard {
         emit SettingsChanged(_weeklyAmount, _monthlyAmount);
     }
 
-    /// @notice Locks the contract to prevent further upgrades.
-    /// @dev Reverts if the caller is not the grantor. Sets `contractLocked` to true.
-    function lockContract() external onlyGrantor {
-        if(contractLocked){
-            revert ErrorContractLocked();
-        }
+    /***************************************************************************
+     *
+     *
+     * MODIFIERS
+     *
+     *
+     **************************************************************************/
 
-        contractLocked = true;
-    }
+    /***************************************************************************
+     *
+     *
+     * EXTERNAL VIEWS only for the UI (not internal, not public)
+     *
+     *
+     **************************************************************************/
 
+    /***************************************************************************
+     *
+     *
+     * EXTERNAL FUNCTIONALITY for the user's interface
+     *
+     *
+     **************************************************************************/
 
-// NO LONGER NEEDED
-//    /**
-//     *
-//     * @notice Upgrades the contract by setting new contract addresses.
-//     * @dev  Allows the Grantor one chance to change/update the contract
-//     *       addresses.  This will be only for a future upgrade. Reverts
-//     *       if the contract is already locked, the caller is not the grantor,
-//     *       any of the new addresses match the old ones, or if `_approvalAddress`
-//     *       is zero. Verifies each new contract has Genius-specific functionality.
-//     *       Approves a token transfer for the upgrade.
-//     * @param  _contracts Ecosystem contracts
-//     */
-//    function upgrade(EcosystemContracts memory _contracts) external onlyGrantor {
-//        // STEP 0: enforce that this function can only be called once.
-//        if (contractLocked) {
-//            revert ErrorAlreadyUpgraded();
-//        }
-//
-//        // STEP 1: only the Genius Grantor (of the current Genius contract) can
-//        // call this. This is done by onlyGrantor modifier.
-//
-//        // When upgrading, these contracts *must* have a new contract address
-//        //
-//        // Also, none of the new contract addresses can be equal to the prior
-//        // contract addresses.  Mixing old contracts with new contracts will
-//        // simply not function properly will the upgrade.
-//        else if (
-//            _contracts.calendarAddress == calendarAddress ||
-//            _contracts.geniAddress == geniAddress ||
-//            _contracts.genftControllerAddress == genftControllerAddress ||
-//            _contracts.stabilityAddress == stabilityAddress ||
-//            _contracts.minersAddress == minersAddress ||
-//            _contracts.penaltyAddress == penaltyAddress ||
-//            _contracts.approvalAddress == address(0)
-//        ) {
-//            revert ErrorInvalidGenius();
-//        }
-//
-//        // STEP 2: verify all contracts.  They must have Genius-specific
-//        // functionality to pass verification.
-//
-//        // Check if this is an ecosystem contract by seeing if PHI function exists
-//        _checkForGenius(_contracts);
-//
-//        // STEP 3: approve upgrade contract to spend 1 Quadrillion of the
-//        // current Genius token (prior to calling this function) for this
-//        // contract.
-//        IERC20(_contracts.geniAddress).approve(_contracts.approvalAddress, 10**24);
-//
-//        // STEP 4: update contracts to their upgraded version
-//        // upgrade addresses
-//        calendarAddress = _contracts.calendarAddress;
-//        genftControllerAddress = _contracts.genftControllerAddress;
-//        geniAddress = _contracts.geniAddress;
-//        minersAddress = _contracts.minersAddress;
-//        penaltyAddress = _contracts.penaltyAddress;
-//        stabilityAddress = _contracts.stabilityAddress;
-//
-//        // Emit the event after successfully updating all addresses
-//        emit ContractAddressesUpdated(_contracts);
-//
-//        // Lock contract
-//        contractLocked = true;
-//    }
+    /**
+     * @dev Fallback function must be declared as external
+     */
+    fallback() external payable {}
+
+    /**
+     *  @dev  Receive is a variant of fallback that is triggered when msg.data
+     *        is empty.
+     */
+    receive() external payable {}
 
     /**
      * @dev    Subscribes msg.sender through burning genfts. Subscription time
@@ -370,20 +250,18 @@ contract RoyaltyReceiver is ReentrancyGuard {
      *         1,2, or 3 weeks or 1 month (30 day). NFT amounts that do not are less than the
      *         monthly cost but not aligned with weekly cost are reverted. Amounts above the monthly
      *         cost are accepted, not matter how high/over.
-     * @param  edition  The GENFTs can only be from 1 edition per End Miner tx.
      * @param  genftIds  the GENFTs to burn
      * @param  amounts  the quantity of the GENFT IDs to burn.
      */
     function subscribe(
-        address edition,
         uint256[] calldata genftIds,
         uint256[] calldata amounts
-    ) external editionIsCurrent(edition) {
+    ) external {
         uint256 tokensToBurn;
         uint256 numGenftIds = genftIds.length;
         uint256 numAmounts = amounts.length;
 
-        // TODO -- check if this is necessary, as another comment says it is checked in burn functionality
+// TODO -- check if this is necessary, as another comment says it is checked in burn functionality
         if (numGenftIds != numAmounts || numGenftIds == 0 ){
             revert ErrorInvalidNFTAndAmounts();
         }
@@ -450,21 +328,9 @@ contract RoyaltyReceiver is ReentrancyGuard {
         subscription[msg.sender] = subscriptionTime;
 
         // Finally: accept the payment :)
-        IGenftAbstract(edition).burnBatch(msg.sender, genftIds, amounts);
+        _v2nftController.burnGenftBatch(msg.sender, genftIds, amounts);
     }
 
-//
-//    /**
-//     * @dev  get the balance of the contract for a given token (native, erc20)
-//     * @param  tokenAddress  the address of the token to retrieve balance for
-//     */
-//    function balanceOf(address tokenAddress) external view returns (uint256) {
-//        return tokenAddress == address(0) ?
-//            address(this).balance :
-//            IERC20(tokenAddress).balanceOf(address(this));
-//    }
-//
-//
     /// It seems like there should be only one way to end the miner and support functions
     /**
      * @dev  End a collateral miner, current miner index increased.  The msg
@@ -472,35 +338,40 @@ contract RoyaltyReceiver is ReentrancyGuard {
      *       from the Royalty Receiver pool.  Why not choose all collaterals?
      *       Because it may not be worth the gas!
      * @param  targetTokens  The Collateral tokens that will reward the caller.
-     * @param  edition  The GENFTs can only be from 1 edition per End Miner tx.
      * @param  genftIds  the GENFT IDs that will be burned for payment
      * @param  amounts  the amount to be burned per GENFT
      */
     function endMiner(
         address[] calldata targetTokens,
-        address edition,
         uint256[] calldata genftIds,
         uint256[] calldata amounts
-    ) external editionIsCurrent(edition) nonReentrant {
+    ) external nonReentrant {
+// TODO: security
+// I understand that this needs to be nonReentrant when the native token is
+// used; however, does it need to be nonReentrant for an ERC20?  Are there even
+// ERC20 contracts that have a reentrancy attack on them?  Of course, the only
+// ERC20s that will be approved definitely won't have something like this... or
+// at least they should not be able to execute a function from the EOA (who is
+// potentially a malicious contract...)
         uint256 nextMinerToEndCached = nextMinerToEnd;
         if (nextMinerToEndCached == totalMiners) {
             revert ErrorNoMinersToEnd();
         }
         uint256 totalTargetedTokens = targetTokens.length;
 
-        // TODO -- "Step 1" does not match the code
-        /// anyone can end the miner after 7 days. They just don't get a reward
+// TODO -- "Step 1" does not match the code
+/// anyone can end the miner after 7 days. They just don't get a reward
         // STEP 1: only allow subscribers to end miners
         {
             // TODO -- this function does not seem to exist
             /// all we are finding out if this is within grace or not, so could potentially get this information elsewhere,
             /// like on .endMiner of external contract
-            LibGenius.Miner memory miner = IMiners(minersAddress).minerStore(address(this),
-                nextMinerToEndCached);
+            LibGenius.MinerStorage memory miner
+                = _v2miners.minerStorage(address(this), nextMinerToEndCached);
 
             // TODO -- this could potentially be done locally -- if tempo is only for development
             /// and geniusDay only depends on one constant. Thus, we could avoid one CCC.
-            uint256 cgd = ICalendar(calendarAddress).getCurrentGeniusDay();
+            uint256 cgd = currentGeniusDay();
             bool subscribed;
 
             // if the next miner to end is within the 7-day grace period, require
@@ -520,7 +391,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
             // STEP 1A: end the miner
             // TODO -- there is currently no endMiner function in genius
             /// review if revert happens
-            IGenius(geniAddress).endMiner(nextMinerToEndCached, true, false);
+            _v2rewards.endMining(nextMinerToEndCached, true, false);
             unchecked { ++nextMinerToEnd; }
 
             // STEP 1B: handle the GENFT "burn payment" -- depending on how many
@@ -561,7 +432,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // STEP 3: accept the payment :)
         // TODO -- there is no confirmation of ownership. This allows Alice to burn Bob's tokens.
-        IGenftAbstract(edition).burnBatch(msg.sender, genftIds, amounts);
+        _v2nftController.burnGenftBatch(msg.sender, genftIds, amounts);
 
         // STEP 4: pay out rewards to msg.sender
         // caller will receive ~14.5% of the balance of all tokens specified.
@@ -574,11 +445,14 @@ contract RoyaltyReceiver is ReentrancyGuard {
         /// Attack vector examples: I create 10 minimal miners, let them go beyond 7 days, then call
         /// this.endMiner() to drain most of the rewards from the entire contract
         for (uint256 i = 0; i < totalTargetedTokens;) {
+// TODO: gas optimization
+// Instead of reading the balance, ask the UI to supply the balance.  If they
+// supply too much or too little...then they are SOL!
             uint256 balance = targetTokens[i] == address(0)
                 ? address(this).balance
                 : IERC20(targetTokens[i]).balanceOf(address(this));
-            // TODO -- consider making this 7 a constant state variable and put in LibGenius
-            /// However, this 7 is different than the other 7s in this contract
+// TODO -- consider making this 7 a constant state variable and put in LibGenius
+/// However, this 7 is different than the other 7s in this contract
             if (balance < 7) {
                 unchecked { ++i; }
                 continue;
@@ -601,31 +475,26 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
     }
 
-
-    // TODO -- add more details to @dev please
+// TODO -- add more details to @dev please
     /**
      * @dev    Creates a collateral auction for token or does a proofOfBenevolence for genius
      *         msg.sender is given a 0.1688 % (?)  reward for this action.
      * @param  token  will be used mint the new miner
-     * @param  edition  the current edition for the GENFT to burn
      * @param  genft  the GENFT ID that will be burned
      * @param  force  the token will be 'deployed' for benefitting Genius users
      *                even if the resulting miner is smaller than average.
      */
     function deployToken(
         address token,
-        address edition,
         uint256 genft,
         bool force
-    ) external editionIsCurrent(edition) nonReentrant {
+    ) external nonReentrant {
+// TODO: does this need to be nonReentrant?
         _checkUserSubscription();
 
         // First: burn the GENFT token
-        // TODO -- there is no confirmation of ownership. This allows Alice to burn Bob's tokens.
-        // TODO -- removed unchecked after gas check, as I do not think it affects function calls
-        unchecked {
-            IGenftAbstract(edition).burn(msg.sender, genft, 1);
-        }
+// TODO -- there is no confirmation of ownership. This allows Alice to burn Bob's tokens.
+        _v2nftController.burnGenft(msg.sender, genft);
 
         uint256 balance = token == address(0)
             ? address(this).balance
@@ -646,16 +515,15 @@ contract RoyaltyReceiver is ReentrancyGuard {
         unchecked {
             reward = balance * PHI_DIV_10 / PHI_PRECISION;
 
-            // TODO -- is there a reason the reward isn't counted in the geniCreditAmount for genius? ie, balance -reward
-            geniCreditAmount = token != geniAddress
+// TODO -- is there a reason the reward isn't counted in the geniCreditAmount for genius? ie, balance -reward
+            geniCreditAmount = token != GENIUS_CONTRACT_TOKEN
                 ? _calcGeniusDebtToIssue(token, balance - reward)
                 : balance;
         }
 
 
         // Step 2: If not forced, revert if weight not sufficient
-
-        uint256 weight = IPenalty(penaltyAddress).minerWeight(geniCreditAmount);
+        uint256 weight = _v2vault.geniusWeight(geniCreditAmount);
 
         // the weight of the miner we are about to create is larger
         // than the average miner, and therefore the msg.sender will receive a reward.
@@ -681,23 +549,68 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // This will revert if the Collateral Vault is no-longer accepting the
         // token to issue credit or if there are any other issues.
-        if (token != geniAddress) {
+        if (token != GENIUS_CONTRACT_TOKEN) {
             if (token == address(0)) {
-                // TODO -- consider having "90" a constant in LibGenius
-                // TODO -- this function doesn't seem to exist
-                IVaultAccess(stabilityAddress).issueGeniusDebt{ value: balance }(
-                    token, balance, 90, false
+// TODO -- consider having "90" a constant in LibGenius
+// TODO -- this function doesn't seem to exist
+                _v2vault.issueGeniusCredit{ value: balance }(
+                    LibGenius.PackedNewGeniusMiner({
+// TODO: gas optimization
+// OK question: if we simply set `token: address(0)` here, would some pips of
+// gas be saved from not accessing memory?  Surely that is the case... ok I'm
+// gunna just set it to the zero address.  GAS OPTIMIZATION QUESTION: does the
+// solidity compiler automatically change address(0) to 0x0000.0000?  Or is
+// actual processing done within the contract every single time?
+                        token: 0x0000000000000000000000000000000000000000,
+// TODO: we must ensure that 'balance' is not a number > uint96 !!
+                        amount: uint96(balance),
+// TODO: research ... who is the beneficiary?
+                        beneficiary: address(0),
+// TODO: when the 'advanced' policy changes (if it does), we'll need to swap
+// the advanced flag ... or remove it.
+                        flags: uint16(MINER_SHARE_PACK16_CREDIT
+                            | MINER_SHARE_PACK16_POLICY),
+                        promiseDays: 90,
+                        unused1: 0,
+                        coAccess: address(0),
+                        unused2: 0
+                    })
                 );
             }
             else {
+// TODO: gas optimization (CCC Policy)
+// Why not just attempt to execute the {issueGeniusCredit} function, anyways?
+// Won't the ERC20 fail (or return 0?) if a transfer does not happen?  This is
+// extremely important because if anyone approves an ERC20 that they do not
+// understand (an ERC20 that does not revert or return 0 if a transfer fails)
+// then someone can continually issue credit to capacity, thus locking legit
+// people out of issuing credit, and earn Genius revenue for free simply by
+// running {issueGeniusDebt} or this function without themselves (or this
+// contract) having a balance for the selected ERC20.
                 if (
-                    !IERC20(token).approve(stabilityAddress, balance)
+// TODO: we likely cannot 'fix' this because I am certain ERC20 does not have a
+// combination of approve/transfer in 1 call.  HOWEVER, we could always increase
+// the approved balance by 1 (unchecked!) so that users who deposit a balance
+// are not affected by the cost to WRITE to a new slot (they will always be
+// updating the balance slot).
+                    !IERC20(token).approve(GENIUS_CONTRACT_VAULT, balance)
                 ) {
                     revert ErrorApproval();
                 }
 
-                // TODO -- this function doesn't seem to exist
-                IVaultAccess(stabilityAddress).issueGeniusDebt(token, balance, 90, false);
+                _v2vault.issueGeniusCredit(LibGenius.PackedNewGeniusMiner({
+// TODO: once all TODOs for the prior {issueGeniusCredit} are complete, apply
+// them here as well.
+                    token: token,
+                    amount: uint96(balance),
+                    beneficiary: address(0),
+                    flags: uint16(MINER_SHARE_PACK16_CREDIT
+                        | MINER_SHARE_PACK16_POLICY),
+                    promiseDays: 90,
+                    unused1: 0,
+                    coAccess: address(0),
+                    unused2: 0
+                }));
             }
 
             unchecked { ++totalMiners; }
@@ -705,47 +618,52 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
 
         // Scenario 2: Proof of Benevolence GENI tokens.
-        if (
-            !IERC20(token).approve(minersAddress, balance)
-        ) {
-            revert ErrorApproval();
-        }
+// TODO: when end mining, ONLY IF PHASE 3, POB the collateral for the miner.
+// While doing that, we'll want POB to be aware (when calling the GENIUS contract, or
+// maybe Mines contract?) to call Phase3 only once while doing whatever needs to be
+// done to prevent multiple CCCs xD
 
-        // TODO -- review. This was condensed because of a request to remove try/catch.
-        IMiners(minersAddress).proofOfBenevolence(
-            balance,
-            address(0),
-            0,
-            false
-        );
+// TODO -- review. This was condensed because of a request to remove try/catch.
+// POB will be updated to accept parameters in the future...
+        _v2genius.proofOfBenevolence(balance, address(0), false);
     }
 
     /**
      * @dev Unlocks the Collateral Vault Refund for this RRC contract's
      *      account.
      */
-    function unlockCvRefund() external {
+    function unlockVaultRefund() external {
         // If GENI is in Phase 3, then it's better to "expire" the RRC's own
         // refund.  Everyone profits.  Only do this if the contract is locked,
         // meaning that the ability to expire one's own refund BEFORE THE
         // EXPIRATION TIME will be available.
 
-        // TODO -- if we expect phase3 to never go back to previous phases and for this function
-        /// to be called in the first scenario multiple times, we can cache the result to avoid a CCC
-        if (contractLocked && IGenius(geniAddress).phase3()) {
-            IVaultAccess(stabilityAddress).expireOwnRefund();
-            return;
+// TODO: CCC policy -- major gas optimization!
+// 3 CCCs (Genius and Vault)
+// 1 slot storage read (Genius)
+// 1 slot storage read (Vault)
+// And {expireOwnRefund} is assumed to be doing things gas-efficiently.
+        if (_v2genius.phase3()) {
+            _v2vault.expireOwnRefund();
         }
-
-        // If there is any issue, function will revert ErrorNativeTokenTransfer
-        IVaultAccess(stabilityAddress).claimRefund();
+        else {
+            // If there is any issue, function will revert ErrorNativeTokenTransfer
+            _v2vault.claimRefund();
+        }
     }
-
 
     /***************************************************************************
      *
      *
-     * PRIVATE FUNCTIONALITY
+     * PUBLIC AND INTERNAL ACCESS FUNCTIONALITY for the user and this contract
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * INTERNAL FUNCTIONALITY
      *
      *
      **************************************************************************/
@@ -754,7 +672,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
      * @dev checks the user's subscription; either reverts or returns True.
      * @return  bool  always true -- will revert if false
      */
-    function _checkUserSubscription() private view returns (bool) {
+    function _checkUserSubscription() internal view returns(bool) {
         uint256 mySubscription = subscription[msg.sender];
         if (block.timestamp > mySubscription) {
             if (mySubscription == 0) {
@@ -765,38 +683,6 @@ contract RoyaltyReceiver is ReentrancyGuard {
         }
 
         return true;
-    }
-
-    /// @notice Checks each contract in a list to determine if they are Genius contracts by verifying a specific method output.
-    /// @param _contracts ecosystem contracts.
-    /// @dev Iterates over an array of addresses, trying to call the `PHI` function on each contract.
-    /// Each call must not fail and must return a non-zero value, otherwise, reverts with `ErrorInvalidGenius`.
-    /// This serves as EVIDENCE that each contract address in the list is a Genius contract.
-    function _checkForGenius(EcosystemContracts memory _contracts) private view {
-        if (!_isValidGeniusContract(_contracts.calendarAddress) ||
-            !_isValidGeniusContract(_contracts.geniAddress) ||
-            !_isValidGeniusContract(_contracts.genftControllerAddress) ||
-            !_isValidGeniusContract(_contracts.stabilityAddress) ||
-            !_isValidGeniusContract(_contracts.minersAddress) ||
-            !_isValidGeniusContract(_contracts.penaltyAddress) ||
-            !_isValidGeniusContract(_contracts.approvalAddress)) {
-            revert ErrorInvalidGenius();
-        }
-    }
-
-    /// @dev Checks if the provided address is a valid Genius contract by trying to access its PHI value.
-    /// The function attempts to call the `PHI` function of the `IGenius` interface on the given address.
-    /// @param _contractAddress The address of the contract to verify as a Genius contract.
-    /// @return Returns `true` if the contract at `_contractAddress` implements the `PHI` function and it returns a non-zero value.
-    /// If the `PHI` function call fails or returns zero, the function returns `false`.
-    function _isValidGeniusContract(address _contractAddress) private view returns (bool) {
-        try IGenius(_contractAddress).PHI() returns (uint256 phi) {
-            // TODO -- this could check against the actual PHI value,
-            /// however, if precision changes, this would be an issue
-            return phi != 0;
-        } catch {
-            return false;
-        }
     }
 
     // TODO -- msg.sender should not be used if we expect these to be called by a another contract
@@ -810,33 +696,22 @@ contract RoyaltyReceiver is ReentrancyGuard {
      *
      * @param  reward  the amount to pay in the native token's smallest units.
      */
-    function _payEoaNativeToken(uint256 reward) private {
+    function _payEoaNativeToken(uint256 reward) internal {
+// TODO: security
+// Can we just make this a nonReentrant function? :)  since native token
+// payments are going out? :D
+// It's probably good that we do that so that the external function itself does
+// not unnecessarily use the mutex.
         (bool success, ) = payable(msg.sender).call{value: reward}("");
         if (!success) {
             revert ErrorTransfer();
         }
     }
 
-
-    /***************************************************************************
-     *
-     *
-     * INTERNAL FUNCTIONS
-     *
-     *
-     **************************************************************************/
-
-
-/// @dev Ensures that the caller of the function is the grantor of the geniContract.
-/// Reverts with ErrorNotAllowed if the caller is not the grantor.
-    function requireIsGrantor() internal view {
-        // TODO -- DEVELOPMENT MODE -- REMOVE "return;"
-        return;
-        if (msg.sender != IGenius(geniAddress).oaGrantor()) {
-            revert ErrorNotAllowed();
-        }
-    }
-
+// TODO: implement
+// Re-implement this function.  Maybe the Vault can have a function to calculate
+// this?  Or maybe that just costs too much gas... well, this function will be
+// calling the Vault contract anyways, so there is no concern with the CCC.
     /**
      * @dev    calculate Genius debt to be issued - internal function
      * @param  token  will be used mint the new miner
@@ -847,7 +722,8 @@ contract RoyaltyReceiver is ReentrancyGuard {
         view
         returns (uint256)
     {
-        uint256 rSupply = IGenius(geniAddress).reserveSupply();
+// TODO: rename `rSupply` to `entireSupply`, as that is the better name used now
+        uint256 rSupply = _v2genius.entireSupply();
 // TODO -- keeping these 4 calls to stabilityContract until they are fully implemented by getStabilityMetricsForRoyaltyReceiver
 //        uint256 localMaxSystemDebt = stabilityContract.maxSystemDebt(rSupply);
 //        uint256 rate = stabilityContract.issueRate(token);
@@ -856,7 +732,7 @@ contract RoyaltyReceiver is ReentrancyGuard {
 
         // Call the new function to fetch all metrics in one go
         (uint256 localMaxSystemDebt, uint256 rate, uint256 totalIssuedGenitos, uint256 maxTxDebt) =
-            IVaultAccess(stabilityAddress).getStabilityMetricsForRoyaltyReceiver(rSupply, token);
+            _v2vault.getStabilityMetricsForRoyaltyReceiver(rSupply, token);
 
         uint256 geniusDebtAmount = amount * GENIUS_PRECISION / rate;
 
@@ -881,4 +757,14 @@ contract RoyaltyReceiver is ReentrancyGuard {
             return newIssuedGenitos;
         } // end unchecked
     }
+
+    /***************************************************************************
+     *
+     * PRIVATE FUNCTIONALITY -- Abstract Contracts ONLY!!!
+     *
+     * For abstract contracts, the private functionality will be within their
+     * very own section.  If this contract is not abstract, do not implement
+     * private functions, and remove this comment block!
+     *
+     **************************************************************************/
 }

@@ -2764,7 +2764,7 @@ contract Miners is GeniusCore {
      * the owner will have received, how much earnings they will receive, etc.
      * @param owner of the Miner
      * @param minerKey of the Miner
-     * @return LibGenius.MinerEndResults
+     * @return miner LibGenius.MinerEndResults
      */
     function minerEndResults(address owner, uint256 minerKey)
         public view returns(LibGenius.MinerEndResults memory miner)

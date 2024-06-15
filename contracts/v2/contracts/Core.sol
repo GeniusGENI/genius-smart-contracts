@@ -155,16 +155,6 @@ interface IVaultAccess is IVaultPublic {
     // For Credit Miners, Forced Shutdown will need to Settle and Clear the
     // remaining Genius Credit.
     function settleClear(PackedVaultSettleClear memory param) external;
-
-    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
-    external
-    view
-    returns (
-        uint256 localMaxSystemDebt,
-        uint256 rate,
-        uint256 totalIssuedGenitos,
-        uint256 maxTxDebt
-    );
 }
 
 interface IGenftAccess is IGenftPublic {
