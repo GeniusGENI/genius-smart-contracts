@@ -703,6 +703,62 @@ contract Vault is GeniusCore, WeightedByGenius {
      *
      **************************************************************************/
 
+    // TODO -- the functions here do not exist, but they were expected by RoyaltyReceiver.sol. Implement.
+    /// @dev This function provides a consolidated view of various metrics related to system stability for a specific royalty receiver.
+    /// @param _rSupply The reference supply amount used to calculate certain stability metrics.
+    /// @param _token The address of the token for which to fetch the issuance rate.
+    /// @return localMaxSystemDebt The maximum allowable system debt based on the reference supply.
+    /// @return rate The current issuance rate of the token.
+    /// @return totalIssuedGenitos The total number of Genitos issued within the system.
+    /// @return maxTxDebt The maximum transaction debt allowable for the given reference supply.
+    /// @notice This function is designed to provide crucial stability metrics in one call to support efficient decision-making processes for royalty receivers.
+    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
+        external
+        view
+        returns (
+            uint256 localMaxSystemDebt,
+            uint256 rate,
+            uint256 totalIssuedGenitos,
+            uint256 maxTxDebt
+        )
+    {
+        // TODO -- determine if this is gated or not
+        return (
+            // TODO -- confirm accuracy of replacement
+            // TODO -- implement/replace maxSystemDebt(_rSupply)
+            _maxSystemDebtReplacement(_rSupply),
+            _issueRate(
+                creditAccounting[_token],
+                creditRate[_token],
+                totalCredit,
+                _token
+            ),
+            // TODO -- confirm accuracy of replacement
+            totalCredit.issued, // TODO -- implement/replace totalIssuedGenitos(),
+            // TODO -- confirm accuracy of replacement
+            // TODO -- implement/replace maxTxDebt(_rSupply)
+            _maxTxDebtReplacement(_rSupply)
+        );
+    }
+
+    // TODO -- this is a placeholder
+    /**
+     * @dev Replacement for maxSystemDebt
+     */
+    function _maxSystemDebtReplacement(uint256 _rSupply) internal pure returns(uint256) {
+        return 9999999999999;
+    }
+
+    // TODO -- this is a placeholder
+    /**
+     * @dev Replacement for maxSystemDebt
+     */
+    function _maxTxDebtReplacement(uint256 _rSupply) internal pure returns(uint256) {
+        return 9999999999999;
+    }
+
+
+
     /**
      * @dev Used by the Miners contract when adding a Miner to auctions for a
      * collateral accepted by the Vault.
@@ -2635,7 +2691,7 @@ contract Vault is GeniusCore, WeightedByGenius {
             // NOTE: since the Genius Weight is used here, the maximum pump is
             // PHI_NPOW_6 (5.5%) * 1.99 (Approx. Max. Weight) = ~11.1%
             newRate = currentRate * (
-                PHI_NPOW_6 * _geniusWeight(genius)
+                PHI_NPOW_6 * geniusWeight(genius)
 // TODO: gas optimization
 // Pre-calculate this precision
                 + PREMIUM_PRECISION * PHI_PRECISION

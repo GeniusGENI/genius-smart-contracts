@@ -149,6 +149,12 @@ interface IVaultAccess is IVaultPublic {
 
     // Required for Rewards
 //    function releaseShares() external;
+
+// TODO -- I'm not sure where settleClear and PackedVaultSettleClear came from and it it is an error from Github during merge
+/// Originally, it had more of a python naming convention
+    // For Credit Miners, Forced Shutdown will need to Settle and Clear the
+    // remaining Genius Credit.
+    function settleClear(PackedVaultSettleClear memory param) external;
 }
 
 interface IGenftAccess is IGenftPublic {
@@ -281,6 +287,8 @@ interface IMinersAccess is IMinersPublic {
 
     // Required for the Calendar contract
     function calendarSummarize(uint256 increase) external;
+    function activatePendingShares() external;
+    function increaseShareRate(uint64 increase) external;
 
     // Required for Vault contract
     function newGeniusMiner(
@@ -404,6 +412,13 @@ uint256 constant SUMMARY_REWARD_1_DAY = 10000000000000;
 uint256 constant SUMMARY_REWARD_10_DAYS = SUMMARY_REWARD_1_DAY;
 uint256 constant SUMMARY_REWARD_100_DAYS = 10 * SUMMARY_REWARD_1_DAY;
 uint256 constant SUMMARY_REWARD_1000_DAYS = 100 * SUMMARY_REWARD_1_DAY;
+
+/**
+ * @dev constants from Royalty Rewards
+ */
+uint256 constant MAX_ISSUED_GENITOS = 2**254 - 1;
+// TODO -- find replacement in LibGenius or move this there
+
 
 /*******************************************************************************
  *
@@ -656,6 +671,17 @@ struct PackedClearGeniusCredit {
 
     // Slot 3
     // Actual size for `startDay` is 24, but we'll use the type 256 standard :)
+    uint256 startDay;
+}
+
+// Packed version to call the Vault's {settleClear}
+struct PackedVaultSettleClear {
+    // Slot 1 -- Clear
+    address owner;
+    uint32 minerKey;
+    uint64 netGenius;
+
+    // Slot 2 -- Settle
     uint256 startDay;
 }
 
