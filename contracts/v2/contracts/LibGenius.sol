@@ -1300,7 +1300,7 @@ library LibGenius {
 //      Mining, the `MiningEndResults` data structure contains the RS Premium.
         uint64 premiumGenius;
         uint80 premiumRewards;
-// TODO: this is the _subLimit0(Global Market Premium, effectiveMinerPremium(Miner Premium Start, cgd))
+// TODO: this is the zeroFloorSub(Global Market Premium, effectiveMinerPremium(Miner Premium Start, cgd))
         uint32 premiumPoints;
     }
 
@@ -1527,16 +1527,6 @@ function mulDiv(uint256 x, uint256 y, uint256 d) pure returns (uint256 z) {
  *
  ******************************************************************************/
 
-/**
- * @dev "Subtract to the Limit of 0" will perform `a` - `b`; however, instead
- * of the result becoming negative, it will go as far down as zero.
- */
-function _subLimit0(uint256 a, uint256 b) pure returns(uint256) {
-    return a > b ? a - b : 0;
-}
-
-// TODO: replace the above with the below...
-
 // TODO: but does this protect itself against overflows? :(
 /// @dev Returns `max(0, x - y)`.
 function zeroFloorSub(uint256 x, uint256 y) pure returns (uint256 z) {
@@ -1723,7 +1713,7 @@ function endMinerPremium(
             rewardSummary.premiumGenius = uint64(_min(miner.data.genius, premium));
             rewardSummary.premiumRewards = uint80(_min(
                 packed.grossRewards,
-                _subLimit0(premium, miner.data.genius)
+                zeroFloorSub(premium, miner.data.genius)
             ));
             } // end unchecked
         }
@@ -1739,8 +1729,8 @@ function endMinerPremium(
 // TODO: gas optimization:
 // a lot of these checks may be redundant; however, if it costs less gas to be redundant rather than
 // store / pass these values into memory, then be redundant! :)
-    // last day count = _subLimit0(Current Genius Day, First Late Day)
-    uint256 lateDayCount = _subLimit0(
+    // last day count = zeroFloorSub(Current Genius Day, First Late Day)
+    uint256 lateDayCount = zeroFloorSub(
         packed.cgd,
         miner.data.startDay + miner.data.promiseDays + 7
     );

@@ -816,8 +816,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         // STEP 1: calculate the gross rewards earned by the Miner
         TodayStorage memory t = today;
-// TODO: remove _subLimit0 for the subZeroFloor assembly function
-        rewardSummary.premiumPoints = uint32(_subLimit0(
+        rewardSummary.premiumPoints = uint32(zeroFloorSub(
             t.premium,
             miner.data.premiumStart
         ));
@@ -1268,9 +1267,9 @@ contract Calendar is GeniusCore, WeightedByShares {
         unchecked {
         return policy == 1
             ? forDayAccumulator[lastDayServed].advanced -
-              forDayAccumulator[_subLimit0(startDay, 1)].advanced
+              forDayAccumulator[zeroFloorSub(startDay, 1)].advanced
             : forDayAccumulator[lastDayServed].basic -
-              forDayAccumulator[_subLimit0(startDay, 1)].basic;
+              forDayAccumulator[zeroFloorSub(startDay, 1)].basic;
         }
     }
 
@@ -1515,9 +1514,9 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // (instead of storing indices) to find the most recent or closest accumulated value
                 // Accumulator
                 forDayAccumulator[localGeniusDay] = PerformanceStorage({
-                    advanced: forDayAccumulator[_subLimit0(localGeniusDay, 1)]
+                    advanced: forDayAccumulator[zeroFloorSub(localGeniusDay, 1)]
                              .advanced + perf.advanced,
-                    basic: forDayAccumulator[_subLimit0(localGeniusDay, 1)]
+                    basic: forDayAccumulator[zeroFloorSub(localGeniusDay, 1)]
                           .basic + perf.basic
                 });
 
