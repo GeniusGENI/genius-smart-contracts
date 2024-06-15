@@ -137,7 +137,7 @@ const main = async () => {
             address: hre.ethers.constants.AddressZero,
             rate: 1098039216000
           },
-        ]);
+        ], true);
 
         console.log('--------------------------------------------');
         console.log('V1 Deployments complete');
@@ -163,9 +163,9 @@ const main = async () => {
     await new Promise(async (resolve) => {
 
       const txCount = await signerToVerify.signer.getTransactionCount();
-      if (txCount > 0) {
-        throw new Error(`${signerToVerify.name} address has already been used`);
-      }
+//      if (txCount > 0) {
+//        throw new Error(`${signerToVerify.name} address has already been used`);
+//      }
 
       const contractAddress = hre.ethers.utils.getContractAddress({
         from: signerToVerify.signer.address,

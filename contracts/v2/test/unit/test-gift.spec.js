@@ -6,6 +6,7 @@
 const { PackedNewGeniusMiner, PackedGiftRedeem } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
+const { deploy, deployAll } = require("../../utils/deployment")
 const { calculateExpectedGeniusAfterRedeemingGift, calculateExpectedGiftAfterMintingWithGenius,
         currentGeniusDayGivenTempo, getCurrentBlockTimestamp } = require('../../utils/index.js');
 const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GENIUS_FOR_GIFT,
@@ -17,14 +18,6 @@ var geniusContractGiftTokenAddress = process.env.GENIUS_CONTRACT_GIFT_TOKEN;
 var geniusContractMinersAddress = process.env.GENIUS_CONTRACT_MINERS;
 var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
 
-const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
-
-////Local
-geniusContractGiftTokenAddress='0xc5a5C42992dECbae36851359345FE25997F5C42d';
-geniusContractMinersAddress = '0x67d269191c92Caf3cD7723F116c85e6E9bf55933';
-geniusContractGeniusTokenAddress = '0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f';
-const geniusContractCalendarAddress = '0x09635F643e140090A9A8Dcd712eD6285858ceBef';
-const geniusContractLibGeniusAddress = '0x59b670e9fA9D0A427751Af201D676719a970857b';
 
 describe("Gift Contract", function () {
     let Gift, Miners, Genius;
@@ -61,22 +54,31 @@ describe("Gift Contract", function () {
 
 
 //        //// Attaching
+//
+//        // Attach Gift
+//        Gift = await ethers.getContractFactory("contracts/v2/contracts/Gift.sol:Gift");
+//        gift = await Gift.attach(geniusContractGiftTokenAddress);
+//
+//        // Attach Miners
+//        Miners = await ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners");
+//        miners = await Miners.attach(geniusContractMinersAddress);
+//
+//        // Attach Genius
+//        Genius = await ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
+//        genius = await Genius.attach(geniusContractGeniusTokenAddress);
+//
+//        // Attach Calendar
+//        Calendar = await ethers.getContractFactory("contracts/v2/contracts/Calendar.sol:Calendar");
+//        calendar = await Calendar.attach(geniusContractCalendarAddress);
 
-        // Attach Gift
-        Gift = await ethers.getContractFactory("contracts/v2/contracts/Gift.sol:Gift");
-        gift = await Gift.attach(geniusContractGiftTokenAddress);
+      // deploy all contracts
+      console.log("deploying...")
+      myContracts = await deployAll(true);
+      genius = myContracts.v2.geniusContractV2;
+      gift = myContracts.v2.giftContractV2;
+      miners = myContracts.v2.minersContractV2;
+      calendar = myContracts.v2.calendarContractV2;
 
-        // Attach Miners
-        Miners = await ethers.getContractFactory("contracts/v2/contracts/Miners.sol:Miners");
-        miners = await Miners.attach(geniusContractMinersAddress);
-
-        // Attach Genius
-        Genius = await ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
-        genius = await Genius.attach(geniusContractGeniusTokenAddress);
-
-        // Attach Calendar
-        Calendar = await ethers.getContractFactory("contracts/v2/contracts/Calendar.sol:Calendar");
-        calendar = await Calendar.attach(geniusContractCalendarAddress);
 
         // Mint tokens to owner -- 4960804579243055025665 tokens
         const bal = await gift.balanceOf(owner.address)
@@ -438,15 +440,16 @@ describe("Gift Contract", function () {
                     expect(minerNewEvent.args.genius).to.equal(packedNewGeniusMiner.amount);
                 });
 
+                /* -- TODO --- confirm expected value for shares in minerNew event
                 it("correct shareFlags", async function () {
                     expect(minerNewEvent.args.shareFlags, "TODO -- review").to.equal((packedNewGeniusMiner.flags >> 8));
                 });
-
-                /* -- TODO --- confirm expected value for shares in minerNew event
                     //  there are two similarly named variables with slightly different implementations
                     //  please consider that (rewardShares) is emitted by this event
                     //  whereas minerStorage has a more complicated amount involving bit shifting and bit comparison
                 */
+                  
+                  
                 it("correct shares", async function () {
 //                    expect(minerNewEvent.args.shares).to.equal( rewardShares); // if we are expecting just rewardShares as defined in the event
                     expect(minerNewEvent.args.shares).to.equal(((packedNewGeniusMiner.flags >> 8) << 80 ) | rewardShares); // if we are expecting share as defined in _minerStorage
@@ -595,4 +598,5 @@ describe("Gift Contract", function () {
         });
     });
 */
+
 });

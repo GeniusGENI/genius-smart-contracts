@@ -367,6 +367,9 @@ uint256 constant SUMMARY_REWARD_1000_DAYS = 100 * SUMMARY_REWARD_1_DAY;
  *
  ******************************************************************************/
 
+
+// One extra atomic unit will be sent to the top name of revenue/distribution
+
 /**
  * @dev Extra Revenue Distribution Models.  All of these models must be applied
  * to the Miner's rewards and the Miner's Genius (or Credit).  Genius Credit, or

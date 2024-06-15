@@ -45,6 +45,8 @@ import "./Core.sol";
  *
  ******************************************************************************/
 
+// TODO -- do we even need to have auctionStorage as an array?
+// -- how much gas savings is it compare to mapping? Offchain tracking, interaction w/ blockchain, may be a headache
 contract Auctions is GeniusCore {
 
     constructor() {
@@ -207,6 +209,12 @@ contract Auctions is GeniusCore {
      * @dev offers the msg.sender's miner for auction to the public
      */
     function offerMiner(uint256 _minerKey) external nonReentrant {
+// TODO: discuss
+// We must determine whether or not Miners are allowed to transfer when they have
+// a Registered User or Mining Co Access user.  Do we make it, instead, a 2-step
+// process where the RU/CO has time to interject and disallow an Auction?  If so,
+// the RU/CO's rejection should disallow the PO (Primary Owner) from doing another
+// transfer for at least...7 days?
         MinerAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(_minerKey);
@@ -215,6 +223,7 @@ contract Auctions is GeniusCore {
             _minerKey, GENIUS_CONTRACT_TOKEN));
         auctionStorage.push(auction);
 
+        // TODO -- consider adding auctionStorage length (-1) for off-chain tracking
         emit MinerAuctionOffered(msg.sender, uint24(_minerKey));
     }
 
@@ -235,6 +244,10 @@ contract Auctions is GeniusCore {
 // TODO: is there an easier way for the UI to cancel a miner's auction?  From
 // directly the UI where the UI is focused on the Miner details?  (Not from the
 // UI that lists all auctions...)
+
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
 
 // TODO: is this better as memory?  or a storage pointer?
         MinerAuctionStorage storage auction = auctionStorage[index];
@@ -264,6 +277,7 @@ contract Auctions is GeniusCore {
         //      NOTE: only `endingOn` and `owner` are read so that only 1 data
         //      slot is read.  This saves gas versus reading both data slots :)
         // - The auction's owner is not the message sender
+        // TODO -- consider combining this "if", which reverts in EUnauthorized, with above "if"
         if (auction.endingOn != 0 ||
             (msg.sender != auction.owner && msg.sender != GENIUS_CONTRACT_REWARDS)
         ) {
@@ -276,17 +290,17 @@ contract Auctions is GeniusCore {
         _v2miners.auctionCancel(msg.sender, auction.minerKey);
 
         // FINALLY:
-        _removeAuction(index, auctionStorage.length);
         emit MinerAuctionCancel(msg.sender, auction.minerKey);
+        _removeAuction(index, auctionStorage.length);
     }
 
+// TODO -- this lacks the failsafes that cancel does -- doesn't corroborate minerKey
+// TODO -- consider making this an internal function called by 'bid'
     /**
      * @dev Place the first bid on an auction.
      * @param index of the Auction
-     * @param _bid to place ONLY IF the Auction's first bid amount could not be
-     *        calculated when creating the auction.
      */
-    function firstBid(uint256 index, uint256 _bid)
+    function firstBid(uint256 index)
         external prohibitFirstIndex(index)
     {
 // TODO: does this need to be non reentrant?  can crazy shiz happen, like
@@ -302,6 +316,10 @@ contract Auctions is GeniusCore {
 //
 // If a race condition is possible, which it sounds like it is, then thwart it
 // and handle it properly.
+
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
 
         // STEP 1: verify that this is the first bidder
 // TODO: is it better on gas to do a storage pointer?
@@ -328,10 +346,6 @@ contract Auctions is GeniusCore {
 //            auction.highestBid = uint80(_bid);
 //        }
 
-        if (_bid == 0) {
-            revert EInvalidBid();
-        }
-
         // STEP 3: accept the first bid amount!  There is no need to set the
         // highest bid because it was already set by the Miners contract when
         // the owner initially offered the Miner for auction.
@@ -351,10 +365,26 @@ contract Auctions is GeniusCore {
             auction.highestBid, auction.endingOn);
     }
 
+
+// TODO -- consider individual reserve price
+// TODO -- new test case -- someone can't bid consecutively on same auction
+// TODO -- consider options for no dust + bids. (example: min 1% (or bid, value) increase)
+//// % increase of .168 %
+// TODO -- consider creating maxBids, maxTime, et cetera, wherein the auction can't be extended by last-minute bid
+// TODO -- consider option for auction owner to close auction early (through transfer)
+//// option for owner to cash out and auction continues
+//// test period reduced for time concerns
+//// One version: min bid increase, first bid is parameter
+
 // TODO: do we save gas by using a Packed struct for the parameters??
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
+
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
+
 // TODO: implement the maximum bid!!  It's 80 bits...  what do we do when the
 // bidder reaches this number?  Is it even possible?
         if (_bid > type(uint80).max) {
@@ -385,6 +415,8 @@ contract Auctions is GeniusCore {
         // time of the auction to now.
         unchecked {
             if (_bid == type(uint80).max) {
+// TODO: discuss
+// should this if be == ?  or > ?
                 // 1 second is subtracted from the timestamp to prevent any bots
                 // (similar to MEV bots) from sniping the auction after this
                 // user places the bid, which would result in the user losing
@@ -394,7 +426,32 @@ contract Auctions is GeniusCore {
 
             // STEP 2B: otherwise, extend the time remaining if there are less
             // than 5 minutes remaining for the auction.
-            if (auction.endingOn - block.timestamp < 5 minutes) {
+            // TODO -- Note: this underflows, but behavior should be the same;
+            // TODO -- consider adding conditions to prevent grief attack
+            // IE, someone infinitely extending auction
+            // Example: the auction only extends if totalBids < 10000
+// TODO: implement
+// The following will be implemented...
+//
+// Solution #1: after 24 hours, the owner may claim their $$$ any time.
+//      - any bid over their claim is additionally distributed when the winner
+//          claims their Miner.
+//      - for collateral auctions, the collateral is sent to the Vault if GENI
+//          is in Phase 3, otherwise it is sent to the RRC.
+//
+// Solution #2: require a minimum bid increase to prevent bid response attacks
+// that simply up the bid by 1 atomic unit.
+//      - Consider a rise of PHI/100 percent (1.618%) of the current bid.
+//
+// Solution #3: auction owners are allowed to bid on their own Auction as a
+// GENFT ability.
+//      - Owners really shouldn't be allowed to bid, as this artificially ups
+//          the bids.  However, the owner may also desire to actually change
+//          their mind and buy-back their Auction, which is just weird :)
+//      - Since owners may want to cancel, how about they must pay a fee to the
+//          bidders?  It may only be possible to pay the highest bidder :(
+//          But this can also be used to improve the Vault / Miner Revenue.
+            else if (auction.endingOn - block.timestamp < 5 minutes) {
                 auction.endingOn = uint40(block.timestamp + 5 minutes);
             }
         }
@@ -483,7 +540,7 @@ contract Auctions is GeniusCore {
      */
 // TODO: change parameters to be Packed if the gas is better.  Must submit a report
 // on gas usage and A/B testing.
-//
+// TODO: ruAccess, acct, beneficiary not used
 // TODO: security...how does the user know that the UI didn't do some malicious
 // azz thing like input their own RU / ACCT / BENE?  Do a signature similar to
 // the whole 'permit' thing?
@@ -505,6 +562,10 @@ contract Auctions is GeniusCore {
 // TODO V2:
 // Maybe someone gets a free GENFT if they are not the owner or prior owner of
 // the Miner?
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
+
         MinerAuctionStorage memory auction = auctionStorage[index];
 
         // STEP 0: ensure that the auction index EXISTS has started.  If the
@@ -518,25 +579,29 @@ contract Auctions is GeniusCore {
         //   will revert.
         // - Auction must be in progress with active bids (`endingOn` is not 0)
         // - Auction must have ended
-        if (auction.endingOn != 0 && block.timestamp < auction.endingOn) {
+
+        if (block.timestamp < auction.endingOn) {
             revert EAuctionInProgress();
         }
 
-        // STEP 2: who can end the auction right now?  For the first 24 hours,
-        // only the original owner of the Miner may transfer -- this allows them
+        // STEP 2: who can end the auction right now?  For the first 24 hours
+        // after the auction has ended,
+        // only the auction winner may transfer the miner -- this allows them
         // to set any transfer variables now instead of later :D
-        if (block.timestamp < auction.endingOn + 1 days) {
-            if (msg.sender != auction.owner) {
+        // After those 24 hours, ANYONE can transfer
+        if (msg.sender != auction.highestBidder
+            && (block.timestamp < auction.endingOn + 1 days) ) {
                 revert EUnauthorized();
-            }
-
-            // TODO:
-            // Add the Registered User in the first CCC!
+        }
 
 // Transfer Option 1: set the Registered User to have access
 // Transfer Option 2: set a Rewards Beneficiary
 // Transfer Option 3: set a Co-Access account for the Miner
-        }
+
+// TODO:
+// Add the Registered User in the first CCC!
+
+
         // Since we are beyond the first day, anyone is allowed to transfer
 
         // STEP 3: calculate and distribute the auction's winnings
@@ -553,9 +618,9 @@ contract Auctions is GeniusCore {
 
         // STEP 3A: Release tokens to the prior owner
         IERC1618.AccountingEntry[] memory journal
-            = new IGeniusAccess.AccountingEntry[](3);
+            = new IGeniusAccess.AccountingEntry[](2);
         IERC1618.TransferEvent[] memory txs
-            = new IGeniusAccess.TransferEvent[](3);
+            = new IGeniusAccess.TransferEvent[](2);
 
         journal[0] = IERC1618.AccountingEntry({
             account: auction.owner,
@@ -572,6 +637,7 @@ contract Auctions is GeniusCore {
         });
 
         // STEP 3B: Release tokens to the treasury
+        // TODO -- this appears to allow anyone to change the treasury address
         address cachet = _treasuryCache(treasury);
         journal[1] = IERC1618.AccountingEntry({
             account: cachet,
@@ -623,6 +689,7 @@ contract Auctions is GeniusCore {
 
             auction.highestBid,
             uint80(dist.owner),
+            // TODO -- underflow for negative dist.revenue
             uint80(dist.revenue)
         );
     }
@@ -649,6 +716,7 @@ contract Auctions is GeniusCore {
      */
 // TODO: consider created Cache contracts such as Grantor Cache, Treasury Cache...
 // TODO: remove and use the Genius function built specifically for this :D
+    // TODO -- this does not always update treasury cache -- rename to updateTreasury? update always?
     function updateTreasuryCache(address _treasury) public returns(address treasury) {
         // if this call is coming from the main Genius token contract, then we
         // allow the address to be changed to any address specified.
@@ -688,21 +756,25 @@ contract Auctions is GeniusCore {
         // Overflow not possible since amount is capped in the calling function
         // (maxvalue = 2^104-1 * 10^27 = ~193 bits
         unchecked {
-            uint256 phiNpow1 = amount * PHI_NPOW_1;
+            uint256 phiNpow2 = amount * PHI_NPOW_2;
             uint256 phiNpow4 = amount * PHI_NPOW_4;
 
             dist = OwnerCappedDistGenius({
-                owner: phiNpow1 / PHI_PRECISION,
-                exile: phiNpow1 / PHI_PRECISION,
+                owner: phiNpow2 / PHI_PRECISION,
+                exile: phiNpow2 / PHI_PRECISION,
                 treasury: phiNpow4 / PHI_PRECISION,
                 // Prioritize `revenue` by giving it the remainder, which will
                 // be a number slightly larger than its proper share, due to
                 // non-floating numbers in solidity.
-                revenue: amount - (phiNpow1 * 2 + phiNpow4) / PHI_PRECISION
+                revenue: amount - (phiNpow2 * 2 + phiNpow4) / PHI_PRECISION
             });
         }
     }
 
+    // TODO -- confirm that whatever is tracking our index is being updated
+    // TODO -- consider an event that shows the indices exchanges for off-chain tracking
+    // for example, 'cancel' requires an index, and this means that any two cancels near each other are
+    // very likely to disrupt each other
     /**
      * @dev remove Miner from auction.  Cleanup and get the gas rebate!
      */
@@ -722,8 +794,10 @@ contract Auctions is GeniusCore {
     /**
      * @dev Checks the treasury account in cache.
      */
-// TODO: remove this -- we don't wanna rely on it
+    // TODO: remove this -- we don't wanna rely on it
+    // TODO -- consider having an external update for cacheTreasury, and not having it sent in with every transfer
     function _treasuryCache(address _treasury) internal returns(address treasury) {
+        // if already cached, do nothing but return argument
         if (_treasury == cacheTreasury) {
             treasury = _treasury;
         }

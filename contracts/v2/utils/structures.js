@@ -34,13 +34,13 @@ class MinerStorage {
 class TodayStorage {
     // Initialize the class properties with default values
     constructor(revenue, premium, daySummaries, _10daySummaries, _100daySummaries, _1000daySummaries, unused ) {
-        this.revenue = BigInt(0); // Using BigInt for uint128 to support large numbers
-        this.premium = 0; // Assuming this fits within the safe integer range in JS
-        this.daySummaries = 0;
-        this._10daySummaries = 0;
-        this._100daySummaries = 0;
-        this._1000daySummaries = 0;
-        this.unused = 0; // Placeholder for future use
+        this.revenue = revenue;
+        this.premium = premium;
+        this.daySummaries = daySummaries;
+        this._10daySummaries = _10daySummaries;
+        this._100daySummaries = _100daySummaries;
+        this._1000daySummaries = _1000daySummaries;
+        this.unused = unused;
     }
 }
 
@@ -57,4 +57,43 @@ class ERC1618Supply {
     }
 }
 
-module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply };
+class MinerAuctionStorage {
+    constructor(owner, minerKey, endingOn, unused, highestBidder, highestBid, totalBids) {
+        this.owner = owner;
+        this.minerKey = minerKey;
+        this.endingOn = endingOn;
+        this.unused = unused;
+        this.highestBidder = highestBidder;
+        this.highestBid = highestBid;
+        this.totalBids = totalBids;
+    }
+}
+
+class OwnerCappedDistGenius {
+    constructor(owner, exile, treasury, revenue) {
+        this.owner = owner;
+        this.exile = exile;
+        this.treasury = treasury;
+        this.revenue = revenue;
+    }
+
+        total() {
+            return this.owner.add(this.exile).add(this.treasury).add(this.revenue);
+        }
+}
+
+class MinerAccountStorage {
+    constructor(registeredUser, nextMinerKey, oldestMinerKey, minerCount, unused) {
+        this.registeredUser = registeredUser;
+        this.nextMinerKey = nextMinerKey;
+        this.oldestMinerKey = oldestMinerKey;
+        this.minerCount = minerCount;
+        this.unused = unused;
+    }
+}
+
+
+
+module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
+                   MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage
+                 };
