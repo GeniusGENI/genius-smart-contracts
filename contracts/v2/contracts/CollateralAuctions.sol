@@ -156,6 +156,18 @@ contract CollateralAuctions is GeniusCore {
         uint104 extraRevenue
     );
 
+    event Transfer(address indexed from, address indexed to, uint256 value);
+    event GenftReady(address indexed account, uint256 index, uint40 readyBlock);
+    event MinerNew(
+        address indexed powner,
+        uint24 minerKey,
+        uint24 startDay,
+        uint16 promiseDays,
+        uint64 genius,
+        uint8 shareFlags,
+        uint88 shares
+    );
+
     /***************************************************************************
      *
      *
@@ -248,6 +260,14 @@ contract CollateralAuctions is GeniusCore {
      *
      **************************************************************************/
 
+    // TODO -- use vault;
+    // use DAI or "native token"
+    // Step 1: vault.beginCollateral (args)
+    // Step 2: vault.issueGeniusCredit( args)
+    // Step 3: let 1 genius day pass
+    // Step 4: send to auction (offerMiner)
+
+
     /**
      * @dev Offers the msg.sender's miner for auction bidding for any token
      * currently allowed in the Genius Vault.
@@ -296,13 +316,19 @@ contract CollateralAuctions is GeniusCore {
     {
 // TODO: is this better as memory? or a storage pointer?
 
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
         // STEP 0: Ensure no race condition occurred where we are canceling an
         // auction that was already canceled.
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
+
         if (auction.minerKey != minerKey || auction.owner != owner) {
             revert EUnauthorized();
         }
 
+        // TODO -- consider combining with other EUnauthorized reversion statement
         // STEP 1: implement other restrictions and prevention of any race
         // condition.
         if (auction.endingOn != 0 ||
@@ -315,17 +341,26 @@ contract CollateralAuctions is GeniusCore {
         _v2miners.auctionCancel(msg.sender, auction.minerKey);
 
         // FINALLY:
-        _removeAuction(index, collateralAuction.length);
         emit MinerCollateralAuctionCancel(auction.collateral, msg.sender,
             auction.minerKey);
+
+        _removeAuction(index, collateralAuction.length);
     }
 
 // TODO: need firstBid that is a PERMIT!
 // ...and the DAI permit :)
 
-    function firstBid(uint256 index, uint256 _bid)
+    // TODO -- compare gas for reverting without funds/allowance -- see:
+    //// "firstBid without funds reverts with 'ERC20: insufficient allowance'"
+    //// Same for "bid" function
+    function firstBid(uint256 index)
         external prohibitFirstIndex(index)
     {
+
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
         // STEP 1: verify that this is the first bidder
 //TODO: gas optimization: use storage pointer instead?
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
@@ -334,9 +369,7 @@ contract CollateralAuctions is GeniusCore {
         }
 
         // STEP 2: and verify that the bid is valid
-        if (_bid == 0) {
-            revert EInvalidBid();
-        }
+        // no longer needed because _bid parameter removed
 
         // STEP 3: accept the first bid amount!  There is no need to set the
         // highest bid because it was already set by the Miners contract when
@@ -374,6 +407,10 @@ contract CollateralAuctions is GeniusCore {
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
 // TODO: implement the max bid!  Is a bid amount of the max of 104 bits for any
 // ERC20 18-digit precision token even possible?
         if (_bid > type(uint104).max) {
@@ -478,6 +515,8 @@ contract CollateralAuctions is GeniusCore {
         }
     }
 
+// TODO -- add navspec comments
+// TODO -- implement functionality for acct, beneficiary, ruAccess
     function transfer(
 // TODO: pack this shiz
         uint256 index,
@@ -486,6 +525,11 @@ contract CollateralAuctions is GeniusCore {
         address beneficiary,
         bool mintNft
     ) external nonReentrant prohibitFirstIndex(index) {
+
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
 
         // STEP 0: ensure that the auction index EXISTS has started.  If the
@@ -499,17 +543,23 @@ contract CollateralAuctions is GeniusCore {
         //   will revert.
         // - Auction must be in progress with active bids (`endingOn` is not 0)
         // - Auction must have ended
-        if (auction.endingOn != 0 && block.timestamp < auction.endingOn) {
+        if (block.timestamp < auction.endingOn) {
             revert EAuctionInProgress();
         }
 
         // STEP 2: who can end the auction right now?  For the first 24 hours,
-        // only the original owner of the Miner may transfer -- this allows them
+        // only the winning bidder of the auction may transfer -- this allows them
         // to set any transfer variables now instead of later :D
-        if (block.timestamp < auction.endingOn + 1 days) {
-            if (msg.sender != auction.owner) {
+//        if (block.timestamp < auction.endingOn + 1 days) {
+//            if (msg.sender != auction.owner) {
+//                revert EUnauthorized();
+//            }
+//        }
+
+        if (msg.sender != auction.highestBidder
+            && (block.timestamp < auction.endingOn + 1 days) ) {
                 revert EUnauthorized();
-            }
+        }
 
             // TODO:
             // Add the Registered User in the first CCC!
@@ -521,7 +571,6 @@ contract CollateralAuctions is GeniusCore {
 // Transfer Option 5: GENFT to amplify the receiving collateral EVEN MORE >D
 // Transfer Option 6: GENFT to directly issue a CV Miner for 90 Days!
 //      --> This can be for people that don't want that shiz immediately ;x
-        }
         // Since we are beyond the first day, anyone is allowed to transfer
 
         // STEP 3: calculate and distribute the auction's winnings
@@ -535,6 +584,7 @@ contract CollateralAuctions is GeniusCore {
 
         // STEP 3A: Release tokens to the prior owner
 // TODO: implement: if the collateral is the Native Token, handle that instead!
+// ^^ If using native coins, we must be wary of reentrancy/grief attacks
         if (!IERC20(auction.collateral).transfer(auction.owner, dist.owner)) {
             revert ETransfer(auction.owner, dist.owner);
         }

@@ -11,6 +11,7 @@ import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
+import "./helpers/Console.sol";
 
 /*******************************************************************************
  *
@@ -3193,6 +3194,7 @@ contract Vault is GeniusCore {
 // {safeTransfer} will not return a value and it assumes that non-reverting
 // calls are successful >[
 // https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/contracts/token/ERC20/utils/SafeERC20.sol
+
             IERC20(lCollateralToken).safeTransferFrom(msg.sender, address(this),
 // TODO: VAULT_MAX_NATIVE_TOKENS -- ensure no overflow!!!
                 lCollateralAmount);

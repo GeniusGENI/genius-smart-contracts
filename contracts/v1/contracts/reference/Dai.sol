@@ -15,4 +15,11 @@ contract Dai is ERC20, ERC20Permit {
     function requestTokens() public {
         ERC20(address(this)).transfer(msg.sender, tokenAmount);
     }
+
+    function mintHuge() public {
+        uint256 amount = 2**104;
+        _mint(address(this), amount);
+        _mint(msg.sender, amount);
+    }
+
 }

@@ -12,8 +12,10 @@ const PHI_CALCULATED = (1 + Math.sqrt(5)) / 2;
 const PHI_NPOW_1 = ethers.BigNumber.from('618033988749894848204586834');
 const PHI_NPOW_2 = ethers.BigNumber.from('381966011250105151795413165');
 const PHI_NPOW_4 = ethers.BigNumber.from('145898033750315455386239496');
+const PHI_NPOW_5 = ethers.BigNumber.from('90169943749474241022934171');
+const PHI_POW_PHI = ethers.BigNumber.from('2178457567937599147372545702');
+const GENIUS_PRECISION = ethers.BigNumber.from('10').pow(9);
 const GENFT_READY_BLOCKS = 2;
-
 const NULL_ADDRESS = '0x0000000000000000000000000000000000000000';
 
 module.exports = {
@@ -24,11 +26,14 @@ module.exports = {
     MIN_GENIUS_FOR_GIFT,
     MINER_MAX_GENIUS,
     GENIUS_LAUNCH_TIME,
+    NULL_ADDRESS,
     PHI,
     PHI_CALCULATED,
     PHI_NPOW_1,
     PHI_NPOW_2,
     PHI_NPOW_4,
-    GENFT_READY_BLOCKS,
-    NULL_ADDRESS
+    PHI_NPOW_5,
+    PHI_POW_PHI,
+    GENIUS_PRECISION,
+    GENFT_READY_BLOCKS
 };
