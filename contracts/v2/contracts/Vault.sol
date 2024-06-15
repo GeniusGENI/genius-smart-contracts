@@ -741,7 +741,6 @@ contract Vault is GeniusCore, WeightedByGenius {
         );
     }
 
-
     // TODO -- this is a placeholder
     /**
      * @dev Replacement for maxSystemDebt
@@ -2692,7 +2691,7 @@ contract Vault is GeniusCore, WeightedByGenius {
             // NOTE: since the Genius Weight is used here, the maximum pump is
             // PHI_NPOW_6 (5.5%) * 1.99 (Approx. Max. Weight) = ~11.1%
             newRate = currentRate * (
-                PHI_NPOW_6 * _geniusWeight(genius)
+                PHI_NPOW_6 * geniusWeight(genius)
 // TODO: gas optimization
 // Pre-calculate this precision
                 + PREMIUM_PRECISION * PHI_PRECISION

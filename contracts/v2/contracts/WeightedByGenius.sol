@@ -297,7 +297,7 @@ abstract contract WeightedByGenius {
      *
      **************************************************************************/
 
-    function _geniusWeight(uint256 genius) internal view returns(uint256 w) {
+    function geniusWeight(uint256 genius) public view returns(uint256 w) {
         w = _weight(_percentile(genius));
     }
 

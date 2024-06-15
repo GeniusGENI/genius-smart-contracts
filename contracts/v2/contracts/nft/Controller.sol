@@ -8,7 +8,7 @@ import "../Core.sol";
 
 /*******************************************************************************
  *
- * GenftController
+ * NFT Controller
  *
  * TODO Description: TBD
  *
@@ -262,6 +262,10 @@ contract NftController is GeniusCore, IERC1155Receiver {
      *
      **************************************************************************/
 
+// TODO: gas optimization
+// Do we even need this modifier anymore?  Now that we have a new structure for
+// how random numbers are generated, do we really need to limit the user 1 per
+// block?  Removing this limitation will save gas with a lot of GENFT stuff...
     modifier oneClaimProcessPerBlock() {
         // Revert if the end user already claimed a single NFT or claimed all
         // NFTs during this block.
@@ -339,8 +343,16 @@ contract NftController is GeniusCore, IERC1155Receiver {
 //          ability.
 //
 // DISCUSS: is there anything else that needs to be set?
+
+// TODO: discuss
+// Maybe have a version of this function that allows approved Apps to (batch)
+// burn GENFTs?
+// TODO: consider renaming to burn()
     function burnGenft(address account, uint256 id) external onlyGeniusContracts {
 // TODO: does this even need to be non-reentrant?
+// TODO: consider renaming interface so that it is less ambiguous between a
+// GENFT (Genius Edition NFT) and the Genius Edition NFT Contract.  Wait.  They
+// are the same, linguistically, right?
         IGenftAccess(_latestEdition).burn(account, id, 1);
     }
 
@@ -350,12 +362,14 @@ contract NftController is GeniusCore, IERC1155Receiver {
      * @param ids for all of the LATEST EDITION'S GENFT to burn
      * @param amounts for each id that will be burned
      */
+// TODO: consider renaming to burnBatch()
     function burnGenftBatch(
         address account,
         uint256[] calldata ids,
         uint256[] calldata amounts
     ) external onlyGeniusContracts {
 // TODO: does this even need to be non-reentrant?
+// TODO: GENFTs only need to allow the NFT Controller to have access...ahh :D
         IGenftAccess(_latestEdition).burnBatch(account, ids, amounts);
     }
 
@@ -610,9 +624,14 @@ contract NftController is GeniusCore, IERC1155Receiver {
     }
 
     /**
+     * @notice The DAPP must be aware of how many `deadClaims` are passed since
+     * too many `deadClaims` will result in wasted gas rebates.
      * @dev Checks a claim for a specific Claim index.  Also marks that index
      * as having been read previously.  This way, the end user can save gas when
      * they decide to use claimAllNfts() :D
+     * @param index of the GENFT Claim storage to claim the user's GENFT
+     * @param deadClaims are GENFT Claim storage indexes that the user wants to
+     * discard for a gas rebate.
      */
 // TODO: give the option to delete an index, too
 // 'deadClaims' will be deleted.
@@ -641,7 +660,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
         if (claim.readyBlock > block.number - 256) {
             genftId = _processClaimToMint(claim, latest, 0);
 
-            // FINALLY: update the claim so it is not used again
+            // STEP 4: update the claim so it is not used again
             claimStorage[msg.sender][index].claimedOn = uint40(block.timestamp);
 
             // TODO: consider using the same storage mechanism as Auctions.sol
@@ -674,6 +693,15 @@ contract NftController is GeniusCore, IERC1155Receiver {
                 uint40(block.number + GENFT_READY_BLOCKS)
             );
         }
+
+        // FINALLY: if there are dead claims to use for a gas refund, get to it!
+        if (deadClaims.length != 0) {
+            uint256 i;
+            do {
+                delete claimStorage[msg.sender][deadClaims[i]];
+                unchecked { ++i; }
+            } while (i < deadClaims.length);
+        }
     }
 
     /**
@@ -683,6 +711,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
         external oneClaimProcessPerBlock nonReentrant
         returns(uint256[] memory genftId)
     {
+// TODO: allow the user to specify dead claims...?
         address latest = _latestEdition;
         if (latest == address(0)) {
             revert ENoEditionsAvailable();
@@ -726,6 +755,11 @@ contract NftController is GeniusCore, IERC1155Receiver {
         // and must execute for cleanup.
 
         // FINALLY: clean up storage for that sweet, sweet gas refund
+// TODO: gas optimization (consider using the 'prohibited' index since the user
+// may not want extra costs just to write a new Claim!  Also, use a parameter
+// for this function that specifies whether the end user wants to remove ALL
+// indexes or keep the prohibited one...to save future gas ;)
+
 // TODO: determine how much gas is saved/refunded for each array element :)
 
 // PROBLEM!!!!  the next time the user goes to mint a GENFT, it will cost them

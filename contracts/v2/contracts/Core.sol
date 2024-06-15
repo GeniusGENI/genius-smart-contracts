@@ -158,23 +158,6 @@ interface IVaultAccess is IVaultPublic {
     // For Credit Miners, Forced Shutdown will need to Settle and Clear the
     // remaining Genius Credit.
     function settleClear(PackedVaultSettleClear memory param) external;
-
-    // used by RoyaltyReceiver
-    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
-    external
-    view
-    returns (
-        uint256 localMaxSystemDebt,
-        uint256 rate,
-        uint256 totalIssuedGenitos,
-        uint256 maxTxDebt
-    );
-
-    function issueGeniusCredit(LibGenius.PackedNewGeniusMiner calldata params) external payable;
-
-    function expireOwnRefund() external;
-    function claimRefund() external;
-    function geniusWeight(uint256 genius) external view returns(uint256 w);
 }
 
 interface IGenftAccess is IGenftPublic {
@@ -469,7 +452,6 @@ uint256 constant SUMMARY_REWARD_1000_DAYS = 100 * SUMMARY_REWARD_1_DAY;
  */
 uint256 constant MAX_ISSUED_GENITOS = 2**254 - 1;
 // TODO -- find replacement in LibGenius or move this there
-uint256 constant WEIGHT_PRECISION = 10**12; // Use LibGenius // PREMIUM_PRECISION????
 
 
 /*******************************************************************************
