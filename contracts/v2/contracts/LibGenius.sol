@@ -1300,7 +1300,6 @@ library LibGenius {
 //      Mining, the `MiningEndResults` data structure contains the RS Premium.
         uint64 premiumGenius;
         uint80 premiumRewards;
-// TODO: this is the zeroFloorSub(Global Market Premium, effectiveMinerPremium(Miner Premium Start, cgd))
         uint32 premiumPoints;
     }
 

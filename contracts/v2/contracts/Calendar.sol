@@ -515,7 +515,6 @@ contract Calendar is GeniusCore, WeightedByShares {
 
     PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
 
-
     /***************************************************************************
      *
      * INTERNAL ACCESS STATE DATA
@@ -1508,11 +1507,11 @@ contract Calendar is GeniusCore, WeightedByShares {
                 });
                 forDay[localGeniusDay] = perf;
 
-                // TODO -- localGeniusDay of 0 is a problem -- review if it ever gets called
-                // TODO -- in this version, it is fine to assume that the previous day exists
-                // however, in future versions, when it might not, we may best be served by a binary search
-                // (instead of storing indices) to find the most recent or closest accumulated value
-                // Accumulator
+// TODO -- localGeniusDay of 0 is a problem -- review if it ever gets called
+// TODO -- in this version, it is fine to assume that the previous day exists
+// however, in future versions, when it might not, we may best be served by a binary search
+// (instead of storing indices) to find the most recent or closest accumulated value
+// Accumulator
                 forDayAccumulator[localGeniusDay] = PerformanceStorage({
                     advanced: forDayAccumulator[zeroFloorSub(localGeniusDay, 1)]
                              .advanced + perf.advanced,
