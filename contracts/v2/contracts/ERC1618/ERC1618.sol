@@ -1211,6 +1211,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
             // Overflow check on the Mining and Exiled Supply will be done with
             // the ERC1618 internal function.
+            // TODO -- review these and add in full functionality
+            // If abs(j.mining) or abs(j.exiled) is >= 2**87, below will overflow
             // TODO -- REVIEW -- these will increase value even when negative
             unchecked {
                 if (j.mining != 0) {
@@ -1285,6 +1287,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // and lose gas, but instead, the contract must implement a way to handle the
 // accounts that did not have balances transferred.
             _update(txs[i].from, txs[i].to, txs[i].amount);
+            // TODO: This looks like an infinite loop
             unchecked { ++i; }
         } while(i < txs.length);
 

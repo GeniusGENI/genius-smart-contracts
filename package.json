@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "compile": "npx hardhat compile",
+    "test": "npx hardhat test test/dai/* --parallel",
     "format": "prettier --write 'contracts/**/*.sol' && prettier --write 'test/*/*' && prettier --write 'utils/*'",
     "size": "npx hardhat size-contracts",
     "deploy-localhost": "npx hardhat run scripts/deploy-localhost.js --network localhost",
@@ -47,6 +48,8 @@
     "predeploy-prompt-localhost-v2": "node contracts/v2/scripts/helpers/apply-deploy-config.js hardhat",
     "deploy-prompt-localhost-v2": "yarn hardhat run ./contracts/v2/scripts/deploy-prompt.js --network localhost",
 
+    "prep-test": "node contracts/v2/scripts/helpers/apply-deploy-config.js hardhat && yarn hardhat run ./contracts/v2/scripts/deploy-localhost.js --network localhost",
+
     "increment-days": "yarn hardhat increment-days --network localhost --days",
 
     "pretest": "node contracts/v2/scripts/helpers/apply-deploy-config.js hardhat",
@@ -59,14 +62,16 @@
   "devDependencies": {
     "@nomiclabs/hardhat-ethers": "^2.0.6",
     "@nomiclabs/hardhat-waffle": "^2.0.3",
-    "chai": "^4.3.6",
+    "chai": "^4.4.1",
+    "chai-as-promised": "^7.1.1",
     "ethereum-waffle": "^3.4.4",
     "ethers": "^5.6.9",
     "hardhat": "^2.17.3",
     "hardhat-contract-sizer": "^2.6.1",
     "hardhat-gas-reporter": "^1.0.8",
     "prettier": "^2.7.1",
-    "prettier-plugin-solidity": "^1.0.0-beta.19"
+    "prettier-plugin-solidity": "^1.0.0-beta.19",
+    "solidity-coverage": "^0.8.5"
   },
   "dependencies": {
     "@nomicfoundation/hardhat-chai-matchers": "^2.0.4",
