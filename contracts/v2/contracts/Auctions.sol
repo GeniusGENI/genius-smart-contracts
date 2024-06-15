@@ -483,7 +483,7 @@ contract Auctions is GeniusCore {
                 none: 0
             });
             txs[0] = IERC1618.TransferEvent({
-                from: EXILED_ACCOUNT,
+                from: GENIUS_EXILED_ACCOUNT,
                 to: priorBidder,
                 value: receiving
             });
@@ -497,7 +497,7 @@ contract Auctions is GeniusCore {
             });
             txs[1] = IERC1618.TransferEvent({
                 from: msg.sender,
-                to: EXILED_ACCOUNT,
+                to: GENIUS_EXILED_ACCOUNT,
                 value: _bid
             });
 
@@ -631,7 +631,7 @@ contract Auctions is GeniusCore {
         });
 
         txs[0] = IERC1618.TransferEvent({
-            from: EXILED_ACCOUNT,
+            from: GENIUS_EXILED_ACCOUNT,
             to: auction.owner,
             value: dist.owner
         });
@@ -648,7 +648,7 @@ contract Auctions is GeniusCore {
         });
 
         txs[1] = IERC1618.TransferEvent({
-            from: EXILED_ACCOUNT,
+            from: GENIUS_EXILED_ACCOUNT,
             to: cachet,
             value: dist.treasury
         });

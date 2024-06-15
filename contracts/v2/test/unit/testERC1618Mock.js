@@ -19,9 +19,9 @@ describe("ERC1618MOCK", function () {
 
     const fixture = async () => {
         const accounts = await ethers.getSigners();
-        [exiledAccount, miningAccount, nullAccount] = accounts.slice(7, 10);
+        [exiledAccount, miningAccount] = accounts.slice(7, 9);
         let token = await ethers.deployContract(Token, [name, symbol, exiledAccount.address,
-             miningAccount.address, nullAccount.address]);
+             miningAccount.address]);
 
         // Add values to mining and exile for greater testing
         // add to s.mining
@@ -32,7 +32,7 @@ describe("ERC1618MOCK", function () {
         let smallAmount = (await token.balanceOf(accounts[0].address)).div(1000);
         await token.exile(accounts[0].address, smallAmount);
 
-        return { accounts, token, exiledAccount, miningAccount, nullAccount };
+        return { accounts, token, exiledAccount, miningAccount };
     };
 
     beforeEach(async function () {
@@ -299,7 +299,7 @@ describe("ERC1618MOCK", function () {
         });
 
         it("special accounts as journal.account revert with ERC1618EntryGeniusRequiresAccount", async function () {
-            const specialAccounts = [this.nullAccount.address, this.exiledAccount.address, NULL_ADDRESS ]
+            const specialAccounts = [this.exiledAccount.address, NULL_ADDRESS ]
             let modifiedJournalEntry = {...journalEntry};
 
             for (const specialAccount of specialAccounts) {
