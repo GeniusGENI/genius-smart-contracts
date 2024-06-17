@@ -546,7 +546,7 @@ describe("Miners Contract", function () {
 // TODO -- RESUME REVIEW HERE
 // TODO -- 2 cases, flags set and not set -- clarify and test what happens during each
     // MINER_SHARE_CREDIT
-                describe("minerTransferCredit performs correctly", function () {
+                describe("_v2vault.minerTransferCredit performs correctly", function () {
                     it("minerCredit sender copied onto receiver", async function () {
                         minerCreditReceiverAfter = new MinerCredit(
                             ...await vault.minerCredit(addr2.address, 0));
