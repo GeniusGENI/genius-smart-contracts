@@ -881,6 +881,8 @@ library LibGenius {
         // A value of 0 means to summarize all work available!
         uint16 maxWork;
         // whether this is a 1-, 10-, 100-, or 1,000-day summary
+// TODO: DEPRECATED
+// This is not irrelevant with the Calendar's performance accumulation method
         uint16 period;
 // TODO: refactor and put activeKey (for the active miner) in here.  We are going
 // to need it in order to activate some shiz...  we MAY NOT NEED the active Miner's

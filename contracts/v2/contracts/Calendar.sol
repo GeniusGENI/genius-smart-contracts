@@ -1203,7 +1203,8 @@ contract Calendar is GeniusCore, WeightedByShares {
                     }
                 }
 
-                // Write the Performance Per Share to storage
+                // First calculate the Performance Per Share data to memory, and
+                // then write to storage.
                 PerformanceStorage memory perf = PerformanceStorage({
                     advanced: uint128(calculatePps(true, localGeniusDay, newInflation,
 // TODO: update dailyPenalties to hold the revenue amount ;x where do we store that???
@@ -1216,16 +1217,27 @@ contract Calendar is GeniusCore, WeightedByShares {
                         t.revenue, shares.advanced, shares.basic))
                 });
 
-                // TODO -- in this version, it is fine to assume that the previous day exists
-                // however, in future versions, when it might not, we may best be served by a binary search
-                // (instead of storing indices) to find the most recent or closest accumulated value
-                // Accumulator
-                forDayAccumulator[localGeniusDay] = PerformanceStorage({
-                    advanced: forDayAccumulator[_subLimit0(localGeniusDay, 1)]
-                             .advanced + perf.advanced,
-                    basic: forDayAccumulator[_subLimit0(localGeniusDay, 1)]
-                          .basic + perf.basic
-                });
+// TODO -- in this version, it is fine to assume that the previous day exists
+// however, in future versions, when it might not, we may best be served by a binary search
+
+                // The actual storage will include an accumulation of the
+                // performance information for all prior days.
+                unchecked {
+// TODO: gas optimization
+// It may still cost less gas to calculate and store this accumulated version to
+// memory before saving it to storage.
+                    forDayAccumulator[localGeniusDay]
+                        = PerformanceStorage({
+                            advanced:
+                                forDayAccumulator[_subLimit0(localGeniusDay, 1)]
+                                    .advanced
+                                + perf.advanced,
+                            basic:
+                                forDayAccumulator[_subLimit0(localGeniusDay, 1)]
+                                    .basic
+                                + perf.basic
+                        });
+                }
 
 // TODO: since we are already calculating the basic/adv PPS, will it make sense to save
 // those values to storage?  Alternatively, we can re-calculate them again; however, if
