@@ -364,7 +364,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: set to 'unused' if it will remain unused.  I believe it is better that
 // the name "reserved" is kept after development to indicate that that data can
 // be used in the future.  (And will have access functions!)
-        uint64 unused;
+        uint192 unused;
     }
 
     /**
