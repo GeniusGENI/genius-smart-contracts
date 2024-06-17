@@ -541,7 +541,10 @@ describe("Miners Contract", function () {
                     await expect(0, "not implemented").to.be.equal(1);
                 });
 
-    // TODO -- 2 cases, flags set and not set -- clarify and test what happens during each
+
+
+// TODO -- RESUME REVIEW HERE
+// TODO -- 2 cases, flags set and not set -- clarify and test what happens during each
     // MINER_SHARE_CREDIT
                 describe("minerTransferCredit performs correctly", function () {
                     it("minerCredit sender copied onto receiver", async function () {
