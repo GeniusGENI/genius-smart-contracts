@@ -17,6 +17,7 @@ const PHI_POW_PHI = ethers.BigNumber.from('2178457567937599147372545702');
 //const phi = ethers.BigNumber.from('1618033988749894848204586834');
 const GENIUS_PRECISION = ethers.BigNumber.from('10').pow(9);
 const GENFT_READY_BLOCKS = 2;
+const NULL_ADDRESS = '0x0000000000000000000000000000000000000000';
 
 // TODO -- make a better description of the type of miner. Implement more.
 const COLLATERAL_MINER_FLAGS = 49152;
@@ -30,6 +31,7 @@ module.exports = {
     MIN_GENIUS_FOR_GIFT,
     MINER_MAX_GENIUS,
     GENIUS_LAUNCH_TIME,
+    NULL_ADDRESS,
     PHI,
     PHI_CALCULATED,
     PHI_NPOW_1,
