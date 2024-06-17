@@ -1221,11 +1221,11 @@ contract Calendar is GeniusCore, WeightedByShares {
                     forDayAccumulator[localGeniusDay]
                         = PerformanceStorage({
                             advanced:
-                                forDayAccumulator[_subLimit0(localGeniusDay, 1)]
+                                forDayAccumulator[zeroFloorSub(localGeniusDay, 1)]
                                     .advanced
                                 + perf.advanced,
                             basic:
-                                forDayAccumulator[_subLimit0(localGeniusDay, 1)]
+                                forDayAccumulator[zeroFloorSub(localGeniusDay, 1)]
                                     .basic
                                 + perf.basic
                         });
