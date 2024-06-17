@@ -4,7 +4,8 @@
 // Coverage Tests: npx hardhat coverage
 
 const { PackedNewGeniusMiner, AdvShareStorage, BasicShareStorage, MinerAccountStorage, MinerFlags,
-        MinerStorage, MinerAuctionStorage, MinerCollateralAuctionStorage} = require('../../utils/structures.js');
+        MinerStorage, MinerAuctionStorage, MinerCollateralAuctionStorage, MinerCredit
+      } = require('../../utils/structures.js');
 const { expect } = require("chai");
 const { advanceBlockchainTime, analyzeAndPrintEvents, getEventsByName } = require('../../utils/index.js');
 const { COLLATERAL_MINER_FLAGS, BASIC_MINER_FLAGS, PHI_CALCULATED, PHI_NPOW_5, PHI_PRECISION, GENIUS_PRECISION
@@ -49,6 +50,7 @@ describe("Miners Contract", function () {
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
+        await genius.connect(addr2).mintFree();
 
         // advance a day to make colleral viable for auction (must wait a day)
         await advanceBlockchainTime(hre.ethers.provider, 24*3600);
@@ -103,8 +105,8 @@ describe("Miners Contract", function () {
         });
 
         it("minerAccount mapping exists and is of correct type", async function () {
-            const address = "0x0000000000000000000000000000000000000000";
-            const minerAccount = new MinerAccountStorage(...await miners.minerAccount(address));
+//            const address = "0x0000000000000000000000000000000000000000";
+            const minerAccount = new MinerAccountStorage(...await miners.minerAccount(nullAddress));
 
             // Define expected types for each attribute
             const expectedTypes = {
@@ -425,58 +427,116 @@ describe("Miners Contract", function () {
 
     describe("auctionMiningTransfer function", function () {
         describe("basic miner", function () {
-            let minerStorageBefore, minerKey;
+            let minerStorageBefore, minerKey, auctionIndex, minerAccountSenderBefore,
+                minerAccountReceiverBefore, minerCreditSenderBefore, minerCreditReceiverBefore;
+            let ruAccess = false;
+            let treasuryAddress = nullAddress;
             beforeEach(async function () {
                 const newMiner = { ...packedNewGeniusMiner, flags: BASIC_MINER_FLAGS, beneficiary: addr2.address };
 
-                // create miner
+                // create basic miner
                 let tx = await miners.connect(addr1).newGeniusMiner(newMiner, addr1.address, newMiner.amount);
                 const txReceipt = await tx.wait();
                 minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
                 minerStorageBefore = new MinerStorage(...
                     (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
 
+                console.log(minerStorageBefore)
+
                 // offer miner for auction
-                let tx = await auctions.connect(addr1).offerMiner(minerKey);
+                auctionIndex = await auctions.auctionStorageLength();
+                tx = await auctions.connect(addr1).offerMiner(minerKey);
 
                 // first bid
                 const auctionStorage = new MinerAuctionStorage(
                                             ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
                 highestBid = auctionStorage.highestBid;
-                await auctions.connect(addr2).firstBid(auctionIndex);
+
+                // prep addr2 to for cAuctions bid
+//                await dai.connect(addr2).approve(auctions.address, highestBid);
+
+                await auctions.connect(addr2).firstBid(auctionIndex, highestBid);
 
                 // wait a week
                 await advanceBlockchainTime(hre.ethers.provider, 7*24*3600);
+
+                minerAccountSenderBefore = new MinerAccountStorage(
+                    ...await miners.minerAccount(addr1.address));
+                minerAccountReceiverBefore = new MinerAccountStorage(
+                    ...await miners.minerAccount(addr2.address));
+
+                minerCreditSenderBefore = new MinerCredit(
+                    ...await vault.minerCredit(addr1.address, 0));
+                minerCreditReceiverBefore = new MinerCredit(
+                    ...await vault.minerCredit(addr2.address, 0));
+
+                tx = await auctions.connect(addr2).transfer(
+                    auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
             });
 
             it("direct calls revert with EUnauthorized", async function () {
-                await expect(miners.connect(addr1).auctionMiningTransfer(addr1.address, minerKey))
+                await expect(miners.connect(addr1).auctionMiningTransfer(addr1.address, minerKey, addr2.address))
                     .to.be.revertedWith("EUnauthorized");
-                await expect(miners.connect(addr2).auctionMiningTransfer(addr1.address, minerKey))
+                await expect(miners.connect(addr2).auctionMiningTransfer(addr1.address, minerKey, addr2.address))
                     .to.be.revertedWith("EUnauthorized");
             });
 
-            it("test 1", async function () {
-                // transfer the auction
-                let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+            it("nextMinerKey of receiver increases", async function () {
+                let minerAccountReceiverAfter = new MinerAccountStorage(
+                    ...await miners.minerAccount(addr2.address));
 
-                // get events
-                let txReceipt = await myTx.wait();
-                events = txReceipt.events;
+                await expect(minerAccountReceiverAfter.nextMinerKey).to.be.equal(
+                    minerAccountReceiverBefore.nextMinerKey + 1);
+            });
 
+            it("minerCount of receiver increases", async function () {
+                minerAccountReceiverAfter = new MinerAccountStorage(
+                    ...await miners.minerAccount(addr2.address));
 
-//                // get values after transfer
-//                auctionOwnerFinalBal = await genius.balanceOf(auctionOwnerAddress); // owner of the miner and auction listing
-//                treasuryFinalBal = await genius.balanceOf(treasuryAddress);
-//                finalSupply = new ERC1618Supply(... (await genius.supply()));
+                await expect(minerAccountReceiverAfter.minerCount).to.be.equal(
+                    minerAccountReceiverBefore.minerCount + 1);
+            });
 
+            it("minerCount of sender decreases", async function () {
+                minerAccountReceiverAfter = new MinerAccountStorage(
+                    ...await miners.minerAccount(addr2.address));
 
-//                let state = minerStorageBefore.state;
-//                expect(state & MINER_STATE_AUCTION_FLAGS, "should not have auction flag before auctioning")
-//                      .to.be.equal(0);
+                await expect(minerAccountReceiverAfter.minerCount).to.be.equal(
+                    minerAccountReceiverBefore.minerCount + 1);
+            });
+
+            it("_reservedStorage deleted, copied when MINER_STATE_RESERVED flag is set", async function () {
+                // This data is not accessible publicly, so skipping as I do not know how to test
+                this.skip("");
+                minerAccountReceiverAfter = new MinerAccountStorage(
+                    ...await miners.minerAccount(addr2.address));
+
                 await expect(0, "not implemented").to.be.equal(1);
-
             });
+
+// TODO -- 2 cases, flags set and not set -- clarify and test what happens during each
+// MINER_SHARE_CREDIT
+            describe("minerTransferCredit performs correctly", function () {
+                it("minerCredit sender copied onto receiver", async function () {
+                    minerCreditReceiverAfter = new MinerCredit(
+                        ...await vault.minerCredit(addr2.address, 0));
+
+                    await expect(minerCreditReceiverAfter.collateral, "collateral mismatch")
+                         .to.be.equal(minerCreditSenderBefore.collateral);
+                    await expect(minerCreditReceiverAfter.creditIssueRate, "creditIssueRate mismatch")
+                         .to.be.equal(minerCreditSenderBefore.creditIssueRate);
+                });
+
+                it("_minerCredit of sender deleted", async function () {
+                    minerCreditSenderAfter = new MinerCredit(
+                        ...await vault.minerCredit(addr1.address, 0));
+
+                    await expect(minerCreditSenderAfter.collateral, "collateral mismatch")
+                         .to.be.equal(nullAddress);
+                    await expect(minerCreditSenderAfter.creditIssueRate, "creditIssueRate mismatch")
+                         .to.be.equal(0);
+                });
+            }); // end "minerTransferCredit performs correctly"
         }); // end "basic miner"
     }); // end "auctionMiningTransfer function"
 

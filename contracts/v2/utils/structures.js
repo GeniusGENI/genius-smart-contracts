@@ -314,10 +314,16 @@ class MinerCollateralAuctionStorage {
     }
 }
 
+class MinerCredit {
+    constructor(collateral = '0x0000000000000000000000000000000000000000', creditIssueRate = 0) {
+        this.collateral = collateral;
+        this.creditIssueRate = creditIssueRate;
+    }
+}
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
                    PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, MinerFlags,
-                   MinerCollateralAuctionStorage, PackedMintNft, OwnerCappedDistCredit
+                   MinerCollateralAuctionStorage, PackedMintNft, OwnerCappedDistCredit, MinerCredit
                  };
