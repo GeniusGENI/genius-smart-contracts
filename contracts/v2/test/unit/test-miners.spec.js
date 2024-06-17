@@ -15,13 +15,16 @@ require('dotenv').config();
 //const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
 //const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
 
+// TODO -- consider moving to constants file
+const MINER_STATE_AUCTION_FLAGS = 2**6;
+
 
 describe("Miners Contract", function () {
     let Gift, Miners, Genius;
     let myContracts, gift, miners, genius, calendar, cAuctions, vault, dai, nftContract, rewardsContract;
     let owner, addr1, addr2, addrs;
     let snapshotId, amountForMiner, packedNewGeniusMiner, editionContractV2;
-
+    const nftId = 1;
     const nullAddress = hre.ethers.constants.AddressZero;
 
     before(async function () {
@@ -58,6 +61,15 @@ describe("Miners Contract", function () {
         await dai.transfer(addr2.address, daiBal.div(4));
 
         amountForMiner = hre.ethers.BigNumber.from("1000000000000"); // daiBal.div(100000000000000); // daiBal.div(1000);
+
+        // prep addr1 to for collateral miner
+         // approve vault to transfer dai
+        await dai.approve(vault.address, amountForMiner);
+        await dai.connect(addr1).approve(vault.address, amountForMiner);
+
+        // needed to manually updated collateral address in AllContracts.sol
+        // mint NFT with dev function
+        await editionContractV2.connect(addr1).freeMint(addr1.address, nftId, 3);
 
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
@@ -130,11 +142,10 @@ describe("Miners Contract", function () {
             let credit = packedNewGeniusMiner.amount;
 
 // TODO -- get these shares to be pending
-
             const g_share = new AdvShareStorage(...await miners.g_share());
             const g_basicShare = new BasicShareStorage(...await miners.g_basicShare());
 
-            let is_pending = g_share.pending == 0 || g_basicShare.pending == 0;
+            let is_pending = g_share.pending != 0 || g_basicShare.pending != 0;
             expect(is_pending, "must have some pending shares").to.be.equal(true);
 
             // newGeniusMiners calls calendar.newMiner which calls calendar._summarizeGeniusDay which calls miners.activatePendingShares
@@ -143,7 +154,7 @@ describe("Miners Contract", function () {
             const g_share_after = new AdvShareStorage(...await miners.g_share());
             const g_basicShare_after = new BasicShareStorage(...await miners.g_basicShare());
 
-            is_pending = g_share_after.pending == 0 || g_basicShare_after.pending == 0;
+            is_pending = g_share_after.pending != 0 || g_basicShare_after.pending != 0;
             expect(is_pending, "must NOT have pending shares").to.be.equal(false);
 
             // test pending has been added to amount
@@ -151,10 +162,6 @@ describe("Miners Contract", function () {
                   .to.be.equal(g_share.amount.add(g_share.pending));
             expect(g_basicShare_after.amount, "g_basicShare amount mismatch")
                   .to.be.equal(g_basicShare.amount.add(g_basicShare.pending));
-        });
-
-        it("...", async function () {
-            expect(0, "not implemented").to.be.equal(1);
         });
     }); // end "Gated functions"
 
@@ -223,7 +230,6 @@ describe("Miners Contract", function () {
             });
         }); // end testCases loop
 
-
         // this is hard to test without extra functions, so skipping
         it("auction > MAX_MINER_KEY reverts with EInvalidMinerKey", async function () {
             this.skip();
@@ -254,7 +260,6 @@ describe("Miners Contract", function () {
             });
 
             it("auction flags shows in auction", async function () {
-                const MINER_STATE_AUCTION_FLAGS = 2**6
                 const myState = minerStorageAfter.state;
                 const expectedState = minerStorageBefore.state + MINER_STATE_AUCTION_FLAGS;
                 expect(minerStorageAfter.state).to.be.equal(expectedState);
@@ -271,21 +276,11 @@ describe("Miners Contract", function () {
             });
         }); // end "after auctioning basic miner"
 
-        // TODO -- need to add the freemint function
         describe("after auctioning collateral miner", function () {
             let nftId = 1;
             let minerStorageBefore, minerStorageAfter, dPrice;
 
             beforeEach(async function () {
-                 // approve vault to transfer dai
-                await dai.approve(vault.address, amountForMiner);
-                await dai.connect(addr1).approve(vault.address, amountForMiner);
-
-                // needed to manually updated collateral address in AllContracts.sol
-//                console.log("collateral address: ", cAuctions.address)
-                // mint NFT with dev function
-                await editionContractV2.connect(addr1).freeMint(addr1.address, nftId, 3);
-
                 // Adjust miner parameters
                 const newMiner = { ...packedNewGeniusMiner, flags: COLLATERAL_MINER_FLAGS, beneficiary: addr2.address, token: dai.address };
 
@@ -320,9 +315,7 @@ describe("Miners Contract", function () {
             // we can't check firstBid directly, but it gets assigned to the highestBid
             // which we can check
             it("firstBid is correct", async function () {
-                console.log("--------A");
                 const expectedGenius = hre.ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(dPrice);
-                console.log("--------B");
 // TODO -- division by GENIUS_PRECISION does not match code -- review
                 const expectedFirstBid = expectedGenius.mul(dPrice).mul(PHI_NPOW_5).div(PHI_PRECISION).div(GENIUS_PRECISION);
 
@@ -336,12 +329,101 @@ describe("Miners Contract", function () {
     }); // end "auctionOfferMiner function"
 
     describe("auctionCancel function", function () {
-        // there may be an easier way to test this
 
-        it("...", async function () {
-            expect(0, "not implemented").to.be.equal(1);
-        });
-    }); // end "xyz function"
+        describe("basic miner", function () {
+            let minerStorageBefore, minerKey;
+            beforeEach(async function () {
+                const newMiner = { ...packedNewGeniusMiner, flags: BASIC_MINER_FLAGS, beneficiary: addr2.address };
+
+                let tx = await miners.connect(addr1).newGeniusMiner(newMiner, addr1.address, newMiner.amount);
+                const txReceipt = await tx.wait();
+                minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+                minerStorageBefore = new MinerStorage(...
+                    (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+            });
+
+            it("direct calls revert with EUnauthorized", async function () {
+                await expect(miners.connect(addr1).auctionCancel(addr1.address, minerKey))
+                    .to.be.revertedWith("EUnauthorized");
+            });
+
+            it("removes auction flag", async function () {
+                // before auction
+                let state = minerStorageBefore.state;
+                expect(state & MINER_STATE_AUCTION_FLAGS, "should not have auction flag before auctioning")
+                      .to.be.equal(0);
+
+                // during auction
+                const auctionIndex = await auctions.auctionStorageLength();
+                let tx = await auctions.connect(addr1).offerMiner(minerKey);
+                const minerStorageAfterAuction = new MinerStorage(...
+                    (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                state = minerStorageAfterAuction.state;
+                expect(state & MINER_STATE_AUCTION_FLAGS, "should have auction flag while in auction")
+                      .to.be.equal(MINER_STATE_AUCTION_FLAGS);
+
+                // after canceling auction
+                await auctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey);
+                const minerStorageAfterCancel = new MinerStorage(...
+                    (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                state = minerStorageAfterCancel.state;
+                expect(state & MINER_STATE_AUCTION_FLAGS, "should not have auction flag after cancel")
+                      .to.be.equal(0);
+            });
+        }); // end "basic miner"
+
+        describe("collateral miner", function () {
+            let minerStorageBefore, minerKey;
+            beforeEach(async function () {
+                // Adjust miner parameters
+                const newMiner = { ...packedNewGeniusMiner, flags: COLLATERAL_MINER_FLAGS, beneficiary: addr2.address, token: dai.address };
+
+                // create miner through vault
+                let tx = await vault.connect(addr1).issueGeniusCredit(newMiner);
+                const txReceipt = await tx.wait();
+//                minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+                // we use this function because MinerNew isn't defined in vault
+                const minerEvent = (await getEventsByName(miners, txReceipt, "MinerNew"))[0];
+                minerKey = minerEvent.args.minerKey;
+
+                // get details of minerStorage
+                minerStorageBefore = new MinerStorage(...
+                    (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+            });
+
+            it("direct calls revert with EUnauthorized", async function () {
+                await expect(miners.connect(addr1).auctionCancel(addr1.address, minerKey))
+                    .to.be.revertedWith("EUnauthorized");
+            });
+
+            it("removes auction flag", async function () {
+                // before auction
+                let state = minerStorageBefore.state;
+                expect(state & MINER_STATE_AUCTION_FLAGS, "should not have auction flag before auctioning")
+                      .to.be.equal(0);
+
+                // during auction
+                const auctionIndex = await auctions.auctionStorageLength();
+// TODO --     Error: VM Exception while processing transaction: reverted with custom error 'EUnauthorized()'
+// not gated correctly to burn token
+                let tx = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+                const minerStorageAfterAuction = new MinerStorage(...
+                    (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                state = minerStorageAfterAuction.state;
+                expect(state & MINER_STATE_AUCTION_FLAGS, "should have auction flag while in auction")
+                      .to.be.equal(MINER_STATE_AUCTION_FLAGS);
+
+                // after canceling auction
+                await cAuctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey);
+                const minerStorageAfterCancel = new MinerStorage(...
+                    (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                state = minerStorageAfterCancel.state;
+                expect(state & MINER_STATE_AUCTION_FLAGS, "should not have auction flag after cancel")
+                      .to.be.equal(0);
+            });
+        }); // end "collateral miner"
+    }); // end "auctionCancel function"
+
 
 }); // // end "Miners Contract"
 
