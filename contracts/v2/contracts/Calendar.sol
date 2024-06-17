@@ -26,10 +26,6 @@ import "./WeightedByShares.sol";
  *
  ******************************************************************************/
 
-// There are not enough summaries to create a multi-day summary
-// TODO: likely need to deprecate this
-error ENotEnoughSummaries();
-
 /*******************************************************************************
  *
  * PRIVATE INTERFACES SPECIFIC TO THIS CONTRACT
@@ -132,22 +128,6 @@ interface ICalendarV1 {
 // summary rewards, combined.
 //
 // This is where the constants, below, come in handy.
-
-// TODO -- remove if not used
-//uint256 constant SUMMARY_REWARD_TOTAL_MOD_10
-//    = SUMMARY_REWARD_1_DAY
-//    + SUMMARY_REWARD_10_DAYS;
-//
-//uint256 constant SUMMARY_REWARD_TOTAL_MOD_100
-//    = SUMMARY_REWARD_1_DAY
-//    + SUMMARY_REWARD_10_DAYS
-//    + SUMMARY_REWARD_100_DAYS;
-//
-//uint256 constant SUMMARY_REWARD_TOTAL_MOD_1000
-//    = SUMMARY_REWARD_1_DAY
-//    + SUMMARY_REWARD_10_DAYS
-//    + SUMMARY_REWARD_100_DAYS
-//    + SUMMARY_REWARD_1000_DAYS;
 
 // The GENIUS_RATIO is the rate of daily inflation.  This number is written here
 // should be PHI_PRECISION (currently 10^27) and it is the equivalent to the
@@ -356,14 +336,8 @@ contract Calendar is GeniusCore, WeightedByShares {
         // start on day 0.  Only the UI will add 1 to this number simply because
         // people get weird-ed out when they see a 0th day :)
         uint32 daySummaries;
-
-        // The number of periods (by day) that have been summarized
-//        uint16 _10daySummaries;
-//        uint16 _100daySummaries;
-//        uint16 _1000daySummaries;
-// TODO: set to 'unused' if it will remain unused.  I believe it is better that
-// the name "reserved" is kept after development to indicate that that data can
-// be used in the future.  (And will have access functions!)
+// TODO: gas optimization
+// Ultimately, before security review, all 'unused' slots need to be removed
         uint192 unused;
     }
 
@@ -397,37 +371,6 @@ contract Calendar is GeniusCore, WeightedByShares {
      * --> These will all be deprecated
      *
      **************************************************************************/
-
-    // Information about the current day period
-
-// NOTE: the minimum share rate in 1000 years is 2^58.016
-// ...but the Share rate will depend on how much interest miners will have made
-// in the future.  Including extra revenue!  Therefore, it is quite unpredictable
-// how high the share rate can get.  Below, the max share rate is set to 2^80-1,
-// but it is also possible that we can safely deal with a max share rate of
-// 2^64 or 2^72, right? :)
-//
-// Since the maximum GENI to convert to shares is 4.444 Billion GENI, or 2^61.9,
-// And if we set the max share rate to 2^64-1, then this is like saying that the
-// maximum-sized miner is only able to get...like 4 shares.  And mining that is
-// smaller than that will have fractions of a share.
-
-// TODO V2: is it more optimal to have this be uint24 => Struct?  Since the
-// maximum number of days Genius will run is capped at ~16.7 million...
-//
-// TODO: which is the best way to store this?
-//      - fixed array (2^24-1 elements!)
-//      - dynamic array
-//      - mapping (as it currently is)
-//
-// ^-- Answer: better to store it as a fixed array.
-
-//    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
-//    mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
-//    mapping(uint256 => v1_Genius100DaySummaryStore)
-//        public genius100DaySummaryStore;
-//    mapping(uint256 => v1_Genius1000DaySummaryStore)
-//        public genius1000DaySummaryStore;
 
     /***************************************************************************
      *
@@ -1118,17 +1061,17 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @param startDay The beginning day in the range for which to fetch the PPS.
      * @param lastDayServed The last day in the range for which PPS has been served.
      * @param policy Determines which type of PPS data to fetch; 1 for 'advanced', otherwise 'basic'.
-     * @return The total Performance Per Share for this policy's range
+     * @return pps The total Performance Per Share for this policy's range
      */
     function _totalPps(uint256 startDay, uint256 lastDayServed, uint256 policy)
-        internal view returns (uint256)
+        internal view returns(uint256 pps)
     {
         unchecked {
-        return policy == 1
-            ? forDayAccumulator[lastDayServed].advanced -
-              forDayAccumulator[zeroFloorSub(startDay, 1)].advanced
-            : forDayAccumulator[lastDayServed].basic -
-              forDayAccumulator[zeroFloorSub(startDay, 1)].basic;
+            pps = policy == 0
+                ? forDayAccumulator[lastDayServed].basic
+                    - forDayAccumulator[zeroFloorSub(startDay, 1)].basic
+                : forDayAccumulator[lastDayServed].advanced
+                    - forDayAccumulator[zeroFloorSub(startDay, 1)].advanced;
         }
     }
 
