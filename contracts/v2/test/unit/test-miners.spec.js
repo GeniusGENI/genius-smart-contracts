@@ -329,7 +329,6 @@ describe("Miners Contract", function () {
     }); // end "auctionOfferMiner function"
 
     describe("auctionCancel function", function () {
-
         describe("basic miner", function () {
             let minerStorageBefore, minerKey;
             beforeEach(async function () {
@@ -360,7 +359,7 @@ describe("Miners Contract", function () {
                     (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                 state = minerStorageAfterAuction.state;
                 expect(state & MINER_STATE_AUCTION_FLAGS, "should have auction flag while in auction")
-                      .to.be.equal(MINER_STATE_AUCTION_FLAGS);
+                      .to.be.equal(minerStorageBefore.state + MINER_STATE_AUCTION_FLAGS);
 
                 // after canceling auction
                 await auctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey);
@@ -368,7 +367,7 @@ describe("Miners Contract", function () {
                     (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                 state = minerStorageAfterCancel.state;
                 expect(state & MINER_STATE_AUCTION_FLAGS, "should not have auction flag after cancel")
-                      .to.be.equal(0);
+                      .to.be.equal(minerStorageBefore.state);
             });
         }); // end "basic miner"
 
@@ -411,7 +410,7 @@ describe("Miners Contract", function () {
                     (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                 state = minerStorageAfterAuction.state;
                 expect(state & MINER_STATE_AUCTION_FLAGS, "should have auction flag while in auction")
-                      .to.be.equal(MINER_STATE_AUCTION_FLAGS);
+                      .to.be.equal(minerStorageBefore.state + MINER_STATE_AUCTION_FLAGS);
 
                 // after canceling auction
                 await cAuctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey);
@@ -419,11 +418,94 @@ describe("Miners Contract", function () {
                     (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                 state = minerStorageAfterCancel.state;
                 expect(state & MINER_STATE_AUCTION_FLAGS, "should not have auction flag after cancel")
-                      .to.be.equal(0);
+                      .to.be.equal(minerStorageBefore.state);
             });
         }); // end "collateral miner"
     }); // end "auctionCancel function"
 
+    describe("auctionMiningTransfer function", function () {
+        describe("basic miner", function () {
+            let minerStorageBefore, minerKey;
+            beforeEach(async function () {
+                const newMiner = { ...packedNewGeniusMiner, flags: BASIC_MINER_FLAGS, beneficiary: addr2.address };
+
+                // create miner
+                let tx = await miners.connect(addr1).newGeniusMiner(newMiner, addr1.address, newMiner.amount);
+                const txReceipt = await tx.wait();
+                minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+                minerStorageBefore = new MinerStorage(...
+                    (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+
+                // offer miner for auction
+                let tx = await auctions.connect(addr1).offerMiner(minerKey);
+
+                // first bid
+                const auctionStorage = new MinerAuctionStorage(
+                                            ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+                highestBid = auctionStorage.highestBid;
+                await auctions.connect(addr2).firstBid(auctionIndex);
+
+                // wait a week
+                await advanceBlockchainTime(hre.ethers.provider, 7*24*3600);
+            });
+
+            it("direct calls revert with EUnauthorized", async function () {
+                await expect(miners.connect(addr1).auctionMiningTransfer(addr1.address, minerKey))
+                    .to.be.revertedWith("EUnauthorized");
+                await expect(miners.connect(addr2).auctionMiningTransfer(addr1.address, minerKey))
+                    .to.be.revertedWith("EUnauthorized");
+            });
+
+            it("test 1", async function () {
+                // transfer the auction
+                let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+
+                // get events
+                let txReceipt = await myTx.wait();
+                events = txReceipt.events;
+
+
+//                // get values after transfer
+//                auctionOwnerFinalBal = await genius.balanceOf(auctionOwnerAddress); // owner of the miner and auction listing
+//                treasuryFinalBal = await genius.balanceOf(treasuryAddress);
+//                finalSupply = new ERC1618Supply(... (await genius.supply()));
+
+
+//                let state = minerStorageBefore.state;
+//                expect(state & MINER_STATE_AUCTION_FLAGS, "should not have auction flag before auctioning")
+//                      .to.be.equal(0);
+                await expect(0, "not implemented").to.be.equal(1);
+
+            });
+        }); // end "basic miner"
+    }); // end "auctionMiningTransfer function"
+
+// TEMPLATE
+    describe("TEMPLATE function", function () {
+        describe("INNER_TEMPLATE", function () {
+            let minerStorageBefore, minerKey;
+            beforeEach(async function () {
+                const newMiner = { ...packedNewGeniusMiner, flags: BASIC_MINER_FLAGS, beneficiary: addr2.address };
+
+                let tx = await miners.connect(addr1).newGeniusMiner(newMiner, addr1.address, newMiner.amount);
+                const txReceipt = await tx.wait();
+                minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+                minerStorageBefore = new MinerStorage(...
+                    (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+            });
+
+            it("revert test", async function () {
+                this.skip();
+                await expect(miners.connect(addr1).auctionCancel(addr1.address, minerKey), "not implemented")
+                    .to.be.revertedWith("EUnauthorized");
+            });
+
+            it("regular test", async function () {
+                this.skip();
+                await expect(0, "not implemented").to.be.equal(1);
+            });
+        }); // end "inner"
+    }); // end "outer"
 
 }); // // end "Miners Contract"
 
