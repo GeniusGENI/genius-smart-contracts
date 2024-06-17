@@ -260,6 +260,10 @@ interface IGeniusPublic is IERC1618 {
     function grantor() external returns(address);
     function treasury() external returns(address);
 
+    // Used by the Royalty Receiver
+    function proofOfBenevolence(uint256 tokenAmount, address callbackContract,
+        bool mintNft) external;
+
 // TODO: V1 support.  We may need oaGrantor and oaBeneficiary since RRC and NFTs use
 // them :|  Remove them if we find a way to NOT use them any more :D
     function oaGrantor() external returns(address);
@@ -366,6 +370,24 @@ interface IVaultPublic {
 //    function minerCreditData(address owner, uint256 minerKey) external view
 //        returns(LibGenius.MinerCredit memory);
 
+    // Required for Royalty Receiver
+    function expireOwnRefund() external;
+    function claimRefund() external;
+    function geniusWeight(uint256 genius) external view returns(uint256 weight);
+    function issueGeniusCredit(LibGenius.PackedNewGeniusMiner calldata params)
+        payable external;
+
+    // Required for Royalty Receiver
+    function getStabilityMetricsForRoyaltyReceiver(uint256 _rSupply, address _token)
+    external
+    view
+    returns (
+        uint256 localMaxSystemDebt,
+        uint256 rate,
+        uint256 totalIssuedGenitos,
+        uint256 maxTxDebt
+    );
+
     // TODO: this is 'temporary' functionality to allow Genius v1 to migrate to v2
     // TODO: replace this functionality once it is upgraded to v2
 
@@ -398,6 +420,7 @@ interface IVaultPublic {
     // USED BY MINERS.SOL
     // And Auctions
     function newMinerCollateralToken(address owner, address token, uint256 minerKey) external;
+
 }
 
 interface IMinersPublic {
@@ -456,6 +479,8 @@ interface IRewardsPublic {
 // TODO: consider a better name for UI developers
     function checkMinerForEnd(address owner, uint256 minerKey)
         external view returns(bool);
+
+    function endMining(uint256 minerKey, bool benevolence, bool mintNft) external;
 }
 
 interface IExodusReceiverPublic {}
@@ -499,9 +524,9 @@ uint256 constant PHI_PRECISION = 10 ** 27;
 // amount of gas.
 uint256 constant PHI_PRECISION_100 = PHI_PRECISION * 100;
 uint256 constant PHI_PRECISION_DIV_10 = PHI_PRECISION / 10;
-// This was 12 before... why 18?
+// TODO: this was 12 before... why 18? (probably simply because it CAN be)
 uint256 constant SHARE_PRECISION = 10 ** 18;
-uint256 constant PREMIUM_PRECISION = 10 ** 4;
+uint256 constant PREMIUM_PRECISION = 10 ** 6;
 uint256 constant PERCENTILE_PRECISION = 100;
 
 // The decimal precision of the Vault's Issue Rate and Redeem Rate
@@ -538,7 +563,7 @@ uint256 constant PHI_POW_2 = 2618033988749894848204586834;
 // PHI ^ 1.275 (when converted to a percent, this is ~1.84%)
 uint256 constant PHI_POW_1_275 = 1846967448267348537935309369;
 uint256 constant PHI_POW_1_275_DIV_100 = PHI_POW_1_275 / 100;
-uint256 constant PHI_2_POW_2 = 2 * PHI_POW_2;
+uint256 constant PHI_2_POW_2 = PHI_POW_2 * 2;
 // Genius Credit annual (and minimum) premium by PHI_PRECISION
 uint256 constant PHI_2_POW_2_DIV_100 = PHI_2_POW_2 / 100;
 
@@ -601,7 +626,13 @@ uint256 constant GENFT_READY_BLOCKS = 2;
  */
 // TODO: consider putting this into Core.sol -- maybe the public has no
 // need for this?
+// TODO -- UPDATE/Increase EXODUS_DEADLINE_DAY
 uint256 constant EXODUS_DEADLINE_DAY = 554;
+
+
+    // replaced with existing variable: MINER_MAX_GENIUS
+//    uint256 internal constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
+
 
 
 /*******************************************************************************
@@ -967,6 +998,7 @@ library LibGenius {
         uint16 promiseDays;
 // TODO: gas optimization: do we save gas by having this here?  if not... let's
 // remove it!  Or have it as `reserved1` for future stuff.
+// TODO: remove this.  unused1 won't be used anyways and coAccess will go to another slot
         uint64 unused1;
 
         // slot 3
@@ -1400,6 +1432,7 @@ library LibGenius {
  *
  ******************************************************************************/
 
+// TODO -- what is the point of the temp? Is it only for testing?
 /**
  * @dev calculates the Current Genius Day
  */

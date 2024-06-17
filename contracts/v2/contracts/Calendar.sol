@@ -517,6 +517,33 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
     /**
+     * @dev The ending stages of Forced Shutdown (distributing revenue)
+     */
+    function forcedShutdownCleanup(
+        uint256 revenue,
+        LibGenius.MinerStorage calldata miner
+    ) external {
+        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+            revert EUnauthorized();
+        }
+
+        if (revenue != 0) {
+            today.revenue += uint128(revenue);
+        }
+        _decPopulation(miner.share & MINER_SHARE_MASK_AMOUNT);
+    }
+
+    function forceShutdownDecPopulation(
+        LibGenius.MinerStorage calldata miner
+    ) external {
+        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+            revert EUnauthorized();
+        }
+        _decPopulation(miner.share & MINER_SHARE_MASK_AMOUNT);
+    }
+
+
+    /**
      * @dev Increases the daily revenue accounting
      */
     function increaseRevenue(uint256 rev) external {
@@ -1351,11 +1378,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // The Genius contract executed this function, and therefore,
                 // execute all necessary Mining contract daily updates in one
                 // single CCC.
-// TODO: is it possible to combine this into 1 CCC ?  We are already (possibly)
-// calling the function above.  Maybe it is unavoidable... :(
-// <answer> yes it is, and I believe another branch does this.  We shall see.
-                _v2miners.activatePendingShares();
-                _v2miners.increaseShareRate(results.shareRateInc);
+                _v2miners.calendarSummarize(results.shareRateInc);
             }
 
             unchecked {
@@ -1369,7 +1392,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         } // end if (currentGeniusDay() > t.daySummaries)
 // TODO: ^-- for solidity's sake, do we still need to set shareRateInc = 0 ?
     }
-
 
     /**
      * @notice all periods within the SERVED DAYS are summarized
