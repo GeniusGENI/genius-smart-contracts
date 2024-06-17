@@ -807,7 +807,7 @@ abstract contract GeniusCore is ReentrancyGuard {
     error MustRemoveDevelopmentMode();
 
 // DEVELOPMENT_MODE
-    modifier forDevelopment {
+    modifier DEVELOPMENT_ONLY {
         if (DEVELOPMENT_MODE) {
             _;
         }

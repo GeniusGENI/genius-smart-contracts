@@ -5,15 +5,12 @@ pragma solidity 0.8.23;
 // TODO: remove all of these imports that we do not need any more
 // TODO: update all copyright years for all contracts
 // TODO: Replace MerkleProof with Solady's version
+import "./Core.sol";
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./ERC1618/ERC1618.sol";
-import "./Core.sol";
-import "./LibGenius.sol";
 import "./ERC1618/extensions/ERC1618Permit.sol";
-// TODO V2: remove irrelevant console comments
-//import "@openzeppelin/contracts/utils/Strings.sol";
 
 /*******************************************************************************
  *

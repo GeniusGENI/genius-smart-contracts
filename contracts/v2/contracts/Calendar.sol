@@ -27,6 +27,7 @@ import "./WeightedByShares.sol";
  ******************************************************************************/
 
 // There are not enough summaries to create a multi-day summary
+// TODO: likely need to deprecate this
 error ENotEnoughSummaries();
 
 /*******************************************************************************
@@ -497,7 +498,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
 // DEVELOPMENT MODE
     function setTempo(uint256 daySizeInSeconds)
-        external forDevelopment onlyGrantor
+        external DEVELOPMENT_ONLY onlyGrantor
     {
         uint256 tempo = devDayTempo;
         if (tempo != 0 && daySizeInSeconds > devDayTempo) {
@@ -511,7 +512,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
 
 // DEVELOPMENT MODE
-    function getTempo() external forDevelopment view returns(uint256 tempo) {
+    function getTempo() external DEVELOPMENT_ONLY view returns(uint256 tempo) {
         tempo = devDayTempo;
     }
 
@@ -533,7 +534,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO -- REMOVE AFTER DEVELOPMENT vv
 // TODO -- make another function or test where this is more complicated,
 /// that each day we add one additional amount than the previous day
-    function stagePeriods() external forDevelopment {
+    function stagePeriods() external DEVELOPMENT_ONLY {
         uint256 STAGING = 300;
         uint256 i = today.daySummaries + 1;
         PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
@@ -735,8 +736,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         // STEP 1: calculate the gross rewards earned by the Miner
         TodayStorage memory t = today;
-// TODO: remove _subLimit0 for the subZeroFloor assembly function
-        rewardSummary.premiumPoints = uint32(_subLimit0(
+        rewardSummary.premiumPoints = uint32(zeroFloorSub(
             t.premium,
             miner.data.premiumStart
         ));
@@ -1099,9 +1099,9 @@ contract Calendar is GeniusCore, WeightedByShares {
         unchecked {
         return policy == 1
             ? forDayAccumulator[lastDayServed].advanced -
-              forDayAccumulator[_subLimit0(startDay, 1)].advanced
+              forDayAccumulator[zeroFloorSub(startDay, 1)].advanced
             : forDayAccumulator[lastDayServed].basic -
-              forDayAccumulator[_subLimit0(startDay, 1)].basic;
+              forDayAccumulator[zeroFloorSub(startDay, 1)].basic;
         }
     }
 
