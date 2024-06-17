@@ -211,7 +211,6 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      *
      * GENIUS CONTRACTS
-     * TODO: remove this comment line after reading: append name with v1/v2
      *
      *
      **************************************************************************/
@@ -396,16 +395,6 @@ contract Calendar is GeniusCore, WeightedByShares {
      * GENIUS V1 STATE DATA
      * --> These will all be deprecated
      *
-     * TODO: delete this line after reading this: if there is no Genius v1 state
-     * data, such as with brand new contracts or Genius v2-only contracts, then
-     * this comment block is useless and should be removed entirely.
-     *
-     * The purpose of this coding section is to help with converting the Genius v1
-     * contract to a Genius v2 contract.  We should organize the code so that we are
-     * completely aware of which state data will *only* remain as Genius v1.  Once
-     * we are done with the contract, all state variables under this section can be
-     * removed to lessen the contract byte size.
-     *
      **************************************************************************/
 
     // Information about the current day period
@@ -432,12 +421,12 @@ contract Calendar is GeniusCore, WeightedByShares {
 //
 // ^-- Answer: better to store it as a fixed array.
 
-    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
-    mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
-    mapping(uint256 => v1_Genius100DaySummaryStore)
-        public genius100DaySummaryStore;
-    mapping(uint256 => v1_Genius1000DaySummaryStore)
-        public genius1000DaySummaryStore;
+//    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
+//    mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
+//    mapping(uint256 => v1_Genius100DaySummaryStore)
+//        public genius100DaySummaryStore;
+//    mapping(uint256 => v1_Genius1000DaySummaryStore)
+//        public genius1000DaySummaryStore;
 
     /***************************************************************************
      *
@@ -948,6 +937,9 @@ contract Calendar is GeniusCore, WeightedByShares {
 //        if (_v2miners.active(msg.sender, miner.activeKey) == 0) {
 // TODO: implement
         if (false) {
+// TODO: research
+// If the Mining contract is calling this, then a Miner is definitely
+// performing this function -- and we need to verify that :)
             revert EActiveMinerRequired();
         }
 
@@ -1520,58 +1512,6 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
     /**
-     * @notice all periods within the SERVED DAYS are summarized
-     * @dev define it as private so it can cost gas less than inernal
-     * @param beneficiary the EOA that will receive any summary rewards.
-     * @param startDay the Genius day that the miner started.
-     * @param promiseDays the number of days the miner promised to serve.
-     * @param mintNft if true, the end user has a chance of minting an NFT.
-     */
-    /**
-     * @notice use this for Miners that are Ending Normally!
-     * @dev Runs the summary calculations for all periods served by the Miner.
-     */
-    // TODO -- maybe implement
-    /// the intention of this function is to make sure that the endpoints of a miner are calculate
-    /// and perhaps to return that calculated value
-    /// this will be useful if we are not calculate summaries for every day
-    function _summarizeServedEndpoints(
-        TodayStorage memory t,
-        PackedCalendarEndMining memory packed
-    ) internal {
-
-//
-//        LibGenius.PackedCalendarSummarize memory sumPacked
-//            = LibGenius.PackedCalendarSummarize({
-//                mintNft: packed.mintNft ? 1 : 0,
-//                summarizer: packed.msgSender,
-//                // `miningSupply` and `reserveSupply` will remain at 0 to signal for
-//                // the final internal function loads this data itself.
-//                miningSupply: 0,
-//                maxWork: 0,
-//                period: 1,
-//                reserveSupply: 0
-//            });
-//
-//        // STEP 1: calculate the number of days that require summarization, i.e.
-//        // the number of "Periods that Require Summarization" (PRS).  Note: the
-//        // "last day summarized" is the index minus 1.
-//        if (t.daySummaries <= packed.lastDayServed) {
-//            // {_summarizeGeniusDay} requires `shares`.  We will keep it blank
-//            // so that the function will load this necessary data itself.
-//            LibGenius.ShareSummary memory shares;
-//
-//            // Set the maximum amount of work (days to summarize) as the PRS.
-//            unchecked {
-//                sumPacked.maxWork = uint16(
-//                    packed.lastDayServed - t.daySummaries + 1);
-//                t.daySummaries += uint32(
-//                    _summarizeGeniusDay(t, sumPacked, shares).numPeriods);
-//            }
-//        }
-    }
-
-    /**
      * @dev Calculates the Performance Per Share, depending on many variables!
      * @param _policy true if the Mining policy is Advanced
      * @param _dayIndex is the Genius Day (starting with 0)
@@ -1600,8 +1540,8 @@ contract Calendar is GeniusCore, WeightedByShares {
             return 0;
         }
 
-        // TODO -- consider creating new summaryRewards system
-        // TODO --  _dayIndex no longer needed
+// TODO -- consider creating new summaryRewards system
+// TODO --  _dayIndex no longer needed
         uint256 summaryRewards = SUMMARY_REWARD_1_DAY;
 
         // STEP 2: calculate the Performance Per Share for Advanced Miners
