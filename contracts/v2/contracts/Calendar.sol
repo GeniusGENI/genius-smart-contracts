@@ -156,6 +156,11 @@ uint256 constant GENIUS_RATIO = 115251152511525115251152;
 // = 4.3% APY (based on 365.24 days per year)
 // = 4.299 033 081 (more precisely)
 
+// Fun fact....
+// 1/4444 =
+// 2250 / 9,999 / 1,000 =
+// 0.0002250(repeating)
+// = 8.4369 79903 % APY (when APY is based on 360-day cycles)
 uint256 constant BRILLIANT_RATIO = 225022502250225022502250;
 
 //uint256 constant MAX_SHARE_RATE = type(uint64).max;
@@ -234,37 +239,25 @@ contract Calendar is GeniusCore, WeightedByShares {
      **************************************************************************/
 
     /**
-     * @dev The performance for the Day -- these performance metrics are *NOT*
-     * summarized, and therefore, they will be emitted separately.
+     * @notice This logged data will only be available on the daily summaries,
+     * not on the periods for multiple days.  It is the duty for DAPPs to do
+     * their own periodic summary off-chain.
      */
-    event PerformanceDay(
-        uint24 index,
+    event PerformanceSummary(
+        address indexed beneficiary,
+        uint24 indexed index,
         uint64 minted,
         uint88 revenue,
-        // Theoretical maximum in 1,000 years for Advanced Shares is ~88.7 bits
+        uint112 advanced,
+        uint112 basic,
+        // Theoretical maximum in 1,000 years for Shares is ~88.7 bits
         uint96 advShares,
         // Although the theoretical maximum is ~88.7 bits, Basic Mining will be
         // capped at type(uint88).max by the Miners contract.
-// TODO: --^
         uint88 basicShares,
-        uint88 advMining,
+        uint88 miningSupply,
         uint88 basicMining
     );
-
-    /**
-     * @dev This logged data will only be available on the daily summaries, not
-     * on the periods for multiple days.
-     */
-    event New1daySummary(
-        address beneficiary,
-        uint24 index,
-// TODO: update public documentation on 112 -> 128 change
-        uint128 advPps,
-        uint128 basicPps
-    );
-
-    // TODO -- consider new event for accumulator
-
 
     event PremiumIncrease(uint32 newLevel);
     event PremiumDecrease(uint32 newLevel);
@@ -465,7 +458,6 @@ contract Calendar is GeniusCore, WeightedByShares {
     // Genius v2
     TodayStorage public today;
     PerformanceStorage[CALENDAR_MAX_DAYS] public forDayAccumulator;
-
 
     /***************************************************************************
      *
@@ -917,6 +909,11 @@ contract Calendar is GeniusCore, WeightedByShares {
     ) external returns(uint256 rewards) {
 // TODO: nonReentrant ???
 
+// TODO: as stated below...
+//      1 - only Miners can perform this function
+//      2 - if there is no Miner, than force them to have the latest edition of
+//          a GENFT.
+
 // TODO: implementation: new rule is that users must have a Miner to do these
 // things.  Perhaps the "active" revenue earned by miners should be recorded
 // Emitted for the user's information? ;x  For example, if they get GENI from
@@ -1049,6 +1046,39 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      *
      **************************************************************************/
+
+    /**
+     * @dev This function exists only to prevent Stack Too Deep.
+     * @param packed parameters passed to {_summarizeGeniusDay}
+     * @param perf is the Mining Performance Summary data for the day
+     * @param t is the Calendar's Today state information in memory
+     * @param shares is the most recent Mining Share Summary
+     * @param localGeniusDay is the Genius Day being summarized
+     * @param newInflation is the new Genius being minted to Exile for the day
+     */
+    function _emitPerformance(
+        LibGenius.PackedCalendarSummarize memory packed,
+        PerformanceStorage memory perf,
+        TodayStorage memory t,
+        LibGenius.ShareSummary memory shares,
+        uint256 localGeniusDay,
+        uint256 newInflation
+    ) internal {
+        emit PerformanceSummary(
+            packed.summarizer,
+            uint24(localGeniusDay),
+            uint64(newInflation),
+            uint88(t.revenue),
+            uint112(perf.advanced),
+            uint112(perf.basic),
+// TODO: gas optimization
+// Is it more gas optimized to store these packed? :|
+            uint96(shares.advanced),
+            uint88(shares.basic),
+            uint88(packed.miningSupply),
+            uint88(shares.basicMining)
+        );
+    }
 
     /**
      * @notice Fetches the Total PPS for a given range of Genius Days using the accumulator
@@ -1215,28 +1245,23 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: JOHNATHAN: should we even log the advPps and basicPps?  We can save more gas
 // for the end user by not logging that data (and the UI can grab the data from the
 // contract state...)
-                // TODO -- create new event for accumulator
-                emit New1daySummary(
-                    packed.summarizer,
-                    uint24(localGeniusDay),
-                    uint112(perf.advanced),
-                    uint112(perf.basic)
-                );
 
-                // NOTE: these logs were broken up because of Stack Too Deep :(
-// TODO: can this also emit the APY for basic and advanced miners?
-                emit PerformanceDay(
+                _emitPerformance(
+                    packed,
+                    perf,
+                    t,
+                    shares,
+// TODO: gas optimization
+// Are these better off uint256?
+// gas?  if these are gunna be easier as 256-bit, then do that
                     uint24(localGeniusDay),
-                    uint64(newInflation),
-                    uint88(t.revenue),
-                    uint96(shares.advanced),
-                    uint88(shares.basic),
-                    uint88(uint256(packed.miningSupply) - shares.basicMining),
-                    uint88(shares.basicMining)
+                    uint64(newInflation)
                 );
 
                 unchecked {
                     if (localGeniusDay % 90 == 0) {
+// TODO: feature
+// Tiered Premium Level Decay
                         _decreasePremium(t);
                     }
                 }
@@ -1304,6 +1329,14 @@ contract Calendar is GeniusCore, WeightedByShares {
             results.numPeriods = uint32(packed.maxWork);
             results.premiumLevel = t.premium;
 
+// TODO: feature
+// What if an EOA calls this function?  If so, it looks like their external
+// function is going to need to do some CCCs to appease this function.  In fact,
+// the UI values could just be passed and verified later... the verification is
+// when only 1 single CCC is called.  This is possible because this is not a
+// high-traffic function.  Sure, it's a high-traffic function every 24 hours,
+// but the people who fail are expecting it because of the high demand to call
+// this function :D
             if (msg.sender == GENIUS_CONTRACT_MINERS) {
                 // The Miners contract executed this function, and therefore,
                 // execute all necessary Genius contract accounting.
@@ -1316,6 +1349,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // single CCC.
 // TODO: is it possible to combine this into 1 CCC ?  We are already (possibly)
 // calling the function above.  Maybe it is unavoidable... :(
+// <answer> yes it is, and I believe another branch does this.  We shall see.
                 _v2miners.activatePendingShares();
                 _v2miners.increaseShareRate(results.shareRateInc);
             }
