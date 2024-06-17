@@ -43,11 +43,7 @@ error EAuctionInProgress();
 
 // Calendar Calculations
 error EMustSummarizeDays();
-error ENo1daySummaryWork();
-error ENo10daySummaryWork();
-error ENo100daySummaryWork();
-error ENo1000daySummaryWork();
-error ENoWorkNeeded();
+error ENoWorkAvailable();
 
 // Collateral (Vault) Related
 error ECreditTemporarilyPaused(uint256 pausedOn);

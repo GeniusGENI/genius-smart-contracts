@@ -541,22 +541,22 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
 
-    // TODO -- REMOVE AFTER DEVELOPMENT vv
-    // TODO -- make another function or test where this is more complicated,
-    /// that each day we add one additional amount than the previous day
+// TODO -- REMOVE AFTER DEVELOPMENT vv
+// TODO -- make another function or test where this is more complicated,
+/// that each day we add one additional amount than the previous day
     function stagePeriods() external forDevelopment {
         uint256 STAGING = 300;
-        uint256 i= today.daySummaries + 1;
+        uint256 i = today.daySummaries + 1;
         PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
 
-        do{
+        do {
             // ACCUMULATOR
             forDayAccumulator[i] = PerformanceStorage({
                 advanced: forDayAccumulator[i - 1].advanced + myDay.advanced,
                 basic: forDayAccumulator[i - 1].basic + myDay.basic
             });
 
-            unchecked{++i;}
+            unchecked{ ++i; }
         } while(i <= STAGING + today.daySummaries);
 
         // TODO -- review this
@@ -959,7 +959,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 /// so we can likely remove it from the contract and our structure.
 // TODO: test that this works!
             if (currentGeniusDay() == t.daySummaries) {
-                revert ENoWorkNeeded();
+                revert ENoWorkAvailable();
             }
 // TODO: CCC policy
             rewards = SUMMARY_REWARD_1_DAY * _summarizeGeniusDay(
