@@ -434,6 +434,17 @@ describe("Miners Contract", function () {
             beforeEach(async function () {
                 const newMiner = { ...packedNewGeniusMiner, flags: BASIC_MINER_FLAGS, beneficiary: addr2.address };
 
+
+
+
+                ////TEST
+                // TODO REMOVE
+                const myMinerFlags = new MinerFlags(BASIC_MINER_FLAGS);
+                myMinerFlags.printTrueFlags();
+
+
+
+
                 // create basic miner
                 let tx = await miners.connect(addr1).newGeniusMiner(newMiner, addr1.address, newMiner.amount);
                 const txReceipt = await tx.wait();

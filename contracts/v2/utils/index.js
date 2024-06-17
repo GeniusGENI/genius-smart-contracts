@@ -728,7 +728,7 @@ module.exports = {
   calculateEffectiveGenius,
   GeniusCalculator,
   getSharesFlags,
-  constructShareFlags
+  constructShareFlags,
   CalendarDaySummarizer,
   analyzeAndPrintEvents,
   getEventsByName

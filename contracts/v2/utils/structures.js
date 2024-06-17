@@ -204,7 +204,6 @@ class BasicShareStorage {
     }
 }
 
-// TODO -- add more details to dev notes
 /**
  * Class to manage and encode the state of various miner flags into a 16-bit integer.
  * Each flag corresponds to a specific bit in the 16-bit integer, allowing compact
@@ -230,21 +229,21 @@ class BasicShareStorage {
  * @property {boolean} policy - Flag marking policy state.
  */
 class MinerFlags {
-    constructor() {
-        this.era = false;
-        this.exodus = false;
-        this.reserved = false;
-        this.lemClaim = false;
-        this.noTx = false;
-        this.ruAccess = false;
-        this.auction = false;
-        this.guaranteed = false;
-        this.mintNft = false;
-        this.beneficiary = false;
-        this.coAccess = false;
-        this.released = false;
-        this.credit = false;
-        this.policy = false;
+    constructor(flags = 0) {
+        this.era = !!(flags & (1 << 0));
+        this.exodus = !!(flags & (1 << 1));
+        this.reserved = !!(flags & (1 << 2));
+        this.lemClaim = !!(flags & (1 << 3));
+        this.noTx = !!(flags & (1 << 4));
+        this.ruAccess = !!(flags & (1 << 5));
+        this.auction = !!(flags & (1 << 6));
+        this.guaranteed = !!(flags & (1 << 7));
+        this.mintNft = !!(flags & (1 << 8));
+        this.beneficiary = !!(flags & (1 << 11));
+        this.coAccess = !!(flags & (1 << 12));
+        this.released = !!(flags & (1 << 13));
+        this.credit = !!(flags & (1 << 14));
+        this.policy = !!(flags & (1 << 15));
     }
 
     /**
@@ -272,6 +271,20 @@ class MinerFlags {
         if (this.policy) flags |= (1 << 15);
 
         return flags;
+    }
+
+    /**
+     * Prints all the flags that are set to true.
+     */
+    printTrueFlags() {
+        console.log(`miner flags with value ${this.encodeFlags()} has these flags set:`);
+        console.log("####################");
+        for (const [key, value] of Object.entries(this)) {
+            if (value === true) {
+                console.log(`${key}`);
+            }
+        }
+        console.log("####################");
     }
 }
 
