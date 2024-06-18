@@ -426,8 +426,6 @@ describe("Miners Contract", function () {
     }); // end "auctionCancel function"
 
     describe("auctionMiningTransfer function", function () {
-
-
         // create miner flags set for all that can be triggered in this function
         // this is a simplified test as we do not test all combinations
         // flags commented out are tested but unable to be set for this type of miner
@@ -439,7 +437,7 @@ describe("Miners Contract", function () {
         maximalMinerFlags.ruAccess = true;
 //        maximalMinerFlags.auction = true;
 
-        maximalMinerFlags.printTrueFlags();
+//        maximalMinerFlags.printTrueFlags();
 
         const flagSets = [
             {
@@ -457,8 +455,9 @@ describe("Miners Contract", function () {
                 let minerStorageBefore, minerKey, auctionIndex, minerAccountSenderBefore,
                     minerAccountReceiverBefore, minerCreditSenderBefore, minerCreditReceiverBefore;
                 let ruAccess = false;
-                let treasuryAddress = nullAddress;
+                let treasuryAddress;
                 beforeEach(async function () {
+                    treasuryAddress = addrs[0].address;
                     const newMiner = { ...packedNewGeniusMiner, flags: flagSet.flags, beneficiary: addr2.address };
 
                     // create basic miner
@@ -467,8 +466,6 @@ describe("Miners Contract", function () {
                     minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
                     minerStorageBefore = new MinerStorage(...
                         (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
-
-                    console.log(minerStorageBefore)
 
                     // offer miner for auction
                     auctionIndex = await auctions.auctionStorageLength();
@@ -499,7 +496,12 @@ describe("Miners Contract", function () {
 
                     tx = await auctions.connect(addr2).transfer(
                         auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+
+// TODO -- it would be good if we did something to set minerCreditReceiverBefore etc to have a value
+// as they are currently all null, which does not make for good testing
                 });
+
+                // Common results
 
                 it("direct calls revert with EUnauthorized", async function () {
                     await expect(miners.connect(addr1).auctionMiningTransfer(addr1.address, minerKey, addr2.address))
@@ -532,41 +534,54 @@ describe("Miners Contract", function () {
                         minerAccountReceiverBefore.minerCount + 1);
                 });
 
-                it("_reservedStorage deleted, copied when MINER_STATE_RESERVED flag is set", async function () {
-                    // This data is not accessible publicly, so skipping as I do not know how to test
-                    this.skip("");
-                    minerAccountReceiverAfter = new MinerAccountStorage(
-                        ...await miners.minerAccount(addr2.address));
+                // End common results
 
-                    await expect(0, "not implemented").to.be.equal(1);
-                });
+                // split tests based on flags
+                if(flagSet.name == "minimalFlagsSet"){
+                    it("MINER_SHARE_CREDIT off, minerCredit remains with sender", async function () {
+                            minerCreditReceiverAfter = new MinerCredit(
+                                ...await vault.minerCredit(addr2.address, 0));
+                            minerCreditSenderAfter = new MinerCredit(
+                                ...await vault.minerCredit(addr1.address, 0));
 
+                            await expect(minerCreditReceiverAfter, "minerCreditReceiver should remain the same")
+                                 .to.deep.equal(minerCreditReceiverBefore);
+                            await expect(minerCreditSenderAfter, "minerCreditSender should remain the same")
+                                 .to.deep.equal(minerCreditSenderBefore);
+                    });
+                } else if(flagSet.name == "maximalFlagsSet"){
+                    it("_reservedStorage deleted, copied when MINER_STATE_RESERVED flag is set", async function () {
+                        // This data is not accessible publicly, so skipping as I do not know how to test
+                        this.skip("");
+                        minerAccountReceiverAfter = new MinerAccountStorage(
+                            ...await miners.minerAccount(addr2.address));
 
-
-// TODO -- RESUME REVIEW HERE
-// TODO -- 2 cases, flags set and not set -- clarify and test what happens during each
-    // MINER_SHARE_CREDIT
-                describe("_v2vault.minerTransferCredit performs correctly", function () {
-                    it("minerCredit sender copied onto receiver", async function () {
-                        minerCreditReceiverAfter = new MinerCredit(
-                            ...await vault.minerCredit(addr2.address, 0));
-
-                        await expect(minerCreditReceiverAfter.collateral, "collateral mismatch")
-                             .to.be.equal(minerCreditSenderBefore.collateral);
-                        await expect(minerCreditReceiverAfter.creditIssueRate, "creditIssueRate mismatch")
-                             .to.be.equal(minerCreditSenderBefore.creditIssueRate);
+                        await expect(0, "not implemented").to.be.equal(1);
                     });
 
-                    it("_minerCredit of sender deleted", async function () {
-                        minerCreditSenderAfter = new MinerCredit(
-                            ...await vault.minerCredit(addr1.address, 0));
+                    // MINER_SHARE_CREDIT
+                    describe("_v2vault.minerTransferCredit performs correctly", function () {
+                        it("minerCredit sender copied onto receiver", async function () {
+                            minerCreditReceiverAfter = new MinerCredit(
+                                ...await vault.minerCredit(addr2.address, 0));
 
-                        await expect(minerCreditSenderAfter.collateral, "collateral mismatch")
-                             .to.be.equal(nullAddress);
-                        await expect(minerCreditSenderAfter.creditIssueRate, "creditIssueRate mismatch")
-                             .to.be.equal(0);
-                    });
-                }); // end "minerTransferCredit performs correctly"
+                            await expect(minerCreditReceiverAfter.collateral, "collateral mismatch")
+                                 .to.be.equal(minerCreditSenderBefore.collateral);
+                            await expect(minerCreditReceiverAfter.creditIssueRate, "creditIssueRate mismatch")
+                                 .to.be.equal(minerCreditSenderBefore.creditIssueRate);
+                        });
+
+                        it("_minerCredit of sender deleted", async function () {
+                            minerCreditSenderAfter = new MinerCredit(
+                                ...await vault.minerCredit(addr1.address, 0));
+
+                            await expect(minerCreditSenderAfter.collateral, "collateral mismatch")
+                                 .to.be.equal(nullAddress);
+                            await expect(minerCreditSenderAfter.creditIssueRate, "creditIssueRate mismatch")
+                                 .to.be.equal(0);
+                        });
+                    }); // end "minerTransferCredit performs correctly"
+                } // end maximal flags
             }); // end "basic miner"
         }); // end loop over flagSets
     }); // end "auctionMiningTransfer function"
