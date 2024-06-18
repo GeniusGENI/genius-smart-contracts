@@ -519,7 +519,6 @@ describe("Miners Contract", function () {
 
                         // first bid
                         const auctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
-                        console.log({auctionStorage})
                         await dai.connect(addr2).approve(cAuctions.address, auctionStorage.highestBid);
                         await cAuctions.connect(addr2).firstBid(auctionIndex, auctionStorage.highestBid);
                     }
@@ -560,10 +559,9 @@ describe("Miners Contract", function () {
 
 // TODO -- it would be good if we did something to set minerCreditReceiverBefore etc to have a value
 // as they are currently all null, which does not make for good testing
-                });
+                }); // end "beforeEach"
 
                 // Common results
-
                 it("direct calls revert with EUnauthorized", async function () {
                     await expect(miners.connect(addr1).auctionMiningTransfer(addr1.address, minerKey, addr2.address))
                         .to.be.revertedWith("EUnauthorized");
@@ -588,17 +586,20 @@ describe("Miners Contract", function () {
                 });
 
                 it("minerCount of sender decreases", async function () {
-                    minerAccountReceiverAfter = new MinerAccountStorage(
+                    minerAccountSenderAfter = new MinerAccountStorage(
                         ...await miners.minerAccount(addr2.address));
 
-                    await expect(minerAccountReceiverAfter.minerCount).to.be.equal(
-                        minerAccountReceiverBefore.minerCount + 1);
+                    await expect(minerAccountSenderAfter.minerCount).to.be.equal(
+                        minerAccountSenderBefore.minerCount - 1);
                 });
 
+// TODO -- this looks like a bug in bitwise operations, giving ruAccess (32) to new miner
+// ^= is not what should be done ---> &= ~FLAG
                 // These flags are forced off
-                it("MINER_STATE_RUACCESS flag is removed", async function () {
+                it("MINER_STATE_RUACCESS flag is removed on receiver storage", async function () {
+// TODO -- review whose miner and miner key we are checking
                     const minerStorageAfter = new MinerStorage(...
-                        (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                        (await miners.connect(addr1).getMiners(addr2.address, 0, 1))[0]);
                     state = minerStorageAfter.state;
                     expect(state & MINER_STATE_RUACCESS)
                           .to.be.equal(0);
@@ -606,7 +607,7 @@ describe("Miners Contract", function () {
 
                 it("MINER_STATE_AUCTION_FLAGS flag is removed", async function () {
                     const minerStorageAfter = new MinerStorage(...
-                        (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                        (await miners.connect(addr1).getMiners(addr2.address, 0, 1))[0]);
                     state = minerStorageAfter.state;
                     expect(state & MINER_STATE_AUCTION_FLAGS)
                           .to.be.equal(0);
@@ -637,8 +638,23 @@ describe("Miners Contract", function () {
                 });
                 // End common results
 
+// TODO -- review that the minimal has been tested sufficiently
                 // split tests based on flags
                 if(flagSet.name == "minimalFlagsSet"){
+// TODO -- decide how to evaluate these (when flags not set):
+// MINER_STATE_RESERVED -> should we assert that the reservedStorage doesn't exist?
+// MINER_SHARE_CREDIT -> what happens with miner credit?
+// MINER_SHARE_BENEFICIARY -> assert minerBeneficiary does not exist?
+// MINER_SHARE_COACCESS -> assert minerCoAccess does not exist?
+                    it("_reservedStorage is null", async function () {
+                        // This data is not accessible publicly, so skipping as I do not know how to test
+                        this.skip("");
+                        minerAccountReceiverAfter = new MinerAccountStorage(
+                            ...await miners.minerAccount(addr2.address));
+
+                        await expect(0, "not implemented").to.be.equal(1);
+                    });
+
                     it("MINER_SHARE_CREDIT off, minerCredit remains with sender", async function () {
                             minerCreditReceiverAfter = new MinerCredit(
                                 ...await vault.minerCredit(addr2.address, 0));
@@ -649,6 +665,18 @@ describe("Miners Contract", function () {
                                  .to.deep.equal(minerCreditReceiverBefore);
                             await expect(minerCreditSenderAfter, "minerCreditSender should remain the same")
                                  .to.deep.equal(minerCreditSenderBefore);
+                    });
+
+                    it("minerBeneficiary is null", async function () {
+                        const beneficiary = await miners.minerBeneficiary(addr1.address, minerKey);
+                        expect(beneficiary)
+                              .to.be.equal(nullAddress);
+                    });
+
+                    it("minerCoAccess is null", async function () {
+                        const coAccess = await miners.minerCoAccess(addr1.address, minerKey);
+                        expect(coAccess)
+                              .to.be.equal(nullAddress);
                     });
                 } else if(flagSet.name == "maximalFlagsSet"){
                     it("_reservedStorage deleted, copied when MINER_STATE_RESERVED flag is set", async function () {
@@ -685,9 +713,9 @@ describe("Miners Contract", function () {
 
                     // MINER_SHARE_BENEFICIARY
                     describe("MINER_SHARE_BENEFICIARY flag on", function () {
-                        it("MINER_SHARE_BENEFICIARY flag is removed", async function () {
+                        it("MINER_SHARE_BENEFICIARY flag is removed on receiver", async function () {
                             const minerStorageAfter = new MinerStorage(...
-                                (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                                (await miners.connect(addr1).getMiners(addr2.address, 0, 1))[0]);
                             state = minerStorageAfter.state;
                             expect(state & MINER_SHARE_LOG_BENEFICIARY)
                                   .to.be.equal(0);
@@ -706,7 +734,7 @@ describe("Miners Contract", function () {
                     describe("MINER_SHARE_COACCESS flag on", function () {
                         it("MINER_SHARE_COACCESS flag is removed", async function () {
                             const minerStorageAfter = new MinerStorage(...
-                                (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                                (await miners.connect(addr1).getMiners(addr2.address, 0, 1))[0]);
                             state = minerStorageAfter.state;
                             expect(state & MINER_SHARE_LOG_COACCESS)
                                   .to.be.equal(0);
