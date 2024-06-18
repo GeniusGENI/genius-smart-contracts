@@ -754,7 +754,25 @@ describe("Miners Contract", function () {
     }); // end "auctionMiningTransfer function"
 
 
-// exodusAddMiner
+// TODO -- add test after function is implemented
+    describe("exodusAddMiner function", function () {
+        beforeEach(async function () {
+        });
+        it("regular test", async function () {
+            this.skip();
+            await expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "exodusAddMiner function"
+
+// TODO -- left off here
+    describe("exodusBatchAddMiners function", function () {
+        beforeEach(async function () {
+        });
+        it("regular test", async function () {
+            this.skip();
+            await expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "exodusBatchAddMiners function"
 
 // TEMPLATE
     describe("TEMPLATE function", function () {
