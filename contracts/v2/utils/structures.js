@@ -20,11 +20,11 @@ class PackedGiftRedeem {
 }
 
 class MinerStorage {
-    constructor(state, genius, promiseDays, share, startDay, eraStart, premiumStart) {
+    constructor(state = 0, genius = ethers.BigNumber.from(0), promiseDays = 0, share = ethers.BigNumber.from(0), startDay = 0, eraStart = 0, premiumStart = 0) {
         this.state = state; // uint8 can be represented as a regular number
-        this.genius = genius; // uint64 might need a big number library if values are large
+        this.genius = ethers.BigNumber.from(genius); // uint64, using ethers.BigNumber for large values
         this.promiseDays = promiseDays; // uint16 can be represented as a regular number
-        this.share = share; // uint88 might need a big number library if values are large
+        this.share = ethers.BigNumber.from(share); // uint88, using ethers.BigNumber for large values
         this.startDay = startDay; // uint24 can be represented as a regular number
         this.eraStart = eraStart; // uint24 can be represented as a regular number
         this.premiumStart = premiumStart; // uint32 can be represented as a regular number

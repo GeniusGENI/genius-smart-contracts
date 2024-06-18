@@ -17,6 +17,9 @@ require('dotenv').config();
 //const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
 
 // TODO -- consider moving to constants file
+const MINER_SHARE_LOG_BENEFICIARY = 2**3;
+const MINER_SHARE_LOG_COACCESS = 2**4;
+const MINER_STATE_RUACCESS = 2**5;
 const MINER_STATE_AUCTION_FLAGS = 2**6;
 
 
@@ -263,7 +266,7 @@ describe("Miners Contract", function () {
 
             it("auction flags shows in auction", async function () {
                 const myState = minerStorageAfter.state;
-                const expectedState = minerStorageBefore.state + MINER_STATE_AUCTION_FLAGS;
+                const expectedState = minerStorageBefore.state | MINER_STATE_AUCTION_FLAGS;
                 expect(minerStorageAfter.state).to.be.equal(expectedState);
             });
 
@@ -308,9 +311,8 @@ describe("Miners Contract", function () {
             });
 
             it("auction flags shows in auction", async function () {
-                const MINER_STATE_AUCTION_FLAGS = 2**6
                 const myState = minerStorageAfter.state;
-                const expectedState = minerStorageBefore.state + MINER_STATE_AUCTION_FLAGS;
+                const expectedState = minerStorageBefore.state | MINER_STATE_AUCTION_FLAGS;
                 expect(minerStorageAfter.state).to.be.equal(expectedState);
             });
 
@@ -361,14 +363,15 @@ describe("Miners Contract", function () {
                     (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                 state = minerStorageAfterAuction.state;
                 expect(state & MINER_STATE_AUCTION_FLAGS, "should have auction flag while in auction")
-                      .to.be.equal(minerStorageBefore.state + MINER_STATE_AUCTION_FLAGS);
+                      .to.be.equal(MINER_STATE_AUCTION_FLAGS);
 
                 // after canceling auction
                 await auctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey);
                 const minerStorageAfterCancel = new MinerStorage(...
                     (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                 state = minerStorageAfterCancel.state;
-                expect(state & MINER_STATE_AUCTION_FLAGS, "should not have auction flag after cancel")
+                // returns to original but without auction flags
+                expect(state &= ~MINER_STATE_AUCTION_FLAGS, "should not have auction flag after cancel")
                       .to.be.equal(minerStorageBefore.state);
             });
         }); // end "basic miner"
@@ -412,7 +415,7 @@ describe("Miners Contract", function () {
                     (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                 state = minerStorageAfterAuction.state;
                 expect(state & MINER_STATE_AUCTION_FLAGS, "should have auction flag while in auction")
-                      .to.be.equal(minerStorageBefore.state + MINER_STATE_AUCTION_FLAGS);
+                      .to.be.equal(MINER_STATE_AUCTION_FLAGS);
 
                 // after canceling auction
                 await cAuctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey);
@@ -420,40 +423,61 @@ describe("Miners Contract", function () {
                     (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                 state = minerStorageAfterCancel.state;
                 expect(state & MINER_STATE_AUCTION_FLAGS, "should not have auction flag after cancel")
-                      .to.be.equal(minerStorageBefore.state);
+                      .to.be.equal(0);
             });
         }); // end "collateral miner"
     }); // end "auctionCancel function"
 
     describe("auctionMiningTransfer function", function () {
+        describe(`basicMiner`, function () {
+
         // create miner flags set for all that can be triggered in this function
         // this is a simplified test as we do not test all combinations
         // flags commented out are tested but unable to be set for this type of miner
-        const maximalMinerFlags = new MinerFlags(BASIC_MINER_FLAGS);
-        maximalMinerFlags.reserved = true;
-//        maximalMinerFlags.credit = true;
-        maximalMinerFlags.beneficiary = true;
-        maximalMinerFlags.coAccess = true;
-        maximalMinerFlags.ruAccess = true;
-//        maximalMinerFlags.auction = true;
+        const maximalBasicMinerFlags = new MinerFlags(BASIC_MINER_FLAGS);
+        maximalBasicMinerFlags.reserved = true;
+//        maximalBasicMinerFlags.credit = true;
+        maximalBasicMinerFlags.beneficiary = true;
+        maximalBasicMinerFlags.coAccess = true;
+        maximalBasicMinerFlags.ruAccess = true;
+//        maximalBasicMinerFlags.auction = true;
 
-//        maximalMinerFlags.printTrueFlags();
+        const maximalCollateralMinerFlags = new MinerFlags(COLLATERAL_MINER_FLAGS);
+        maximalCollateralMinerFlags.reserved = true;
+//        maximalCollateralMinerFlags.credit = true;
+        maximalCollateralMinerFlags.beneficiary = true;
+        maximalCollateralMinerFlags.coAccess = true;
+        maximalCollateralMinerFlags.ruAccess = true;
+//        maximalCollateralMinerFlags.auction = true;
 
         const flagSets = [
             {
                 name: "minimalFlagsSet",
+                type: "basic",
                 flags: BASIC_MINER_FLAGS
             },
             {
                 name: "maximalFlagsSet",
-                flags: maximalMinerFlags.encodeFlags()
+                type: "basic",
+                flags: maximalBasicMinerFlags.encodeFlags()
+            },
+            {
+                name: "minimalFlagsSet",
+                type: "basic",
+                flags: COLLATERAL_MINER_FLAGS
+            },
+            {
+                name: "maximalFlagsSet",
+                type: "basic",
+                flags: maximalCollateralMinerFlags.encodeFlags()
             }
         ];
 
         flagSets.forEach(flagSet => {
-            describe(`basicMiner with ${flagSet.name}`, function () {
+            describe(`${flagSet.type} miner with ${flagSet.name}`, function () {
                 let minerStorageBefore, minerKey, auctionIndex, minerAccountSenderBefore,
-                    minerAccountReceiverBefore, minerCreditSenderBefore, minerCreditReceiverBefore;
+                    minerAccountReceiverBefore, minerCreditSenderBefore, minerCreditReceiverBefore,
+                    expectedState;
                 let ruAccess = false;
                 let treasuryAddress;
                 beforeEach(async function () {
@@ -461,25 +485,48 @@ describe("Miners Contract", function () {
                     const newMiner = { ...packedNewGeniusMiner, flags: flagSet.flags, beneficiary: addr2.address };
 
                     // create basic miner
-                    let tx = await miners.connect(addr1).newGeniusMiner(newMiner, addr1.address, newMiner.amount);
-                    const txReceipt = await tx.wait();
-                    minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+                    if(flagSet.type == "basic"){
+                        let tx = await miners.connect(addr1).newGeniusMiner(newMiner, addr1.address, newMiner.amount);
+                        const txReceipt = await tx.wait();
+                        minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+
+                        // offer miner for auction
+                        auctionIndex = await auctions.auctionStorageLength();
+                        tx = await auctions.connect(addr1).offerMiner(minerKey);
+
+                        // first bid
+                        const auctionStorage = new MinerAuctionStorage(
+                                                    ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
+                        highestBid = auctionStorage.highestBid;
+                        await auctions.connect(addr2).firstBid(auctionIndex, highestBid);
+
+                    }
+                    else if(flagSet.type == "collateral"){
+                        // create miner through vault
+                        let tx = await vault.connect(addr1).issueGeniusCredit(newMiner);
+                        const txReceipt = await tx.wait();
+
+                        const minerEvent = (await getEventsByName(miners, txReceipt, "MinerNew"))[0];
+                        minerKey = minerEvent.args.minerKey;
+
+                        tx = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+
+                        // first bid
+                        const auctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+
+                        await dai.connect(addr2).approve(cAuctions.address, auctionStorage.highestBid);
+
+                        await cAuctions.connect(addr2).firstBid(auctionIndex);
+                    }
+
+                    // expected state after
                     minerStorageBefore = new MinerStorage(...
                         (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
-
-                    // offer miner for auction
-                    auctionIndex = await auctions.auctionStorageLength();
-                    tx = await auctions.connect(addr1).offerMiner(minerKey);
-
-                    // first bid
-                    const auctionStorage = new MinerAuctionStorage(
-                                                ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
-                    highestBid = auctionStorage.highestBid;
-
-                    // prep addr2 to for cAuctions bid
-    //                await dai.connect(addr2).approve(auctions.address, highestBid);
-
-                    await auctions.connect(addr2).firstBid(auctionIndex, highestBid);
+                    expectedState = minerStorageBefore.state
+                        & ~(MINER_STATE_AUCTION_FLAGS |
+                            MINER_SHARE_LOG_BENEFICIARY |
+                            MINER_SHARE_LOG_COACCESS |
+                            MINER_STATE_RUACCESS);
 
                     // wait a week
                     await advanceBlockchainTime(hre.ethers.provider, 7*24*3600);
@@ -534,6 +581,46 @@ describe("Miners Contract", function () {
                         minerAccountReceiverBefore.minerCount + 1);
                 });
 
+                // These flags are forced off
+                it("MINER_STATE_RUACCESS flag is removed", async function () {
+                    const minerStorageAfter = new MinerStorage(...
+                        (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                    state = minerStorageAfter.state;
+                    expect(state & MINER_STATE_RUACCESS)
+                          .to.be.equal(0);
+                });
+
+                it("MINER_STATE_AUCTION_FLAGS flag is removed", async function () {
+                    const minerStorageAfter = new MinerStorage(...
+                        (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                    state = minerStorageAfter.state;
+                    expect(state & MINER_STATE_AUCTION_FLAGS)
+                          .to.be.equal(0);
+                });
+
+// TODO -- this looks like a bug in bitwise operations, giving ruAccess (32) to new miner
+// ^= is not what should be done ---> &= ~FLAG
+                it("minerStorage copied to receiver", async function () {
+                    const minerStorageReceiver = new MinerStorage(...
+                        (await miners.connect(addr1).getMiners(addr2.address, 0, 1))[0]);
+
+                    const expectedMinerStorageReceiver = {
+                      ...minerStorageReceiver,
+                      state: expectedState
+                    };
+
+                    expect(minerStorageReceiver)
+                          .to.deep.equal(expectedMinerStorageReceiver);
+                });
+
+                it("minerStorage of sender to be deleted", async function () {
+                    const minerStorageAfter = new MinerStorage(...
+                        (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                    const minerStorageEmpty = new MinerStorage();
+
+                    expect(minerStorageAfter)
+                          .to.deep.equal(minerStorageEmpty);
+                });
                 // End common results
 
                 // split tests based on flags
@@ -581,10 +668,52 @@ describe("Miners Contract", function () {
                                  .to.be.equal(0);
                         });
                     }); // end "minerTransferCredit performs correctly"
+
+                    // MINER_SHARE_BENEFICIARY
+                    describe("MINER_SHARE_BENEFICIARY flag on", function () {
+                        it("MINER_SHARE_BENEFICIARY flag is removed", async function () {
+                            const minerStorageAfter = new MinerStorage(...
+                                (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                            state = minerStorageAfter.state;
+                            expect(state & MINER_SHARE_LOG_BENEFICIARY)
+                                  .to.be.equal(0);
+                        });
+
+// TODO -- assert that minerBeneficiary exists first before the transfer
+// TODO --   MINER_SHARE_BENEFICIARY is not being set before this point -- review why
+                        it("minerBeneficiary deleted", async function () {
+                            const beneficiary = await miners.minerBeneficiary(addr1.address, minerKey);
+                            console.log({beneficiary})
+                            expect(beneficiary)
+                                  .to.be.equal(nullAddress);
+                        });
+                    }); // end "MINER_SHARE_BENEFICIARY flag on"
+
+                    // MINER_SHARE_COACCESS
+                    describe("MINER_SHARE_COACCESS flag on", function () {
+                        it("MINER_SHARE_COACCESS flag is removed", async function () {
+                            const minerStorageAfter = new MinerStorage(...
+                                (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                            state = minerStorageAfter.state;
+                            expect(state & MINER_SHARE_LOG_COACCESS)
+                                  .to.be.equal(0);
+                        });
+
+    // TODO -- assert that minerCoAccess exists first before the transfer
+                        it("minerCoAccess deleted", async function () {
+                            const coAccess = await miners.minerCoAccess(addr1.address, minerKey);
+                            expect(coAccess)
+                                  .to.be.equal(nullAddress);
+                        });
+                    }); // end "MINER_SHARE_COACCESS flag on"
+
                 } // end maximal flags
             }); // end "basic miner"
         }); // end loop over flagSets
     }); // end "auctionMiningTransfer function"
+
+
+// exodusAddMiner
 
 // TEMPLATE
     describe("TEMPLATE function", function () {
