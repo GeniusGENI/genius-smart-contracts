@@ -50,6 +50,9 @@ describe("Miners Contract", function () {
         nftContract = myContracts.v2.genftContractV2;
         editionContractV2 = myContracts.v2.editionContractV2;
 
+//        cAuctions address: 0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1
+//        console.log(cAuctions.address);
+
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
@@ -407,7 +410,7 @@ describe("Miners Contract", function () {
                       .to.be.equal(0);
 
                 // during auction
-                const auctionIndex = await auctions.auctionStorageLength();
+                const auctionIndex = await cAuctions.auctionStorageLength();
 // TODO --     Error: VM Exception while processing transaction: reverted with custom error 'EUnauthorized()'
 // not gated correctly to burn token
                 let tx = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
@@ -428,9 +431,8 @@ describe("Miners Contract", function () {
         }); // end "collateral miner"
     }); // end "auctionCancel function"
 
+// TODO -- collateralAuction address in AllContracts.sol not updating, thus causing tests to fail
     describe("auctionMiningTransfer function", function () {
-        describe(`basicMiner`, function () {
-
         // create miner flags set for all that can be triggered in this function
         // this is a simplified test as we do not test all combinations
         // flags commented out are tested but unable to be set for this type of miner
@@ -444,7 +446,7 @@ describe("Miners Contract", function () {
 
         const maximalCollateralMinerFlags = new MinerFlags(COLLATERAL_MINER_FLAGS);
         maximalCollateralMinerFlags.reserved = true;
-//        maximalCollateralMinerFlags.credit = true;
+        maximalCollateralMinerFlags.credit = true;
         maximalCollateralMinerFlags.beneficiary = true;
         maximalCollateralMinerFlags.coAccess = true;
         maximalCollateralMinerFlags.ruAccess = true;
@@ -463,12 +465,12 @@ describe("Miners Contract", function () {
             },
             {
                 name: "minimalFlagsSet",
-                type: "basic",
+                type: "collateral",
                 flags: COLLATERAL_MINER_FLAGS
             },
             {
                 name: "maximalFlagsSet",
-                type: "basic",
+                type: "collateral",
                 flags: maximalCollateralMinerFlags.encodeFlags()
             }
         ];
@@ -482,10 +484,11 @@ describe("Miners Contract", function () {
                 let treasuryAddress;
                 beforeEach(async function () {
                     treasuryAddress = addrs[0].address;
-                    const newMiner = { ...packedNewGeniusMiner, flags: flagSet.flags, beneficiary: addr2.address };
 
                     // create basic miner
                     if(flagSet.type == "basic"){
+                        const newMiner = { ...packedNewGeniusMiner, flags: flagSet.flags,
+                              beneficiary: addr2.address, token: genius.address };
                         let tx = await miners.connect(addr1).newGeniusMiner(newMiner, addr1.address, newMiner.amount);
                         const txReceipt = await tx.wait();
                         minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
@@ -502,21 +505,23 @@ describe("Miners Contract", function () {
 
                     }
                     else if(flagSet.type == "collateral"){
+                        const newMiner = { ...packedNewGeniusMiner, flags: flagSet.flags,
+                              beneficiary: addr2.address, token: dai.address };
                         // create miner through vault
                         let tx = await vault.connect(addr1).issueGeniusCredit(newMiner);
                         const txReceipt = await tx.wait();
-
                         const minerEvent = (await getEventsByName(miners, txReceipt, "MinerNew"))[0];
                         minerKey = minerEvent.args.minerKey;
 
+                        // offerMiner
+                        auctionIndex = await cAuctions.auctionStorageLength();
                         tx = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
 
                         // first bid
                         const auctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
-
+                        console.log({auctionStorage})
                         await dai.connect(addr2).approve(cAuctions.address, auctionStorage.highestBid);
-
-                        await cAuctions.connect(addr2).firstBid(auctionIndex);
+                        await cAuctions.connect(addr2).firstBid(auctionIndex, auctionStorage.highestBid);
                     }
 
                     // expected state after
@@ -541,8 +546,17 @@ describe("Miners Contract", function () {
                     minerCreditReceiverBefore = new MinerCredit(
                         ...await vault.minerCredit(addr2.address, 0));
 
-                    tx = await auctions.connect(addr2).transfer(
-                        auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+
+                    if(flagSet.type == "basic"){
+                        tx = await auctions.connect(addr2).transfer(
+                            auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
+                    }
+                    else if(flagSet.type == "collateral"){
+// TODO -- review parameters, lack of treasuryAddress
+                        tx = await cAuctions.connect(addr2).transfer(
+                            auctionIndex, ruAccess, addr1.address, addr2.address, 0);
+                    }
+
 
 // TODO -- it would be good if we did something to set minerCreditReceiverBefore etc to have a value
 // as they are currently all null, which does not make for good testing
@@ -683,7 +697,6 @@ describe("Miners Contract", function () {
 // TODO --   MINER_SHARE_BENEFICIARY is not being set before this point -- review why
                         it("minerBeneficiary deleted", async function () {
                             const beneficiary = await miners.minerBeneficiary(addr1.address, minerKey);
-                            console.log({beneficiary})
                             expect(beneficiary)
                                   .to.be.equal(nullAddress);
                         });
@@ -741,8 +754,7 @@ describe("Miners Contract", function () {
             });
         }); // end "inner"
     }); // end "outer"
-
-}); // // end "Miners Contract"
+}); // end "Miners Contract"
 
 
 
