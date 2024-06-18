@@ -375,7 +375,70 @@ class GeniusCalculator {
 
         return currentGuess;
     }
-}
+} // end genius class
+
+// TODO -- I'm not  sure this is accurate. Docs conflict w/ smart contracts.
+/**
+ * Extracts share data and flags from a bigNumber. Bits:
+ *
+ *   | bit 88 | bit 87 | bit 86   | bit 85    | bit 84      | bit 82 - 83 | bit 81  | bit 80 ... bit 1  |
+ *   | Policy | Credit | Released | CO Access | Beneficiary | Reserved    | mintNft | Shares            |
+ *
+ * @param {BigInt|string} shareData - The big number, either as a BigInt or a string that can be parsed as BigInt,
+ *                                    representing the encoded shares and flags.
+ * @returns {Object} An object containing the shares amount and boolean values for each flag.
+*/
+const getSharesFlags = (shareData) => {
+  // Ensure shareData is a BigInt, even if passed as a string
+  const bigNumber = typeof shareData === 'string' ? BigInt(shareData) : shareData;
+
+  // Extract flags
+  const flags = Number(bigNumber >> BigInt(80));  // Extract flags and convert to a standard integer
+
+  // Extract shares
+  const shares = bigNumber & (BigInt(1) << BigInt(80)) - BigInt(1); // Mask the first 83 bits to get the shares
+
+  // Decode each flag
+  const policy = (flags >> 7) & 1;
+  const credit = (flags >> 6) & 1;
+  const released = (flags >> 5) & 1;
+  const coAccess = (flags >> 4) & 1;
+  const beneficiary = (flags >> 3) & 1;
+  const mintNft = (flags >> 0) & 1;
+
+  return {
+    shares,
+    mintNft: Boolean(mintNft),
+    beneficiary: Boolean(beneficiary),
+    coAccess: Boolean(coAccess),
+    released: Boolean(released),
+    credit: Boolean(credit),
+    policy: Boolean(policy)
+  };
+};
+
+
+/**
+ * Constructs the shareFlags integer from the given boolean flags.
+ * Each flag is represented as one of the 5 least significant bits, with the order
+ * from most significant to least significant: Policy, Credit, Released, CO Access, Beneficiary.
+ *
+ * @param {Object} flags - An object containing boolean values for each flag.
+ * @returns {number} The integer representing the encoded 5-bit share flags.
+ */
+const constructShareFlags = (flags) => {
+  let shareFlags = 0;
+
+  // Set each flag in its bit position using bitwise OR (|)
+  if (flags.policy) shareFlags |= (1 << 7);        // Bit 7 (most significant)
+  if (flags.credit) shareFlags |= (1 << 6);        // Bit 6
+  if (flags.released) shareFlags |= (1 << 5);      // Bit 5
+  if (flags.coAccess) shareFlags |= (1 << 4);      // Bit 4
+  if (flags.beneficiary) shareFlags |= (1 << 3);   // Bit 3
+  if (flags.mintNft) shareFlags |= (1 << 0);       // Bit 0 (least significant)
+
+  return shareFlags;
+};
 
 
 /**
@@ -568,5 +631,7 @@ module.exports = {
   calculateRewardShares,
   calculateEffectiveGenius,
   GeniusCalculator,
-  VaultHelper
+  VaultHelper,
+  getSharesFlags,
+  constructShareFlags
 };
