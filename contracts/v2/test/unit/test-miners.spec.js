@@ -180,15 +180,17 @@ describe("Miners Contract", function () {
         it("minerCoAccess mapping exists and is of correct type", async function () {
             const minerCoAccess = await miners.minerCoAccess("0x0000000000000000000000000000000000000000", 0);
             expect(minerCoAccess).to.be.a('string'); // Assuming address is returned as a string
-            // Add more specific checks if needed
         });
 
         it("minerBeneficiary mapping exists and is of correct type", async function () {
             const minerBeneficiary = await miners.minerBeneficiary("0x0000000000000000000000000000000000000000", 0);
             expect(minerBeneficiary).to.be.a('string'); // Assuming address is returned as a string
-            // Add more specific checks if needed
         });
 
+        it("shareRate exists and is of type number", async function () {
+            const shareRate = await miners.shareRate();
+            expect(ethers.BigNumber.isBigNumber(shareRate)).to.be.true;
+        });
     }); // end "Basic Tests"
 
     describe("Gated functions", function () {
@@ -878,9 +880,35 @@ describe("Miners Contract", function () {
 
                 expect(finalShareRate).to.equal(expectedShareRate);
             });
-
-
     }); // end "increaseShareRate function"
+
+
+    describe("registerUserAccount function", function () {
+        let minerAccountBefore;
+        beforeEach(async function () {
+            minerAccountBefore = new MinerAccountStorage(...await miners.minerAccount(addr1.address));
+        });
+
+        it("minerAccount starts as null", async function () {
+            expect(minerAccountBefore.registeredUser).to.equal(nullAddress);
+        });
+
+        it("can update minerAccount when cached is null", async function () {
+            await miners.connect(addr1).registerUserAccount(addr2.address);
+            const minerAccountAfter = new MinerAccountStorage(...await miners.minerAccount(addr1.address));
+
+            expect(minerAccountAfter.registeredUser).to.equal(addr2.address);
+        });
+
+        it("can not update minerAccount twice", async function () {
+            await miners.connect(addr1).registerUserAccount(addr2.address);
+            await miners.connect(addr1).registerUserAccount(addr1.address);
+            const minerAccountAfter = new MinerAccountStorage(...await miners.minerAccount(addr1.address));
+
+            expect(minerAccountAfter.registeredUser).to.equal(addr2.address);
+        });
+
+    }); // end "registerUserAccount function"
 
 
 // TEMPLATE
