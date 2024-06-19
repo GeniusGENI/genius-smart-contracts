@@ -334,9 +334,21 @@ class MinerCredit {
     }
 }
 
+class MinerReservedStorage {
+    /**
+     * @param {number} lemClaimDay - The day the LEM claim was made.
+     * @param {string} reserved - Data reserved for future use.
+     */
+    constructor(lemClaimDay = 0, reserved = ethers.BigNumber.from(0)) {
+        this.lemClaimDay = lemClaimDay;
+        this.reserved = reserved;
+    }
+}
+
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
                    PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, MinerFlags,
-                   MinerCollateralAuctionStorage, PackedMintNft, OwnerCappedDistCredit, MinerCredit
+                   MinerCollateralAuctionStorage, PackedMintNft, OwnerCappedDistCredit, MinerCredit,
+                   MinerReservedStorage
                  };

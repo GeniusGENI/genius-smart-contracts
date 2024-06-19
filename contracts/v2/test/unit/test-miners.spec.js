@@ -4,8 +4,8 @@
 // Coverage Tests: npx hardhat coverage
 
 const { PackedNewGeniusMiner, AdvShareStorage, BasicShareStorage, MinerAccountStorage, MinerFlags,
-        MinerStorage, MinerAuctionStorage, MinerCollateralAuctionStorage, MinerCredit
-      } = require('../../utils/structures.js');
+        MinerStorage, MinerAuctionStorage, MinerCollateralAuctionStorage, MinerCredit,
+        MinerReservedStorage } = require('../../utils/structures.js');
 const { expect } = require("chai");
 const { advanceBlockchainTime, analyzeAndPrintEvents, getEventsByName, modifyAllContractsFile } = require('../../utils/index.js');
 const { COLLATERAL_MINER_FLAGS, BASIC_MINER_FLAGS, PHI_CALCULATED, PHI_NPOW_5, PHI_PRECISION, GENIUS_PRECISION
@@ -532,7 +532,7 @@ describe("Miners Contract", function () {
             describe(`${flagSet.type} miner with ${flagSet.name}`, function () {
                 let minerStorageBefore, minerKey, auctionIndex, minerAccountSenderBefore,
                     minerAccountReceiverBefore, minerCreditSenderBefore, minerCreditReceiverBefore,
-                    expectedState;
+                    expectedState, minerReservedStorageSenderBefore;
                 let ruAccess = false;
                 let treasuryAddress;
                 beforeEach(async function () {
@@ -597,6 +597,9 @@ describe("Miners Contract", function () {
                         ...await vault.minerCredit(addr1.address, 0));
                     minerCreditReceiverBefore = new MinerCredit(
                         ...await vault.minerCredit(addr2.address, 0));
+
+                    minerReservedStorageSenderBefore = new MinerReservedStorage(
+                        ...await miners.getReservedStorageMock(addr1.address, minerKey));
 
 
                     if(flagSet.type == "basic"){
@@ -701,11 +704,11 @@ describe("Miners Contract", function () {
 // MINER_SHARE_COACCESS -> assert minerCoAccess does not exist?
                     it("_reservedStorage is null", async function () {
                         // This data is not accessible publicly, so skipping as I do not know how to test
-                        this.skip("");
-                        minerAccountReceiverAfter = new MinerAccountStorage(
-                            ...await miners.minerAccount(addr2.address));
+                        const minerReservedStorage = new MinerReservedStorage(
+                            ...await miners.getReservedStorageMock(addr1.address, minerKey));
+                        const nullReservedStorage = new MinerReservedStorage();
 
-                        await expect(0, "not implemented").to.be.equal(1);
+                        await expect(minerReservedStorage).to.deep.equal(nullReservedStorage);
                     });
 
                     it("MINER_SHARE_CREDIT off, minerCredit remains with sender", async function () {
@@ -734,11 +737,11 @@ describe("Miners Contract", function () {
                 } else if(flagSet.name == "maximalFlagsSet"){
                     it("_reservedStorage deleted, copied when MINER_STATE_RESERVED flag is set", async function () {
                         // This data is not accessible publicly, so skipping as I do not know how to test
-                        this.skip("");
-                        minerAccountReceiverAfter = new MinerAccountStorage(
-                            ...await miners.minerAccount(addr2.address));
 
-                        await expect(0, "not implemented").to.be.equal(1);
+                        const minerReservedStorageReceiverAfter = new MinerReservedStorage(
+                            ...await miners.getReservedStorageMock(addr2.address, 0));
+
+                        await expect(minerReservedStorageReceiverAfter).to.deep.equal(minerReservedStorageSenderBefore);
                     });
 
                     // MINER_SHARE_CREDIT

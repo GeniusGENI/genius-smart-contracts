@@ -24,7 +24,7 @@ contract MockMiners is Miners {
      * @param id The id of the reserved storage.
      * @return The MinerReservedStorage structure.
      */
-    function getReservedStorage(address user, uint256 id) public view returns (MinerReservedStorage memory) {
+    function getReservedStorageMock(address user, uint256 id) public view returns (MinerReservedStorage memory) {
         return _reservedStorage[user][id];
     }
 
@@ -50,5 +50,11 @@ contract MockMiners is Miners {
             g_share.pending = uint96(_g_share);
             g_basicShare.amount = uint88(_g_basicShare);
     }
+
+    function delegateBurnMock(address owner, uint256 genftId) external {
+        IGenftAccess(_v2nftController.currentEditionAddress())
+            .burn(owner, genftId, 1);
+    }
+
 
 }
