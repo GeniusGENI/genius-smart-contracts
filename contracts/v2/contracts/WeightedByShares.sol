@@ -687,138 +687,238 @@ contract WeightedByShares {
 //        }
     }
 
-    /**
-     * @dev Converts a Genius/Shares percentile into its WEIGHT, based on the
-     * Sr. Curve.
-     *
-     * @param perc is the percent; a number from 0-100.
-     */
-// IDEA: have the "calendar" calculate these daily population ranges??? :D  These could
-// be the SUMMARIES :D percentages??? :D
+//    /**
+//     * @dev Converts a Genius/Shares percentile into its WEIGHT, based on the
+//     * Sr. Curve.
+//     *
+//     * @param perc is the percent; a number from 0-100.
+//     */
+//// IDEA: have the "calendar" calculate these daily population ranges??? :D  These could
+//// be the SUMMARIES :D percentages??? :D
+//    function _weightOriginal(uint256 perc) internal pure returns(uint256 weight) {
+//// TODO: should perc be from 0.00 to 100.00 ? for example, the number can also
+//// be 50.26
+//        uint256 x1;
+//        uint256 x2;
+//        uint256 y1;
+//        uint256 y2;
+//
+//        // The intention is to do a calculation that is equivalent to the EXCEL
+//        // (spreadsheet) formula: x1 = FLOOR(perc, 5)
+//        unchecked {
+//            x1 = perc / 5 * 5;
+//            // Do not allow `x1` to go out of bounds (beyond 95)
+//            if (x1 > 95) {
+//                x1 = 95;
+//            }
+//            x2 = x1 + 5;
+//        }
+//
+//// TODO: optimization discovered!
+//// y1 and y2 are currently 10^12 precision.  They need to be moved to the new
+//// precision of 4 :|  So at the end, convert it to a precision of 4 :)
+//
+//        // Below, y1 and y2 are set with a PRECISION of 10**12.  For the return
+//        // value, these need to be converted to a PRECISION of the value of the
+//        // PERCENTILE_PRECISION, which has a value that may change at any time
+//        // before Genius launch.  Therefore, the conversion should be formulaic.
+//
+//// TODO: use assembly switch :)  if we save gas tho... how much gas will we save???
+//
+//        if (0 <= perc && perc < 5) {
+//            y1 = 158436219;
+//            y2 = 911051194;
+//        }
+//        else if (5 <= perc && perc < 10) {
+//            y1 = 911051194;
+//            y2 = 5220125694;
+//        }
+//        else if (10 <= perc && perc < 15) {
+//            y1 = 5220125694;
+//            y2 = 29312230751;
+//        }
+//        else if (15 <= perc && perc < 20) {
+//            y1 = 29312230751;
+//            y2 = 148047198032;
+//        }
+//        else if (20 <= perc && perc < 25) {
+//            y1 = 148047198032;
+//            y2 = 500000000000;
+//        }
+//        else if (25 <= perc && perc < 30) {
+//            y1 = 500000000000;
+//            y2 = 851952801968;
+//        }
+//        else if (30 <= perc && perc < 35) {
+//            y1 = 851952801968;
+//            y2 = 970687769249;
+//        }
+//        else if (35 <= perc && perc < 40) {
+//            y1 = 970687769249;
+//            y2 = 994779874306;
+//        }
+//        else if (40 <= perc && perc < 45) {
+//            y1 = 994779874306;
+//            y2 = 999088948806;
+//        }
+//        else if (45 <= perc && perc < 50) {
+//            y1 = 999088948806;
+//            y2 = 1000000000000;
+//        }
+//
+//        // Weight of >= 1
+//        else if (50 <= perc && perc < 55) {
+//            y1 = 1000000000000;
+//            y2 = 1358357398351;
+//        }
+//        else if (55 <= perc && perc < 60) {
+//            y1 = 1358357398351;
+//            y2 = 1635148952387;
+//        }
+//        else if (60 <= perc && perc < 65) {
+//            y1 = 1635148952387;
+//            y2 = 1809301070202;
+//        }
+//        else if (65 <= perc && perc < 70) {
+//            y1 = 1809301070202;
+//            y2 = 1905148253645;
+//        }
+//        else if (70 <= perc && perc < 75) {
+//            y1 = 1905148253645;
+//            y2 = 1954045260180;
+//        }
+//        else if (75 <= perc && perc < 80) {
+//            y1 = 1954045260180;
+//            y2 = 1978026114739;
+//        }
+//        else if (80 <= perc && perc < 85) {
+//            y1 = 1978026114739;
+//            y2 = 1989559748613;
+//        }
+//        else if (85 <= perc && perc < 90) {
+//            y1 = 1989559748613;
+//            y2 = 1995054753687;
+//        }
+//        else if (90 <= perc && perc < 95) {
+//            y1 = 1995054753687;
+//            y2 = 1997660979470;
+//        }
+//        else {
+//            y1 = 1997660979470;
+//            y2 = 1998894442726;
+//        }
+//
+//// TODO V2:
+//// We can just save gas and do return (calculation) ... right?
+//
+//        // divide by 10**8, which is the original Premium Precision (GENI v1) of
+//        // 12 minus the new GENI v2 precision of 4.
+//        unchecked {
+//            weight = (y1 + (y2 - y1) * (perc - x1) / (x2 - x1))
+//                / (10**12 / PREMIUM_PRECISION);
+//        }
+//    }
 
-    function _weight(uint256 perc) internal pure returns(uint256 weight) {
-// TODO: should perc be from 0.00 to 100.00 ? for example, the number can also
-// be 50.26
-        uint256 x1;
-        uint256 x2;
-        uint256 y1;
-        uint256 y2;
+    // TODO -- this is an alternative version of weight, slightly more efficient in gas
+// gas: 22074 (versus 22392) on average of calls from 0 to 100
+    function _weight(uint256 perc) internal pure returns (uint256 weight) {
+        assembly {
+            let x1 := mul(div(perc, 5), 5)
+            if gt(x1, 95) { x1 := 95 }
+            let x2 := add(x1, 5)
 
-        // The intention is to do a calculation that is equivalent to the EXCEL
-        // (spreadsheet) formula: x1 = FLOOR(perc, 5)
-        unchecked {
-            x1 = perc / 5 * 5;
-            // Do not allow `x1` to go out of bounds (beyond 95)
-            if (x1 > 95) {
-                x1 = 95;
+            let y1
+            let y2
+            let temp := div(perc, 5)
+            switch temp
+            case 0 {
+                y1 := 158436219
+                y2 := 911051194
             }
-            x2 = x1 + 5;
-        }
+            case 1 {
+                y1 := 911051194
+                y2 := 5220125694
+            }
+            case 2 {
+                y1 := 5220125694
+                y2 := 29312230751
+            }
+            case 3 {
+                y1 := 29312230751
+                y2 := 148047198032
+            }
+            case 4 {
+                y1 := 148047198032
+                y2 := 500000000000
+            }
+            case 5 {
+                y1 := 500000000000
+                y2 := 851952801968
+            }
+            case 6 {
+                y1 := 851952801968
+                y2 := 970687769249
+            }
+            case 7 {
+                y1 := 970687769249
+                y2 := 994779874306
+            }
+            case 8 {
+                y1 := 994779874306
+                y2 := 999088948806
+            }
+            case 9 {
+                y1 := 999088948806
+                y2 := 1000000000000
+            }
+            case 10 {
+                y1 := 1000000000000
+                y2 := 1358357398351
+            }
+            case 11 {
+                y1 := 1358357398351
+                y2 := 1635148952387
+            }
+            case 12 {
+                y1 := 1635148952387
+                y2 := 1809301070202
+            }
+            case 13 {
+                y1 := 1809301070202
+                y2 := 1905148253645
+            }
+            case 14 {
+                y1 := 1905148253645
+                y2 := 1954045260180
+            }
+            case 15 {
+                y1 := 1954045260180
+                y2 := 1978026114739
+            }
+            case 16 {
+                y1 := 1978026114739
+                y2 := 1989559748613
+            }
+            case 17 {
+                y1 := 1989559748613
+                y2 := 1995054753687
+            }
+            case 18 {
+                y1 := 1995054753687
+                y2 := 1997660979470
+            }
+            default {
+                y1 := 1997660979470
+                y2 := 1998894442726
+            }
 
-// TODO: optimization discovered!
-// y1 and y2 are currently 10^12 precision.  They need to be moved to the new
-// precision of 4 :|  So at the end, convert it to a precision of 4 :)
-
-        // Below, y1 and y2 are set with a PRECISION of 10**12.  For the return
-        // value, these need to be converted to a PRECISION of the value of the
-        // PERCENTILE_PRECISION, which has a value that may change at any time
-        // before Genius launch.  Therefore, the conversion should be formulaic.
-
-// TODO: use assembly switch :)  if we save gas tho... how much gas will we save???
-
-        if (0 <= perc && perc < 5) {
-            y1 = 158436219;
-            y2 = 911051194;
-        }
-        else if (5 <= perc && perc < 10) {
-            y1 = 911051194;
-            y2 = 5220125694;
-        }
-        else if (10 <= perc && perc < 15) {
-            y1 = 5220125694;
-            y2 = 29312230751;
-        }
-        else if (15 <= perc && perc < 20) {
-            y1 = 29312230751;
-            y2 = 148047198032;
-        }
-        else if (20 <= perc && perc < 25) {
-            y1 = 148047198032;
-            y2 = 500000000000;
-        }
-        else if (25 <= perc && perc < 30) {
-            y1 = 500000000000;
-            y2 = 851952801968;
-        }
-        else if (30 <= perc && perc < 35) {
-            y1 = 851952801968;
-            y2 = 970687769249;
-        }
-        else if (35 <= perc && perc < 40) {
-            y1 = 970687769249;
-            y2 = 994779874306;
-        }
-        else if (40 <= perc && perc < 45) {
-            y1 = 994779874306;
-            y2 = 999088948806;
-        }
-        else if (45 <= perc && perc < 50) {
-            y1 = 999088948806;
-            y2 = 1000000000000;
-        }
-
-        // Weight of >= 1
-        else if (50 <= perc && perc < 55) {
-            y1 = 1000000000000;
-            y2 = 1358357398351;
-        }
-        else if (55 <= perc && perc < 60) {
-            y1 = 1358357398351;
-            y2 = 1635148952387;
-        }
-        else if (60 <= perc && perc < 65) {
-            y1 = 1635148952387;
-            y2 = 1809301070202;
-        }
-        else if (65 <= perc && perc < 70) {
-            y1 = 1809301070202;
-            y2 = 1905148253645;
-        }
-        else if (70 <= perc && perc < 75) {
-            y1 = 1905148253645;
-            y2 = 1954045260180;
-        }
-        else if (75 <= perc && perc < 80) {
-            y1 = 1954045260180;
-            y2 = 1978026114739;
-        }
-        else if (80 <= perc && perc < 85) {
-            y1 = 1978026114739;
-            y2 = 1989559748613;
-        }
-        else if (85 <= perc && perc < 90) {
-            y1 = 1989559748613;
-            y2 = 1995054753687;
-        }
-        else if (90 <= perc && perc < 95) {
-            y1 = 1995054753687;
-            y2 = 1997660979470;
-        }
-        else {
-            y1 = 1997660979470;
-            y2 = 1998894442726;
-        }
-
-// TODO V2:
-// We can just save gas and do return (calculation) ... right?
-
-        // divide by 10**8, which is the original Premium Precision (GENI v1) of
-        // 12 minus the new GENI v2 precision of 4.
-        unchecked {
-            weight = (y1 + (y2 - y1) * (perc - x1) / (x2 - x1))
-                / (10**12 / PREMIUM_PRECISION);
+            let tenPowerTwelve := exp(10, 12)
+            weight := div(mul(add(y1, div(mul(sub(y2, y1), sub(perc, x1)),
+                          sub(x2, x1))), PREMIUM_PRECISION), tenPowerTwelve)
         }
     }
+
+
 
 
     /***************************************************************************
