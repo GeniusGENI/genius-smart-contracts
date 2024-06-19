@@ -1077,6 +1077,7 @@ describe("Miners Contract", function () {
     }); // end "newGeniusMiner function"
 
 
+// TODO -- review and determine which to test directly and on which phase, unit vs situational
 // INTERNAL FUNCTIONS ACCESSED DIRECTLY THROUGH MOCK
 // 21 functions
 
