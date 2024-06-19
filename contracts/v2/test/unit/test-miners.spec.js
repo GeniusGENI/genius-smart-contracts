@@ -7,7 +7,7 @@ const { PackedNewGeniusMiner, AdvShareStorage, BasicShareStorage, MinerAccountSt
         MinerStorage, MinerAuctionStorage, MinerCollateralAuctionStorage, MinerCredit
       } = require('../../utils/structures.js');
 const { expect } = require("chai");
-const { advanceBlockchainTime, analyzeAndPrintEvents, getEventsByName } = require('../../utils/index.js');
+const { advanceBlockchainTime, analyzeAndPrintEvents, getEventsByName, modifyAllContractsFile } = require('../../utils/index.js');
 const { COLLATERAL_MINER_FLAGS, BASIC_MINER_FLAGS, PHI_CALCULATED, PHI_NPOW_5, PHI_PRECISION, GENIUS_PRECISION
       } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
@@ -41,7 +41,7 @@ describe("Miners Contract", function () {
 
         myContracts = await deployAll(false);
         genius = myContracts.v2.geniusContractV2;
-        miners = myContracts.v2.minersContractV2;
+//        miners = myContracts.v2.minersContractV2;
         auctions = myContracts.v2.auctionsContractV2;
         cAuctions = myContracts.v2.collateralAuctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
@@ -50,6 +50,20 @@ describe("Miners Contract", function () {
         nftContract = myContracts.v2.genftContractV2;
         editionContractV2 = myContracts.v2.editionContractV2;
 
+///home/david/PycharmProjects/gsfc/contracts/v2/contracts/mock/MockMiners.sol
+        // deploy mock miners
+        miners = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockMiners.sol:MockMiners', {signer: owner});
+        miners = await miners.deploy();
+        await miners.deployed();
+        console.log(miners.address)
+
+        const modifications = [
+            { contractName: 'GENIUS_CONTRACT_MINERS', address: 'DOGS' },
+        ];
+        modifyAllContractsFile("../../contracts/AllContracts.sol", modifications)
+
+contracts/v2/contracts/AllContracts.sol
+contracts/v2/test/unit/test-miners.spec.js
 //        cAuctions address: 0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1
 //        console.log(cAuctions.address);
 
@@ -764,7 +778,7 @@ describe("Miners Contract", function () {
         });
     }); // end "exodusAddMiner function"
 
-// TODO -- left off here
+// TODO -- skipping for now
     describe("exodusBatchAddMiners function", function () {
         beforeEach(async function () {
         });
@@ -773,6 +787,17 @@ describe("Miners Contract", function () {
             await expect(0, "not implemented").to.be.equal(1);
         });
     }); // end "exodusBatchAddMiners function"
+
+// TODO -- this function is not implemented in Gift.sol, where it is gated. Determine if it should be removed
+    describe("delegateBurnGenft function", function () {
+        beforeEach(async function () {
+        });
+        it("regular test", async function () {
+            this.skip();
+            await expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "exodusBatchAddMiners function"
+
 
 // TEMPLATE
     describe("TEMPLATE function", function () {

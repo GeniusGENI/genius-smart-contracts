@@ -5,6 +5,7 @@ const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_
         PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4, PHI_POW_PHI, PHI, GENIUS_PRECISION} = require("./constants.js");
 const { BigNumber } = require("ethers");
 const { OwnerCappedDistGenius } = require("./structures.js")
+const fs = require('fs');
 
 const genMTree = (data) => {
   result = Object.keys(data).map(
@@ -710,6 +711,65 @@ async function getEventsByName(contract, receipt, eventName) {
         args: event.args
     }));
 }
+/**
+ * @notice Modifies specified contract addresses in the given Solidity file.
+ * @dev This function reads a Solidity contract file, modifies the specified contract addresses,
+ *      and writes the modified content back to the file. If any specified contract name is not found,
+ *      or if the file does not exist, an error is thrown.
+ * @param filePath The relative or absolute path to the Solidity contract file.
+ * @param modifications An array of objects containing the contract names and their new addresses.
+ *                      Each object should have the properties:
+ *                      - contractName: The name of the contract constant to be modified.
+ *                      - address: The new address to replace the existing one.
+ * @throws Will throw an error if the contract file does not exist.
+ * @throws Will throw an error if there is an issue reading the contract file.
+ * @throws Will throw an error if a specified contract name is not found in the file.
+ * @throws Will throw an error if there is an issue writing to the contract file.
+ */
+function modifyAllContractsFile(filePath, modifications) {
+    // Check if the contract file exists
+    if (!fs.existsSync(filePath)) {
+        throw new Error(`Contract file at ${filePath} does not exist.`);
+    }
+
+    // Read the contract file
+    let contractContent;
+    try {
+        contractContent = fs.readFileSync(filePath, 'utf8');
+    } catch (err) {
+        throw new Error(`Error reading the contract file: ${err.message}`);
+    }
+
+    // Track modifications
+    let modificationTracker = {};
+
+    // Apply modifications
+    modifications.forEach(mod => {
+        const regex = new RegExp(`(address constant ${mod.contractName} = )0x[a-fA-F0-9]{40};`, 'g');
+        const match = contractContent.match(regex);
+        if (match) {
+            modificationTracker[mod.contractName] = true;
+            contractContent = contractContent.replace(regex, `$1${mod.address};`);
+        } else {
+            throw new Error(`Contract name ${mod.contractName} not found.`);
+        }
+    });
+
+    // Check if all modifications were applied
+    modifications.forEach(mod => {
+        if (!modificationTracker[mod.contractName]) {
+            throw new Error(`Contract name ${mod.contractName} was not modified.`);
+        }
+    });
+
+    // Write the modified content back to the file
+    try {
+        fs.writeFileSync(filePath, contractContent, 'utf8');
+        console.log('Contract modified successfully.');
+    } catch (err) {
+        throw new Error(`Error writing the contract file: ${err.message}`);
+    }
+}
 
 module.exports = {
   format,
@@ -731,5 +791,6 @@ module.exports = {
   constructShareFlags,
   CalendarDaySummarizer,
   analyzeAndPrintEvents,
-  getEventsByName
+  getEventsByName,
+  modifyAllContractsFile
 };
