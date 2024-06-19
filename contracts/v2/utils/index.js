@@ -616,7 +616,7 @@ module.exports = {
   calculateRewardShares,
   calculateEffectiveGenius,
   CalendarDaySummarizer,
-  WbsFunctions
+  WbsFunctions,
   analyzeAndPrintEvents,
   getEventsByName
 };

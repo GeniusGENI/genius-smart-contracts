@@ -44,65 +44,9 @@ describe("WeightedBySharesMock Contract", function () {
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
     });
 
-    describe("Weight Gas cost comparison", function () {
-//        let netWeightGasUsed = 0;
-//        let netWeightASMGasUsed = 0;
-        for (let i = 0; i <= 100; i += 5) { // Testing for values from 0 to 100 in steps of 5
-            it(`Compare gas cost for weight and weightASM with input ${i}`, async function () {
-                const weightTx = await wMock.weightX(i);
-                const weightASMTx = await wMock.weightASMX(i);
-
-                const weightReceipt = await weightTx.wait();
-                const weightASMReceipt = await weightASMTx.wait();
-
-                const weightGasUsed = weightReceipt.gasUsed.toNumber();
-                const weightASMGasUsed = weightASMReceipt.gasUsed.toNumber();
-
-//                netWeightGasUsed += netWeightGasUsed;
-//                netWeightASMGasUsed += netWeightASMGasUsed;
-
-                console.log(`Gas used for weight(${i}): ${weightGasUsed}`);
-                console.log(`Gas used for weightASM(${i}): ${weightASMGasUsed}`);
-
-                const savings = weightGasUsed - weightASMGasUsed;
-                console.log(`Gas savings with ASM: ${savings}`);
-
-                // Test that ASM is faster
-                expect(weightASMGasUsed).to.be.lessThan(weightGasUsed, `ASM should be more gas efficient for input ${i}`);
-            });
-        } // end for loop
-    }); // end "Weight Gas cost comparison"
-
-    describe("incMinerPopulation Gas cost comparison", function () {
-//        let netWeightGasUsed = 0;
-//        let netWeightASMGasUsed = 0;
-        for (let i = 0; i <= 100; i += 5) { // Testing for values from 0 to 100 in steps of 5
-            it(`Compare gas cost for weight and weightASM with input ${i}`, async function () {
-                const incTx = await wMock.incMinerPopulation(i);
-
-                // reset
-                const decTx = await wMock.decMinerPopulation(i);
-
-                const incASMTx = await wMock.incMinerPopulationV2(i);
-
-                const incReceipt = await incTx.wait();
-                const incASMReceipt = await incASMTx.wait();
-
-                const incGasUsed = incReceipt.gasUsed.toNumber();
-                const incASMGasUsed = incASMReceipt.gasUsed.toNumber();
-
-                console.log(`Gas used for inc(${i}): ${incGasUsed}`);
-                console.log(`Gas used for incASM(${i}): ${incASMGasUsed}`);
-
-                const savings = incGasUsed - incASMGasUsed;
-                console.log(`Gas savings with ASM: ${savings}`);
-
-                // Test that ASM is faster
-                expect(incASMGasUsed).to.be.lessThan(incGasUsed, `ASM should be more gas efficient for input ${i}`);
-            });
-        } // end for loop
-    }); // end "Weight Gas cost comparison"
-
+// There were more advanced tests, but because of how gas is changed by simple things like the name/existence of other functions
+// it seemed better to use simple tests, replacing the functing with the A/B version and using the same name
+// the results are seen by copy/pasting the gas costs that are printed ot the screen and comparing the results
     describe("simple", function () {
             it("incMinerPopulation", async function () {
                   for (let i = 0; i <= 100; i += 5) { // Testing for values from 0 to 100 in steps of 5
