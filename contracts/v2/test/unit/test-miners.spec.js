@@ -918,7 +918,7 @@ describe("Miners Contract", function () {
 
     }); // end "registerUserAccount function"
 
-//newGeniusMiner
+// TODO -- include the tests when called from vault (first pass of this will focus on direct EOA calls)
     describe("newGeniusMiner function", function () {
         beforeEach(async function () {
         });
@@ -927,6 +927,181 @@ describe("Miners Contract", function () {
             expect(0, "not implemented").to.equal(1);
         });
     }); // end "newGeniusMiner function"
+
+// TODO -- this function hasn't been created
+    describe("delegateNewGeniusMiner function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+// TODO -- do this later on "situational tests"
+    describe("extendMinerPromise function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+// TODO -- do this later on "situational tests"
+    describe("cancelMiner function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+// TODO -- do this later on "situational tests"
+    describe("upgradeToAdvanced function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+    describe("setNonTransferable function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+    describe("setGuaranteed function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+// TODO -- do this later on "situational tests"
+    describe("endMinerData function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+    describe("getMiners function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+
+// TODO -- do this later on "situational tests"
+    describe("proofOfExodus function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+    describe("proofOfBenevolence function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+
+    describe("accountUserReplace function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+    describe("shareSummary function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+    describe("accountUserRegistration function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+    describe("accountUserRegistration function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+
+// INTERNAL FUNCTIONS ACCESSED DIRECTLY THROUGH MOCK
+// 21 functions
+
+//_coAccess
+//_setupAccountAccess
+//_burnGenft
+//_deleteMiner
+//_cacheBasicShare
+//_saveBasicShare
+//_cacheAdvShare
+//_saveAdvShare
+//_newGeniusMiner
+//_exodusMinerBonus
+//_cacheMinerAccount
+//_saveMinerAccount
+//_cacheMiner
+//_saveMiner
+//_saveMinerCache
+//_packState
+//_packShare
+//_unpackShareFlags
+//_unpackShareAmount
+//_proofOfBenevolence
+//_setShareRate
+
 
 // TEMPLATE
     describe("TEMPLATE function", function () {
