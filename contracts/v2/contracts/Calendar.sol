@@ -238,6 +238,7 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      **************************************************************************/
 
+// TODO -- test indexed vs non-index uint/address, as some articles say these are cheaper
     /**
      * @dev The performance for the Day -- these performance metrics are *NOT*
      * summarized, and therefore, they will be emitted separately.
@@ -319,9 +320,9 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      **************************************************************************/
 
-//    // GENIUS V1 - For Exodus purposes
-//// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
-//// If they remain, move them to the Memory Data Structures section.
+    // GENIUS V1 - For Exodus purposes
+// TODO remove all Cache structs for v1 (if they remain unused with the exodus),
+// If they remain, move them to the Memory Data Structures section.
     struct v1_GeniusDaySummaryCache {
         uint256 newInflation;
         uint256 redistribution;
@@ -442,6 +443,7 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      **************************************************************************/
 
+
     /***************************************************************************
      *
      * LEGACY
@@ -483,8 +485,9 @@ contract Calendar is GeniusCore, WeightedByShares {
 //      - mapping (as it currently is)
 //
 // ^-- Answer: better to store it as a fixed array.
-//
-//    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
+
+// TODO -- These are currently unused, but were requested to remain
+    mapping(uint256 => v1_GeniusDaySummaryStore) public geniusDaySummaryStore;
     mapping(uint256 => v1_Genius10DaySummaryStore) public genius10DaySummaryStore;
     mapping(uint256 => v1_Genius100DaySummaryStore)
         public genius100DaySummaryStore;
@@ -660,7 +663,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: ensure no reentrancy attack
 
 //        if (msg.sender != GENIUS_CONTRACT_MINERS) {
-        // TODO -- REMOVE DEVELOPMENT_MODE
+// TODO -- REMOVE DEVELOPMENT_MODE
         if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();
         }
@@ -701,12 +704,13 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: SERIOUSLY need to pack MinerEnd
         LibGenius.MinerEnd calldata miner
     ) external returns(LibGenius.RewardSummary memory) {
-        // TODO -- remove DEVELOPMENT_MODE
-        // TODO -- it looks like this function is called by REWARDS CONTRACT -- NO MINERS
+// TODO -- remove DEVELOPMENT_MODE
+// TODO -- it looks like this function is called by REWARDS CONTRACT -- NO MINERS
         if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_MINERS) {
             revert EUnauthorized();
         }
 
+// TODO -- "t" can be written to only cache today under certain conditions -- not every time
         TodayStorage memory t = today;
         LibGenius.RewardSummary memory rewardSummary;
 
@@ -714,7 +718,6 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: update... Isn't the PPS now a different base?  Like an extra precision?
 // UPDATE IT!
 // TODO -- accumulator could be used here instead of summing
-
 // TODO -- do we know that these values have already been calculated?
         rewardSummary.rewards = miner.shares
 // TODO: if overflow is not possible, then unchecked {}
@@ -737,6 +740,8 @@ contract Calendar is GeniusCore, WeightedByShares {
         ) {
             _summarizeAllPeriods(t, packed);
 
+// TODO -- this rewrites rewardSummary -- we can likely skip some of the earlier assignment
+            //// and do it on the "else"
             // Calculate the premiums for ending early or late.
             rewardSummary = endMinerPremium(miner, PackedEndMinerPremium({
                 cgd: uint24(packed.cgd),
@@ -781,7 +786,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             _summarizeServedPeriods(t, packed, miner);
 //            _summarizeServedPeriods(packed.msgSender, miner.startDay,
 //                miner.promiseDays, packed.mintNft);
-        } // end else
+        }
         } // end unchecked
 
         return rewardSummary;
@@ -838,8 +843,8 @@ contract Calendar is GeniusCore, WeightedByShares {
 // When there's a Miner's "active reward", we can Emit a log or something.  Then the UI
 // can determine all passive AND active earnings of a Miner? ;x
 
-        // TODO -- remove DEVELOPMENT MODE
-        // TODO -- currently, this function isn't getting called by genius Contract --
+// TODO -- remove DEVELOPMENT MODE
+// TODO -- currently, this function isn't getting called by genius Contract --
         if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
@@ -860,12 +865,9 @@ contract Calendar is GeniusCore, WeightedByShares {
 // Does this help on gas???
         TodayStorage memory t = today;
 
-//        uint256 cgd = currentGeniusDay();
-
         if (currentGeniusDay() <= t.daySummaries) {
             revert ENo1daySummaryWork();
         }
-
         results = _summarizeGeniusDay(t, packed, _v2miners.shareSummary());
 
 // TODO: pass the mining variables ;x well, since we don't have them... set them to
@@ -889,7 +891,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // filled too much, than it makes sense. Having the Mining contract call this
 // allows Miners contract to quickly check if the end user has Miners ;x
 
-        // TODO -- remove DEVELOPMENT MODE
+// TODO -- remove DEVELOPMENT MODE
         if (!DEVELOPMENT_MODE && msg.sender != GENIUS_CONTRACT_TOKEN) {
             revert EUnauthorized();
         }
@@ -1173,8 +1175,8 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
 
         do {
             // PART 1: find the offset day to start reading from
-            // TODO -- vv this causes panic on i=0 and offset !=0
-            // TODO -- vv "offset" might be an error ? maybe should be "i"
+// TODO -- vv this causes panic on i=0 and offset !=0
+// TODO -- vv "offset" might be an error ? maybe should be "i"
             if (i != 0) {
                 unchecked {
 // TODO: gas efficiency: which is faster? offset = offset + ? or offset += ?
@@ -1365,8 +1367,9 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                     newInflation = MAX_DAILY_INFLATION;
                 }
 
-                // TODO -- review overflows, consider making this unchecked
-                // TODO -- at some point, this seems like it will overflow
+// TODO -- create bulk minter to avoid multiple CCCs
+// TODO -- review overflows, consider making this unchecked
+// TODO -- at some point, this seems like it will overflow
                 unchecked {
                     packed.reserveSupply += uint88(newInflation);
                 }
@@ -1494,15 +1497,13 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 shareRateInc /= PHI__TO__GENIUS_PRECISION;
             }
 
-// TODO: gas optimization: is it better on gas to set the values as
-//      1. = CalendarResults({ ... }); ?
-//      or...
-//      2. results.minted = ..., results.shareRateInc = ... etc. ?
-// TODO -- results.minted seems like it should be an accumulated amount of newInflation
             results.minted = uint128(newInflation);
             results.shareRateInc = uint64(shareRateInc);
             results.numPeriods = uint32(packed.maxWork);
             results.premiumLevel = t.premium;
+            // vv not more gas efficient
+            //            results = CalendarResults(uint128(newInflation), uint64(shareRateInc), uint32(packed.maxWork), t.premium);
+
 
             if (msg.sender == GENIUS_CONTRACT_MINERS) {
                 // The Miners contract executed this function, and therefore,
@@ -1615,6 +1616,8 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             });
             for10day[i] = new10daySummary;
 
+// TODO -- this is going to call potentially _v2nftController many times
+            //// consider implementing and using a bulkMintNFT function
             if (packed.mintNft != 0) {
                 _v2nftController.mintNft(packed.summarizer, PackedMintNft({
                     chances: uint96(PHI_PRECISION),
@@ -1724,6 +1727,8 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             });
             for100day[i] = new100daySummary;
 
+// TODO -- this is going to call potentially _v2nftController many times
+            //// consider implementing and using a bulkMintNFT function
             if (packed.mintNft != 0) {
                 _v2nftController.mintNft(packed.summarizer, PackedMintNft({
                     chances: uint96(PHI_PRECISION),
@@ -1826,6 +1831,8 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             });
             for1000day[i] = new1000daySummary;
 
+// TODO -- this is going to call potentially _v2nftController many times
+            //// consider implementing and using a bulkMintNFT function
             if (packed.mintNft != 0) {
                 _v2nftController.mintNft(packed.summarizer, PackedMintNft({
                     chances: uint96(PHI_PRECISION),
@@ -2095,6 +2102,7 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
         // STEP 2: calculate the Performance Per Share for Advanced Miners
         // Scenario 1: Advanced Mining
         if (_policy) {
+            // The Advanced Mining Policy
             if (_advShares == 0) {
                 return 0;
             }
@@ -2176,12 +2184,11 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
                 unchecked {
                     pps = (
                         _minted + _revenue - summaryRewards - basicPerformance
-                    ) * PPS_EXTRA_PRECISION * SHARE_PRECISION / _advShares;
+                    ) * PPS_EXTRA_AND_SHARE_PRECISION / _advShares;
                 }
             } // end if _advShares == 0 / else
         }
 
-        // TODO -- Rename Step, as this is not a new step, as it is either Basic or advanced not one then the other
         // Scenario 2: Basic Mining
         else {
             if (_basicShares == 0) {
@@ -2255,6 +2262,19 @@ function _getPpsValue(uint256 index, uint256 period, uint256 policy) internal vi
             pps = CALENDAR_MAX_PPS;
         }
     }
+
+
+    /**
+     * @dev Calculates the Performance Per Share, depending on many variables!
+     * @param params
+     **  .policy true if the Mining policy is Advanced
+     **  .dayIndex is the Genius Day (starting with 0)
+     **  .minted is the *gross* amount of Genius minted for this `dayIndex`
+     **  .revenue is the revenue earned by the Genius Economy for `dayIndex`
+     **  .advShares Advanced Genius Shares that were mining
+     * @return pps (Performance Per Share) is a PPS_PRECISION number
+     */
+
 
     /***************************************************************************
      *
