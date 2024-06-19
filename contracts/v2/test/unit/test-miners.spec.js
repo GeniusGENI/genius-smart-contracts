@@ -840,6 +840,48 @@ describe("Miners Contract", function () {
         });
     }); // end "exodusBatchAddMiners function"
 
+// TODO -- _setShareRate only used once and can be pulled into _increaseShareRate (Miners.sol)
+    describe("increaseShareRate function", function () {
+        let initialShareRate;
+        const cases = [
+            hre.ethers.BigNumber.from(0),
+            hre.ethers.BigNumber.from(500),
+            hre.ethers.BigNumber.from(2).pow(32),
+            hre.ethers.BigNumber.from(2).pow(64).sub(1),
+        ];
+        const MAX_SHARE_RATE = hre.ethers.BigNumber.from(2).pow(64).sub(1);
+
+        beforeEach(async function () {
+            initialShareRate = await miners.shareRate();
+        });
+
+        cases.forEach((increase) => {
+            it(`share rate should increase by ${increase} up to ${MAX_SHARE_RATE}`, async function () {
+                await miners.increaseShareRateMock(increase);
+                const finalShareRate = await miners.shareRate();
+
+                const expectedShareRate = initialShareRate.add(increase).gt(MAX_SHARE_RATE)
+                    ? MAX_SHARE_RATE
+                    : initialShareRate.add(increase);
+
+                expect(finalShareRate).to.equal(expectedShareRate);
+            });
+        });
+
+            it("adding the max value multiple times still results in the max value", async function () {
+                await miners.increaseShareRateMock(MAX_SHARE_RATE);
+                await miners.increaseShareRateMock(MAX_SHARE_RATE);
+                await miners.increaseShareRateMock(MAX_SHARE_RATE);
+                const finalShareRate = await miners.shareRate();
+
+                const expectedShareRate = MAX_SHARE_RATE;
+
+                expect(finalShareRate).to.equal(expectedShareRate);
+            });
+
+
+    }); // end "increaseShareRate function"
+
 
 // TEMPLATE
     describe("TEMPLATE function", function () {
