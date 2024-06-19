@@ -908,8 +908,25 @@ describe("Miners Contract", function () {
             expect(minerAccountAfter.registeredUser).to.equal(addr2.address);
         });
 
+        it("can not update non-null minerAccount to null", async function () {
+            await miners.connect(addr1).registerUserAccount(addr2.address);
+            await miners.connect(addr1).registerUserAccount(nullAddress);
+            const minerAccountAfter = new MinerAccountStorage(...await miners.minerAccount(addr1.address));
+
+            expect(minerAccountAfter.registeredUser).to.equal(addr2.address);
+        });
+
     }); // end "registerUserAccount function"
 
+//newGeniusMiner
+    describe("newGeniusMiner function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
 
 // TEMPLATE
     describe("TEMPLATE function", function () {
