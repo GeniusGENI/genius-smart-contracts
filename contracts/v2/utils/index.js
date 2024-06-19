@@ -366,26 +366,83 @@ class GeniusCalculator {
     }
 } // end genius class
 
-// TODO -- I'm not  sure this is accurate. Docs conflict w/ smart contracts.
+//// TODO -- I'm not  sure this is accurate. Docs conflict w/ smart contracts.
+///**
+// * Extracts share data and flags from a bigNumber. Bits:
+// *
+// *   | bit 88 | bit 87 | bit 86   | bit 85    | bit 84      | bit 82 - 83 | bit 81  | bit 80 ... bit 1  |
+// *   | Policy | Credit | Released | CO Access | Beneficiary | Reserved    | mintNft | Shares            |
+// *
+// * @param {BigInt|string} shareData - The big number, either as a BigInt or a string that can be parsed as BigInt,
+// *                                    representing the encoded shares and flags.
+// * @returns {Object} An object containing the shares amount and boolean values for each flag.
+//*/
+//const getSharesFlags = (shareData) => {
+//  // Ensure shareData is a BigInt, even if passed as a string
+//  let bigNumber;
+//  // Convert shareData to BigInt if it's a string or ethers.BigNumber
+//  if (typeof shareData === 'string') {
+//    bigNumber = BigInt(shareData);
+//  } else if (BigNumber.isBigNumber(shareData)) {
+//    bigNumber = BigInt(shareData.toString());
+//  } else {
+//    bigNumber = shareData;
+//  }
+//
+//  // Extract flags
+//  const flags = Number(bigNumber >> BigInt(80));  // Extract flags and convert to a standard integer
+//
+//  // Extract shares
+//  const shares = bigNumber & (BigInt(1) << BigInt(80)) - BigInt(1); // Mask the first 83 bits to get the shares
+//
+//  // Decode each flag
+//  const policy = (flags >> 7) & 1;
+//  const credit = (flags >> 6) & 1;
+//  const released = (flags >> 5) & 1;
+//  const coAccess = (flags >> 4) & 1;
+//  const beneficiary = (flags >> 3) & 1;
+//  const mintNft = (flags >> 0) & 1;
+//
+//  return {
+//    shares,
+//    flags,
+//    mintNft: Boolean(mintNft),
+//    beneficiary: Boolean(beneficiary),
+//    coAccess: Boolean(coAccess),
+//    released: Boolean(released),
+//    credit: Boolean(credit),
+//    policy: Boolean(policy)
+//  };
+//};
+
+// TODO -- phase this out for MinerShareData class
 /**
  * Extracts share data and flags from a bigNumber. Bits:
  *
- *   | bit 88 | bit 87 | bit 86   | bit 85    | bit 84      | bit 82 - 83 | bit 81  | bit 80 ... bit 1  |
- *   | Policy | Credit | Released | CO Access | Beneficiary | Reserved    | mintNft | Shares            |
+ *   | bit 88 | bit 87 | bit 86   | bit 85    | bit 84      | bit 83      | bit 82  | bit 81  | bit 80 ... bit 1  |
+ *   | Policy | Credit | Released | CO Access | Beneficiary | ReservedB   | ReservedA | mintNft | Shares           |
  *
- * @param {BigInt|string} shareData - The big number, either as a BigInt or a string that can be parsed as BigInt,
+ * @param {BigNumber|string} shareData - The big number, either as an ethers.BigNumber or a string that can be parsed as ethers.BigNumber,
  *                                    representing the encoded shares and flags.
  * @returns {Object} An object containing the shares amount and boolean values for each flag.
-*/
+ */
 const getSharesFlags = (shareData) => {
-  // Ensure shareData is a BigInt, even if passed as a string
-  const bigNumber = typeof shareData === 'string' ? BigInt(shareData) : shareData;
+  // Ensure shareData is a BigNumber, even if passed as a string
+  let bigNumber;
+  if (typeof shareData === 'string') {
+    bigNumber = BigNumber.from(shareData);
+  } else if (BigNumber.isBigNumber(shareData)) {
+    bigNumber = shareData;
+  } else {
+    throw new Error('shareData must be a BigNumber or a string');
+  }
 
   // Extract flags
-  const flags = Number(bigNumber >> BigInt(80));  // Extract flags and convert to a standard integer
+  const flags = bigNumber.shr(80).toNumber();  // Extract flags and convert to a standard integer
 
   // Extract shares
-  const shares = bigNumber & (BigInt(1) << BigInt(80)) - BigInt(1); // Mask the first 83 bits to get the shares
+  const mask = BigNumber.from(2).pow(80).sub(1); // Create a mask for the first 80 bits
+  const shares = bigNumber.and(mask); // Mask the first 80 bits to get the shares
 
   // Decode each flag
   const policy = (flags >> 7) & 1;
@@ -393,20 +450,27 @@ const getSharesFlags = (shareData) => {
   const released = (flags >> 5) & 1;
   const coAccess = (flags >> 4) & 1;
   const beneficiary = (flags >> 3) & 1;
+  const reservedB = (flags >> 2) & 1;
+  const reservedA = (flags >> 1) & 1;
   const mintNft = (flags >> 0) & 1;
 
   return {
     shares,
+    flags,
     mintNft: Boolean(mintNft),
     beneficiary: Boolean(beneficiary),
     coAccess: Boolean(coAccess),
     released: Boolean(released),
     credit: Boolean(credit),
+    reservedA: Boolean(reservedA),
+    reservedB: Boolean(reservedB),
     policy: Boolean(policy)
   };
 };
 
 
+// TODO -- phase this out for MinerShareData class
+// It would be nice to easily get the "shares" values, which includes shares and flags
 /**
  * Constructs the shareFlags integer from the given boolean flags.
  * Each flag is represented as one of the 5 least significant bits, with the order
@@ -429,6 +493,91 @@ const constructShareFlags = (flags) => {
   return shareFlags;
 };
 
+
+/**
+ * @title MinerShareData
+ * @dev This class extracts and manipulates share data and flags from a big number. The bit layout is as follows:
+ *
+ *   | bit 88 | bit 87 | bit 86   | bit 85    | bit 84      | bit 83      | bit 82  | bit 81  | bit 80 ... bit 1  |
+ *   | Policy | Credit | Released | CO Access | Beneficiary | ReservedB   | ReservedA | mintNft | Shares           |
+ */
+class MinerShareData {
+  /**
+   * @notice Constructs a MinerShareData instance.
+   *
+   * @param {BigNumber|string} shareDataNumber - The big number, either as an ethers.BigNumber or a string that can be parsed as ethers.BigNumber,
+   *                                             representing the encoded shares and flags.
+   * @throws Will throw an error if the input is neither a string nor a BigNumber.
+   */
+  constructor(shareDataNumber) {
+    this.shareDataNumber = this.ensureBigNumber(shareDataNumber);
+    this.parseShareData();
+  }
+
+  /**
+   * @notice Ensures the input is an ethers.BigNumber.
+   *
+   * @param {BigNumber|string} data - The input data.
+   * @returns {BigNumber} The ethers.BigNumber representation of the input data.
+   * @throws Will throw an error if the input is neither a string nor a BigNumber.
+   */
+  ensureBigNumber(data) {
+    if (typeof data === 'string') {
+      return BigNumber.from(data);
+    } else if (BigNumber.isBigNumber(data)) {
+      return data;
+    } else {
+      throw new Error('shareDataNumber must be a BigNumber or a string');
+    }
+  }
+
+  /**
+   * @notice Parses the shareDataNumber to extract shares and flags.
+   */
+  parseShareData() {
+    const flags = this.shareDataNumber.shr(80).toNumber();  // Extract flags and convert to a standard integer
+    const mask = BigNumber.from(2).pow(80).sub(1); // Create a mask for the first 80 bits
+    this.shares = this.shareDataNumber.and(mask); // Mask the first 80 bits to get the shares
+
+    // Decode each flag
+    this.policy = Boolean((flags >> 7) & 1);
+    this.credit = Boolean((flags >> 6) & 1);
+    this.released = Boolean((flags >> 5) & 1);
+    this.coAccess = Boolean((flags >> 4) & 1);
+    this.beneficiary = Boolean((flags >> 3) & 1);
+    this.reservedB = Boolean((flags >> 2) & 1);
+    this.reservedA = Boolean((flags >> 1) & 1);
+    this.mintNft = Boolean((flags >> 0) & 1);
+  }
+
+  /**
+   * @notice Constructs the shareFlags integer from the current boolean flags.
+   *
+   * @returns {number} The integer representing the encoded share flags.
+   */
+  getShareFlags() {
+    let shareFlags = 0;
+    if (this.policy) shareFlags |= (1 << 7);        // Bit 7 (most significant)
+    if (this.credit) shareFlags |= (1 << 6);        // Bit 6
+    if (this.released) shareFlags |= (1 << 5);      // Bit 5
+    if (this.coAccess) shareFlags |= (1 << 4);      // Bit 4
+    if (this.beneficiary) shareFlags |= (1 << 3);   // Bit 3
+    if (this.reservedB) shareFlags |= (1 << 2);     // Bit 2
+    if (this.reservedA) shareFlags |= (1 << 1);     // Bit 1
+    if (this.mintNft) shareFlags |= (1 << 0);       // Bit 0 (least significant)
+    return shareFlags;
+  }
+
+  /**
+   * @notice Recalculates the shareDataNumber based on shares and share flags.
+   *
+   * @returns {BigNumber} The recalculated shareDataNumber.
+   */
+  getShareDataNumber() {
+    const shareFlags = BigNumber.from(this.getShareFlags());
+    return this.shares.or(shareFlags.shl(80));
+  }
+}
 
 /**
  * This class summarizes daily activity and calculates performance metrics.
@@ -793,5 +942,6 @@ module.exports = {
   CalendarDaySummarizer,
   analyzeAndPrintEvents,
   getEventsByName,
-  modifyAllContractsFile
+  modifyAllContractsFile,
+  MinerShareData
 };

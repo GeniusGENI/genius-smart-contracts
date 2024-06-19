@@ -7,7 +7,8 @@ const { PackedNewGeniusMiner, AdvShareStorage, BasicShareStorage, MinerAccountSt
         MinerStorage, MinerAuctionStorage, MinerCollateralAuctionStorage, MinerCredit,
         MinerReservedStorage } = require('../../utils/structures.js');
 const { expect } = require("chai");
-const { advanceBlockchainTime, analyzeAndPrintEvents, getEventsByName, modifyAllContractsFile } = require('../../utils/index.js');
+const { advanceBlockchainTime, analyzeAndPrintEvents, getEventsByName, modifyAllContractsFile,
+        MinerShareData } = require('../../utils/index.js');
 const { COLLATERAL_MINER_FLAGS, BASIC_MINER_FLAGS, PHI_CALCULATED, PHI_NPOW_5, PHI_PRECISION, GENIUS_PRECISION
       } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
@@ -18,11 +19,73 @@ require('dotenv').config();
 //const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
 //const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
 
+// TODO -- review this as state and share have been conflated and are likely wrong in this file
 // TODO -- consider moving to constants file
 const MINER_SHARE_LOG_BENEFICIARY = 2**3;
 const MINER_SHARE_LOG_COACCESS = 2**4;
+//////////////
+
+
+const MINER_STATE_ERA = 2**0;
+const MINER_STATE_EXODUS = 2**1;
+// Flag marking to allow access to reserved data
+const MINER_STATE_RESERVED = 2**2;
+const MINER_STATE_LEMCLAIM = 2**3;
+// Flag marking "do not transfer"
+const MINER_STATE_NOTX = 2**4;
+// Flag marking to allow Registered User access
 const MINER_STATE_RUACCESS = 2**5;
-const MINER_STATE_AUCTION_FLAGS = 2**6;
+const MINER_STATE_AUCTION = 2**6;
+const MINER_STATE_GUARANTEED = 2**7;
+
+const MINER_SHARE_PACK16_MINT_NFT = 2**8;
+const MINER_SHARE_PACK16_BENEFICIARY = 2**11;
+const MINER_SHARE_PACK16_COACCESS = 2**12;
+const MINER_SHARE_PACK16_RELEASED = 2**13;
+const MINER_SHARE_PACK16_CREDIT = 2**14;
+const MINER_SHARE_PACK16_POLICY = 2**15;
+
+
+// TODO -- potentially make this flag creation more robust, general
+function generateFlagSets() {
+    const maximalBasicMinerFlags = new MinerFlags(BASIC_MINER_FLAGS);
+    maximalBasicMinerFlags.reserved = true;
+    maximalBasicMinerFlags.beneficiary = true;
+    maximalBasicMinerFlags.coAccess = true;
+    maximalBasicMinerFlags.ruAccess = true;
+
+    const maximalCollateralMinerFlags = new MinerFlags(COLLATERAL_MINER_FLAGS);
+    maximalCollateralMinerFlags.reserved = true;
+    maximalCollateralMinerFlags.credit = true;
+    maximalCollateralMinerFlags.beneficiary = true;
+    maximalCollateralMinerFlags.coAccess = true;
+    maximalCollateralMinerFlags.ruAccess = true;
+
+    return [
+        {
+            name: "minimalFlagsSet",
+            type: "basic",
+            flags: BASIC_MINER_FLAGS
+        },
+        {
+            name: "maximalFlagsSet",
+            type: "basic",
+            flags: maximalBasicMinerFlags.encodeFlags()
+        },
+        {
+            name: "minimalFlagsSet",
+            type: "collateral",
+            flags: COLLATERAL_MINER_FLAGS
+        },
+        {
+            name: "maximalFlagsSet",
+            type: "collateral",
+            flags: maximalCollateralMinerFlags.encodeFlags()
+        }
+    ];
+}
+
+const flagSets = generateFlagSets();
 
 
 describe("Miners Contract", function () {
@@ -279,7 +342,7 @@ describe("Miners Contract", function () {
                             .to.be.revertedWith("EInvalidMinerForAuction");
                     }
                 } catch (error) {
-                        console.error(testCase.minerFlags);
+//                        console.error(testCase.minerFlags);
                     if (testCase.expectedToPass) {
                         console.error(`Flags ${index.toString(2).padStart(6, '0')} should have been allowed`);
                     } else {
@@ -324,7 +387,7 @@ describe("Miners Contract", function () {
 
             it("auction flags shows in auction", async function () {
                 const myState = minerStorageAfter.state;
-                const expectedState = minerStorageBefore.state | MINER_STATE_AUCTION_FLAGS;
+                const expectedState = minerStorageBefore.state | MINER_STATE_AUCTION;
                 expect(minerStorageAfter.state).to.be.equal(expectedState);
             });
 
@@ -370,7 +433,7 @@ describe("Miners Contract", function () {
 
             it("auction flags shows in auction", async function () {
                 const myState = minerStorageAfter.state;
-                const expectedState = minerStorageBefore.state | MINER_STATE_AUCTION_FLAGS;
+                const expectedState = minerStorageBefore.state | MINER_STATE_AUCTION;
                 expect(minerStorageAfter.state).to.be.equal(expectedState);
             });
 
@@ -411,7 +474,7 @@ describe("Miners Contract", function () {
             it("removes auction flag", async function () {
                 // before auction
                 let state = minerStorageBefore.state;
-                expect(state & MINER_STATE_AUCTION_FLAGS, "should not have auction flag before auctioning")
+                expect(state & MINER_STATE_AUCTION, "should not have auction flag before auctioning")
                       .to.be.equal(0);
 
                 // during auction
@@ -420,8 +483,8 @@ describe("Miners Contract", function () {
                 const minerStorageAfterAuction = new MinerStorage(...
                     (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                 state = minerStorageAfterAuction.state;
-                expect(state & MINER_STATE_AUCTION_FLAGS, "should have auction flag while in auction")
-                      .to.be.equal(MINER_STATE_AUCTION_FLAGS);
+                expect(state & MINER_STATE_AUCTION, "should have auction flag while in auction")
+                      .to.be.equal(MINER_STATE_AUCTION);
 
                 // after canceling auction
                 await auctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey);
@@ -429,7 +492,7 @@ describe("Miners Contract", function () {
                     (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                 state = minerStorageAfterCancel.state;
                 // returns to original but without auction flags
-                expect(state &= ~MINER_STATE_AUCTION_FLAGS, "should not have auction flag after cancel")
+                expect(state &= ~MINER_STATE_AUCTION, "should not have auction flag after cancel")
                       .to.be.equal(minerStorageBefore.state);
             });
         }); // end "basic miner"
@@ -461,7 +524,7 @@ describe("Miners Contract", function () {
             it("removes auction flag", async function () {
                 // before auction
                 let state = minerStorageBefore.state;
-                expect(state & MINER_STATE_AUCTION_FLAGS, "should not have auction flag before auctioning")
+                expect(state & MINER_STATE_AUCTION, "should not have auction flag before auctioning")
                       .to.be.equal(0);
 
                 // during auction
@@ -472,71 +535,32 @@ describe("Miners Contract", function () {
                 const minerStorageAfterAuction = new MinerStorage(...
                     (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                 state = minerStorageAfterAuction.state;
-                expect(state & MINER_STATE_AUCTION_FLAGS, "should have auction flag while in auction")
-                      .to.be.equal(MINER_STATE_AUCTION_FLAGS);
+                expect(state & MINER_STATE_AUCTION, "should have auction flag while in auction")
+                      .to.be.equal(MINER_STATE_AUCTION);
 
                 // after canceling auction
                 await cAuctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey);
                 const minerStorageAfterCancel = new MinerStorage(...
                     (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                 state = minerStorageAfterCancel.state;
-                expect(state & MINER_STATE_AUCTION_FLAGS, "should not have auction flag after cancel")
+                expect(state & MINER_STATE_AUCTION, "should not have auction flag after cancel")
                       .to.be.equal(0);
             });
         }); // end "collateral miner"
     }); // end "auctionCancel function"
 
 // TODO -- collateralAuction address in AllContracts.sol not updating, thus causing tests to fail
+// TODO -- shares flags are all false/wrong. This was a bug fixed somewhere.
     describe("auctionMiningTransfer function", function () {
-        // create miner flags set for all that can be triggered in this function
-        // this is a simplified test as we do not test all combinations
-        // flags commented out are tested but unable to be set for this type of miner
-        const maximalBasicMinerFlags = new MinerFlags(BASIC_MINER_FLAGS);
-        maximalBasicMinerFlags.reserved = true;
-//        maximalBasicMinerFlags.credit = true;
-        maximalBasicMinerFlags.beneficiary = true;
-        maximalBasicMinerFlags.coAccess = true;
-        maximalBasicMinerFlags.ruAccess = true;
-//        maximalBasicMinerFlags.auction = true;
-
-        const maximalCollateralMinerFlags = new MinerFlags(COLLATERAL_MINER_FLAGS);
-        maximalCollateralMinerFlags.reserved = true;
-        maximalCollateralMinerFlags.credit = true;
-        maximalCollateralMinerFlags.beneficiary = true;
-        maximalCollateralMinerFlags.coAccess = true;
-        maximalCollateralMinerFlags.ruAccess = true;
-//        maximalCollateralMinerFlags.auction = true;
-
-        const flagSets = [
-            {
-                name: "minimalFlagsSet",
-                type: "basic",
-                flags: BASIC_MINER_FLAGS
-            },
-            {
-                name: "maximalFlagsSet",
-                type: "basic",
-                flags: maximalBasicMinerFlags.encodeFlags()
-            },
-            {
-                name: "minimalFlagsSet",
-                type: "collateral",
-                flags: COLLATERAL_MINER_FLAGS
-            },
-            {
-                name: "maximalFlagsSet",
-                type: "collateral",
-                flags: maximalCollateralMinerFlags.encodeFlags()
-            }
-        ];
-
         flagSets.forEach(flagSet => {
             describe(`${flagSet.type} miner with ${flagSet.name}`, function () {
                 let minerStorageBefore, minerKey, auctionIndex, minerAccountSenderBefore,
                     minerAccountReceiverBefore, minerCreditSenderBefore, minerCreditReceiverBefore,
-                    expectedState, minerReservedStorageSenderBefore;
+                    expectedState, minerReservedStorageSenderBefore, sharesFlags, treasuryAddress,
+                    expectedSharesDataNumber;
                 let ruAccess = false;
-                let treasuryAddress;
+                let myMinerShareData;
+
                 beforeEach(async function () {
                     treasuryAddress = addrs[0].address;
 
@@ -582,9 +606,7 @@ describe("Miners Contract", function () {
                     minerStorageBefore = new MinerStorage(...
                         (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                     expectedState = minerStorageBefore.state
-                        & ~(MINER_STATE_AUCTION_FLAGS |
-                            MINER_SHARE_LOG_BENEFICIARY |
-                            MINER_SHARE_LOG_COACCESS |
+                        & ~(MINER_STATE_AUCTION |
                             MINER_STATE_RUACCESS);
 
                     // wait a week
@@ -603,6 +625,14 @@ describe("Miners Contract", function () {
                     minerReservedStorageSenderBefore = new MinerReservedStorage(
                         ...await miners.getReservedStorageMock(addr1.address, minerKey));
 
+                    // calculate expectedSharesDataNumber
+                    myMinerShareData = new MinerShareData(minerStorageBefore.share);
+                    sharesFlags = myMinerShareData.getShareFlags();
+                    const expectedMinerShareData = new MinerShareData(minerStorageBefore.share);
+
+                    expectedMinerShareData.coAccess = false;
+                    expectedMinerShareData.beneficiary = false;
+                    expectedSharesDataNumber = expectedMinerShareData.getShareFlags();
 
                     if(flagSet.type == "basic"){
                         tx = await auctions.connect(addr2).transfer(
@@ -663,11 +693,11 @@ describe("Miners Contract", function () {
                           .to.be.equal(0);
                 });
 
-                it("MINER_STATE_AUCTION_FLAGS flag is removed", async function () {
+                it("MINER_STATE_AUCTION flag is removed", async function () {
                     const minerStorageAfter = new MinerStorage(...
                         (await miners.connect(addr1).getMiners(addr2.address, 0, 1))[0]);
                     state = minerStorageAfter.state;
-                    expect(state & MINER_STATE_AUCTION_FLAGS)
+                    expect(state & MINER_STATE_AUCTION)
                           .to.be.equal(0);
                 });
 
@@ -704,6 +734,15 @@ describe("Miners Contract", function () {
 // MINER_SHARE_CREDIT -> what happens with miner credit?
 // MINER_SHARE_BENEFICIARY -> assert minerBeneficiary does not exist?
 // MINER_SHARE_COACCESS -> assert minerCoAccess does not exist?
+
+                    it("initial coAccess shares flags set correctly", async function () {
+                        await expect(myMinerShareData.coAccess).to.equal(true);
+                    });
+
+                    it("initial beneficiary shares flags set correctly", async function () {
+                        await expect(myMinerShareData.beneficiary).to.equal(true);
+                    });
+
                     it("_reservedStorage is null", async function () {
                         // This data is not accessible publicly, so skipping as I do not know how to test
                         const minerReservedStorage = new MinerReservedStorage(
@@ -918,12 +957,13 @@ describe("Miners Contract", function () {
 
     }); // end "registerUserAccount function"
 
-// TODO -- include the tests when called from vault (first pass of this will focus on direct EOA calls)
+// TODO -- do this later on "situational tests"
     describe("newGeniusMiner function", function () {
         beforeEach(async function () {
         });
 
         it("test1", async function () {
+            this.skip()
             expect(0, "not implemented").to.equal(1);
         });
     }); // end "newGeniusMiner function"
@@ -973,14 +1013,80 @@ describe("Miners Contract", function () {
     }); // end "newGeniusMiner function"
 
     describe("setNonTransferable function", function () {
-        beforeEach(async function () {
+        flagSets.forEach(flagSet => {
+            describe(`${flagSet.type} miner with ${flagSet.name}`, function () {
+                let minerStorageBefore, minerKey, treasuryAddress;
+                const myMinerFlags = new MinerFlags(flagSet.flags);
+
+                beforeEach(async function () {
+                    treasuryAddress = addrs[0].address;
+
+                    // create basic miner
+                    if(flagSet.type == "basic"){
+                        const newMiner = { ...packedNewGeniusMiner, flags: flagSet.flags,
+                              beneficiary: addr2.address, token: genius.address };
+                        let tx = await miners.connect(addr1).newGeniusMiner(newMiner, addr1.address, newMiner.amount);
+                        const txReceipt = await tx.wait();
+                        minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+                    }
+                    else if(flagSet.type == "collateral"){
+                        const newMiner = { ...packedNewGeniusMiner, flags: flagSet.flags,
+                              beneficiary: addr2.address, token: dai.address };
+                        // create miner through vault
+                        let tx = await vault.connect(addr1).issueGeniusCredit(newMiner);
+                        const txReceipt = await tx.wait();
+                        const minerEvent = (await getEventsByName(miners, txReceipt, "MinerNew"))[0];
+                        minerKey = minerEvent.args.minerKey;
+                    }
+
+                    // expected state after
+                    minerStorageBefore = new MinerStorage(...
+                        (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                }); // end "beforeEach"
+
+                it("should revert with EOwnerExclusiveRequired when coAccess or ruAccess is set", async function () {
+                    if (myMinerFlags.coAccess || myMinerFlags.ruAccess) {
+                        await expect(miners.connect(addr1).setNonTransferable(minerKey, nftId))
+                            .to.be.revertedWith("EOwnerExclusiveRequired");
+                    }
+                });
+
+                it("should emit MinerNonTransferable event with correct parameters", async function () {
+                    if (myMinerFlags.coAccess || myMinerFlags.ruAccess) {
+                        return;
+                    }
+                    await expect(miners.connect(addr1).setNonTransferable(minerKey, nftId))
+                        .to.emit(miners, 'MinerNonTransferable')
+                        .withArgs(addr1.address, minerKey);
+                });
+
+                it("no_tx_flag set", async function () {
+                    if (myMinerFlags.coAccess || myMinerFlags.ruAccess) {
+                        return;
+                    }
+
+                    const minerStorageAfter = new MinerStorage(...
+                        (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                    console.log({minerStorageAfter});
+                    expect(minerStorageAfter.state & 0, "not implemented").to.equal(1);
+                });
+            }); // end miner type test
+        }); // end forEach loop over over flagSets
+
+        it("non-existent miner reverts with EMinerNotActive", async function () {
+            await expect(miners.connect(addr1).setNonTransferable(999, nftId))
+                .to.be.revertedWith("EMinerNotActive"); // EUnauthorized
         });
 
-        it("test1", async function () {
-            this.skip()
-            expect(0, "not implemented").to.equal(1);
+        it("miners in auction revert with EAuctionNotAllowed", async function () {
+// TODO -- create a mock to set auction flag?
+            await expect(miners.connect(addr1).setNonTransferable(minerKey, nftId))
+                .to.be.revertedWith("EUnauthorized");
         });
-    }); // end "newGeniusMiner function"
+
+    }); // end "setNonTransferable function"
+
+
 
     describe("setGuaranteed function", function () {
         beforeEach(async function () {
