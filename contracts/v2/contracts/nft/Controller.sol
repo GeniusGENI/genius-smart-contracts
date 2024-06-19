@@ -304,6 +304,9 @@ contract NftController is GeniusCore, IERC1155Receiver {
      * @param account of the GENFT owner
      * @param id of the LATEST EDITION'S GENFT to burn
      */
+// TODO: discuss: is there a way to lessen CCCs by having the GENFT Editions contract
+// call the Controller directly and activate functionalitie? ;x  Maybe not but, worth
+// a chat!
     function burnGenft(address account, uint256 id) external onlyGeniusContracts {
 // TODO: does this even need to be non-reentrant?
         IGenftAccess(_latestEdition).burn(account, id, 1);

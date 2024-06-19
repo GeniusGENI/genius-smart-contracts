@@ -2,7 +2,7 @@
 pragma solidity 0.8.23;
 
 /**
- * @dev Interface of the ERC444 standard as defined in the Genius Standard.
+ * @dev Interface of the ERC1618 standard as defined in the Genius Standard.
  *
  * https://geni.app
  * https://geni.to/smartcontract
@@ -115,7 +115,7 @@ interface IERC1618 {
      */
     function supply() external view returns(SupplyAccounting memory);
 
-    function creditOutstanding() external view returns(uint256);
+    function virtualSupply() external view returns(uint256);
 
     function totalSupply() external view returns(uint256);
 
@@ -123,12 +123,32 @@ interface IERC1618 {
 
     function miningSupply() external view returns(uint256);
 
+    /**
+     * @dev ERC1618 introduced a burned supply that is recorded within its
+     * accounting.  With ERC20, the "burned supply" is not accounted for, but in
+     * the ERC1618 standard, the burned supply that is accounted for is called
+     * the "exiled" supply.  It is accounted for because the tokens may or may
+     * not enter the market via "Mining" rewards or via "Staking" rewards.
+     */
     function exiledSupply() external view returns(uint256);
 
-// TODO: update public docs
-    function entireSupply() external view returns(uint88);
-
+    /**
+     * @dev The maximum amount of tokens that will ever exist in the lifetime of
+     * the token.  This is analogous to the fully diluted shares in the stock
+     * market.  ERC1618 introduces a "virtual" supply, and although this supply
+     * is accounted for, the virtual supply is not included in the max supply
+     * because it is not intended for the virtual tokens to ever enter the
+     * public market.  Virtual tokens represent the ERC1618 equivalent of other
+     * tokens that intimately work within the ERC1618 contract ecosystem.
+     */
     function maxSupply() external view returns(uint256);
+
+// TODO: update public docs
+    /**
+     * @dev The *entire* supply of Genius tokens -- includes the virtual tokens
+     * as well as the supply that may be extracted by Mining.
+     */
+    function entireSupply() external view returns(uint88);
 
     /**
      * @dev Market insight views.  These are all 'external' because it is

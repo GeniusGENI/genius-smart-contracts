@@ -33,7 +33,7 @@ bool constant DEVELOPMENT_MODE = true;
  ******************************************************************************/
 
 // Calendar Summary Calculations may only have `period` 1, 10, 100, and 1,000
-error DeveloperInvalidPeriod(uint256 period);
+error DevInvalidPeriod(uint256 period);
 
 // Certain storage arrays disallow the developer from allowing the end user to
 // access or modify the 0th element, as a way to prevent higher gas costs for
@@ -93,7 +93,7 @@ interface ICalendarAccess is ICalendarPublic {
 // TODO: --^
 
     // PPS = Performance Per (Genius) Share
-    function minerTotalPps(uint256 startDay, uint256 lastDayServed, bool minerPolicy)
+    function totalPps(LibGenius.PackedTotalPps calldata packed)
         external returns(uint256 pps);
 
     function local10daySummary(uint256 limit, address beneficiary, bool mintNft)
@@ -145,7 +145,7 @@ interface IVaultAccess is IVaultPublic {
 
     // Required for Genius
     function price(address token) external view returns(uint256 value);
-    function creditOutstanding() external view returns(uint256 outstanding);
+    function virtualSupply() external view returns(uint256 outstanding);
 }
 
 interface IGenftAccess is IGenftPublic {
@@ -182,13 +182,22 @@ interface IGeniusAccess is IGeniusPublic {
         CalendarResults memory results
     ) external;
 
-    // Privileged Access for Collateral Vault
-    function burn(address account, uint256 value) external;
-
     // Required for Miners contract
     function exile(address owner, uint256 _amount) external;
     function mintShareToken(uint256 amount) external;
     function transferToTreasury(address _from, uint256 _amount) external;
+
+    // Required for the Vault
+    function burn(address account, uint256 value) external;
+// TODO: gas optimization: do we pack these? ;x  does that help for gas? ;x
+    function vaultRelease(address receiver, uint256 amount, uint256 premium)
+        external;
+}
+
+interface IGiftAccess is IGiftPublic {
+    // Permissible use by Miners
+    function redeem(PackedGiftRedeem calldata packed)
+        external returns(uint88 genius);
 }
 
 interface IMinersAccess is IMinersPublic {
@@ -246,33 +255,6 @@ interface INftControllerAccess is INftControllerPublic {
  *
  ******************************************************************************/
 
-/**
- * @dev Genius v1 Contracts
- *
- * Source:
- * https://www.gleipnirsecurity.com/_files/ugd/a4dd88_02edf4a4aeef4e6d950db85175488ebb.pdf
- */
-address constant V1_GENIUS_CONTRACT_AUCTIONS = 0x4444445594EE5DeF125A9a30C9962dB911f24444;
-address constant V1_GENIUS_CONTRACT_CALENDAR = 0x44444489FA9588870d4e06003B516d54A2af4444;
-// Previously named "StabilityPool.sol"
-address constant V1_GENIUS_CONTRACT_MINERS = 0x4444444ffA9bD8AF854Ea4E353756b06472F4444;
-address constant V1_GENIUS_CONTRACT_NFT_CONTROLLER = 0x4444444444329C1eC1E8e5aC8903d183F91f3A3f;
-address constant V1_GENIUS_CONTRACT_NFT_001_EDITION = 0x0001196f33963B1e3A93836887a8080dF3888888;
-address constant V1_GENIUS_CONTRACT_NFT_001_PACKS = address(0);
-// Previously named "Penalty.sol"
-address constant V1_GENIUS_CONTRACT_PREMIUM = 0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee;
-address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A535246FCc8;
-address constant V1_GENIUS_CONTRACT_VAULT = 0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444;
-
-/**
- * @dev Genius v2 Contracts
- *
- * These are the contract addresses that are not exposed to community developers via LibGenius.sol.
- */
-// TODO: update with a vanity address -- this is null because it is currently unknown.
-//address constant GENIUS_CONTRACT_MIGRATION = address(0);
-// TODO: ^-- this is not necessary any more... it's now in the LibGenius.
-
 /*******************************************************************************
  *
  *
@@ -318,6 +300,8 @@ uint256 constant MINER_SHARE_MASK_FLAGS = 0xf8 << 80;
 /**
  * @dev Collateral Vault Storage - Flags.
  */
+// TODO: consider moving EXISTS and ACTIVE to LibGenius so everyone knows and
+// can use these flags.
 uint8 constant VAULT_EXISTS = 0x1;
 uint8 constant VAULT_ACTIVE = 0x3;
 uint8 constant VAULT_MASK_FLAGS = 0x3;
@@ -326,6 +310,7 @@ uint8 constant VAULT_REFUND_OVERAGE = 0xfc;
 /**
  * @dev Genius Shares (No-need to be Public)
  */
+// TODO: consider moving to LibGenius so everyone knows this initial amount :)
 uint256 constant INITIAL_SHARE_RATE = 2618033988749;
 // NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
 // TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
@@ -619,17 +604,21 @@ struct PackedMintNft {
 }
 
 // NOTE: Due to the MINER_MAX_GENIUS constraint, the maximum bit size of the
-// base shares will be determined by it.  Based on a maximum of 4.444 Billion
-// Genius, the max bit size is (2^64-1) * GENIUS_PRECISION / the initial share
-// rate, or ~52.6 bits.  Therefore, we can pack the entire range of this value
-// into a uint64.
-struct PackedGiftExtractGenius {
+// GIFT shares will be determined by it.  Based on a maximum of 4.444 Billion
+// Genius, the max bit size is:
+//
+// 4.444 * 10^9 (Billion) * GENIUS_PRECISION * SHARE_PRECISION
+//      / INITIAL_SHARE_RATE = ~80.5 bits
+//
+// Therefore, we will pack the entire range of this value into a uint96 since
+// that's also the nearest amount that'll fill up the remainder of the 1 slot
+// target struct size.
+struct PackedGiftRedeem {
+    // slot 1
     address owner;
-    uint64 amount;
-// TODO: remove this if we will not use it -- AND THE SAME FOR ALL PACKED STRUCTS!
-// Remove any unused bits...it only ends up requiring extra gas from packing operations
-// and memory allocation.
-    uint32 unused;
+    uint96 amount;
+    // slot 2
+    uint256 shareRate;
 }
 
 /*******************************************************************************
@@ -665,7 +654,9 @@ abstract contract GeniusCore is ReentrancyGuard {
     // How about set all Genius Contract addresses through here...?  That sounds nice :)
     constructor() {
         _v2genius = IGeniusAccess(GENIUS_CONTRACT_TOKEN);
+// TODO: consider removing Miners since not every contract interracts with it.  Well, does every contract interract with Miners ???
         _v2miners = IMinersAccess(GENIUS_CONTRACT_MINERS);
+// TODO: if every contract doesn't use the NFT Controller, consider removing it
         _v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
     }
 

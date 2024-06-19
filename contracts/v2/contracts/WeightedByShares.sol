@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity ^0.8.4;
+pragma solidity 0.8.23;
 import "./LibGenius.sol";
 
 // TODO: consider the weight *only* being done by the Miner's SHARES ...since
@@ -76,7 +76,6 @@ error EInvalidShareAmount();
  *
  ******************************************************************************/
 
-//uint256 constant MINER_MAX_GENIUS_OOM = 18;
 uint256 constant MINER_MAX_SHARES_OOM = 24;
 
 /*******************************************************************************
@@ -158,14 +157,6 @@ contract WeightedByShares {
         uint40 _14;
     }
 
-//    // The OOM data is the same population size except for the last data slot
-//    struct OomGenius_15 {
-//        uint64 _15;
-//        uint64 _16;
-//        uint64 _17;
-//        uint64 _18;
-//    }
-
     struct OomShares_15 {
         uint40 _15;
         uint32 _16;
@@ -178,16 +169,6 @@ contract WeightedByShares {
         uint16 _23;
         uint16 _24;
     }
-
-//    struct GeniusPopulation {
-//        // 5 slots -- read the slot by OOM :)
-//        OomPopulation_00 _00;
-//        OomPopulation_03 _03;
-//        OomPopulation_06 _06;
-//        OomPopulation_10 _10;
-//        // OOM 15 through 18
-//        OomGenius_15 _15;
-//    }
 
     struct SharesPopulation {
         OomPopulation_00 _00;

@@ -135,7 +135,7 @@ contract Miners is GeniusCore {
 //        _v2gift = IGiftPublic(GENIUS_CONTRACT_GIFT_TOKEN);
 
         // Migration Genius v1 contract state
-        _share.rate = uint64(ICalendarV1(V1_GENIUS_CONTRACT_CALENDAR).shareRate());
+        g_share.rate = uint64(ICalendarV1(V1_GENIUS_CONTRACT_CALENDAR).shareRate());
     }
 
     /***************************************************************************
@@ -557,8 +557,8 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
-    AdvShareStorage internal _share;
-    BasicShareStorage internal _basicShare;
+    AdvShareStorage public g_share;
+    BasicShareStorage public g_basicShare;
 
 // TODO: shouldn't miner storage be PUBLIC???
 
@@ -619,18 +619,18 @@ contract Miners is GeniusCore {
         // Overflow not possible -- theoretical limits have been pre-calculated
         // in the technology specifications sheets.  Refer to them in the file:
         // "Collateral Vault Research & Inflation Schedule"
-        if (_share.pending != 0) {
+        if (g_share.pending != 0) {
             unchecked {
-                _share.amount += _share.pending;
+                g_share.amount += g_share.pending;
             }
-            _share.pending = 0;
+            g_share.pending = 0;
         }
 
-        if (_basicShare.pending != 0) {
+        if (g_basicShare.pending != 0) {
             unchecked {
-                _basicShare.amount += _basicShare.pending;
+                g_basicShare.amount += g_basicShare.pending;
             }
-            _basicShare.amount = 0;
+            g_basicShare.amount = 0;
         }
     }
 
@@ -1053,7 +1053,7 @@ contract Miners is GeniusCore {
         if (rate == 0) {
             // If the share rate information has not been loaded yet, then load
             // it from storage
-            rate = _share.rate;
+            rate = g_share.rate;
         }
 
         if (rate < MAX_SHARE_RATE) {
@@ -1075,7 +1075,7 @@ contract Miners is GeniusCore {
      **************************************************************************/
 
     function shareRate() external view returns(uint64 rate) {
-        return _share.rate;
+        return g_share.rate;
     }
 
 //    /**
@@ -1116,6 +1116,10 @@ contract Miners is GeniusCore {
         // STEP 1: Manage token accounting and token-specific requirement checks
         uint256 genius;
 
+// TODO: gas optimization
+// For any of these functions that are calling the _v2genius contract, Genius is
+// able to return the Supply Accounting to save on CCCs.
+
         // CREDIT MINER
         // Miner created by the Collateral Vault with a collateral deposit
         if (msg.sender == GENIUS_CONTRACT_VAULT) {
@@ -1130,6 +1134,9 @@ contract Miners is GeniusCore {
             }
 
 // TODO: CCC policy: damn, can we get around calling this contract twice? :(
+// TODO: receive Supply() to pass to NEW MINER :)
+// ...make a new function that's more descriptive?  as long as no one else is using this variable...
+// we only need to pass the (new) mining supply and the (updated) reserve supply.
             _v2genius.mintMining(genius);
         }
 
@@ -1143,6 +1150,9 @@ contract Miners is GeniusCore {
 
             owner = msg.sender;
             genius = params.amount;
+// TODO: receive Supply() to pass to NEW MINER :)
+// ...make a new function that's more descriptive?  as long as no one else is using this variable...
+// we only need to pass the (new) mining supply and the (updated) reserve supply.
             _v2genius.transferFrom(owner, address(this), genius);
         }
 
@@ -1159,14 +1169,24 @@ contract Miners is GeniusCore {
                 revert DevMustBeAdvanced();
             }
 
+// TODO: contract byte size
+// may be able to reduce byte size by changing to msg.sender with an
+// 'if' at the beginning of this function: if (not Vault contract) owner = msg.sender
             owner = msg.sender;
-            genius = IGiftPublic(GENIUS_CONTRACT_GIFT_TOKEN).extractGenius(
-                IGiftPublic.PackedGiftExtractGenius({
+            genius = IGiftAccess(GENIUS_CONTRACT_GIFT_TOKEN).redeem(
+                PackedGiftRedeem({
                     owner: owner,
-                    amount: uint64(params.amount),
-                    unused: 0
+                    amount: uint96(params.amount),
+// TODO: gas optimization: is there any way to get around this?  I guess a warm read isn't too bad!
+                    // Will cause a warm-read when the Share Rate is read again
+                    // in {_newGeniusMiner}.
+                    shareRate: g_share.rate
                 })
             );
+
+// TODO: receive Supply() to pass to NEW MINER :)
+// ...make a new function that's more descriptive?  as long as no one else is using this variable...
+// we only need to pass the (new) mining supply and the (updated) reserve supply.
             _v2genius.mintShareToken(genius);
         }
 
@@ -1193,6 +1213,9 @@ contract Miners is GeniusCore {
 
             IERC20(GENIUS_CONTRACT_LEGACY).transferFrom(owner, address(0),
                 params.amount);
+// TODO: receive Supply() to pass to NEW MINER :)
+// ...make a new function that's more descriptive?  as long as no one else is using this variable...
+// we only need to pass the (new) mining supply and the (updated) reserve supply.
             _v2genius.mintMining(genius);
         }
 
@@ -2034,18 +2057,18 @@ contract Miners is GeniusCore {
 // TODO: combine these and emit the event!
         uint256 shareAmount = uint256(_unpackShareAmount(miner.share));
         unchecked {
-            BasicShare memory share = _cacheBasicShare();
+            BasicShare memory bs = _cacheBasicShare();
             // No need to incredment the amount of Advanced Miner Genius that is
             // locked up because we derive it by subtracting the value of the
             // Basic Miner Genius that's locked.
-            share.mining -= miner.genius;
-            share.pending -= shareAmount;
-            _saveBasicShare(share);
+            bs.mining -= miner.genius;
+            bs.pending -= shareAmount;
+            _saveBasicShare(bs);
 
 // TODO: maybe we don't need to cast this to uint96?  (since shareAmount uint88 < uint96)
 // let's see what the compiler says :)
             // Increase the system's newest Advanced Shares by the share amount
-            _share.pending += uint96(shareAmount);
+            g_share.pending += uint96(shareAmount);
         }
 
 //        _v2genius.moveBasicToAdvancedSupply(m.principal);
@@ -2874,11 +2897,11 @@ contract Miners is GeniusCore {
         public view returns(LibGenius.ShareSummary memory shares)
     {
         shares = LibGenius.ShareSummary({
-            advanced: _share.amount,
-            advancedPending: _share.pending,
-            basic: _basicShare.amount,
-            basicPending: _basicShare.pending,
-            basicMining: _basicShare.mining
+            advanced: g_share.amount,
+            advancedPending: g_share.pending,
+            basic: g_basicShare.amount,
+            basicPending: g_basicShare.pending,
+            basicMining: g_basicShare.mining
         });
     }
 
@@ -2950,6 +2973,8 @@ contract Miners is GeniusCore {
      * @param bene is short for the Beneficiary of the Miner's rewards
      */
     function _setupAccountAccess(
+// TODO: review: have we Emitted the proper sub-account items?
+// This way accounts know what accounts they have access to... ;x
         LibGenius.MinerAccount memory account,
         address owner,
         uint16 flags,
@@ -2967,6 +2992,7 @@ contract Miners is GeniusCore {
             user != address(0) &&
             account.registeredUser == address(0)
         ) {
+// TODO: this could just call an internal function ... and suppress any revert? ;x
             // NOTE: the parent function that called this function will be
             // responsible for updating the `registeredUser` value in storage.
             account.registeredUser = user;
@@ -3039,26 +3065,26 @@ contract Miners is GeniusCore {
 //        _decMinerPopulation(_genius, _shares);
     }
 
-    function _cacheBasicShare() internal view returns(BasicShare memory share) {
-        BasicShareStorage memory basic = _basicShare;
-        share = BasicShare({
+    function _cacheBasicShare() internal view returns(BasicShare memory s) {
+        BasicShareStorage memory basic = g_basicShare;
+        s = BasicShare({
             amount: basic.amount,
             pending: basic.pending,
             mining: basic.mining
         });
     }
 
-    function _saveBasicShare(BasicShare memory share) internal {
-        _basicShare = BasicShareStorage({
-            amount: uint88(share.amount),
-            pending: uint80(share.pending),
-            mining: uint88(share.mining)
+    function _saveBasicShare(BasicShare memory s) internal {
+        g_basicShare = BasicShareStorage({
+            amount: uint88(s.amount),
+            pending: uint80(s.pending),
+            mining: uint88(s.mining)
         });
     }
 
-    function _cacheAdvShare() internal view returns(AdvShare memory share) {
-        AdvShareStorage memory adv = _share;
-        share = AdvShare({
+    function _cacheAdvShare() internal view returns(AdvShare memory s) {
+        AdvShareStorage memory adv = g_share;
+        s = AdvShare({
             amount: adv.amount,
             pending: adv.pending,
             rate: adv.rate
@@ -3066,11 +3092,11 @@ contract Miners is GeniusCore {
     }
 
 // TODO: note that this has NOT BEEN USED YET.  So we will delete it if it does not get used by end of project.
-    function _saveAdvShare(AdvShare memory share) internal {
-        _share = AdvShareStorage({
-            amount: uint96(share.amount),
-            pending: uint96(share.pending),
-            rate: uint64(share.rate)
+    function _saveAdvShare(AdvShare memory s) internal {
+        g_share = AdvShareStorage({
+            amount: uint96(s.amount),
+            pending: uint96(s.pending),
+            rate: uint64(s.rate)
         });
     }
 
@@ -3134,54 +3160,17 @@ contract Miners is GeniusCore {
             revert EInvalidMinerFlags();
         }
 
-        // TODO V2: what if it is eventually impossible to own 1 Share of
-        // Genius?  I guess it only makes sense that no one does Genius mining!
-        // So then what do people do?  We need to allow miners to be created
-        // even if they yield 0 Shares.  This allows people to still use the
-        // Collateral Vault to potentially get GENI for "under market rate".
-        //
-        // Let's figure out "how far into the future" it will take GENI to get
-        // to this point.  Then what do we want to do, then?  We may want to
-        // increase the precision of Genius Shares.
-        //
-        // Proposal: if someone wants to create a 0-share miner that has not
-        // deposited liquidity (i.e. this is a regular basic or advanced miner)
-        // then require a GENFT to be burned!
-
-//        if (_miningPolicy && _promiseDays < 90) {
+        // If an advanced miner was set for less than 90 promise days...
         if (_flags & MINER_SHARE_PACK16_POLICY != 0 && _promiseDays < 90) {
             revert EPromiseDays();
         }
 
-// TODO V2: we should find a way to resolve an issue where there are no
-// reward shares.  We should still allow users to lock up their tokens,
-// right?  I mean, why not?
-
+        // Although Miners may be created with zero shares, they are not
+        // permitted to be created without Genius.
         if (_genius == 0) {
             revert EInvalidGeniusMiner();
         }
-        else if (_genius > MINER_MAX_GENIUS) {
-            revert EInvalidGeniusMiner();
-        }
-        else {
-            // The Genius amount is VALID, and how about the Shares amount?
-// TODO: does it actually use less gas to have this blank condition scope?
-// ...instead of capturing !(condition) ?  My guess is that the worst case
-// scenario is that the byte size of the contract is larger...
-
-// TODO: at the moment, we will allow 0-share Miners to be created, regardless
-// of the token used to create the Miner.  This rule may remain since Miners are
-// required to do any revenue action.  (Except the market arbitrage revenue
-// actions, of course...)
-//
-//            if (rewardShares == 0 && _flags & MINER_SHARE_PACK16_CREDIT != 0) {
-//                // allowed :)
-//            }
-//            else {
-//                // not allowed ;(
-//                revert EInvalidGeniusMiner();
-//            }
-        }
+        // NOTE: ERC1618 handles the maximum amount of Miner Genius allowed
 
 // SHEIT!  We do need the mintNft thing
 
@@ -3222,7 +3211,7 @@ contract Miners is GeniusCore {
             rewardShares = uint88(
                 calculateEffectiveGenius(_genius, _promiseDays)
                     * SHARE_PRECISION
-// TODO: gas optimization: reading _share.rate will be ~2100 gas; however, we
+// TODO: gas optimization: reading g_share.rate will be ~2100 gas; however, we
 // do need to read this slot anyways for the share information... but we only
 // need the share information if we will summarize a day :|  We have options to
 // what type of data we will load, logically.  For example,
@@ -3232,7 +3221,7 @@ contract Miners is GeniusCore {
 //  2. Well, we have to call the Genius Calendar twice to have this info...
 //  3. We need to call the Genius Calendar to get the premium level.  So we must
 //      load the Genius Calendar information anyways.
-                    / _share.rate
+                    / g_share.rate
             );
         } // end unchecked
 
@@ -3249,20 +3238,24 @@ contract Miners is GeniusCore {
 *******************************************************************************/
 
 // TODO: gas optimization: do we need to load all of this?  For example
-// TODO: gas optimization: accessing _share.rate will cost 100 gas since the
+// TODO: gas optimization: accessing g_share.rate will cost 100 gas since the
 // read from storage will be a "warm read" instead of a cold read.
         LibGenius.ShareSummary memory ss = shareSummary();
+// TODO: gas optimization:
+// pass to the calendar the mining/entire supply (both uint88)
+// This will save us 1 CCC :)
         CalendarResults memory results = _v2calendar.newMiner(
             _owner,
             rewardShares,
             ss,
             _flags & MINER_SHARE_PACK16_MINT_NFT != 0
         );
+// TODO: we could always have da miner like, earn extra GENI principal from summarizing the days this way? ;x
+// That locks that shiz up longer ;)
 
 // TODO V2: do not call contract unless absolutely necessary.  Is it better to
 // read the last summarized day to check if this must be called?  Or is it more
 // expensive to just call this function?
-
 
 // TODO V2: shouldn't the miner population information remain in the Miners
 // contract?  This saves gas when creating miners and NEM-ing.  The premium
@@ -3282,14 +3275,14 @@ contract Miners is GeniusCore {
             // _activatePendingShares()
             // _increaseShareRate(increase value returned, loaded memory shareRate)
             _activatePendingShares();
-            _increaseShareRate(results.shareRateInc, _share.rate);
+            _increaseShareRate(results.shareRateInc, g_share.rate);
         }
 
         if (_flags & MINER_SHARE_PACK16_POLICY != 0) {
             // This miner uses the Advanced Mining policy
             unchecked {
                 // pending = 96 bit
-                _share.pending += uint96(rewardShares);
+                g_share.pending += uint96(rewardShares);
             }
         }
         else {
@@ -3345,15 +3338,9 @@ contract Miners is GeniusCore {
             premiumStart: results.premiumLevel
         });
         } // end unchecked
-    }
 
-///**
-// * @dev Returns the storage pointer
-// * @param genius is true if the population data is Genius, false for Shares.
-// * @param oom is the order of magnitude for the storage reference
-// */
-//function _populationStorageSlot(bool genius, uint256 oom) internal {
-//}
+// TODO: Emit an ActiveReward for this Miner key? ;x
+    }
 
     /**
      * @dev A Bonus Miner that users receive for migrating :D  They only receive
@@ -3510,7 +3497,7 @@ contract Miners is GeniusCore {
         }
     }
 
-    function _packShare(LibGenius.MinerShare memory share) private pure returns(uint88 packed) {
+    function _packShare(LibGenius.MinerShare memory s) private pure returns(uint88 packed) {
         // bits 0-82 is share.amount
         // bit 83 is share.beneficiary
         // bit 84 is share.coAccess
@@ -3522,24 +3509,24 @@ contract Miners is GeniusCore {
         //                              0x1         2         3         4         5         6         1234
         //                              0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
         //                                1234         6         5         4         3         2         1
-//        packed |= uint88(share.amount & 0x00000000000000000000000000000000000000000003ffffffffffffffffffff);
-        packed |= uint88(share.amount & MINER_SHARE_MASK_AMOUNT);
+//        packed |= uint88(s.amount & 0x00000000000000000000000000000000000000000003ffffffffffffffffffff);
+        packed |= uint88(s.amount & MINER_SHARE_MASK_AMOUNT);
 
 // TODO: does solidity calculate these large numbers in byte code?  or does solidity always do the calculations when
 // this function runs?  if the latter, then it's better to simply use a constant, right?
-        if (share.beneficiary) {
+        if (s.beneficiary) {
             packed |= uint88(MINER_SHARE_BENEFICIARY);
         }
-        if (share.coAccess) {
+        if (s.coAccess) {
             packed |= uint88(MINER_SHARE_COACCESS);
         }
-        if (share.released) {
+        if (s.released) {
             packed |= uint88(MINER_SHARE_RELEASED);
         }
-        if (share.credit) {
+        if (s.credit) {
             packed |= uint88(MINER_SHARE_CREDIT);
         }
-        if (share.policy) {
+        if (s.policy) {
             packed |= uint88(MINER_SHARE_POLICY);
         }
     }
@@ -3547,15 +3534,15 @@ contract Miners is GeniusCore {
     /**
      * @dev Unpacks only the "share flags" from the MinerStorage `share`.
      */
-    function _unpackShareFlags(uint256 share) internal pure returns(uint8 shareFlags) {
-        shareFlags = uint8(share >> 82);
+    function _unpackShareFlags(uint256 s) internal pure returns(uint8 shareFlags) {
+        shareFlags = uint8(s >> 82);
     }
 
     /**
-     * @dev Unpacks only the `amount` from the MinerStorage `share`.
+     * @dev Unpacks only the `amount` from the MinerStorage `s`.
      */
-    function _unpackShareAmount(uint256 share) internal pure returns(uint88 amount) {
-        amount = uint88(share & MINER_SHARE_MASK_FLAGS);
+    function _unpackShareAmount(uint256 s) internal pure returns(uint88 amount) {
+        amount = uint88(s & MINER_SHARE_MASK_FLAGS);
     }
 
     /**
@@ -3655,10 +3642,10 @@ contract Miners is GeniusCore {
      */
     function _setShareRate(uint256 rate) internal {
         if (rate < MAX_SHARE_RATE) {
-            _share.rate = uint64(rate);
+            g_share.rate = uint64(rate);
         }
         else {
-            _share.rate = MAX_SHARE_RATE;
+            g_share.rate = MAX_SHARE_RATE;
         }
     }
 
@@ -3690,7 +3677,7 @@ contract Miners is GeniusCore {
 
 // quick reference...
 // TODO: why not have this shiz be public????  The public would love this info.
-//    AdvShareStorage internal _share;
+//    AdvShareStorage internal g_share;
 //    struct AdvShareStorage {
 //        uint96 amount;
 //        uint96 next;
@@ -3698,7 +3685,7 @@ contract Miners is GeniusCore {
 //    }
 //
 //    // Since Basic Miners are limited, make them do the extra read!  Fuckers.
-//    BasicShareStorage internal _basicShare;
+//    BasicShareStorage internal g_basicShare;
 //    struct BasicShareStorage {
 //        uint88 amount;
 //        uint80 next;
