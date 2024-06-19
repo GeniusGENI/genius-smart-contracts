@@ -577,6 +577,28 @@ class MinerShareData {
     const shareFlags = BigNumber.from(this.getShareFlags());
     return this.shares.or(shareFlags.shl(80));
   }
+
+  /**
+   * @notice Updates the flags using a given flag number and readjusts all the flags.
+   *
+   * @param {number|BigNumber} flagNumber - The integer or BigNumber representing the encoded share flags.
+   * @throws Will throw an error if the input is neither a number nor a BigNumber.
+   */
+  updateFlagsByFlagNumber(flagNumber) {
+    let bigFlagNumber;
+
+    if (typeof flagNumber === 'number') {
+      bigFlagNumber = BigNumber.from(flagNumber);
+    } else if (BigNumber.isBigNumber(flagNumber)) {
+      bigFlagNumber = flagNumber;
+    } else {
+      throw new Error('flagNumber must be a number or a BigNumber');
+    }
+
+    const newShareDataNumber = this.shares.or(bigFlagNumber.shl(80));
+    this.shareDataNumber = newShareDataNumber;
+    this.parseShareData();
+  }
 }
 
 /**
