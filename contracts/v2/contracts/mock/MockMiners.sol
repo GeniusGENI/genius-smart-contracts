@@ -18,4 +18,37 @@ contract MockMiners is Miners {
         g_share.rate = uint64(ICalendarV1(V1_GENIUS_CONTRACT_CALENDAR).shareRate());
     }
 
+    /**
+     * @notice Retrieves the MinerReservedStorage for a given address and id.
+     * @param user The address of the user.
+     * @param id The id of the reserved storage.
+     * @return The MinerReservedStorage structure.
+     */
+    function getReservedStorage(address user, uint256 id) public view returns (MinerReservedStorage memory) {
+        return _reservedStorage[user][id];
+    }
+
+    /**
+     * @dev Privileged function to allow contracts to specify how much the
+     * share rate will increase.  This "increase" amount is calculated (or
+     * received) by the originating contract.
+     * @param increase the amount of Genitos to raise the global share rate
+     */
+    function increaseShareRateMock(uint64 increase) external {
+        _increaseShareRate(increase, 0);
+    }
+
+
+
+    function activatePendingSharesMock() external {
+        // Shares 'pending' will be added onto the accounted shares
+        _activatePendingShares();
+    }
+
+
+    function setPendingShares(uint256 _g_share, uint256 _g_basicShare) external {
+            g_share.pending = uint96(_g_share);
+            g_basicShare.amount = uint88(_g_basicShare);
+    }
+
 }

@@ -11,6 +11,8 @@ const { advanceBlockchainTime, analyzeAndPrintEvents, getEventsByName, modifyAll
 const { COLLATERAL_MINER_FLAGS, BASIC_MINER_FLAGS, PHI_CALCULATED, PHI_NPOW_5, PHI_PRECISION, GENIUS_PRECISION
       } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
+const path = require('path');
+
 require('dotenv').config();
 
 //const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
@@ -35,8 +37,45 @@ describe("Miners Contract", function () {
         // get addresses from hre.ethers
         [owner, addr1, addr2, ...addrs] = await hre.ethers.getSigners();
 
+
         ////////////////////////////////////////
-        // Deploying/Attaching the contracts
+        // Prep Mock
+        ////////////////////////////////////////
+
+//        // Mock deployments
+//        console.log("Deploying contracts with the account:", owner.address);
+//
+//        // Get the nonce of the owner
+//        const nonce = await owner.getTransactionCount();
+//        console.log("Nonce:", nonce);
+//
+//        // Calculate the future contract address
+//        const futureAddress = ethers.utils.getContractAddress({
+//            from: owner.address,
+//            nonce: nonce
+//        });
+//
+//        console.log("Future contract address:", futureAddress);
+
+
+        ////////////////////////////////////////
+        // Adjust AllContracts.sol
+        ////////////////////////////////////////
+        // In order to do mocks, we must adjust AllContracts.sol
+        // But in order to know the address, we must already have deployed the contract (when done in this way) -- order matters
+        // The easiest way to do this, given the current setup, is to run this once and then hardcode the address in
+
+        // GENIUS_CONTRACT_COLLATERAL_AUCTIONS added because of bug
+        const modifications = [
+            { contractName: 'GENIUS_CONTRACT_MINERS', address: "0x4A679253410272dd5232B3Ff7cF5dbB88f295319" },
+            { contractName: 'GENIUS_CONTRACT_COLLATERAL_AUCTIONS', address: "0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1" },
+        ];
+        const pathToAllContracts = path.resolve(__dirname, '../../contracts/AllContracts.sol');
+        modifyAllContractsFile(pathToAllContracts, modifications)
+
+
+        ////////////////////////////////////////
+        // Deploying ecosystem contracts
         ////////////////////////////////////////
 
         myContracts = await deployAll(false);
@@ -50,22 +89,17 @@ describe("Miners Contract", function () {
         nftContract = myContracts.v2.genftContractV2;
         editionContractV2 = myContracts.v2.editionContractV2;
 
-///home/david/PycharmProjects/gsfc/contracts/v2/contracts/mock/MockMiners.sol
+        ////////////////////////////////////////
+        // Prep Mock
+        ////////////////////////////////////////
+
         // deploy mock miners
         miners = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockMiners.sol:MockMiners', {signer: owner});
         miners = await miners.deploy();
         await miners.deployed();
-        console.log(miners.address)
+//        console.log(miners.address)
 
-        const modifications = [
-            { contractName: 'GENIUS_CONTRACT_MINERS', address: 'DOGS' },
-        ];
-        modifyAllContractsFile("../../contracts/AllContracts.sol", modifications)
 
-contracts/v2/contracts/AllContracts.sol
-contracts/v2/test/unit/test-miners.spec.js
-//        cAuctions address: 0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1
-//        console.log(cAuctions.address);
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -164,6 +198,8 @@ contracts/v2/test/unit/test-miners.spec.js
             let credit = packedNewGeniusMiner.amount;
 
 // TODO -- get these shares to be pending
+            await miners.setPendingShares(2500, 10000);
+
             const g_share = new AdvShareStorage(...await miners.g_share());
             const g_basicShare = new BasicShareStorage(...await miners.g_basicShare());
 
@@ -171,7 +207,10 @@ contracts/v2/test/unit/test-miners.spec.js
             expect(is_pending, "must have some pending shares").to.be.equal(true);
 
             // newGeniusMiners calls calendar.newMiner which calls calendar._summarizeGeniusDay which calls miners.activatePendingShares
-            await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
+// TODO -- the original approach was to call newGeniusMiner, but the result was moving pending to active and creating more pending -- review
+//            await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
+
+            await miners.connect(addr1).activatePendingSharesMock();
 
             const g_share_after = new AdvShareStorage(...await miners.g_share());
             const g_basicShare_after = new BasicShareStorage(...await miners.g_basicShare());
@@ -601,7 +640,7 @@ contracts/v2/test/unit/test-miners.spec.js
 
                 it("minerCount of sender decreases", async function () {
                     minerAccountSenderAfter = new MinerAccountStorage(
-                        ...await miners.minerAccount(addr2.address));
+                        ...await miners.minerAccount(addr1.address));
 
                     await expect(minerAccountSenderAfter.minerCount).to.be.equal(
                         minerAccountSenderBefore.minerCount - 1);

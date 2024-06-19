@@ -711,6 +711,7 @@ async function getEventsByName(contract, receipt, eventName) {
         args: event.args
     }));
 }
+
 /**
  * @notice Modifies specified contract addresses in the given Solidity file.
  * @dev This function reads a Solidity contract file, modifies the specified contract addresses,
@@ -765,7 +766,7 @@ function modifyAllContractsFile(filePath, modifications) {
     // Write the modified content back to the file
     try {
         fs.writeFileSync(filePath, contractContent, 'utf8');
-        console.log('Contract modified successfully.');
+//        console.log('Contract modified successfully.');
     } catch (err) {
         throw new Error(`Error writing the contract file: ${err.message}`);
     }
