@@ -1067,15 +1067,18 @@ describe("Miners Contract", function () {
                         .to.be.revertedWith("EAuctionNotAllowed");
                 });
 
-                it("no_tx_flag set", async function () {
+                it("NOTX_flag set", async function () {
+                    // we ignore when we have these flags as they revert
                     if (myMinerFlags.coAccess || myMinerFlags.ruAccess) {
                         return;
                     }
 
+                    await miners.connect(addr1).setNonTransferable(minerKey, nftId);
+
                     const minerStorageAfter = new MinerStorage(...
                         (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                     console.log({minerStorageAfter});
-                    expect(minerStorageAfter.state & MINER_STATE_NOTX).to.equal(1);
+                    expect(minerStorageAfter.state & MINER_STATE_NOTX).to.equal(MINER_STATE_NOTX);
                 });
             }); // end miner type test
         }); // end forEach loop over over flagSets
