@@ -19,31 +19,44 @@ require('dotenv').config();
 //const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
 //const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
 
-// TODO -- review this as state and share have been conflated and are likely wrong in this file
-// TODO -- consider moving to constants file
-const MINER_SHARE_LOG_BENEFICIARY = 2**3;
-const MINER_SHARE_LOG_COACCESS = 2**4;
-//////////////
+//const MINER_SHARE_LOG_BENEFICIARY = 2**3;
+//const MINER_SHARE_LOG_COACCESS = 2**4;
+////////////////
+//
+//const MINER_STATE_ERA = 2**0;
+//const MINER_STATE_EXODUS = 2**1;
+//// Flag marking to allow access to reserved data
+//const MINER_STATE_RESERVED = 2**2;
+//const MINER_STATE_LEMCLAIM = 2**3;
+//// Flag marking "do not transfer"
+//const MINER_STATE_NOTX = 2**4;
+//// Flag marking to allow Registered User access
+//const MINER_STATE_RUACCESS = 2**5;
+//const MINER_STATE_AUCTION = 2**6;
+//const MINER_STATE_GUARANTEED = 2**7;
+
+//const MINER_SHARE_PACK16_MINT_NFT = 2**8;
+//const MINER_SHARE_PACK16_BENEFICIARY = 2**11;
+//const MINER_SHARE_PACK16_COACCESS = 2**12;
+//const MINER_SHARE_PACK16_RELEASED = 2**13;
+//const MINER_SHARE_PACK16_CREDIT = 2**14;
+//const MINER_SHARE_PACK16_POLICY = 2**15;
 
 
-const MINER_STATE_ERA = 2**0;
-const MINER_STATE_EXODUS = 2**1;
+const MINER_SHARE_LOG_BENEFICIARY = 2**MinerFlagsEnums.Share.BENEFICIARY;
+const MINER_SHARE_LOG_COACCESS = 2**MinerFlagsEnums.Share.CO_ACCESS;
+
+const MINER_STATE_ERA = 2**MinerFlagsEnums.State.ERA;
+const MINER_STATE_EXODUS = 2**MinerFlagsEnums.State.EXODUS;
 // Flag marking to allow access to reserved data
-const MINER_STATE_RESERVED = 2**2;
-const MINER_STATE_LEMCLAIM = 2**3;
+const MINER_STATE_RESERVED = 2**MinerFlagsEnums.State.RESERVED;
+const MINER_STATE_LEMCLAIM = 2**MinerFlagsEnums.State.LEM_CLAIM;
 // Flag marking "do not transfer"
-const MINER_STATE_NOTX = 2**4;
+const MINER_STATE_NOTX = 2**MinerFlagsEnums.State.NO_TX;
 // Flag marking to allow Registered User access
-const MINER_STATE_RUACCESS = 2**5;
-const MINER_STATE_AUCTION = 2**6;
-const MINER_STATE_GUARANTEED = 2**7;
-
-const MINER_SHARE_PACK16_MINT_NFT = 2**8;
-const MINER_SHARE_PACK16_BENEFICIARY = 2**11;
-const MINER_SHARE_PACK16_COACCESS = 2**12;
-const MINER_SHARE_PACK16_RELEASED = 2**13;
-const MINER_SHARE_PACK16_CREDIT = 2**14;
-const MINER_SHARE_PACK16_POLICY = 2**15;
+const MINER_STATE_RUACCESS = 2**MinerFlagsEnums.State.RU_ACCESS;
+const MINER_STATE_AUCTION = 2**MinerFlagsEnums.State.AUCTION;
+const MINER_STATE_GUARANTEED = 2**MinerFlagsEnums.State.GUARANTEED;
 
 
 // TODO -- potentially make this flag creation more robust, general
@@ -1077,7 +1090,6 @@ describe("Miners Contract", function () {
 
                     const minerStorageAfter = new MinerStorage(...
                         (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
-                    console.log({minerStorageAfter});
                     expect(minerStorageAfter.state & MINER_STATE_NOTX).to.equal(MINER_STATE_NOTX);
                 });
             }); // end miner type test
@@ -1090,17 +1102,82 @@ describe("Miners Contract", function () {
 
     }); // end "setNonTransferable function"
 
-
-
     describe("setGuaranteed function", function () {
-        beforeEach(async function () {
+        flagSets.forEach(flagSet => {
+            describe(`${flagSet.type} miner with ${flagSet.name}`, function () {
+                let minerStorageBefore, minerKey, treasuryAddress;
+                const myMinerFlags = new MinerFlags(flagSet.flags);
+
+                beforeEach(async function () {
+                    treasuryAddress = addrs[0].address;
+
+                    // create basic miner
+                    if(flagSet.type == "basic"){
+                        const newMiner = { ...packedNewGeniusMiner, flags: flagSet.flags,
+                              beneficiary: addr2.address, token: genius.address };
+                        let tx = await miners.connect(addr1).newGeniusMiner(newMiner, addr1.address, newMiner.amount);
+                        const txReceipt = await tx.wait();
+                        minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+                    }
+                    else if(flagSet.type == "collateral"){
+                        const newMiner = { ...packedNewGeniusMiner, flags: flagSet.flags,
+                              beneficiary: addr2.address, token: dai.address };
+                        // create miner through vault
+                        let tx = await vault.connect(addr1).issueGeniusCredit(newMiner);
+                        const txReceipt = await tx.wait();
+                        const minerEvent = (await getEventsByName(miners, txReceipt, "MinerNew"))[0];
+                        minerKey = minerEvent.args.minerKey;
+                    }
+
+                    // expected state after
+                    minerStorageBefore = new MinerStorage(...
+                        (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                }); // end "beforeEach"
+
+                it("should revert with EOwnerExclusiveRequired when coAccess or ruAccess is set", async function () {
+                    if (myMinerFlags.coAccess || myMinerFlags.ruAccess) {
+                        await expect(miners.connect(addr1).setGuaranteed(minerKey, nftId))
+                            .to.be.revertedWith("EOwnerExclusiveRequired");
+                    }
+                });
+
+                it("should emit MiningNowGuaranteed event with correct parameters", async function () {
+                    if (myMinerFlags.coAccess || myMinerFlags.ruAccess) {
+                        return;
+                    }
+                    await expect(miners.connect(addr1).setGuaranteed(minerKey, nftId))
+                        .to.emit(miners, 'MiningNowGuaranteed')
+                        .withArgs(addr1.address, minerKey);
+                });
+
+                it("miners in auction revert with EAuctionNotAllowed", async function () {
+                    await miners.setMinerStateFlagsMock(addr1.address, minerKey, [MinerFlagsEnums.State.AUCTION], [true]);
+
+                    await expect(miners.connect(addr1).setGuaranteed(minerKey, nftId))
+                        .to.be.revertedWith("EAuctionNotAllowed");
+                });
+
+                it("MINER_STATE_GUARANTEED flag set", async function () {
+                    // we ignore when we have these flags as they revert
+                    if (myMinerFlags.coAccess || myMinerFlags.ruAccess) {
+                        return;
+                    }
+
+                    await miners.connect(addr1).setGuaranteed(minerKey, nftId);
+
+                    const minerStorageAfter = new MinerStorage(...
+                        (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+                    expect(minerStorageAfter.state & MINER_STATE_GUARANTEED).to.equal(MINER_STATE_GUARANTEED);
+                });
+            }); // end miner type test
+        }); // end forEach loop over over flagSets
+
+        it("non-existent miner reverts with EMinerNotActive", async function () {
+            await expect(miners.connect(addr1).setGuaranteed(999, nftId))
+                .to.be.revertedWith("EMinerNotActive"); // EUnauthorized
         });
 
-        it("test1", async function () {
-            this.skip()
-            expect(0, "not implemented").to.equal(1);
-        });
-    }); // end "newGeniusMiner function"
+    }); // end "setGuaranteed function"
 
 // TODO -- do this later on "situational tests"
     describe("endMinerData function", function () {
@@ -1114,13 +1191,48 @@ describe("Miners Contract", function () {
     }); // end "newGeniusMiner function"
 
     describe("getMiners function", function () {
-        beforeEach(async function () {
+        const NUM_TESTS = 5;
+        const minerStorageResults = [];
+        before(async function () {
+            for(let i = 0; i < NUM_TESTS; i++){
+                const newMiner = { ...packedNewGeniusMiner, amount: packedNewGeniusMiner.amount.add(i),
+                      beneficiary: addr2.address};
+                let tx = await miners.connect(addr1).newGeniusMiner(newMiner, addr1.address, newMiner.amount);
+                const txReceipt = await tx.wait();
+                minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
+
+                let minerStorage = new MinerStorage(...
+                    (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
+
+                minerStorageResults.push(minerStorage);
+            }
+        }); // end "before"
+
+        for(let i = 1; i<NUM_TESTS; i++){
+            it(`test set of ${i}`, async function () {
+                const SAMPLES = i;
+                const myMiners = await miners.connect(addr1).getMiners(addr1.address, 0, SAMPLES);
+                for(let j = 0; i<SAMPLES; j++){
+                    console.log({j})
+                    let myMiner = new MinerStorage(... myMiners[j]);
+                    expect(myMiner, `$index {j} mismatch`).to.deep.equal(minerStorageResults[j]);
+                }
+            });
+        }
+
+// TODO -- this causes a panic code 50 -- confirm desired behavior
+        it("length of 0 reverts with ???", async function () {
+            await expect(miners.connect(addr1).getMiners(addr1.address, 0, 0))
+                .to.be.revertedWith("???");
         });
 
-        it("test1", async function () {
-            this.skip()
-            expect(0, "not implemented").to.equal(1);
+// TODO -- this does not revert -- confirm desired behavior
+        it("invalid index reverts with ???", async function () {
+            await expect(miners.connect(addr1).getMiners(addr1.address, 999, 2))
+                .to.be.revertedWith("???");
         });
+
+
     }); // end "newGeniusMiner function"
 
 
@@ -1135,14 +1247,55 @@ describe("Miners Contract", function () {
         });
     }); // end "newGeniusMiner function"
 
+//    function proofOfBenevolence(
+//        uint256 tokenAmount,
+//// TODO V2: removed
+////        address settleCollateral,
+//        address callbackContract,
+//        uint256 params,
+//        bool mintNft
+//    ) external nonReentrant {
+
     describe("proofOfBenevolence function", function () {
+        let geniusToSend;
         beforeEach(async function () {
+            const myBal = await genius.balanceOf(addr1.address);
+            geniusToSend = myBal.div(100);
         });
 
-        it("test1", async function () {
-            this.skip()
+        it("if mintNft flag is on, nft is minted", async function () {
             expect(0, "not implemented").to.equal(1);
         });
+
+        it("if mintNft flag is off, nft is not minted", async function () {
+            expect(0, "not implemented").to.equal(1);
+        });
+
+        it("calendar revenue increases by ???", async function () {
+            expect(0, "not implemented").to.equal(1);
+        });
+
+        it("x genius is burned", async function () {
+            expect(0, "not implemented").to.equal(1);
+        });
+
+        it("y genius is transferred to treasury", async function () {
+            expect(0, "not implemented").to.equal(1);
+        });
+
+        emit ProofOfBenevolence(msg.sender, tokenAmount);
+
+        it("ProofOfBenevolence emitted with correct values", async function () {
+            expect(0, "not implemented").to.equal(1);
+        });
+
+// TODO -- callBack not implemented
+        it("callBack works correctly", async function () {
+            this.skip();
+            expect(0, "not implemented").to.equal(1);
+        });
+
+
     }); // end "newGeniusMiner function"
 
 
