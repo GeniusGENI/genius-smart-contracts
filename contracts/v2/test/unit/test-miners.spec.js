@@ -1231,10 +1231,7 @@ describe("Miners Contract", function () {
             await expect(miners.connect(addr1).getMiners(addr1.address, 999, 2))
                 .to.be.revertedWith("???");
         });
-
-
-    }); // end "newGeniusMiner function"
-
+    }); // end "getMiners function"
 
 // TODO -- do this later on "situational tests"
     describe("proofOfExodus function", function () {
@@ -1245,16 +1242,7 @@ describe("Miners Contract", function () {
             this.skip()
             expect(0, "not implemented").to.equal(1);
         });
-    }); // end "newGeniusMiner function"
-
-//    function proofOfBenevolence(
-//        uint256 tokenAmount,
-//// TODO V2: removed
-////        address settleCollateral,
-//        address callbackContract,
-//        uint256 params,
-//        bool mintNft
-//    ) external nonReentrant {
+    }); // end "proofOfExodus function"
 
 // TODO -- increaseRevenue() in Calendar.sol needs gate adjustment (add miners)
 // TODO -- "ERC1618TransferNotAllowed" reversion while trying to proofOfBenevolence
@@ -1272,7 +1260,6 @@ describe("Miners Contract", function () {
         });
 
         it("if mintNft flag is on, nft is minted", async function () {
-
             analyzeAndPrintEvents(myContracts.v2, txReceipt.events)
 
             expect(0, "not implemented").to.equal(1);
@@ -1294,8 +1281,6 @@ describe("Miners Contract", function () {
             expect(0, "not implemented").to.equal(1);
         });
 
-//        emit ProofOfBenevolence(msg.sender, tokenAmount);
-
         it("ProofOfBenevolence emitted with correct values", async function () {
             // Check if the event was emitted
             const event = txReceipt.events.find(event => event.event === 'ProofOfBenevolence');
@@ -1315,9 +1300,7 @@ describe("Miners Contract", function () {
             this.skip();
             expect(0, "not implemented").to.equal(1);
         });
-
-
-    }); // end "newGeniusMiner function"
+    }); // end "proofOfBenevolence function"
 
 
     describe("accountUserReplace function", function () {
@@ -1334,7 +1317,6 @@ describe("Miners Contract", function () {
                 .to.be.revertedWith("EUnauthorized");
         });
 
-
         it("reverts w/ EUnauthorized if registeredUser is not msg.sender", async function () {
             await miners.connect(addr1).registerUserAccount(addr1.address);
 
@@ -1348,8 +1330,6 @@ describe("Miners Contract", function () {
                 .to.be.revertedWith("EUnauthorized");
         });
 
-
-
         it("registeredUser gets updated", async function () {
             // register addr1
             await miners.connect(addr1).registerUserAccount(addr1.address);
@@ -1359,7 +1339,6 @@ describe("Miners Contract", function () {
             await expect(minerAccount.registeredUser, "addr1 should be registered user")
                  .to.be.equal(addr1.address);
 
-
             // register addr2 for addr1 account
             await miners.connect(addr1).accountUserReplace(addr1.address, addr2.address);
             minerAccount = new MinerAccountStorage(...await miners.minerAccount(addr1.address));
@@ -1368,7 +1347,6 @@ describe("Miners Contract", function () {
             await expect(minerAccount.registeredUser, "addr2 should be registered user")
                  .to.be.equal(addr2.address);
         });
-
 
         it("AccountUserReplaced emitted with correct values", async function () {
             // register addr1
@@ -1382,20 +1360,13 @@ describe("Miners Contract", function () {
             expect(event, "AccountUserReplaced event was not emitted").to.not.be.undefined;
 
             const {account, newRegisteredUser} = event.args;
-            console.log({account});
-            console.log({newRegisteredUser});
 
-            // Check if the owner is correct
-//            const eventOwner = event.args[0];
             expect(account, "account mismatch").to.equal(addr1.address);
-
-            // Check if the tokenAmount is correct
-//            const eventTokenAmount = event.args[1];
             expect(newRegisteredUser, " newRegisteredUser mismatch").to.equal(addr2.address);
         });
 
 
-    }); // end "newGeniusMiner function"
+    }); // end "accountUserReplace function"
 
     describe("shareSummary function", function () {
         const newGShare = {
@@ -1427,28 +1398,47 @@ describe("Miners Contract", function () {
             expect(shares.basicMining, "Basic mining share amount is incorrect").to.equal(newGBasicShare.mining);
         });
 
-    }); // end "newGeniusMiner function"
+    }); // end "shareSummary function"
 
+// TODO registerUserAccount vs accountUserRegistration appear to have the same functionality
+// accountUserRegistration has more events and errors.
     describe("accountUserRegistration function", function () {
         beforeEach(async function () {
         });
 
-        it("test1", async function () {
-            this.skip()
-            expect(0, "not implemented").to.equal(1);
-        });
-    }); // end "newGeniusMiner function"
-
-    describe("accountUserRegistration function", function () {
-        beforeEach(async function () {
+        it("null accountUser reverted ENullAddress ", async function () {
+            await expect(miners.connect(addr1).accountUserRegistration(nullAddress))
+                .to.be.revertedWith("ENullAddress");
         });
 
-        it("test1", async function () {
-            this.skip()
-            expect(0, "not implemented").to.equal(1);
-        });
-    }); // end "newGeniusMiner function"
+        it("calling accountUserRegistration after registration reverts with EUnauthorized", async function () {
+            const tx = await miners.connect(addr1).accountUserRegistration(addr2.address);
 
+            await expect(miners.connect(addr1).accountUserRegistration(addr2.address))
+                .to.be.revertedWith("EUnauthorized");
+        });
+
+        it("AccountUserRegistration emitted with correct values", async function () {
+            // Check if the event was emitted
+            const tx = await miners.connect(addr1).accountUserRegistration(addr2.address);
+            const txReceipt = await tx.wait();
+            const event = txReceipt.events.find(event => event.event === 'AccountUserRegistration');
+
+            expect(event, "AccountUserRegistration event was not emitted").to.not.be.undefined;
+
+            const {account, registeredUser} = event.args;
+
+            expect(account, "account mismatch").to.equal(addr1.address);
+            expect(registeredUser, " registeredUser mismatch").to.equal(addr2.address);
+        });
+
+        it("minerAccount updated successfully", async function () {
+            const tx = await miners.connect(addr1).accountUserRegistration(addr2.address);
+            const minerAccountAfter = new MinerAccountStorage(...await miners.minerAccount(addr1.address));
+
+            expect(minerAccountAfter.registeredUser).to.equal(addr2.address);
+        });
+    }); // end "accountUserRegistration function"
 
 // TODO -- review and determine which to test directly and on which phase, unit vs situational
 // INTERNAL FUNCTIONS ACCESSED DIRECTLY THROUGH MOCK
