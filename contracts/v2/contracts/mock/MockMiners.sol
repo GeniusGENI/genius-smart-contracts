@@ -109,4 +109,17 @@ contract MockMiners is Miners {
         _minerStorage[user][key].state = state;
     }
 
+    /**
+     * @notice Updates the g_share and g_basicShare variables.
+     * @param newGShare The new AdvShareStorage values.
+     * @param newGBasicShare The new BasicShareStorage values.
+     */
+    function updateShares(
+        AdvShareStorage memory newGShare,
+        BasicShareStorage memory newGBasicShare
+    ) external {
+        g_share = newGShare;
+        g_basicShare = newGBasicShare;
+    }
+
 }

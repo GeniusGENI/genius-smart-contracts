@@ -236,7 +236,7 @@ describe("Miners Contract", function () {
 
         it("minerAccount mapping exists and is of correct type", async function () {
 //            const address = "0x0000000000000000000000000000000000000000";
-            const minerAccount = new MinerAccountStorage(...await miners.minerAccount(nullAddress));
+            const minerAccount = new MinerAccountStorage(...await miners.minerAccount(addr1.address));
 
             // Define expected types for each attribute
             const expectedTypes = {
@@ -1324,20 +1324,109 @@ describe("Miners Contract", function () {
         beforeEach(async function () {
         });
 
-        it("test1", async function () {
-            this.skip()
-            expect(0, "not implemented").to.equal(1);
+        it("reverts w/ ENullAddress if accountUser is null", async function () {
+            await expect(miners.connect(addr1).accountUserReplace(addr1.address, nullAddress))
+                .to.be.revertedWith("ENullAddress");
         });
+
+        it("reverts w/ EUnauthorized if accountOwner == accountUser", async function () {
+            await expect(miners.connect(addr1).accountUserReplace(addr1.address, addr1.address))
+                .to.be.revertedWith("EUnauthorized");
+        });
+
+
+        it("reverts w/ EUnauthorized if registeredUser is not msg.sender", async function () {
+            await miners.connect(addr1).registerUserAccount(addr1.address);
+
+            // confirm registered user is addr1
+            let minerAccount = new MinerAccountStorage(...await miners.minerAccount(addr1.address));
+            console.log({minerAccount})
+            await expect(minerAccount.registeredUser, "addr1 should be registered user")
+                 .to.be.equal(addr1.address);
+
+            await expect(miners.connect(addr1).accountUserReplace(addr2.address, addrs[0].address))
+                .to.be.revertedWith("EUnauthorized");
+        });
+
+
+
+        it("registeredUser gets updated", async function () {
+            // register addr1
+            await miners.connect(addr1).registerUserAccount(addr1.address);
+
+            // confirm registered user is addr1
+            let minerAccount = new MinerAccountStorage(...await miners.minerAccount(addr1.address));
+            await expect(minerAccount.registeredUser, "addr1 should be registered user")
+                 .to.be.equal(addr1.address);
+
+
+            // register addr2 for addr1 account
+            await miners.connect(addr1).accountUserReplace(addr1.address, addr2.address);
+            minerAccount = new MinerAccountStorage(...await miners.minerAccount(addr1.address));
+
+            // confirm registered user is addr2
+            await expect(minerAccount.registeredUser, "addr2 should be registered user")
+                 .to.be.equal(addr2.address);
+        });
+
+
+        it("AccountUserReplaced emitted with correct values", async function () {
+            // register addr1
+            await miners.connect(addr1).registerUserAccount(addr1.address);
+
+            // Check if the event was emitted
+            const tx = await miners.connect(addr1).accountUserReplace(addr1.address, addr2.address);
+            const txReceipt = await tx.wait();
+            const event = txReceipt.events.find(event => event.event === 'AccountUserReplaced');
+
+            expect(event, "AccountUserReplaced event was not emitted").to.not.be.undefined;
+
+            const {account, newRegisteredUser} = event.args;
+            console.log({account});
+            console.log({newRegisteredUser});
+
+            // Check if the owner is correct
+//            const eventOwner = event.args[0];
+            expect(account, "account mismatch").to.equal(addr1.address);
+
+            // Check if the tokenAmount is correct
+//            const eventTokenAmount = event.args[1];
+            expect(newRegisteredUser, " newRegisteredUser mismatch").to.equal(addr2.address);
+        });
+
+
     }); // end "newGeniusMiner function"
 
     describe("shareSummary function", function () {
+        const newGShare = {
+            amount: ethers.BigNumber.from("2"),
+            pending: ethers.BigNumber.from("3"),
+            rate: ethers.BigNumber.from("5")
+        };
+
+        const newGBasicShare = {
+            amount: ethers.BigNumber.from("8"),
+            pending: ethers.BigNumber.from("13"),
+            mining: ethers.BigNumber.from("21")
+        };
+
         beforeEach(async function () {
+            await miners.updateShares(newGShare, newGBasicShare);
         });
 
-        it("test1", async function () {
-            this.skip()
-            expect(0, "not implemented").to.equal(1);
+        it("should return correct share summary", async function () {
+            const shares = await miners.shareSummary();
+
+            // Check advanced shares
+            expect(shares.advanced, "Advanced share amount is incorrect").to.equal(newGShare.amount);
+            expect(shares.advancedPending, "Advanced pending share amount is incorrect").to.equal(newGShare.pending);
+
+            // Check basic shares
+            expect(shares.basic, "Basic share amount is incorrect").to.equal(newGBasicShare.amount);
+            expect(shares.basicPending, "Basic pending share amount is incorrect").to.equal(newGBasicShare.pending);
+            expect(shares.basicMining, "Basic mining share amount is incorrect").to.equal(newGBasicShare.mining);
         });
+
     }); // end "newGeniusMiner function"
 
     describe("accountUserRegistration function", function () {
