@@ -3,6 +3,29 @@ pragma solidity ^0.8.23;
 
 import "../Miners.sol";
 
+
+enum MinerStateFlags {
+    Era,           // Bit 0: ERA state
+    Exodus,        // Bit 1: EXODUS state
+    Reserved,      // Bit 2: Flag marking to allow access to reserved data
+    LemClaim,      // Bit 3: LEM claim
+    NoTx,          // Bit 4: Flag marking "do not transfer"
+    RuAccess,      // Bit 5: Flag marking to allow Registered User access
+    Auction,       // Bit 6: Auction state
+    Guaranteed     // Bit 7: Guaranteed state
+}
+
+enum MinerShareLogFlags {
+    ReservedA,     // Bit 0: Reserved
+    ReservedB,     // Bit 1: Reserved
+    EEM,           // Bit 2: The miner ended early
+    Beneficiary,   // Bit 3: The rewards were sent to the miner's beneficiary, not the owner
+    CoAccess,      // Bit 4: Co-access
+    LemClaim,      // Bit 5: LEM claim
+    Credit,        // Bit 6: Credit
+    Policy         // Bit 7: Policy
+}
+
 contract MockMiners is Miners {
     constructor() {
         // Pre-Genius Contracts
@@ -56,5 +79,34 @@ contract MockMiners is Miners {
             .burn(owner, genftId, 1);
     }
 
+
+    /**
+     * @notice Sets or unsets the state flags for a given miner.
+     * @param user The address of the user.
+     * @param key The uint256 key identifying the specific miner.
+     * @param flags The array of MinerStateFlags to set or unset.
+     * @param values The array of boolean values corresponding to the flags.
+     */
+    function setMinerStateFlagsMock(address user, uint256 key, MinerStateFlags[] memory flags, bool[] memory values) external {
+        require(flags.length == values.length, "Flags and values array length mismatch");
+
+        // Get the current state
+        uint8 state = _minerStorage[user][key].state;
+
+        // Loop through the flags and set or unset the corresponding bits
+        for (uint256 i = 0; i < flags.length; i++) {
+            uint8 flagBit = uint8(flags[i]);
+            if (values[i]) {
+                // Set the bit
+                state |= uint8(1 << flagBit);
+            } else {
+                // Unset the bit
+                state &= ~uint8(1 << flagBit);
+            }
+        }
+
+        // Update the state in the MinerStorage
+        _minerStorage[user][key].state = state;
+    }
 
 }

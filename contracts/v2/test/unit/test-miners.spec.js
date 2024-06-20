@@ -9,8 +9,8 @@ const { PackedNewGeniusMiner, AdvShareStorage, BasicShareStorage, MinerAccountSt
 const { expect } = require("chai");
 const { advanceBlockchainTime, analyzeAndPrintEvents, getEventsByName, modifyAllContractsFile,
         MinerShareData } = require('../../utils/index.js');
-const { COLLATERAL_MINER_FLAGS, BASIC_MINER_FLAGS, PHI_CALCULATED, PHI_NPOW_5, PHI_PRECISION, GENIUS_PRECISION
-      } = require('../../utils/constants.js');
+const { COLLATERAL_MINER_FLAGS, BASIC_MINER_FLAGS, PHI_CALCULATED, PHI_NPOW_5, PHI_PRECISION, GENIUS_PRECISION,
+        MinerFlagsEnums } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 const path = require('path');
 
@@ -1060,6 +1060,13 @@ describe("Miners Contract", function () {
                         .withArgs(addr1.address, minerKey);
                 });
 
+                it("miners in auction revert with EAuctionNotAllowed", async function () {
+                    await miners.setMinerStateFlagsMock(addr1.address, minerKey, [MinerFlagsEnums.State.AUCTION], [true]);
+
+                    await expect(miners.connect(addr1).setNonTransferable(minerKey, nftId))
+                        .to.be.revertedWith("EAuctionNotAllowed");
+                });
+
                 it("no_tx_flag set", async function () {
                     if (myMinerFlags.coAccess || myMinerFlags.ruAccess) {
                         return;
@@ -1068,7 +1075,7 @@ describe("Miners Contract", function () {
                     const minerStorageAfter = new MinerStorage(...
                         (await miners.connect(addr1).getMiners(addr1.address, minerKey, 1))[0]);
                     console.log({minerStorageAfter});
-                    expect(minerStorageAfter.state & 0, "not implemented").to.equal(1);
+                    expect(minerStorageAfter.state & MINER_STATE_NOTX).to.equal(1);
                 });
             }); // end miner type test
         }); // end forEach loop over over flagSets
@@ -1076,12 +1083,6 @@ describe("Miners Contract", function () {
         it("non-existent miner reverts with EMinerNotActive", async function () {
             await expect(miners.connect(addr1).setNonTransferable(999, nftId))
                 .to.be.revertedWith("EMinerNotActive"); // EUnauthorized
-        });
-
-        it("miners in auction revert with EAuctionNotAllowed", async function () {
-// TODO -- create a mock to set auction flag?
-            await expect(miners.connect(addr1).setNonTransferable(minerKey, nftId))
-                .to.be.revertedWith("EUnauthorized");
         });
 
     }); // end "setNonTransferable function"

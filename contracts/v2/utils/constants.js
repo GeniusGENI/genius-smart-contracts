@@ -23,6 +23,29 @@ const NULL_ADDRESS = '0x0000000000000000000000000000000000000000';
 const COLLATERAL_MINER_FLAGS = 49152;
 const BASIC_MINER_FLAGS = 32768;
 
+const MinerFlagsEnums = {
+  State: Object.freeze({
+    ERA: 0,           // Bit 0: ERA state
+    EXODUS: 1,        // Bit 1: EXODUS state
+    RESERVED: 2,      // Bit 2: Flag marking to allow access to reserved data
+    LEM_CLAIM: 3,     // Bit 3: LEM claim
+    NO_TX: 4,         // Bit 4: Flag marking "do not transfer"
+    RU_ACCESS: 5,     // Bit 5: Flag marking to allow Registered User access
+    AUCTION: 6,       // Bit 6: Auction state
+    GUARANTEED: 7     // Bit 7: Guaranteed state
+  }),
+  Share: Object.freeze({
+    RESERVED_A: 0,     // Bit 0: Reserved
+    RESERVED_B: 1,     // Bit 1: Reserved
+    EEM: 2,           // Bit 2: The miner ended early
+    BENEFICIARY: 3,   // Bit 3: The rewards were sent to the miner's beneficiary, not the owner
+    CO_ACCESS: 4,     // Bit 4: Co-access
+    LEM_CLAIM: 5,     // Bit 5: LEM claim
+    CREDIT: 6,        // Bit 6: Credit
+    POLICY: 7         // Bit 7: Policy
+  })
+};
+
 module.exports = {
     INITIAL_SHARE_RATE,
     SHARE_PRECISION,
@@ -42,5 +65,6 @@ module.exports = {
     GENIUS_PRECISION,
     GENFT_READY_BLOCKS,
     COLLATERAL_MINER_FLAGS,
-    BASIC_MINER_FLAGS
+    BASIC_MINER_FLAGS,
+    MinerFlagsEnums
 };
