@@ -1256,14 +1256,25 @@ describe("Miners Contract", function () {
 //        bool mintNft
 //    ) external nonReentrant {
 
+// TODO -- increaseRevenue() in Calendar.sol needs gate adjustment (add miners)
+// TODO -- "ERC1618TransferNotAllowed" reversion while trying to proofOfBenevolence
+// unclear intention, but seems buggy. skipping until reviewed.
+// TODO -- rereview scope of tests after above errors are fixed
     describe("proofOfBenevolence function", function () {
-        let geniusToSend;
+        let geniusToSend, txReceipt;
         beforeEach(async function () {
             const myBal = await genius.balanceOf(addr1.address);
             geniusToSend = myBal.div(100);
+
+            let tx = await miners.connect(addr1).proofOfBenevolence(geniusToSend,
+                nullAddress, 0, true);
+            txReceipt = await tx.wait();
         });
 
         it("if mintNft flag is on, nft is minted", async function () {
+
+            analyzeAndPrintEvents(myContracts.v2, txReceipt.events)
+
             expect(0, "not implemented").to.equal(1);
         });
 
@@ -1283,10 +1294,20 @@ describe("Miners Contract", function () {
             expect(0, "not implemented").to.equal(1);
         });
 
-        emit ProofOfBenevolence(msg.sender, tokenAmount);
+//        emit ProofOfBenevolence(msg.sender, tokenAmount);
 
         it("ProofOfBenevolence emitted with correct values", async function () {
-            expect(0, "not implemented").to.equal(1);
+            // Check if the event was emitted
+            const event = txReceipt.events.find(event => event.event === 'ProofOfBenevolence');
+            expect(event, "ProofOfBenevolence event was not emitted").to.not.be.undefined;
+
+            // Check if the owner is correct
+            const eventOwner = event.args[0];
+            expect(eventOwner, "ProofOfBenevolence event owner is incorrect").to.equal(addr1.address);
+
+            // Check if the tokenAmount is correct
+            const eventTokenAmount = event.args[1];
+            expect(eventTokenAmount.toString(), "ProofOfBenevolence event tokenAmount is incorrect").to.equal(geniusToSend.toString());
         });
 
 // TODO -- callBack not implemented
