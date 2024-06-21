@@ -52,22 +52,23 @@ contract MockMiners is Miners {
         return _reservedStorage[user][id];
     }
 
-    /**
-     * @dev Privileged function to allow contracts to specify how much the
-     * share rate will increase.  This "increase" amount is calculated (or
-     * received) by the originating contract.
-     * @param increase the amount of Genitos to raise the global share rate
-     */
-    function increaseShareRateMock(uint64 increase) external {
-        _increaseShareRate(increase, 0);
-    }
+// Deprecated
+//    /**
+//     * @dev Privileged function to allow contracts to specify how much the
+//     * share rate will increase.  This "increase" amount is calculated (or
+//     * received) by the originating contract.
+//     * @param increase the amount of Genitos to raise the global share rate
+//     */
+//    function increaseShareRateMock(uint64 increase) external {
+//        _increaseShareRate(increase, 0);
+//    }
 
 
-
-    function activatePendingSharesMock() external {
-        // Shares 'pending' will be added onto the accounted shares
-        _activatePendingShares();
-    }
+// Deprecated
+//    function activatePendingSharesMock() external {
+//        // Shares 'pending' will be added onto the accounted shares
+//        _activatePendingShares();
+//    }
 
 
     function setPendingSharesMock(uint256 _g_share, uint256 _g_basicShare) external {
@@ -92,7 +93,7 @@ contract MockMiners is Miners {
         require(flags.length == values.length, "Flags and values array length mismatch");
 
         // Get the current state
-        uint8 state = _minerStorage[user][key].state;
+        uint8 state = minerStorage[user][key].state;
 
         // Loop through the flags and set or unset the corresponding bits
         for (uint256 i = 0; i < flags.length; i++) {
@@ -107,7 +108,7 @@ contract MockMiners is Miners {
         }
 
         // Update the state in the MinerStorage
-        _minerStorage[user][key].state = state;
+        minerStorage[user][key].state = state;
     }
 
     /**
