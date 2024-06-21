@@ -282,7 +282,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      **************************************************************************/
 
     /**
-     * @dev mint to the locked supply
+     * @dev Miners contract's access to mint to the Mining supply
      */
 // TODO: does this need an entrancy guard?  I don't think so since Open Zeppelin doesn't...
     function mintMining(uint256 value) external override {
@@ -290,6 +290,15 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             revert ERC1618MustUseMiningAccount();
         }
 
+        _mintMining(value);
+    }
+
+// TODO -- this was added out of a need to have an internal function
+/// consider adding a virtual class to ERC1618
+    /**
+     * @dev mint to the Mining Supply
+     */
+    function _mintMining(uint256 value) internal {
         if (maxMining() < value) {
             revert ERC1618MaxMiningOverflow();
         }
