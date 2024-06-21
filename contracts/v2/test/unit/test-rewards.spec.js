@@ -11,8 +11,8 @@ const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCal
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares,
-      CalendarDaySummarizer, getCurrentBlockTimestamp, currentGeniusDayGivenTempo
-      } = require('../../utils/index.js');
+      CalendarDaySummarizer, getCurrentBlockTimestamp, currentGeniusDayGivenTempo,
+      checkDataFitsClass} = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
@@ -23,7 +23,7 @@ require('dotenv').config();
 
 describe("Rewards Contract", function () {
     let Gift, Miners, Genius;
-    let gift, miners, genius, calendar, auctions;
+    let gift, miners, genius, calendar, auctions, rewards;
     let owner, addr1, addr2, addrs;
     let snapshotId, snapshotIdBeforeStage, amountForMiner, packedNewGeniusMiner;
     let shareRate, rewardShares, shareSummary, packedMintNft, daiForMiner;
@@ -98,8 +98,12 @@ describe("Rewards Contract", function () {
 
     describe("Basic Tests", function () {
 
-        it("test1", async function () {
-            await expect(0).to.be.equal(1);
+// TODO -- update checkDataFitsClass to use BigNumber, int, str, etc. Consider passing in an example and using an override parameter
+        it("subscribers is of correct data type", async function () {
+            console.log({rewards})
+            const subscribers = await rewards.subscribers(addr1.address);
+            checkDataFitsClass(subscribers, str)
+            checkDataFitsClass(subscribers, hre.ethers.BigNumber)
         });
     }); // end "Basic Tests"
 }); // // end "Rewards Contract"
