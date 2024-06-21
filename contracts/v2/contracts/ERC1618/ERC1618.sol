@@ -1563,7 +1563,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      **************************************************************************/
 
-
     /**
      * @dev calculates the `overage` bits from the supply accounts
      */
