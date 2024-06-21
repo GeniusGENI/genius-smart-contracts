@@ -692,20 +692,17 @@ contract Miners is GeniusCore {
         if (_token == GENIUS_CONTRACT_TOKEN) {
             // Overflow is not possible since the maximum Miner Genius is 4.444
             // Billion GENI.
-            firstBid = miner.genius * PHI_NPOW_5 / PHI_PRECISION;
+            // | 1 to force minimum of 1
+            firstBid = (miner.genius * PHI_NPOW_5 / PHI_PRECISION) | 1;
         }
         else {
             // Collateral Auctions - this will revert if the auction is not
             // accepted by the Vault.
-            firstBid = miner.genius * _v2vault.minerCollateralAuction(_token)
-                * PHI_NPOW_5 / PHI_PRECISION;
+            // | 1 to force minimum of 1
+            firstBid = (miner.genius * _v2vault.minerCollateralAuction(_token)
+                * PHI_NPOW_5 / PHI_PRECISION) | 1;
         }
 
-        // NOTE: it is still possible for the First Bid to be zero after these
-        // calculations.  Ensure that the value is not zero.
-        if (firstBid == 0) {
-            ++firstBid;
-        }
         } // end unchecked
     }
 
