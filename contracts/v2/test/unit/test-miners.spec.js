@@ -1244,6 +1244,64 @@ describe("Miners Contract", function () {
         });
     }); // end "newGeniusMiner function"
 
+// TODO -- do this later on "situational tests"
+    describe("releaseSharesData function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+// TODO -- do this later on "situational tests"
+    describe("forceShutdownData function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+
+// TODO -- do this later on "situational tests"
+    describe("eraData function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+// TODO -- do this later on "situational tests"
+    describe("endMiningData function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+// TODO -- do this later on "situational tests"
+    describe("minerEndResults function", function () {
+        beforeEach(async function () {
+        });
+
+        it("test1", async function () {
+            this.skip()
+            expect(0, "not implemented").to.equal(1);
+        });
+    }); // end "newGeniusMiner function"
+
+
+
     describe("getMiners function", function () {
         const NUM_TESTS = 5;
         const minerStorageResults = [];
