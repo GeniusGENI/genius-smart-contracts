@@ -169,6 +169,7 @@ const ownerCappedDistGenius = (amount) => {
     return dist;
 };
 
+// TODO -- phase this out and use the class GeniusCalculator
 // this is the reward shares used in Mining.sol
 const calculateRewardShares = (genius, promiseDays, shareRate) => {
     const effectiveGenius =  calculateEffectiveGenius(genius, promiseDays);
@@ -189,6 +190,7 @@ function _min(a, b) {
     return a.lt(b) ? a : b;
 }
 
+// TODO -- phase this out and use the class GeniusCalculator
 // Calculate the commitment bonus
 const commitmentBonus = (genius, promiseDays) => {
     return _min(
@@ -197,6 +199,7 @@ const commitmentBonus = (genius, promiseDays) => {
     );
 }
 
+// TODO -- phase this out and use the class GeniusCalculator
 // Calculate the genito size bonus
 const genitoSizeBonus = (genius) => {
     return genius
@@ -205,6 +208,7 @@ const genitoSizeBonus = (genius) => {
         .div(PHI_PRECISION);
 }
 
+// TODO -- phase this out and use the class GeniusCalculator
 // Calculate the effective genius
 const calculateEffectiveGenius = (genius, promiseDays) => {
     // Ensure that the parameters are BigNumber instances
@@ -633,7 +637,6 @@ class CalendarDaySummarizer {
 
         return pps;
     }
-
 }
 
 /**
@@ -742,195 +745,6 @@ class MinerShareData {
     this.parseShareData();
   }
 }
-
-/**
- * This class summarizes daily activity and calculates performance metrics.
- */
-class CalendarDaySummarizer {
-    /**
-     * Initializes class attributes with global constants.
-     */
-    constructor() {
-        this.SUMMARY_REWARD_TOTAL_MOD_1000 = SUMMARY_REWARD_TOTAL_MOD_1000;
-        this.SUMMARY_REWARD_TOTAL_MOD_100 = SUMMARY_REWARD_TOTAL_MOD_100;
-        this.SUMMARY_REWARD_TOTAL_MOD_10 = SUMMARY_REWARD_TOTAL_MOD_10;
-        this.SUMMARY_REWARD_1_DAY = SUMMARY_REWARD_1_DAY;
-        this.PHI = PHI;
-        this.PHI_NPOW_1 = PHI_NPOW_1;
-        this.PHI_NPOW_3 = PHI_NPOW_3;
-        this.PHI_PRECISION = PHI_PRECISION;
-        this.PPS_EXTRA_PRECISION = PPS_EXTRA_PRECISION;
-        this.SHARE_PRECISION = SHARE_PRECISION;
-        this.CALENDAR_MAX_PPS = CALENDAR_MAX_PPS;
-        this.GENIUS_RATIO = GENIUS_RATIO;
-        this.MAX_DAILY_INFLATION = MAX_DAILY_INFLATION;
-        this.PHI__TO__GENIUS_PRECISION = PHI__TO__GENIUS_PRECISION;
-    }
-
-
-    /**
-     * Calculates daily inflation and performance per share over n days.
-     *
-     * @param {number} initialReserveSupply: ethers.BigNumber - Initial reserve supply.
-     * @param {Object} shares: ShareSummary - Contains the advanced and basic shares for each day. .
-     * @param {Object} t - Contains the revenue for each day.
-     * @param {number} n - Number of days to calculate over.
-     */
-    calculateInflationAndPerformanceOverNDays(initialReserveSupply, shares, t, n) {
-        let reserveSupply = initialReserveSupply;
-        let performanceOverNDays = {}; // Change to an object
-        let shareRateInc = ethers.BigNumber.from('0');
-        let minted = 0;
-
-        // force to big number
-        t.premium = BigNumber.from(t.premium);
-
-        for (let day = 0; day < n; day++) {
-            let localGeniusDay = parseInt(t.daySummaries);
-            let res = this.calculateInflationAndPerformance(reserveSupply, shares, t);
-            let dailyPerf = res.perf;
-            minted += res.newInflation;
-
-            shareRateInc = shareRateInc.add(this.PHI.mul(Math.floor(localGeniusDay / 360) + 1));
-
-            if (localGeniusDay % 90 === 0) {
-                t.premium = t.premium.mul(this.PHI_NPOW_1).div(this.PHI_PRECISION);
-            }
-
-            const previousReserveSupply = reserveSupply;
-            reserveSupply = reserveSupply.add(reserveSupply.mul(this.GENIUS_RATIO).div(this.PHI_PRECISION));
-
-            if (reserveSupply.sub(previousReserveSupply).gt(this.MAX_DAILY_INFLATION)) {
-                reserveSupply = previousReserveSupply.add(this.MAX_DAILY_INFLATION);
-            }
-
-            shares.advanced = shares.advanced.add(shares.advancedPending);
-            shares.basic = shares.basic.add(shares.basicPending);
-            shares.advancedPending = ethers.BigNumber.from(0);
-            shares.basicPending = ethers.BigNumber.from(0);
-
-            performanceOverNDays[localGeniusDay] = dailyPerf; // Store performance with the day as the key
-
-            t.daySummaries += 1;
-        }
-
-        return {
-            minted: reserveSupply.sub(initialReserveSupply),
-            shareRateInc: shareRateInc.div(this.PHI__TO__GENIUS_PRECISION),
-            numPeriods: n,
-            premiumLevel: t.premium,
-            perf: performanceOverNDays
-        };
-    }
-
-   /**
-     * Calculates daily inflation and performance per share based on mining and reserve supply.
-     *
-     * @param {Object} packed - Object containing current day's data.
-     * @param {number} miningSupply - Total mining supply for the day.
-     * @param {number} reserveSupply - Total reserve supply for the day.
-     * @param {number} localGeniusDay - Index of the current day being processed.
-     * @param {Object} shares - Contains the advanced and basic shares for the day.
-     * @param {Object} t - Contains the revenue for the day.
-     */
-    calculateInflationAndPerformance(reserveSupply, shares, t) {
-        let newInflation = reserveSupply.mul(this.GENIUS_RATIO).div(this.PHI_PRECISION);
-        const localGeniusDay = t.daySummaries;
-
-        if (newInflation > this.MAX_DAILY_INFLATION) {
-            newInflation = this.MAX_DAILY_INFLATION;
-        }
-
-        let perf = {
-            advanced: this.calculatePps(true, localGeniusDay, newInflation, t.revenue, shares.advanced, shares.basic),
-            basic: this.calculatePps(false, localGeniusDay, newInflation, t.revenue, shares.advanced, shares.basic)
-        };
-
-//        console.log("OFF CONTRACT perf values");
-//        console.log("perf: ", perf);
-
-        return {
-            perf: perf,
-            newInflation: newInflation
-        };
-    }
-
-    /**
-     * Calculates the Performance Per Share (PPS) for a given day, depending on policy, shares, and revenue.
-     *
-     * @param {boolean} _policy - Indicates whether the mining policy is advanced (true) or basic (false).
-     * @param {number} _dayIndex - The index of the current day being processed.
-     * @param {number} _minted - The gross amount of tokens minted for the day.
-     * @param {number} _revenue - The revenue earned by the economy for the day.
-     * @param {number} _advShares - The total advanced shares actively mining for the day.
-     * @param {number} _basicShares - The total basic shares actively mining for the day.
-     * @returns {number} The calculated PPS for the given day.
-     */
-    calculatePps(_policy, _dayIndex, _minted, _revenue, _advShares, _basicShares) {
-        if (_dayIndex === 0) {
-            return BigNumber.from(0);
-        }
-
-        // Convert parameters to BigNumber if they are not already
-        _minted = BigNumber.from(_minted);
-        _revenue = BigNumber.from(_revenue);
-        _advShares = BigNumber.from(_advShares);
-        _basicShares = BigNumber.from(_basicShares);
-
-        let summaryRewards;
-        if (_dayIndex % 1000 === 0) {
-            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_1000;
-        } else if (_dayIndex % 100 === 0) {
-            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_100;
-        } else if (_dayIndex % 10 === 0) {
-            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_10;
-        } else {
-            summaryRewards = this.SUMMARY_REWARD_1_DAY;
-        }
-
-        let pps = BigNumber.from(0);
-        // advanced shares
-        if (_policy) {
-            if (_advShares.isZero()) {
-                return BigNumber.from(0);
-            } else {
-                let basicPerformance = BigNumber.from(0);
-                if (!_basicShares.isZero()) {
-                    basicPerformance = _minted.sub(summaryRewards)
-                        .mul(this.PHI_NPOW_3.min(
-                            this.PHI_NPOW_3.mul(_basicShares).div(_advShares)
-                        )).div(this.PHI_PRECISION);
-                }
-
-                pps = _minted.add(_revenue).sub(summaryRewards).sub(basicPerformance)
-                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION).div(_advShares);
-            }
-        // basic shares
-        } else {
-            if (_basicShares.isZero()) {
-                return BigNumber.from(0);
-            } else if (_advShares.isZero()) {
-                pps = _minted.sub(summaryRewards)
-                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION)
-                    .div(_basicShares);
-            } else {
-                pps = _minted.sub(summaryRewards)
-                    .mul(this.PHI_NPOW_3.min(
-                        this.PHI_NPOW_3.mul(_basicShares).div(_advShares)
-                    )).div(this.PHI_PRECISION)
-                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION)
-                    .div(_basicShares);
-            }
-        }
-
-        if (pps.gt(this.CALENDAR_MAX_PPS)) {
-            pps = this.CALENDAR_MAX_PPS;
-        }
-
-        return pps;
-    }
-}
-
 
 /**
  * @notice Analyzes and prints event information from a list of events and contracts.
@@ -1059,8 +873,12 @@ function modifyAllContractsFile(filePath, modifications) {
 
     // Apply modifications
     modifications.forEach(mod => {
-        const regex = new RegExp(`(address constant ${mod.contractName} = )0x[a-fA-F0-9]{40};`, 'g');
+        const regex = new RegExp(`(address constant ${mod.contractName} = ).*;`, 'g');
         const match = contractContent.match(regex);
+
+//        console.log(`Searching for: ${regex}`);
+//        console.log(`Matches found: ${match}`);
+
         if (match) {
             modificationTracker[mod.contractName] = true;
             contractContent = contractContent.replace(regex, `$1${mod.address};`);
@@ -1079,9 +897,52 @@ function modifyAllContractsFile(filePath, modifications) {
     // Write the modified content back to the file
     try {
         fs.writeFileSync(filePath, contractContent, 'utf8');
-//        console.log('Contract modified successfully.');
+        console.log('Contract modified successfully.');
     } catch (err) {
         throw new Error(`Error writing the contract file: ${err.message}`);
+    }
+}
+
+/**
+ * Checks if the attributes of an object fit the types defined in a class.
+ * @param {Array} data - The array of data to check.
+ * @param {Function} cls - The class definition.
+ * @returns {boolean} - Returns true if the object fits the class definition, otherwise throws an error.
+ */
+function checkDataFitsClass(data, cls) {
+    try {
+        const instance = new cls(); // Create an instance of the class to get the default values
+        const keys = Object.keys(instance);
+
+        if (data.length !== keys.length) {
+            throw new Error(`Data length (${data.length}) does not match class length (${keys.length})`);
+        }
+
+        // Loop through each attribute in the class instance
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const expectedType = typeof instance[key];
+
+            if (expectedType === 'object' && BigNumber.isBigNumber(instance[key])) {
+                // Check if the attribute is a BigNumber
+                if (!BigNumber.isBigNumber(data[i])) {
+                    throw new Error(`${key} should be a BigNumber`);
+                }
+            } else {
+                // Check the type of the attribute
+                if (typeof data[i] !== expectedType) {
+                    throw new Error(`${key} should be of type ${expectedType}`);
+                }
+            }
+        }
+
+        // create instance of class
+        const myInstance = new cls(...data);
+
+        return true;
+    } catch (error) {
+        console.error("Error in checkDataFitsClass:", error);
+        throw error;
     }
 }
 
@@ -1107,5 +968,6 @@ module.exports = {
   analyzeAndPrintEvents,
   getEventsByName,
   modifyAllContractsFile,
-  MinerShareData
+  MinerShareData,
+  checkDataFitsClass
 };

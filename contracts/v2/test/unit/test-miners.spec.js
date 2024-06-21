@@ -8,9 +8,9 @@ const { PackedNewGeniusMiner, AdvShareStorage, BasicShareStorage, MinerAccountSt
         MinerReservedStorage } = require('../../utils/structures.js');
 const { expect } = require("chai");
 const { advanceBlockchainTime, analyzeAndPrintEvents, getEventsByName, modifyAllContractsFile,
-        MinerShareData } = require('../../utils/index.js');
+        MinerShareData, checkDataFitsClass } = require('../../utils/index.js');
 const { COLLATERAL_MINER_FLAGS, BASIC_MINER_FLAGS, PHI_CALCULATED, PHI_NPOW_5, PHI_PRECISION, GENIUS_PRECISION,
-        MinerFlagsEnums } = require('../../utils/constants.js');
+        MinerFlagsEnums, LGENI_GENI_DIFF_PRECISION, MINER_MAX_LEGACY } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 const path = require('path');
 
@@ -232,6 +232,16 @@ describe("Miners Contract", function () {
             expect(advShare.rate, "share rate mismatch").to.be.equal(shareRate);
         });
 
+//        it("Localized consts in contract match off-chain", async function () {
+//            const LGENI_GENI_DIFF_PRECISION_CONTRACT = await miners.LGENI_GENI_DIFF_PRECISION();
+//            const MINER_MAX_LEGACY_CONTRACT = await miners.MINER_MAX_LEGACY();
+//
+//            expect(LGENI_GENI_DIFF_PRECISION_CONTRACT,
+//                "LGENI_GENI_DIFF_PRECISION mismatch").to.be.equal(LGENI_GENI_DIFF_PRECISION);
+//            expect(MINER_MAX_LEGACY_PRECISION_CONTRACT,
+//                "MINER_MAX_LEGACY_PRECISION mismatch").to.be.equal(MINER_MAX_LEGACY_PRECISION);
+//        });
+
         it("minerAccount mapping exists and is of correct type", async function () {
             const minerAccount = new MinerAccountStorage(...await miners.minerAccount(addr1.address));
 
@@ -260,9 +270,57 @@ describe("Miners Contract", function () {
             expect(minerBeneficiary).to.be.a('string'); // Assuming address is returned as a string
         });
 
+        it("minerStorage mapping exists and is of correct type", async function () {
+            // Fetch minerStorage data from the contract
+            const minerStorageData = await miners.minerStorage(addr1.address, 0);
+            const minerStorage = new MinerStorage(...minerStorageData);
+
+            // Define expected types for each attribute
+            const expectedTypes = {
+                state: 'number',
+                genius: hre.ethers.BigNumber,
+                promiseDays: 'number',
+                share: hre.ethers.BigNumber,
+                startDay: 'number',
+                eraStart: 'number',
+                premiumStart: 'number'
+            };
+
+            // Check each attribute's type
+            for (const [key, expectedType] of Object.entries(expectedTypes)) {
+                if (expectedType === hre.ethers.BigNumber) {
+                    expect(hre.ethers.BigNumber.isBigNumber(minerStorage[key]), `${key} should be a BigNumber`).to.be.true;
+                } else {
+                    expect(typeof minerStorage[key], `${key} should be of type ${expectedType}`).to.equal(expectedType);
+                }
+            }
+        });
+
+
+        it("minerStorage mapping exists and is of correct type v2", async function () {
+            // Fetch minerStorage data from the contract
+            const minerStorageData = await miners.minerStorage(addr1.address, 0);
+
+            // Check if the fetched data fits the MinerStorage class definition
+            checkDataFitsClass(minerStorageData, MinerStorage);
+
+            // If the data is correct, create an instance of MinerStorage
+            const minerStorage = new MinerStorage(...minerStorageData);
+        });
+
+        it("g_share mapping exists and is of correct type", async function () {
+            const g_share = await miners.g_share();
+            checkDataFitsClass(g_share, AdvShareStorage);
+        });
+
+        it("g_basicShare mapping exists and is of correct type", async function () {
+            const g_basicShare = await miners.g_basicShare();
+            checkDataFitsClass(g_basicShare, BasicShareStorage);
+        });
+
         it("shareRate exists and is of type number", async function () {
             const shareRate = await miners.shareRate();
-            expect(ethers.BigNumber.isBigNumber(shareRate)).to.be.true;
+            expect(hre.ethers.BigNumber.isBigNumber(shareRate)).to.be.true;
         });
     }); // end "Basic Tests"
 
@@ -1365,15 +1423,15 @@ describe("Miners Contract", function () {
 
     describe("shareSummary function", function () {
         const newGShare = {
-            amount: ethers.BigNumber.from("2"),
-            pending: ethers.BigNumber.from("3"),
-            rate: ethers.BigNumber.from("5")
+            amount: hre.ethers.BigNumber.from("2"),
+            pending: hre.ethers.BigNumber.from("3"),
+            rate: hre.ethers.BigNumber.from("5")
         };
 
         const newGBasicShare = {
-            amount: ethers.BigNumber.from("8"),
-            pending: ethers.BigNumber.from("13"),
-            mining: ethers.BigNumber.from("21")
+            amount: hre.ethers.BigNumber.from("8"),
+            pending: hre.ethers.BigNumber.from("13"),
+            mining: hre.ethers.BigNumber.from("21")
         };
 
         beforeEach(async function () {

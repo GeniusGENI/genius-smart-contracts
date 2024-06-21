@@ -358,7 +358,7 @@ class ValidatedNumbers {
 }
 
 class AdvShareStorage extends ValidatedNumbers {
-    constructor(amount, pending, rate) {
+    constructor(amount=0, pending=0, rate=0) {
         super();
         this.amount = this._validateInput(BigNumber.from(amount), BigNumber.from(2).pow(96).sub(1), 'amount');
         this.pending = this._validateInput(BigNumber.from(pending), BigNumber.from(2).pow(96).sub(1), 'pending');
@@ -367,7 +367,7 @@ class AdvShareStorage extends ValidatedNumbers {
 }
 
 class BasicShareStorage extends ValidatedNumbers {
-    constructor(amount, pending, mining) {
+    constructor(amount=0, pending=0, mining=0) {
         super();
         this.amount = this._validateInput(BigNumber.from(amount), BigNumber.from(2).pow(88).sub(1), 'amount');
         this.pending = this._validateInput(BigNumber.from(pending), BigNumber.from(2).pow(80).sub(1), 'pending');
