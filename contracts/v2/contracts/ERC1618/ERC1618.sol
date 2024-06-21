@@ -206,7 +206,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
     // This replaces ERC20's uint256 private _totalSupply.  This state variable
     // is private because it's important that the data is unpacked properly.
-    uint256 private _encapsulatedSupply;
+    SupplyAccountingStorage private _supplyStorage;
     mapping(address => uint256) private _balances;
     mapping(address => mapping(address => uint256)) private _allowances;
 
@@ -388,31 +388,57 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     function supply() public view override returns(SupplyAccounting memory) {
-        // Extract the bits for each value
-        uint256 genius;
-        uint256 mining;
-        uint256 exiled;
+        SupplyAccountingStorage memory cache = _supplyStorage;
 
-        unchecked {
-// TODO: gas optimization
-// Wouldn't this be faster to use an & mask and just 1 bit shift?
-// For example, mining = _encapsulatedSupply & ERC1618_MINING_SUPPLY_MASK << 85;
-            genius = _encapsulatedSupply & ((1 << 85) - 1);
-            mining = (_encapsulatedSupply >> 85) & ((1 << 85) - 1);
-            exiled = (_encapsulatedSupply >> 170) & ((1 << 86) - 1);
+        SupplyAccounting memory s = SupplyAccounting({
+            genius: cache.genius,
+            mining: cache.mining,
+            exiled: cache.exiled
+        });
+
+        if (cache.overage > 0) {
+// TODO: make some test cases.
+// TODO: a test case can simply count a uint256 from 2^80 - 10
+// and all of the way to 2^80 + 10 to make sure it's stored in
+// proper.
+//
+// Then do from 2^81 - 10 to 2^81 + 10, and finally 2^82 -/+ 10
+// and 2^83 -/+ 10.
+
+            // STEP 1: Increase Genius Supply if necessary
+            // Are any bits for the Genius Supply set?  Then increase it!
+            // Bits 1-5 are bits 1, 2, 4, 8, 16 = 31 (OVERAGE_MASK_GENIUS)
+            //if (cache.overage & 1 || cache.overage & 2) {
+            if (cache.overage & OVERAGE_MASK_GENIUS > 0) {
+// TODO: does OVERAGE_MASK_GENIUS mask the same as 0x001f ?
+                s.genius |=
+// TODO: do we need order of operations for (x & y) << z ?
+// or is it the same as x & y << z ?
+                    (cache.overage & OVERAGE_MASK_GENIUS) << OVERAGE_BITS;
+            }
+
+// TODO: convert these 'masks' to constants declared in some file :)
+            // STEP 2: Increase Mining Supply if necessary
+            // Bits 6-10 are bits 32, 64, 128, 256, 512 = 992 (OVERAGE_MASK_MINING)
+            //if (s.overage & 4 || s.overage & 8) {
+            if (cache.overage & OVERAGE_MASK_MINING > 0) {
+// TODO: does OVERAGE_MASK_MINING mask the same as 0x03e0 ?
+                s.mining |=
+// TODO: do we need the parenthesis for the order of operations?
+                    (cache.overage & OVERAGE_MASK_MINING) << OVERAGE_BITS;
+            }
+
+            // STEP 3: increase Exiled Supply if necessary
+            // Bits 11-16 are bits 1024, 2048, 4096, 8192, 16384, 32768
+            // = 64512 (OVERAGE_MASK_EXILED)
+            if (cache.overage & OVERAGE_MASK_EXILED > 0) {
+                s.exiled |=
+// TODO: order of ops?
+                    (cache.overage & OVERAGE_MASK_EXILED) << OVERAGE_BITS;
+            }
         }
 
-// TODO: discuss
-// would probably be better on gas to simply return a tuple of 3 uint256's
-// ....right? ;x Let's do the thing that is less gas ;x
-//
-// Also, we do not need to check the math, right? Please use unchecked here.
-        // Return the SupplyAccounting struct
-        return SupplyAccounting({
-            genius: genius,
-            mining: mining,
-            exiled: exiled
-        });
+        return s;
     }
 
     /**
@@ -1518,38 +1544,15 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         emit Transfer(from, to, value);
     }
 
-//    function _saveSupply(SupplyAccounting memory s) internal {
-//        // Extract the first 85 bits of each value
-//        uint256 geniusBits = s.genius & ((1 << 85) - 1);
-//        uint256 miningBits = s.mining & ((1 << 85) - 1);
-//        uint256 exiledBits = s.exiled & ((1 << 86) - 1);
-//
-//        // Pack the bits into _encapsulatedSupply
-//        _encapsulatedSupply = (geniusBits) | (miningBits << 85) | (exiledBits << 170);
-//    }
-
-    /**
-     * @notice Saves the supply accounting details by packing them into a single
-     * storage slot.  The math is not checked, so if the supply must be checked
-     * for overflow, use {_checkOverflow}.
-     *
-     * @dev This function packs the `genius`, `mining`, and `exiled` supply
-     * values into the `_encapsulatedSupply` storage slot.  Each value is
-     * truncated to fit into its allocated space within the 256-bit storage
-     * slot.
-     *
-     * @param s The supply accounting details to be saved
-     */
     function _saveSupply(SupplyAccounting memory s) internal {
-        // Extract the first 85 bits of each value
-        // Pack the bits into _encapsulatedSupply
-// TODO: probably must better to use (supply & mask) << placement
-        unchecked {
-            _encapsulatedSupply = (s.genius & ((1 << 85) - 1))
-                | ((s.mining & ((1 << 85) - 1)) << 85)
-                | ((s.exiled & ((1 << 86) - 1)) << 170);
-        }
+        _supplyStorage = SupplyAccountingStorage({
+            genius: uint80(s.genius),
+            mining: uint80(s.mining),
+            exiled: uint80(s.exiled),
+            overage: _overageBits(s)
+        });
     }
+
 
 
     /***************************************************************************
@@ -1559,6 +1562,56 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      *
      **************************************************************************/
+
+    /**
+     * @dev calculates the `overage` bits from the supply accounts
+     */
+    function _overageBits(SupplyAccounting memory s) private pure
+        returns(uint16 overage)
+    {
+// TODO: needs test cases
+        // Check if any account overflows its overage bit size
+        if (
+            s.genius > MAX_GENIUS_SUPPLY ||
+            s.mining > MAX_MINING_SUPPLY ||
+            s.exiled > MAX_EXILED_SUPPLY
+        ) {
+            revert ERC1618Overflow();
+        }
+
+        // STEP 1: is Genius supply over the max?
+        if (s.genius > MAX_SUPPLY_BITS) {
+            // PART A: get the bits for the amount over
+            // PART B: zero all bits above 5 bits.
+            // PART C: put the bits into position 1-5 of overage
+            // NOTE: 2^5 - 1 = 31 (OVERAGE_MASK_GENIUS)
+// TODO: check that OVERAGE_MASK_GENIUS is the same as 0x001f
+// TODO: also check that these order of operations is the same as (s.genius >> 80) & OVERAGE_MASK_GENIUS
+// If it's the same as s.genius >> 80 & OVERAGE_MASK_GENIUS, then don't use the extra parenthesis...
+// instead: LEARN THIS!!!!! :)
+            overage |=
+                uint16((s.genius >> OVERAGE_BITS) & OVERAGE_MASK_GENIUS);
+        }
+
+        // STEP 2: is Mining supply over the max?
+        if (s.mining > MAX_SUPPLY_BITS) {
+            // NOTE: shift 5 bits to the left so bits are in positions 6-10
+// TODO: do these operations (and the like) benefit by being unchecked{} ?
+// TODO: check that OVERAGE_MASK_GENIUS is the same as 0x001f
+            overage |=
+                uint16(((s.mining >> OVERAGE_BITS) & OVERAGE_MASK_GENIUS) << OVERAGE_BITS_POSITION_MINING);
+        }
+
+        // STEP 3: is Exiled over the max?
+        if (s.exiled > MAX_SUPPLY_BITS) {
+            // NOTE: 2^6 - 1 = 63
+            // Shift 10 bits to the left so bits are in positions 11-16
+// TODO: check that 0x3f is the same as 0x003f (63)
+// TODO: order of ops
+            overage |=
+                uint16(((s.exiled >> OVERAGE_BITS) & OVERAGE_MASK_MINING) << OVERAGE_BITS_POSITION_EXILED);
+        }
+    }
 
     // TODO -- Review if this is still needed, having changed supply to use full encapsulation
     /**
