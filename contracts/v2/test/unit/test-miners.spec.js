@@ -46,8 +46,8 @@ require('dotenv').config();
 const MINER_SHARE_LOG_BENEFICIARY = 2**MinerFlagsEnums.Share.BENEFICIARY;
 const MINER_SHARE_LOG_COACCESS = 2**MinerFlagsEnums.Share.CO_ACCESS;
 
-const MINER_STATE_ERA = 2**MinerFlagsEnums.State.ERA;
-const MINER_STATE_EXODUS = 2**MinerFlagsEnums.State.EXODUS;
+//const MINER_STATE_ERA = 2**MinerFlagsEnums.State.ERA;
+//const MINER_STATE_EXODUS = 2**MinerFlagsEnums.State.EXODUS;
 // Flag marking to allow access to reserved data
 const MINER_STATE_RESERVED = 2**MinerFlagsEnums.State.RESERVED;
 const MINER_STATE_LEMCLAIM = 2**MinerFlagsEnums.State.LEM_CLAIM;
@@ -118,6 +118,11 @@ describe("Miners Contract", function () {
         // Prep Mock
         ////////////////////////////////////////
 
+// This was created so that there would be a simple way to calculate the
+// mock contract address and add it to AllContracts.sol
+// However, there was no simple way that didn't mess w/ deploy scripts,
+// so the current approach is to run this script twice, as it
+// will edit AllContracts.sol -- do not save it
 //        // Mock deployments
 //        console.log("Deploying contracts with the account:", owner.address);
 //
@@ -137,6 +142,7 @@ describe("Miners Contract", function () {
         ////////////////////////////////////////
         // Adjust AllContracts.sol
         ////////////////////////////////////////
+
         // In order to do mocks, we must adjust AllContracts.sol
         // But in order to know the address, we must already have deployed the contract (when done in this way) -- order matters
         // The easiest way to do this, given the current setup, is to run this once and then hardcode the address in
@@ -175,8 +181,6 @@ describe("Miners Contract", function () {
         await miners.deployed();
 //        console.log(miners.address)
 
-
-
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
@@ -184,9 +188,6 @@ describe("Miners Contract", function () {
 
         // advance a day to make colleral viable for auction (must wait a day)
         await advanceBlockchainTime(hre.ethers.provider, 24*3600);
-
-//        await vault.connect(geniusOAWallet)
-//             .beginCreditIssuance(dai.address, 1000000000000000);
 
         const daiBal = await dai.balanceOf(owner.address);
         await dai.transfer(addr1.address, daiBal.div(4));
@@ -215,9 +216,6 @@ describe("Miners Contract", function () {
             nullAddress,     // coAccess address
             0                 // unused2 (uint96)
         );
-
-//        packedMintNft = new PackedMintNft(123456, 1, 789012, 34567, 0);
-
     }); // end beforeEach
 
     afterEach(async () => {
@@ -235,7 +233,6 @@ describe("Miners Contract", function () {
         });
 
         it("minerAccount mapping exists and is of correct type", async function () {
-//            const address = "0x0000000000000000000000000000000000000000";
             const minerAccount = new MinerAccountStorage(...await miners.minerAccount(addr1.address));
 
             // Define expected types for each attribute
@@ -275,8 +272,7 @@ describe("Miners Contract", function () {
             const expectedGenius = hre.ethers.BigNumber.from("10000");
             let credit = packedNewGeniusMiner.amount;
 
-// TODO -- get these shares to be pending
-            await miners.setPendingShares(2500, 10000);
+            await miners.setPendingSharesMock(2500, 10000);
 
             const g_share = new AdvShareStorage(...await miners.g_share());
             const g_basicShare = new BasicShareStorage(...await miners.g_basicShare());
@@ -355,7 +351,6 @@ describe("Miners Contract", function () {
                             .to.be.revertedWith("EInvalidMinerForAuction");
                     }
                 } catch (error) {
-//                        console.error(testCase.minerFlags);
                     if (testCase.expectedToPass) {
                         console.error(`Flags ${index.toString(2).padStart(6, '0')} should have been allowed`);
                     } else {
@@ -370,9 +365,10 @@ describe("Miners Contract", function () {
         }); // end testCases loop
 
         // this is hard to test without extra functions, so skipping
-        it("auction > MAX_MINER_KEY reverts with EInvalidMinerKey", async function () {
+        it("key > MAX_MINER_KEY reverts with EInvalidMinerKey", async function () {
             this.skip();
-            expect(0, "not implemented").to.be.equal(1);
+            await expect(miners.connect(addr1).auctionOfferMiner(addr1.address, MAX_MINER_KEY.add(1), genius.address))
+                .to.be.revertedWith("EMinerNotActive"); // EUnauthorized
         });
 
         describe("after auctioning basic miner", function () {
@@ -698,7 +694,6 @@ describe("Miners Contract", function () {
 // ^= is not what should be done ---> &= ~FLAG
                 // These flags are forced off
                 it("MINER_STATE_RUACCESS flag is removed on receiver storage", async function () {
-// TODO -- review whose miner and miner key we are checking
                     const minerStorageAfter = new MinerStorage(...
                         (await miners.connect(addr1).getMiners(addr2.address, 0, 1))[0]);
                     state = minerStorageAfter.state;
@@ -1080,7 +1075,7 @@ describe("Miners Contract", function () {
                         .to.be.revertedWith("EAuctionNotAllowed");
                 });
 
-                it("NOTX_flag set", async function () {
+                it("should set NOTX flag", async function () {
                     // we ignore when we have these flags as they revert
                     if (myMinerFlags.coAccess || myMinerFlags.ruAccess) {
                         return;
@@ -1157,7 +1152,7 @@ describe("Miners Contract", function () {
                         .to.be.revertedWith("EAuctionNotAllowed");
                 });
 
-                it("MINER_STATE_GUARANTEED flag set", async function () {
+                it("should set MINER_STATE_GUARANTEED flag", async function () {
                     // we ignore when we have these flags as they revert
                     if (myMinerFlags.coAccess || myMinerFlags.ruAccess) {
                         return;

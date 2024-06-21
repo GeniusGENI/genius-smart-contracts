@@ -3,6 +3,7 @@ pragma solidity ^0.8.23;
 
 import "../Miners.sol";
 
+// @Dev in order to deploy this, you may have to use viaIR: true in hardhat settings
 
 enum MinerStateFlags {
     Era,           // Bit 0: ERA state
@@ -69,7 +70,7 @@ contract MockMiners is Miners {
     }
 
 
-    function setPendingShares(uint256 _g_share, uint256 _g_basicShare) external {
+    function setPendingSharesMock(uint256 _g_share, uint256 _g_basicShare) external {
             g_share.pending = uint96(_g_share);
             g_basicShare.amount = uint88(_g_basicShare);
     }
