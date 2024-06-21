@@ -1127,11 +1127,22 @@ contract Miners is GeniusCore {
     function newGeniusMiner(
         LibGenius.PackedNewGeniusMiner calldata params,
 // TODO: consider allowing the UI to specify the owner of the Miner
+// TODO: implement
+// Since the Vault needs to pass `owner` and `credit`, pack these into the
+// function call parameters.
         address owner,
+// TODO: research
+// Is this the Miner's Genius Credit?  Or Credit Issue Rate?  I think it might
+// be the Genius Credit, since that is different than the parameters used to
+// describe the token and AMOUNT of the token that generates the Genius Credit.
         uint96 credit
     ) external nonReentrant returns(uint256 minerKey) {
         // STEP 1: Manage token accounting and token-specific requirement checks
         uint256 genius;
+// TODO: uncomment if ANYONE will be allowed to specify the Miner owner
+//        address owner = msg.sender == GENIUS_CONTRACT_VAULT
+//             ? params.owner
+//             : msg.sender;
 
 // TODO: gas optimization
 // For any of these functions that are calling the _v2genius contract, Genius is
@@ -1151,9 +1162,23 @@ contract Miners is GeniusCore {
             }
 
 // TODO: CCC policy: damn, can we get around calling this contract twice? :(
+// One way (to prevent READING the first CCC and then writing the second) is to
+// allow the UI to specify the value that will be read from the CCC.  Of course,
+// we skip the first CCC that reads the value (because the UI supplied it) but
+// then the code performs the CCC to write data, that CCC also checks the
+// validity of the value supplied by the UI.  The only problem with this is that
+// it may restrict and only allow 1 Miner to end (or start) per transaction :\
+//
+// ^--- THIS IS A HUGE PROBLEM WITH CONVERTING 2 CCCs TO A SINGLE
+//      READ-VERIFICATION-DATA-WRITE CCC!  The CVV CCC (Combined-Via-
+//      Verification Cross Contract Call) is only a viable option if it is
+//      acceptable for the function to only be called once per block.  This can
+//      be a bad choice for most functions that are potentially high-traffic!
+
 // TODO: receive Supply() to pass to NEW MINER :)
 // ...make a new function that's more descriptive?  as long as no one else is using this variable...
 // we only need to pass the (new) mining supply and the (updated) reserve supply.
+// NOTE: this could be moved to the Vault...
             _v2genius.mintMining(genius);
         }
 
@@ -1161,15 +1186,22 @@ contract Miners is GeniusCore {
         // probable token: native GENI.
         else if (params.token == GENIUS_CONTRACT_TOKEN) {
             // The Credit flag must be False!
+// TODO -- we can pull this if out of all the loops if we use the same revert
             if (params.flags & MINER_SHARE_PACK16_CREDIT != 0) {
                 revert DevCannotBeCredit();
             }
 
+// TODO: discuss
+// Will have to get rid of this if anyone is allowed to create a Miner for
+// someone else.
             owner = msg.sender;
             genius = params.amount;
 // TODO: receive Supply() to pass to NEW MINER :)
 // ...make a new function that's more descriptive?  as long as no one else is using this variable...
 // we only need to pass the (new) mining supply and the (updated) reserve supply.
+//
+// Another option for creating a single CCC is to create a gated function within
+// Genius.sol that performs the transfer and many other things :)
             _v2genius.transferFrom(owner, address(this), genius);
         }
 
@@ -1190,6 +1222,9 @@ contract Miners is GeniusCore {
 // may be able to reduce byte size by changing to msg.sender with an
 // 'if' at the beginning of this function: if (not Vault contract) owner = msg.sender
             owner = msg.sender;
+// TODO: implement
+// GIFT will become an ERC-1155 NFT.  May not need to update any of these items
+// besides updating the functionality to burn the GIFT...
             genius = IGiftAccess(GENIUS_CONTRACT_GIFT_TOKEN).redeem(
                 PackedGiftRedeem({
                     owner: owner,
@@ -1204,6 +1239,8 @@ contract Miners is GeniusCore {
 // TODO: receive Supply() to pass to NEW MINER :)
 // ...make a new function that's more descriptive?  as long as no one else is using this variable...
 // we only need to pass the (new) mining supply and the (updated) reserve supply.
+//
+// REMEMBER: potentially better to combine CCCs with a personal _v2genius call?
             _v2genius.mintShareToken(genius);
         }
 
@@ -1222,6 +1259,8 @@ contract Miners is GeniusCore {
             if (params.flags & MINER_SHARE_PACK16_POLICY == 0) {
                 revert DevMustBeAdvanced();
             }
+// TODO: remove owner = msg.sender ONLY IF we allow anyone to give someone else
+// a Miner.  Probably better to use GIFT tho =X
             owner = msg.sender;
             // New GENI will be minted into the Mining Supply.  At this point
             // (with Genius v2 launch) the Legacy Miner burn bonus cannot be
@@ -1243,7 +1282,7 @@ contract Miners is GeniusCore {
 // TODO: discuss: we can also have this be an address of a GENFT that will take
 // advantage of the 'reserved data' for GENFT functionality? ;x  Like, we can
 // pass that information to the GENFT, and the GENFT can do cool shit...
-            revert EUnauthorized();
+            revert EInvalidGeniusMiner();
         }
 
         // STEP 2: Load the Miners account and manage Registered/Co-Access user
