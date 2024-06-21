@@ -326,7 +326,7 @@ describe("Miners Contract", function () {
 
     describe("Gated functions", function () {
         // there may be an easier way to test this
-        it("activatePendingShares ...", async function () {
+        it("calendarSummarize", async function () {
             const expectedGenius = hre.ethers.BigNumber.from("10000");
             let credit = packedNewGeniusMiner.amount;
 
@@ -342,7 +342,7 @@ describe("Miners Contract", function () {
 // TODO -- the original approach was to call newGeniusMiner, but the result was moving pending to active and creating more pending -- review
 //            await miners.connect(addr1).newGeniusMiner(packedNewGeniusMiner, nullAddress, credit);
 
-            await miners.connect(addr1).activatePendingSharesMock();
+            await miners.connect(addr1).calendarSummarizeMock(0);
 
             const g_share_after = new AdvShareStorage(...await miners.g_share());
             const g_basicShare_after = new BasicShareStorage(...await miners.g_basicShare());
@@ -666,6 +666,7 @@ describe("Miners Contract", function () {
                         // first bid
                         const auctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
                         await dai.connect(addr2).approve(cAuctions.address, auctionStorage.highestBid);
+// TODO -- this may be failing because of incorrect highestBid amount set by contract ( Error: "ERC20: transfer amount exceeds balance")
                         await cAuctions.connect(addr2).firstBid(auctionIndex, auctionStorage.highestBid);
                     }
 
@@ -964,7 +965,7 @@ describe("Miners Contract", function () {
 
         cases.forEach((increase) => {
             it(`share rate should increase by ${increase} up to ${MAX_SHARE_RATE}`, async function () {
-                await miners.increaseShareRateMock(increase);
+                await miners.calendarSummarizeMock(increase);
                 const finalShareRate = await miners.shareRate();
 
                 const expectedShareRate = initialShareRate.add(increase).gt(MAX_SHARE_RATE)
@@ -976,9 +977,9 @@ describe("Miners Contract", function () {
         });
 
             it("adding the max value multiple times still results in the max value", async function () {
-                await miners.increaseShareRateMock(MAX_SHARE_RATE);
-                await miners.increaseShareRateMock(MAX_SHARE_RATE);
-                await miners.increaseShareRateMock(MAX_SHARE_RATE);
+                await miners.calendarSummarizeMock(MAX_SHARE_RATE);
+                await miners.calendarSummarizeMock(MAX_SHARE_RATE);
+                await miners.calendarSummarizeMock(MAX_SHARE_RATE);
                 const finalShareRate = await miners.shareRate();
 
                 const expectedShareRate = MAX_SHARE_RATE;
@@ -1297,63 +1298,65 @@ describe("Miners Contract", function () {
         });
     }); // end "proofOfExodus function"
 
-// TODO -- increaseRevenue() in Calendar.sol needs gate adjustment (add miners)
-// TODO -- "ERC1618TransferNotAllowed" reversion while trying to proofOfBenevolence
-// unclear intention, but seems buggy. skipping until reviewed.
-// TODO -- rereview scope of tests after above errors are fixed
-    describe("proofOfBenevolence function", function () {
-        let geniusToSend, txReceipt;
-        beforeEach(async function () {
-            const myBal = await genius.balanceOf(addr1.address);
-            geniusToSend = myBal.div(100);
 
-            let tx = await miners.connect(addr1).proofOfBenevolence(geniusToSend,
-                nullAddress, 0, true);
-            txReceipt = await tx.wait();
-        });
-
-        it("if mintNft flag is on, nft is minted", async function () {
-            analyzeAndPrintEvents(myContracts.v2, txReceipt.events)
-
-            expect(0, "not implemented").to.equal(1);
-        });
-
-        it("if mintNft flag is off, nft is not minted", async function () {
-            expect(0, "not implemented").to.equal(1);
-        });
-
-        it("calendar revenue increases by ???", async function () {
-            expect(0, "not implemented").to.equal(1);
-        });
-
-        it("x genius is burned", async function () {
-            expect(0, "not implemented").to.equal(1);
-        });
-
-        it("y genius is transferred to treasury", async function () {
-            expect(0, "not implemented").to.equal(1);
-        });
-
-        it("ProofOfBenevolence emitted with correct values", async function () {
-            // Check if the event was emitted
-            const event = txReceipt.events.find(event => event.event === 'ProofOfBenevolence');
-            expect(event, "ProofOfBenevolence event was not emitted").to.not.be.undefined;
-
-            // Check if the owner is correct
-            const eventOwner = event.args[0];
-            expect(eventOwner, "ProofOfBenevolence event owner is incorrect").to.equal(addr1.address);
-
-            // Check if the tokenAmount is correct
-            const eventTokenAmount = event.args[1];
-            expect(eventTokenAmount.toString(), "ProofOfBenevolence event tokenAmount is incorrect").to.equal(geniusToSend.toString());
-        });
-
-// TODO -- callBack not implemented
-        it("callBack works correctly", async function () {
-            this.skip();
-            expect(0, "not implemented").to.equal(1);
-        });
-    }); // end "proofOfBenevolence function"
+//  This function was removed from Miners.sol
+//// TODO -- increaseRevenue() in Calendar.sol needs gate adjustment (add miners)
+//// TODO -- "ERC1618TransferNotAllowed" reversion while trying to proofOfBenevolence
+//// unclear intention, but seems buggy. skipping until reviewed.
+//// TODO -- rereview scope of tests after above errors are fixed
+//    describe("proofOfBenevolence function", function () {
+//        let geniusToSend, txReceipt;
+//        beforeEach(async function () {
+//            const myBal = await genius.balanceOf(addr1.address);
+//            geniusToSend = myBal.div(100);
+//
+//            let tx = await miners.connect(addr1).proofOfBenevolence(geniusToSend,
+//                nullAddress, 0, true);
+//            txReceipt = await tx.wait();
+//        });
+//
+//        it("if mintNft flag is on, nft is minted", async function () {
+//            analyzeAndPrintEvents(myContracts.v2, txReceipt.events)
+//
+//            expect(0, "not implemented").to.equal(1);
+//        });
+//
+//        it("if mintNft flag is off, nft is not minted", async function () {
+//            expect(0, "not implemented").to.equal(1);
+//        });
+//
+//        it("calendar revenue increases by ???", async function () {
+//            expect(0, "not implemented").to.equal(1);
+//        });
+//
+//        it("x genius is burned", async function () {
+//            expect(0, "not implemented").to.equal(1);
+//        });
+//
+//        it("y genius is transferred to treasury", async function () {
+//            expect(0, "not implemented").to.equal(1);
+//        });
+//
+//        it("ProofOfBenevolence emitted with correct values", async function () {
+//            // Check if the event was emitted
+//            const event = txReceipt.events.find(event => event.event === 'ProofOfBenevolence');
+//            expect(event, "ProofOfBenevolence event was not emitted").to.not.be.undefined;
+//
+//            // Check if the owner is correct
+//            const eventOwner = event.args[0];
+//            expect(eventOwner, "ProofOfBenevolence event owner is incorrect").to.equal(addr1.address);
+//
+//            // Check if the tokenAmount is correct
+//            const eventTokenAmount = event.args[1];
+//            expect(eventTokenAmount.toString(), "ProofOfBenevolence event tokenAmount is incorrect").to.equal(geniusToSend.toString());
+//        });
+//
+//// TODO -- callBack not implemented
+//        it("callBack works correctly", async function () {
+//            this.skip();
+//            expect(0, "not implemented").to.equal(1);
+//        });
+//    }); // end "proofOfBenevolence function"
 
 
     describe("accountUserReplace function", function () {

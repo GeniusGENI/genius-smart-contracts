@@ -70,6 +70,14 @@ contract MockMiners is Miners {
 //        _activatePendingShares();
 //    }
 
+    /**
+     * @dev Combines both {activatePendingShares} and {increaseShareRate} so
+     * that the Calendar can do only 1 CCC instead of 2.
+     */
+    function calendarSummarizeMock(uint256 increase) external {
+        _updateShares(increase);
+    }
+
 
     function setPendingSharesMock(uint256 _g_share, uint256 _g_basicShare) external {
             g_share.pending = uint96(_g_share);
