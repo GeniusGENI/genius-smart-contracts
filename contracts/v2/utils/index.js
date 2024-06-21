@@ -1,8 +1,13 @@
 const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
 const { ethers } = require("hardhat");
-const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME, PHI_CALCULATED,
-        PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4, PHI_POW_PHI, PHI, GENIUS_PRECISION} = require("./constants.js");
+const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GENIUS_FOR_GIFT, MINER_MAX_GENIUS,
+        GENIUS_LAUNCH_TIME, PHI, PHI_CALCULATED, PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4, PHI_POW_PHI, GENIUS_PRECISION,
+        GENFT_READY_BLOCKS, SUMMARY_REWARD_1_DAY, SUMMARY_REWARD_10_DAYS, SUMMARY_REWARD_100_DAYS,
+        SUMMARY_REWARD_1000_DAYS, SUMMARY_REWARD_TOTAL_MOD_10, SUMMARY_REWARD_TOTAL_MOD_100, CALENDAR_MAX_PPS,
+        PPS_EXTRA_PRECISION, PHI_NPOW_3, SUMMARY_REWARD_TOTAL_MOD_1000, GENIUS_RATIO, MAX_DAILY_INFLATION,
+        PHI__TO__GENIUS_PRECISION }
+        = require("./constants.js");
 const { BigNumber } = require("ethers");
 const { OwnerCappedDistGenius } = require("./structures.js")
 const fs = require('fs');
@@ -211,7 +216,6 @@ const calculateEffectiveGenius = (genius, promiseDays) => {
         .add(genitoSizeBonus(geniusBN));
 }
 
-
 /**
  * GeniusCalculator - A class for calculating various aspects of the Genius token economics.
  *
@@ -366,55 +370,6 @@ class GeniusCalculator {
     }
 } // end genius class
 
-//// TODO -- I'm not  sure this is accurate. Docs conflict w/ smart contracts.
-///**
-// * Extracts share data and flags from a bigNumber. Bits:
-// *
-// *   | bit 88 | bit 87 | bit 86   | bit 85    | bit 84      | bit 82 - 83 | bit 81  | bit 80 ... bit 1  |
-// *   | Policy | Credit | Released | CO Access | Beneficiary | Reserved    | mintNft | Shares            |
-// *
-// * @param {BigInt|string} shareData - The big number, either as a BigInt or a string that can be parsed as BigInt,
-// *                                    representing the encoded shares and flags.
-// * @returns {Object} An object containing the shares amount and boolean values for each flag.
-//*/
-//const getSharesFlags = (shareData) => {
-//  // Ensure shareData is a BigInt, even if passed as a string
-//  let bigNumber;
-//  // Convert shareData to BigInt if it's a string or ethers.BigNumber
-//  if (typeof shareData === 'string') {
-//    bigNumber = BigInt(shareData);
-//  } else if (BigNumber.isBigNumber(shareData)) {
-//    bigNumber = BigInt(shareData.toString());
-//  } else {
-//    bigNumber = shareData;
-//  }
-//
-//  // Extract flags
-//  const flags = Number(bigNumber >> BigInt(80));  // Extract flags and convert to a standard integer
-//
-//  // Extract shares
-//  const shares = bigNumber & (BigInt(1) << BigInt(80)) - BigInt(1); // Mask the first 83 bits to get the shares
-//
-//  // Decode each flag
-//  const policy = (flags >> 7) & 1;
-//  const credit = (flags >> 6) & 1;
-//  const released = (flags >> 5) & 1;
-//  const coAccess = (flags >> 4) & 1;
-//  const beneficiary = (flags >> 3) & 1;
-//  const mintNft = (flags >> 0) & 1;
-//
-//  return {
-//    shares,
-//    flags,
-//    mintNft: Boolean(mintNft),
-//    beneficiary: Boolean(beneficiary),
-//    coAccess: Boolean(coAccess),
-//    released: Boolean(released),
-//    credit: Boolean(credit),
-//    policy: Boolean(policy)
-//  };
-//};
-
 // TODO -- phase this out for MinerShareData class
 /**
  * Extracts share data and flags from a bigNumber. Bits:
@@ -468,7 +423,6 @@ const getSharesFlags = (shareData) => {
   };
 };
 
-
 // TODO -- phase this out for MinerShareData class
 // It would be nice to easily get the "shares" values, which includes shares and flags
 /**
@@ -493,6 +447,194 @@ const constructShareFlags = (flags) => {
   return shareFlags;
 };
 
+/**
+ * This class summarizes daily activity and calculates performance metrics.
+ */
+class CalendarDaySummarizer {
+    /**
+     * Initializes class attributes with global constants.
+     */
+    constructor() {
+        this.SUMMARY_REWARD_TOTAL_MOD_1000 = SUMMARY_REWARD_TOTAL_MOD_1000;
+        this.SUMMARY_REWARD_TOTAL_MOD_100 = SUMMARY_REWARD_TOTAL_MOD_100;
+        this.SUMMARY_REWARD_TOTAL_MOD_10 = SUMMARY_REWARD_TOTAL_MOD_10;
+        this.SUMMARY_REWARD_1_DAY = SUMMARY_REWARD_1_DAY;
+        this.PHI = PHI;
+        this.PHI_NPOW_1 = PHI_NPOW_1;
+        this.PHI_NPOW_3 = PHI_NPOW_3;
+        this.PHI_PRECISION = PHI_PRECISION;
+        this.PPS_EXTRA_PRECISION = PPS_EXTRA_PRECISION;
+        this.SHARE_PRECISION = SHARE_PRECISION;
+        this.CALENDAR_MAX_PPS = CALENDAR_MAX_PPS;
+        this.GENIUS_RATIO = GENIUS_RATIO;
+        this.MAX_DAILY_INFLATION = MAX_DAILY_INFLATION;
+        this.PHI__TO__GENIUS_PRECISION = PHI__TO__GENIUS_PRECISION;
+    }
+
+
+    /**
+     * Calculates daily inflation and performance per share over n days.
+     *
+     * @param {number} initialReserveSupply: ethers.BigNumber - Initial reserve supply.
+     * @param {Object} shares: ShareSummary - Contains the advanced and basic shares for each day. .
+     * @param {Object} t - Contains the revenue for each day.
+     * @param {number} n - Number of days to calculate over.
+     */
+    calculateInflationAndPerformanceOverNDays(initialReserveSupply, shares, t, n) {
+        let reserveSupply = initialReserveSupply;
+        let performanceOverNDays = {}; // Change to an object
+        let shareRateInc = ethers.BigNumber.from('0');
+        let minted = 0;
+
+        // force to big number
+        t.premium = BigNumber.from(t.premium);
+
+        for (let day = 0; day < n; day++) {
+            let localGeniusDay = parseInt(t.daySummaries);
+            let res = this.calculateInflationAndPerformance(reserveSupply, shares, t);
+            let dailyPerf = res.perf;
+            minted += res.newInflation;
+
+            shareRateInc = shareRateInc.add(this.PHI.mul(Math.floor(localGeniusDay / 360) + 1));
+
+            if (localGeniusDay % 90 === 0) {
+                t.premium = t.premium.mul(this.PHI_NPOW_1).div(this.PHI_PRECISION);
+            }
+
+            const previousReserveSupply = reserveSupply;
+            reserveSupply = reserveSupply.add(reserveSupply.mul(this.GENIUS_RATIO).div(this.PHI_PRECISION));
+
+            if (reserveSupply.sub(previousReserveSupply).gt(this.MAX_DAILY_INFLATION)) {
+                reserveSupply = previousReserveSupply.add(this.MAX_DAILY_INFLATION);
+            }
+
+            shares.advanced = shares.advanced.add(shares.advancedPending);
+            shares.basic = shares.basic.add(shares.basicPending);
+            shares.advancedPending = ethers.BigNumber.from(0);
+            shares.basicPending = ethers.BigNumber.from(0);
+
+            performanceOverNDays[localGeniusDay] = dailyPerf; // Store performance with the day as the key
+
+            t.daySummaries += 1;
+        }
+
+        return {
+            minted: reserveSupply.sub(initialReserveSupply),
+            shareRateInc: shareRateInc.div(this.PHI__TO__GENIUS_PRECISION),
+            numPeriods: n,
+            premiumLevel: t.premium,
+            perf: performanceOverNDays
+        };
+    }
+
+   /**
+     * Calculates daily inflation and performance per share based on mining and reserve supply.
+     *
+     * @param {Object} packed - Object containing current day's data.
+     * @param {number} miningSupply - Total mining supply for the day.
+     * @param {number} reserveSupply - Total reserve supply for the day.
+     * @param {number} localGeniusDay - Index of the current day being processed.
+     * @param {Object} shares - Contains the advanced and basic shares for the day.
+     * @param {Object} t - Contains the revenue for the day.
+     */
+    calculateInflationAndPerformance(reserveSupply, shares, t) {
+        let newInflation = reserveSupply.mul(this.GENIUS_RATIO).div(this.PHI_PRECISION);
+        const localGeniusDay = t.daySummaries;
+
+        if (newInflation > this.MAX_DAILY_INFLATION) {
+            newInflation = this.MAX_DAILY_INFLATION;
+        }
+
+        let perf = {
+            advanced: this.calculatePps(true, localGeniusDay, newInflation, t.revenue, shares.advanced, shares.basic),
+            basic: this.calculatePps(false, localGeniusDay, newInflation, t.revenue, shares.advanced, shares.basic)
+        };
+
+//        console.log("OFF CONTRACT perf values");
+//        console.log("perf: ", perf);
+
+        return {
+            perf: perf,
+            newInflation: newInflation
+        };
+    }
+
+    /**
+     * Calculates the Performance Per Share (PPS) for a given day, depending on policy, shares, and revenue.
+     *
+     * @param {boolean} _policy - Indicates whether the mining policy is advanced (true) or basic (false).
+     * @param {number} _dayIndex - The index of the current day being processed.
+     * @param {number} _minted - The gross amount of tokens minted for the day.
+     * @param {number} _revenue - The revenue earned by the economy for the day.
+     * @param {number} _advShares - The total advanced shares actively mining for the day.
+     * @param {number} _basicShares - The total basic shares actively mining for the day.
+     * @returns {number} The calculated PPS for the given day.
+     */
+    calculatePps(_policy, _dayIndex, _minted, _revenue, _advShares, _basicShares) {
+        if (_dayIndex === 0) {
+            return BigNumber.from(0);
+        }
+
+        // Convert parameters to BigNumber if they are not already
+        _minted = BigNumber.from(_minted);
+        _revenue = BigNumber.from(_revenue);
+        _advShares = BigNumber.from(_advShares);
+        _basicShares = BigNumber.from(_basicShares);
+
+        let summaryRewards;
+        if (_dayIndex % 1000 === 0) {
+            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_1000;
+        } else if (_dayIndex % 100 === 0) {
+            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_100;
+        } else if (_dayIndex % 10 === 0) {
+            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_10;
+        } else {
+            summaryRewards = this.SUMMARY_REWARD_1_DAY;
+        }
+
+        let pps = BigNumber.from(0);
+        // advanced shares
+        if (_policy) {
+            if (_advShares.isZero()) {
+                return BigNumber.from(0);
+            } else {
+                let basicPerformance = BigNumber.from(0);
+                if (!_basicShares.isZero()) {
+                    basicPerformance = _minted.sub(summaryRewards)
+                        .mul(this.PHI_NPOW_3.min(
+                            this.PHI_NPOW_3.mul(_basicShares).div(_advShares)
+                        )).div(this.PHI_PRECISION);
+                }
+
+                pps = _minted.add(_revenue).sub(summaryRewards).sub(basicPerformance)
+                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION).div(_advShares);
+            }
+        // basic shares
+        } else {
+            if (_basicShares.isZero()) {
+                return BigNumber.from(0);
+            } else if (_advShares.isZero()) {
+                pps = _minted.sub(summaryRewards)
+                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION)
+                    .div(_basicShares);
+            } else {
+                pps = _minted.sub(summaryRewards)
+                    .mul(this.PHI_NPOW_3.min(
+                        this.PHI_NPOW_3.mul(_basicShares).div(_advShares)
+                    )).div(this.PHI_PRECISION)
+                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION)
+                    .div(_basicShares);
+            }
+        }
+
+        if (pps.gt(this.CALENDAR_MAX_PPS)) {
+            pps = this.CALENDAR_MAX_PPS;
+        }
+
+        return pps;
+    }
+
+}
 
 /**
  * @title MinerShareData

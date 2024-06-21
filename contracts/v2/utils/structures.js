@@ -1,3 +1,5 @@
+const { BigNumber } = require('ethers');
+
 class PackedNewGeniusMiner {
     constructor(token, amount, beneficiary, flags, promiseDays, unused1, coAccess, unused2) {
         this.token = token;
@@ -20,11 +22,11 @@ class PackedGiftRedeem {
 }
 
 class MinerStorage {
-    constructor(state = 0, genius = ethers.BigNumber.from(0), promiseDays = 0, share = ethers.BigNumber.from(0), startDay = 0, eraStart = 0, premiumStart = 0) {
+    constructor(state = 0, genius = BigNumber.from(0), promiseDays = 0, share = BigNumber.from(0), startDay = 0, eraStart = 0, premiumStart = 0) {
         this.state = state; // uint8 can be represented as a regular number
-        this.genius = ethers.BigNumber.from(genius); // uint64, using ethers.BigNumber for large values
+        this.genius = BigNumber.from(genius); // uint64, using BigNumber for large values
         this.promiseDays = promiseDays; // uint16 can be represented as a regular number
-        this.share = ethers.BigNumber.from(share); // uint88, using ethers.BigNumber for large values
+        this.share = BigNumber.from(share); // uint88, using BigNumber for large values
         this.startDay = startDay; // uint24 can be represented as a regular number
         this.eraStart = eraStart; // uint24 can be represented as a regular number
         this.premiumStart = premiumStart; // uint32 can be represented as a regular number
@@ -47,9 +49,9 @@ class TodayStorage {
 
 class ERC1618Supply {
     constructor(genius, mining, exiled) {
-        this.genius = ethers.BigNumber.from(genius);
-        this.mining = ethers.BigNumber.from(mining);
-        this.exiled = ethers.BigNumber.from(exiled);
+        this.genius = BigNumber.from(genius);
+        this.mining = BigNumber.from(mining);
+        this.exiled = BigNumber.from(exiled);
     }
 
     total() {
@@ -152,7 +154,20 @@ class MinerEnd {
     }
 }
 
+/**
+ * Represents a summarized state for a specific calendar period, packing various metrics.
+ */
 class PackedCalendarSummarize {
+    /**
+     * Constructs an instance of PackedCalendarSummarize with initial values.
+     *
+     * @param {boolean} mintNft - Indicates if NFT minting is enabled for the period.
+     * @param {string} summarizer - Address of the summarizer.
+     * @param {number} miningSupply - The total mining supply for the period.
+     * @param {number} maxWork - The maximum work (days) allowed for the period.
+     * @param {number} period - The period being summarized.
+     * @param {number} reserveSupply - The total reserve supply for the period.
+     */
     constructor(mintNft, summarizer, miningSupply, maxWork, period, reserveSupply) {
         this.mintNft = mintNft;
         this.summarizer = summarizer;
@@ -164,9 +179,9 @@ class PackedCalendarSummarize {
 }
 
 class PerformanceStorage {
-    constructor(advanced, basic) {
-        this.advanced = advanced;
-        this.basic = basic;
+    constructor(advanced=0, basic=0) {
+        this.advanced = BigNumber.from(advanced);
+        this.basic = BigNumber.from(basic);
     }
 }
 
@@ -184,23 +199,6 @@ class CalendarResults {
         this.shareRateInc = shareRateInc;
         this.numPeriods = numPeriods;
         this.premiumLevel = premiumLevel;
-    }
-}
-
-
-class AdvShareStorage {
-    constructor(amount, pending, rate) {
-        this.amount = amount;
-        this.pending = pending;
-        this.rate = rate;
-    }
-}
-
-class BasicShareStorage {
-    constructor(amount, pending, mining) {
-        this.amount = amount;
-        this.pending = pending;
-        this.mining = mining;
     }
 }
 
@@ -339,16 +337,67 @@ class MinerReservedStorage {
      * @param {number} lemClaimDay - The day the LEM claim was made.
      * @param {string} reserved - Data reserved for future use.
      */
-    constructor(lemClaimDay = 0, reserved = ethers.BigNumber.from(0)) {
+    constructor(lemClaimDay = 0, reserved = BigNumber.from(0)) {
         this.lemClaimDay = lemClaimDay;
         this.reserved = reserved;
     }
 }
+
+
+class ValidatedNumbers {
+    _validateInput(input, max, name) {
+        if (input.lt(0) || input.gt(max)) {
+            throw new Error(`${name} (${input}) must be a number between 0 and ${max}`);
+        }
+        return input;
+    }
+
+    _formatNumber(num) {
+        return num.toLocaleString('en-US', { maximumFractionDigits: 0 });
+    }
+}
+
+class AdvShareStorage extends ValidatedNumbers {
+    constructor(amount, pending, rate) {
+        super();
+        this.amount = this._validateInput(BigNumber.from(amount), BigNumber.from(2).pow(96).sub(1), 'amount');
+        this.pending = this._validateInput(BigNumber.from(pending), BigNumber.from(2).pow(96).sub(1), 'pending');
+        this.rate = this._validateInput(BigNumber.from(rate), BigNumber.from(2).pow(64).sub(1), 'rate');
+    }
+}
+
+class BasicShareStorage extends ValidatedNumbers {
+    constructor(amount, pending, mining) {
+        super();
+        this.amount = this._validateInput(BigNumber.from(amount), BigNumber.from(2).pow(88).sub(1), 'amount');
+        this.pending = this._validateInput(BigNumber.from(pending), BigNumber.from(2).pow(80).sub(1), 'pending');
+        this.mining = this._validateInput(BigNumber.from(mining), BigNumber.from(2).pow(88).sub(1), 'mining');
+    }
+}
+
+
+class RewardSummary {
+    constructor(rewards, premium, geniusPremium, rewardsPremium, premiumLevel) {
+        // Assuming the values are capped at uint88, we will ensure they don't exceed the limit
+        const MAX_UINT88 = BigInt("0xFFFFFFFFFFFFFFFFFFFF"); // Equivalent to 2^88 - 1
+
+        this.rewards = BigInt(rewards);
+        this.premium = BigInt(premium);
+        this.geniusPremium = BigInt(geniusPremium);
+        this.rewardsPremium = BigInt(rewardsPremium);
+        this.premiumLevel = BigInt(premiumLevel);
+
+        if (this.rewards > MAX_UINT88 || this.premium > MAX_UINT88 || this.geniusPremium > MAX_UINT88 || this.rewardsPremium > MAX_UINT88 || this.premiumLevel > MAX_UINT88) {
+            throw new Error("Value exceeds uint88 limit");
+        }
+    }
+}
+
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
                    PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, MinerFlags,
                    MinerCollateralAuctionStorage, PackedMintNft, OwnerCappedDistCredit, MinerCredit,
-                   MinerReservedStorage
+                   MinerReservedStorage, RewardSummary
                  };
