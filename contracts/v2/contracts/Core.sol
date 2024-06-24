@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022-2023. All Rights Reserved.
+// Genius (C) 2022-2024. All Rights Reserved.
 pragma solidity 0.8.23;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "./LibGenius.sol";
@@ -50,18 +50,14 @@ error EFirstIndexProhibited();
  *
  ******************************************************************************/
 
-interface IAuctionAccess is IAuctionPublic { }
+interface IAuctionsAccess is IAuctionsPublic {}
 
 interface ICalendarAccess is ICalendarPublic {
-    // Required for Auctions and...
+    // Required for Auctions and Genius
     function increaseRevenue(uint256 rev) external;
-//    function incDailyPenalties(uint256 _amount) external;
 
     // Required for Genius
-    function miningCalculations(PackedCalendarSummarize calldata packed)
-        external returns(CalendarResults memory);
-    function makeGeniusSummary(PackedCalendarSummarize calldata packed)
-        external returns(uint256 newPeriods);
+    function forcedShutdownCleanup(uint256 revenue, LibGenius.MinerStorage calldata miner) external;
 
     // Required for Miners
     function moveBasicToAdvancedShares(uint256 _amount) external;
@@ -74,42 +70,38 @@ interface ICalendarAccess is ICalendarPublic {
         bool mintNft
     ) external returns(CalendarResults memory);
 
+    function decPopulation(uint256 shares) external;
+
     // Required for Rewards
     function endMining(
         PackedCalendarEndMining calldata packed,
-        LibGenius.MinerEnd calldata miner
+        LibGenius.MinerEndResults calldata miner
     ) external returns(LibGenius.RewardSummary memory);
 
-// TODO: these will be moved to Miners since Shares will be accounted there, and
-// some other of these functions are deprecated and will be removed.
-    function decAdvShares(uint256 _amount) external;
-    function decBasicShares(uint256 _amount) external;
-    function increaseBurnedSupply(uint256 _amount) external;
-    function decreaseBurnedSupply(uint256 _amount) external;
-    function setShareRate(uint256 _shareRate) external;
-// TODO: rename this to DaysServed (let's put the verb last?)
-    function summarizeServedDays(address beneficiary, uint256 startDay,
-        uint256 promiseDays, bool mintNft) external;
-// TODO: --^
+// TODO: pack parameters
+    function eraMiningRewards(
+        address beneficiary,
+        uint256 start,
+        uint256 last,
+        uint256 mintNft
+    ) external returns(RewardsDist memory dist);
 
-    // PPS = Performance Per (Genius) Share
-    function totalPps(LibGenius.PackedTotalPps calldata packed)
-        external returns(uint256 pps);
+    function forceShutdownRewards(
+        LibGenius.MinerStorage memory miner,
+        address caller,
+        bool mintNft
+    ) external returns (uint256 rewards);
 
-    function local10daySummary(uint256 limit, address beneficiary, bool mintNft)
-        external;
-    function local100daySummary(uint256 limit, address beneficiary, bool mintNft)
-        external;
-    function local1000daySummary(uint256 limit, address beneficiary, bool mintNft)
+    function forceShutdownDecPopulation(LibGenius.MinerStorage calldata miner)
         external;
 
-    // Required for Miners and Rewards
-    function localSummarizeGeniusDay(uint256 limit, address beneficiary, bool mintNft)
-        external;
+    function summarizeAllPeriods(address _beneficiary, bool _mintNft) external;
 
-    // Required for Vault
+    // Required for the NFT Controller
     function shareWeight(uint256 shares) external returns(uint256 weight);
 }
+
+interface ICollateralAuctionsAccess is ICollateralAuctionsPublic {}
 
 interface IVaultAccess is IVaultPublic {
 
@@ -144,8 +136,25 @@ interface IVaultAccess is IVaultPublic {
     function minerCollateralAuction(address token) external view returns(uint256 p);
 
     // Required for Genius
-    function price(address token) external view returns(uint256 value);
-    function virtualSupply() external view returns(uint256 outstanding);
+    function clearGeniusCredit(PackedClearGeniusCredit calldata param)
+        external returns(uint256 netGeniusCredit);
+
+    function releaseSharesRedeem(
+        address minerOwner,
+        uint256 minerKey,
+        address beneficiary,
+        uint256 rsPremium,
+        uint256 premiumDays
+    ) external returns(uint256 settledGenius);
+
+    // Required for Rewards
+//    function releaseShares() external;
+
+// TODO -- I'm not sure where settleClear and PackedVaultSettleClear came from and it it is an error from Github during merge
+/// Originally, it had more of a python naming convention
+    // For Credit Miners, Forced Shutdown will need to Settle and Clear the
+    // remaining Genius Credit.
+    function settleClear(PackedVaultSettleClear memory param) external;
 }
 
 interface IGenftAccess is IGenftPublic {
@@ -187,7 +196,71 @@ interface IGeniusAccess is IGeniusPublic {
     function mintShareToken(uint256 amount) external;
     function transferToTreasury(address _from, uint256 _amount) external;
 
+    // Required for Rewards
+    function eraPayout(address beneficiary, RewardsDist calldata dist) external;
+
+    function eePayout(
+        address minerOwner,
+        uint16 benevolence,
+        LibGenius.MinerEndResults calldata miner,
+        LibGenius.RewardSummary calldata rs
+    ) external;
+
+    function nePayout(
+        address minerOwner,
+        uint16 benevolence,
+        uint80 rewards,
+        LibGenius.MinerEndResults calldata miner
+    ) external;
+
+    function lePayout(
+        address minerOwner,
+        uint16 benevolence,
+        LibGenius.MinerEndResults calldata miner,
+        LibGenius.RewardSummary calldata rs
+    ) external;
+
+    function neCreditPayout(
+        address minerOwner,
+        uint16 benevolence,
+        uint80 rewards,
+        LibGenius.MinerEndResults calldata miner
+    ) external;
+
+    function leCreditPayout(
+        address minerOwner,
+        uint16 benevolence,
+        LibGenius.MinerEndResults calldata miner,
+        LibGenius.RewardSummary calldata rs
+    ) external;
+
+//    function releaseShares(address beneficiary, uint256 premium, address token)
+    function releaseSharesAccounting(
+        address minerOwner,
+        uint256 minerKey,
+        uint256 minerGenius,
+        address beneficiary,
+        uint256 rsPremium,
+        uint256 premiumDays,
+        bool credit
+    ) external returns(uint256 settledGenius);
+
+    function miningToExiled(uint256 value) external;
+
+    function distributeFsReward(
+        address caller,
+        bool callerIsOwner,
+        uint256 premium,
+        uint256 outstandingCredit,
+        LibGenius.MinerStorage calldata miner
+    ) external returns (uint256 normalSupply);
+
+    function forceShutdownNoPremium(LibGenius.MinerStorage calldata miner)
+        external returns(uint256 normalSupply);
+
     // Required for the Vault
+// TODO: WAIT! Does the Vault even need to call 'burn'?  Surely the Vault will
+// ultimately need a function to perform many other operations... and one of them CAN be 'burn'...
     function burn(address account, uint256 value) external;
 // TODO: gas optimization: do we pack these? ;x  does that help for gas? ;x
     function vaultRelease(address receiver, uint256 amount, uint256 premium)
@@ -201,7 +274,6 @@ interface IGiftAccess is IGiftPublic {
 }
 
 interface IMinersAccess is IMinersPublic {
-
     // Required for (Collateral) Auction
     function auctionOfferMiner(address owner, uint256 key, address collateral)
         external returns(uint256 firstBid);
@@ -214,15 +286,41 @@ interface IMinersAccess is IMinersPublic {
     function delegateBurnGenft(address _account, uint256 _genftId) external;
 
     // Required for the Calendar contract
+    function calendarSummarize(uint256 increase) external;
     function activatePendingShares() external;
     function increaseShareRate(uint64 increase) external;
 
-    // Required for Collateral Vault contract
+    // Required for Vault contract
     function newGeniusMiner(
         LibGenius.PackedNewGeniusMiner calldata params,
         address owner,
         uint96 credit
-    ) external returns(uint256 minerKey, uint256 rewardShares);
+    ) external returns(uint256 minerKey);
+
+    // Required for Rewards
+    function endMiningData(address owner, uint256 minerKey)
+        external returns(LibGenius.MinerEndResults memory miner);
+//    function releaseShares(PackedMinersReleaseShares calldata packed)
+//        external returns(LibGenius.MinerStorage memory miner);
+
+    function eraData(address caller, address owner, uint256 key)
+        external returns(MinerEraResults memory miner);
+
+    function releaseSharesData(LibGenius.PackedRewardsReleaseShares calldata packed)
+        external returns(LibGenius.MinerStorage memory miner);
+
+    function forceShutdownData(
+        address _owner,
+        uint256 _key,
+        bool _mintNft
+    ) external returns(
+        LibGenius.MinerStorage memory miner,
+        uint256 rsFee,
+        uint256 rewards
+    );
+
+//    function activeGetMiner(PackedMinersActiveGetMiner calldata packed)
+//        external view returns(LibGenius.MinerStorage memory miner);
 }
 
 interface INftControllerAccess is INftControllerPublic {
@@ -264,40 +362,6 @@ interface INftControllerAccess is INftControllerPublic {
  ******************************************************************************/
 
 /**
- * @dev Miner Storage - Note that State and Share Flags are in LibGenius.sol
- */
-
-/**
- * @dev Miner Storage - Share Flags.  Bits 0-82 store the share amount value.
- */
-// TODO: to prevent all of the conversions, change these to uint88 if we save a
-// pip of gas.
-uint256 constant MINER_SHARE_BENEFICIARY = 2**83;
-uint256 constant MINER_SHARE_COACCESS = 2**84;
-// NOTE: this is unused :(  so far...
-uint256 constant MINER_SHARE_RELEASED = 2**85;
-uint256 constant MINER_SHARE_CREDIT = 2**86;
-uint256 constant MINER_SHARE_POLICY = 2**87;
-
-/**
- * @dev Miner Event Logs - Share Flags (8 bits)
- */
-// The miner ended early
-uint256 constant MINER_SHARE_LOG_EEM = 2**2;
-// The rewards were sent to the miner's beneficiary, not the owner
-uint256 constant MINER_SHARE_LOG_BENEFICIARY = 2**3;
-uint256 constant MINER_SHARE_LOG_COACCESS = 2**4;
-uint256 constant MINER_SHARE_LOG_LEMCLAIM = 2**5;
-uint256 constant MINER_SHARE_LOG_CREDIT = 2**6;
-uint256 constant MINER_SHARE_LOG_POLICY = 2**7;
-
-/**
- * @dev Miner Storage - Bit Masks to extract values from stored data.
- */
-uint256 constant MINER_SHARE_MASK_AMOUNT = 0x7ffffffffffffffffffff;
-uint256 constant MINER_SHARE_MASK_FLAGS = 0xf8 << 80;
-
-/**
  * @dev Collateral Vault Storage - Flags.
  */
 // TODO: consider moving EXISTS and ACTIVE to LibGenius so everyone knows and
@@ -312,9 +376,7 @@ uint8 constant VAULT_REFUND_OVERAGE = 0xfc;
  */
 // TODO: consider moving to LibGenius so everyone knows this initial amount :)
 uint256 constant INITIAL_SHARE_RATE = 2618033988749;
-// NOTE: In 1,000 years, the minimum possible share rate will be ~2^58.
-// TODO: can we please confirm that type(uint64).max is actually 2^64-1 ?
-uint64 constant MAX_SHARE_RATE = type(uint64).max;
+uint256 constant INITIAL_SHARE_RATE_POW_2 = 2618033988749 ** 2;
 
 /**
  * @dev NFT Controller {mintNft} modes to communicate which Miner weight to use
@@ -350,6 +412,13 @@ uint256 constant SUMMARY_REWARD_1_DAY = 10000000000000;
 uint256 constant SUMMARY_REWARD_10_DAYS = SUMMARY_REWARD_1_DAY;
 uint256 constant SUMMARY_REWARD_100_DAYS = 10 * SUMMARY_REWARD_1_DAY;
 uint256 constant SUMMARY_REWARD_1000_DAYS = 100 * SUMMARY_REWARD_1_DAY;
+
+/**
+ * @dev constants from Royalty Rewards
+ */
+uint256 constant MAX_ISSUED_GENITOS = 2**254 - 1;
+// TODO -- find replacement in LibGenius or move this there
+
 
 /*******************************************************************************
  *
@@ -400,22 +469,80 @@ struct ExtraRevenueDist {
     uint256 treasury;
 }
 
+// TODO: Consider pre-pending 'core' to these names
+// Same with lib Genius: consider pre-pending "lib".
+
 function _extraRevenueDist(uint256 amount)
     pure returns(ExtraRevenueDist memory dist)
 {
-    dist = ExtraRevenueDist({
-        revenue: amount - (PHI_NPOW_3 + PHI_NPOW_4) / PHI_PRECISION,
-        exile: amount * PHI_NPOW_3 / PHI_PRECISION,
-        treasury: amount * PHI_NPOW_4 / PHI_PRECISION
-    });
+// TODO: gas optimization
+// When the 'returns' is already allocated for memory, it may be better on gas
+// to set the variable using the '.' accessor instead of assigning to the struct
+// itself.
+//    dist = ExtraRevenueDist({
+//        revenue: amount - (PHI_NPOW_3 + PHI_NPOW_4) / PHI_PRECISION,
+//        exile: amount * PHI_NPOW_3 / PHI_PRECISION,
+//        treasury: amount * PHI_NPOW_4 / PHI_PRECISION
+//    });
+
+// TODO: do not use `mulDiv` -- it is significantly slower than unchecked
+// multiply-then-divide operations.  Same with the other Distribution functions.
+    dist.treasury = mulDiv(amount, PHI_NPOW_4, PHI_PRECISION);
+    dist.exile = mulDiv(amount, PHI_NPOW_3, PHI_PRECISION);
+    unchecked {
+        dist.revenue = amount - dist.treasury - dist.exile;
+    }
+}
+
+// TODO: consider renaming this to ActiveDist -- a distribution for Active Rewards.
+
+/**
+ * @dev Reward Distribution for Miners that directly receive an active reward
+ * when calling Genius functions.  Use this for items that ultimately caused
+ * Genius to be Exiled indefinitely, such as functions where the Miner possibly
+ * help onto Genius Shares beyond its commitment period.  These "inactive"
+ * Shares still technically collect rewards; however, those rewards end up
+ * remaining in the Exiled Supply forever!
+ *
+ * The revenue distribution is as follows:
+ *      61.8% (PHI_NPOW_1) -- to the function caller
+ *      38.1% (PHI_NPOW_2) -- will be redistributed using the same means used
+ *          within {_extraRevenueDist}.
+ *          -> 61.8% extra revenue -- 23.6% (PHI_NPOW_3) of the entire amount
+ *          -> 23.6% exiled forever -- 9% (PHI_NPOW_5) of the entire amount
+ *          -> 14.5% to the Genius Treasury -- 5.6% (PHI_NPOW_6) of the amount
+ *
+ * Functions that give rewards and can use this method of distribution:
+ *      Release Shares
+ *      Forced Shutdown
+ */
+struct RewardsDist {
+    uint256 reward;
+    uint256 revenue;
+    uint256 exile;
+    uint256 treasury;
+}
+
+/**
+ * @dev Splits the `amount` into the Rewards Distribution
+ * @param amount of Genius
+ * @return dist RewardsDist distribution
+ */
+function _rewardsDist(uint256 amount) pure returns(RewardsDist memory dist) {
+    dist.treasury = mulDiv(amount, PHI_NPOW_6, PHI_PRECISION);
+    dist.exile = mulDiv(amount, PHI_NPOW_5, PHI_PRECISION);
+    dist.revenue = mulDiv(amount, PHI_NPOW_3, PHI_PRECISION);
+    unchecked {
+        dist.reward = amount - dist.treasury - dist.exile - dist.revenue;
+    }
 }
 
 /**
  * @dev Owner-Capped Distribution Models
  *
  * For the Genius token, the distribution is:
- *      38.1% (PHI_NPOW_1) -- to the Owner (Genius Supply)
- *      38.1% (PHI_NPOW_1) -- Exiled or remains in Exile
+ *      38.1% (PHI_NPOW_2) -- to the Owner (Genius Supply)
+ *      38.1% (PHI_NPOW_2) -- Exiled or remains in Exile
  *      14.5% (PHI_NPOW_4) -- Treasury (Genius Supply)
  *       9.0% (PHI_NPOW_5) -- Extra Revenue for the Genius economy (Exiled)
  */
@@ -485,26 +612,6 @@ struct OwnerRewardsDist {
 /**
  * @dev Function Parameters
  */
-struct PackedCalendarSummarize {
-    // slot 1
-    uint8 mintNft;
-    address summarizer;
-// TODO: since only the single-day summary needs the `miningSupply` and the
-// `reserveSupply`, let's create a 1-slot PackedCalendarMultiSummarize struct as
-// well if it saves on gas!  This new struct will not have the mining nor
-// reserve supply.
-    uint88 miningSupply;
-
-    // slot 2
-    // A value of 0 means to summarize all work available!
-    uint16 maxWork;
-    // whether this is a 1-, 10-, 100-, or 1,000-day summary
-    uint16 period;
-    uint88 reserveSupply;
-    // 136 bits remaining
-// TODO: if many bits are still remaining... then we should just use standard
-// types (8, 16, 32, 64, etc bits) for less gas usage.
-}
 
 struct CalendarResults {
     // The actual maximum amount minted is specified in ERC1618 as an amount
@@ -541,21 +648,41 @@ struct PackedClearGeniusCredit {
     // slot 1
     address owner;
     // actual size is 24 bit; but standard solidity type size 32 is used
-    uint32 minerKey;
+    uint24 minerKey;
+    uint8 benevolence;
+// TODO: suggestion for naming: this could be less ambiguous by calling this
+// `credit` instead of `genius`.
     uint64 genius;
 
     // slot 2
 // TODO: isn't it possible that beneficiary is ALWAYS the owner?  Maybe not...
 // inspect existing contracts that call Clear Genius Credit...
+// <reply> No because the beneficiary can also be no one, like in the instance
+// where a Miner is forced to shutdown.
     address beneficiary;
-    // actual size for `startDay` is 16, but we'll use the type 32 standard :)
-    uint32 startDay;
-    // boolean -- there are 2 ways to set a benevolent Clear Genius Credit:
-    // 1 is to set this value to be != 0 and the other way is to set the
-    // `beneficiary` address to the null account.
-    uint32 benevolence;
-// TODO: remove this if it remains unused
-    uint64 unused;
+    // When benevolence is set, `normalSupply` allows the Clear Genius function
+    // to determine if Genius AI is in Phase 3.  When we are NOT in Phase 3, the
+    // Genius AI is better off making the choice to turn a "benevolence" into a
+    // situation where the entire Genius credit returned goes to the NFT Royalty
+    // Receiver.  Btw, when collateral *IS* remaining, chances are greater that
+    // the Genius AI ecosystem *IS* in Phase 3...
+    uint88 normalSupply;
+    uint8 unused;
+
+    // Slot 3
+    // Actual size for `startDay` is 24, but we'll use the type 256 standard :)
+    uint256 startDay;
+}
+
+// Packed version to call the Vault's {settleClear}
+struct PackedVaultSettleClear {
+    // Slot 1 -- Clear
+    address owner;
+    uint32 minerKey;
+    uint64 netGenius;
+
+    // Slot 2 -- Settle
+    uint256 startDay;
 }
 
 struct PackedMintNft {
@@ -621,6 +748,24 @@ struct PackedGiftRedeem {
     uint256 shareRate;
 }
 
+// Used for paying Genius and the Miner's Collateral
+struct PackedGeniusPayout {
+    uint64 genius;
+    uint64 premiumGenius;
+    uint64 netGenius;
+
+    uint80 grossRewards;
+    uint80 premiumRewards;
+//    uint80
+}
+
+struct PackedMinersActiveGetMiner {
+    address owner;
+    uint96 minerKey;
+    address activeOwner;
+    uint96 activeKey;
+}
+
 /*******************************************************************************
  *
  *
@@ -638,6 +783,20 @@ struct PackedGiftRedeem {
 //struct CollateralAuctionsMiner {
 //}
 
+// TODO: rename?
+// Kind of a tongue twister...how about EraMiningResults?
+// Or EraMinerResults?
+struct MinerEraResults {
+    // Slot 1
+    LibGenius.MinerStorage data;
+
+    // Slot 2: if the rewards must go to a Beneficiary, we need to know
+    // that!
+    address beneficiary;
+// TODO: remove if this continues to be unused
+    uint96 unused;
+}
+
 /*******************************************************************************
  *
  *
@@ -647,10 +806,6 @@ struct PackedGiftRedeem {
  ******************************************************************************/
 
 abstract contract GeniusCore is ReentrancyGuard {
-    // constants that identify "Genius"
-    uint8 public constant VERSION = 2;
-    uint256 public constant PHI = 1618033988749894848204586834;
-
     // How about set all Genius Contract addresses through here...?  That sounds nice :)
     constructor() {
         _v2genius = IGeniusAccess(GENIUS_CONTRACT_TOKEN);
@@ -684,7 +839,7 @@ abstract contract GeniusCore is ReentrancyGuard {
     error MustRemoveDevelopmentMode();
 
 // DEVELOPMENT_MODE
-    modifier forDevelopment {
+    modifier DEVELOPMENT_ONLY {
         if (DEVELOPMENT_MODE) {
             _;
         }
@@ -697,18 +852,23 @@ abstract contract GeniusCore is ReentrancyGuard {
 // 'treasury' with cache, and Grantor can just not be grantor: it just costs more
 // for the CCC.
     modifier onlyGrantor {
+        // TODO -- _v2genius.grantor is no longer implemented
+        /// implement _v2genius.grantor() or similar
         if (msg.sender != _v2genius.grantor()) {
             revert EUnauthorized();
         }
         _;
     }
 
+// TODO: consider moving this to contracts that actually use it -- so that other
+// contracts do not get the extra bloat.
     /**
      * @dev Checks that the index does not equal zero.  Use this for functions
      * where accessing the 0th ("first") element of an array is prohibited.
      */
     modifier prohibitFirstIndex(uint256 index) {
         if (index == 0) {
+// TODO: this should be a Dev[description]() error
             revert EFirstIndexProhibited();
         }
         _;
