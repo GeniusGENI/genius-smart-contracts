@@ -1006,6 +1006,10 @@ library LibGenius {
 // TODO: gas optimization: do we save gas by having this here?  if not... let's
 // remove it!  Or have it as `reserved2` for future stuff.
         uint96 unused2;
+// ^-- credit?
+
+// TODO: perhaps add 'owner'?  cause, why not allow anyone to just create a
+// Miner for someone else?
     }
 
     struct PackedSettleGeniusCredit {

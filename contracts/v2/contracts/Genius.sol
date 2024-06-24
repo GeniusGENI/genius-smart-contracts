@@ -92,6 +92,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         }
 
 // TODO: remove when done with DEVELOPMENT_MODE
+// NOTE: this will also be replaced when the Exodus actions are implemented
         if (DEVELOPMENT_MODE) {
             // NOTE: why is this even a problem?  what code fails as a result of
             // there being no exiled supply?  This should be documented, here,
@@ -443,6 +444,11 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         // {_transfer} ensures that no amount is sent to/from the NULL, Mining,
         // and Exiled account.  No system accounts are allowed!  Contracts must
         // use a Genius contract function that uses the proper ERC1618 function.
+// TODO: gas optimization
+// It will be the responsibility of the calling privileged contract to do these
+// checks.  Ensure that they are doing the following checks:
+//      - amount != 0
+//      - to != from
         _transfer(from, to, amount);
     }
 
