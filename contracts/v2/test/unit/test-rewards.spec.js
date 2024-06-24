@@ -134,16 +134,6 @@ describe("Rewards Contract", function () {
         });
     }); // end "releaseShares Function"
 
-//    struct MinerStorage {
-//        uint8 state;
-//        uint64 genius;
-//        uint16 promiseDays;
-//        uint88 share;
-//        uint24 startDay;
-//        uint24 eraStart;
-//        uint32 premiumStart;
-//    }
-
     describe("canReleaseShares Function", function () {
         const shares = hre.ethers.BigNumber.from("7777");
         const baseCaseMinerStorage = new MinerStorage(0,5000,4444,shares,100, 0, 0);
@@ -186,64 +176,6 @@ describe("Rewards Contract", function () {
         });
     }); // end "canReleaseShares Function"
 
-// create scenarios
-// owner = [msg.sender, other]
-// era.start = 0, non-zero
-// MINER_SHARE_POLICY flag set
-//
-//
-//    describe("canForceShutdown Function", function () {
-//        const shares = hre.ethers.BigNumber.from("7777");
-//        const baseCaseMinerStorage = new MinerStorage(0,5000,4444,shares,100, 0, 0);
-//        const baseCaseMinerShareData = new MinerShareData(shares);
-//        let cgd;
-//
-//        beforeEach(async function () {
-//
-//            cgd = await rewards.currentGeniusDayMock();
-//            console.log({cgd})
-//            // expect our base case to pass and not revert
-//            rewards.canForceShutdownMock(baseCaseMinerStorage);
-//        });
-//
-//// TODO -- not inconsistent error with canReleaseShares
-//        it("0 promise days reverts with EInvalidGeniusMiner", async function () {
-//            const myMinerStorage = Object.assign(Object.create(Object.getPrototypeOf(
-//                baseCaseMinerStorage)), baseCaseMinerStorage);
-//            myMinerStorage.promiseDays = 0;
-//            await expect(rewards.canForceShutdownMock(myMinerStorage)).to.be.revertedWith(`EInvalidGeniusMiner`);
-//            await expect(0, "not implemented").to.be.equal(1);
-//        });
-//
-//        it("MINER_SHARE_RELEASED flag on reverts with EMinerNotActive", async function () {
-//            // copy objects from base case
-//            const myMinerShareData = Object.assign(Object.create(Object.getPrototypeOf(
-//                baseCaseMinerShareData)), baseCaseMinerShareData);
-//            const myMinerStorage = Object.assign(Object.create(Object.getPrototypeOf(
-//                baseCaseMinerStorage)), baseCaseMinerStorage);
-//
-//            // set flags and get new share amount
-//            myMinerShareData.released = true;
-//            myMinerStorage.share = myMinerShareData.getShareDataNumber();
-//
-//            await expect(rewards.canForceShutdownMock(myMinerStorage))
-//                 .to.be.revertedWith(`EMinerNotActive`);
-//
-//            await expect(0, "not implemented").to.be.equal(1);
-//        });
-//
-//        it("before all days served reverts with EMinerNotActive", async function () {
-//            const myMinerStorage = Object.assign(Object.create(Object.getPrototypeOf(
-//                baseCaseMinerStorage)), baseCaseMinerStorage);
-//            myMinerStorage.startDay = 999999;
-//            await expect(rewards.canForceShutdownMock(myMinerStorage))
-//           .to.be.revertedWith(`ENotAllDaysServed`);
-//
-//            await expect(0, "not implemented").to.be.equal(1);
-//        });
-//    }); // end "canForceShutdown Function"
-
-
     describe("canForceShutdown Function", function () {
         let currentGeniusDay;
         const sharesWithNoPolicy = hre.ethers.BigNumber.from("9999");
@@ -256,14 +188,12 @@ describe("Rewards Contract", function () {
         }
 
         const minerSetups = [
-            { startDay: 1, promiseDays: 10 },
-            { startDay: 2, promiseDays: 20 },
-            { startDay: 3, promiseDays: 30 },
-            { startDay: 4, promiseDays: 40 },
-            { startDay: 5, promiseDays: 50 },
-            { startDay: 6, promiseDays: 60 },
-            { startDay: 7, promiseDays: 70 },
-            { startDay: 8, promiseDays: 80 },
+            { promiseDays: 100 },
+            { promiseDays: 500 },
+            { promiseDays: 1200 },
+            { promiseDays: 2000 },
+            { promiseDays: 3000 },
+            { promiseDays: 4444 }
         ];
 
         before(async function () {
@@ -283,20 +213,33 @@ describe("Rewards Contract", function () {
             return conditions;
         };
 
-        const calculateFsd = (miner, isOwner) => {
-            let fsd = miner.startDay + miner.promiseDays;
-            if (miner.eraStart !== 0) {
-                fsd += 15;
-            } else if (miner.share & MINER_SHARE_POLICY !== 0) {
-                fsd += 274;
-            } else {
-                fsd += 439;
+        const calculateFsd = (miner, fromOwner) => {
+
+            let policyFlag;
+            {
+                const myMinerShareData = new MinerShareData(miner.share);
+                policyFlag = myMinerShareData.policy;
             }
-            if (!isOwner) {
-                fsd += 1;
-            }
+
+            let fsd = miner.startDay + miner.promiseDays + calculateFsdExtension(fromOwner, policyFlag, miner.eraStart);
             return fsd;
         };
+
+        const calculateFsdExtension = (fromOwner, policyFlag, eraStart) => {
+            let extension = 0;
+            if (eraStart !== 0) {
+                extension += 15;
+            } else if (policyFlag !== 0) {
+                extension += 274;
+            } else {
+                extension += 439;
+            }
+            if (!fromOwner) {
+                extension += 1;
+            }
+            return extension;
+        };
+
 
         minerSetups.forEach((setup) => {
             const { startDay, promiseDays } = setup;
@@ -306,25 +249,28 @@ describe("Rewards Contract", function () {
                 const conditions = generateConditions();
 
                 conditions.forEach(({ eraStart, sharepolicyFlag, fromOwner }) => {
-                    it(`eraStart: ${eraStart}, sharepolicyFlag: ${sharepolicyFlag}, fromOwner: ${fromOwner}`, async function () {
-//                        const myMinerStorage = Object.assign(Object.create(Object.getPrototypeOf(baseCaseMinerStorage)), baseCaseMinerStorage);
-                        const myMinerStorage = new MinerStorage(0, expectedFsd - 1000, 1000, sharesWithNoPolicy, 100, 0, 0);
-                        myMinerStorage.eraStart = eraStart ? 1 : 0;
-                        myMinerStorage.share = sharepolicyFlag ? sharesWithPolicy : sharesWithNoPolicy;
-                        const expectedFsd = calculateFsd(myMinerStorage, fromOwner);
+                    for(let i = -1; i < 2; i++){
+                        it(`eraStart: ${eraStart}, sharepolicyFlag: ${sharepolicyFlag}, fromOwner: ${fromOwner}`, async function () {
 
-                        let owner = fromOwner == true ? addr1.address : addr2.address;
-                        const canShutdown = await rewards.connect(addr1).canForceShutdownMock(owner, myMinerStorage);
+                            const extension = calculateFsdExtension(fromOwner, sharepolicyFlag, eraStart);
+                            const myMinerStorage = new MinerStorage(
+                                0,
+                                777777,
+                                setup.promiseDays,
+                                sharepolicyFlag ? sharesWithPolicy : sharesWithNoPolicy,
+                                currentGeniusDay - setup.promiseDays - extension + i,
+                                eraStart ? 1 : 0,
+                                0);
+                            const expectedFsd = calculateFsd(myMinerStorage, fromOwner); //  currentGeniusDay + extension;
 
-                        await expect(expectedFsd <= currentGeniusDay).to.be.equal(canShutdown);
+                            let owner = fromOwner == true ? addr1.address : addr2.address;
+                            const canShutdown = await rewards.connect(addr1).canForceShutdownMock(owner, myMinerStorage);
 
-                        // Day before
+// TODO -- confirm smart contract intention is expectedFsd < currentGeniusDay and not inclusive <=
+                            await expect(expectedFsd < currentGeniusDay).to.be.equal(canShutdown);
+                        });
 
-                        // Day of
-
-                        // Daf after
-
-                    });
+                    }
                 });
             });
         });
@@ -341,10 +287,10 @@ describe("Rewards Contract", function () {
 /// Internal Functions to potentially test
 //_logCapGrossRewards
 //_penaltiesLem
-//_checkMinerForEnd
 
 // internal functions that are have public access
 //_canReleaseShares
 //_canForceShutdown
+//_checkMinerForEnd
 
 }); // // end "Rewards Contract"
