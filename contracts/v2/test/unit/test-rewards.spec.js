@@ -140,7 +140,6 @@ describe("Rewards Contract", function () {
         const baseCaseMinerShareData = new MinerShareData(shares);
 
         beforeEach(async function () {
-
             // expect our base case to pass and not revert
             rewards.canReleaseSharesMock(baseCaseMinerStorage);
         });
