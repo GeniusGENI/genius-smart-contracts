@@ -902,42 +902,55 @@ function modifyAllContractsFile(filePath, modifications) {
         throw new Error(`Error writing the contract file: ${err.message}`);
     }
 }
-
 /**
  * Checks if the attributes of an object fit the types defined in a class.
  * @param {Array} data - The array of data to check.
  * @param {Function} cls - The class definition.
+ * @param {Object} [nullExample] - Optional null example for cases where a class can't be instantiated without parameters.
  * @returns {boolean} - Returns true if the object fits the class definition, otherwise throws an error.
  */
-function checkDataFitsClass(data, cls) {
+function checkDataFitsClass(data, cls, nullExample = undefined) {
     try {
-        const instance = new cls(); // Create an instance of the class to get the default values
+        // Use nullExample if provided, otherwise create a new instance of the class
+        const instance = nullExample || new cls();
         const keys = Object.keys(instance);
 
         if (data.length !== keys.length) {
             throw new Error(`Data length (${data.length}) does not match class length (${keys.length})`);
         }
 
+        // Function to check type compatibility
+        const checkType = (value, expected) => {
+            if (expected === String) {
+                if (typeof value !== 'string') {
+                    throw new Error(`Expected type string, but got ${typeof value}`);
+                }
+            } else if (expected === Number) {
+                if (typeof value !== 'number') {
+                    throw new Error(`Expected type number, but got ${typeof value}`);
+                }
+            } else if (BigNumber.isBigNumber(expected)) {
+                if (!BigNumber.isBigNumber(value)) {
+                    throw new Error(`Expected BigNumber, but got ${typeof value}`);
+                }
+            } else {
+                throw new Error(`Unsupported type ${typeof expected}`);
+            }
+        };
+
         // Loop through each attribute in the class instance
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const expectedType = typeof instance[key];
+            const expectedType = instance[key];
 
-            if (expectedType === 'object' && BigNumber.isBigNumber(instance[key])) {
-                // Check if the attribute is a BigNumber
-                if (!BigNumber.isBigNumber(data[i])) {
-                    throw new Error(`${key} should be a BigNumber`);
-                }
-            } else {
-                // Check the type of the attribute
-                if (typeof data[i] !== expectedType) {
-                    throw new Error(`${key} should be of type ${expectedType}`);
-                }
-            }
+            checkType(data[i], expectedType);
         }
 
-        // create instance of class
-        const myInstance = new cls(...data);
+        // Optionally create an instance of the class to ensure compatibility
+        if (!nullExample) {
+            const myInstance = new cls(...data);
+            console.log(myInstance);
+        }
 
         return true;
     } catch (error) {
