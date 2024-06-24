@@ -268,11 +268,10 @@ describe("Rewards Contract", function () {
 // TODO -- confirm smart contract intention is expectedFsd < currentGeniusDay and not inclusive <=
                             await expect(expectedFsd < currentGeniusDay).to.be.equal(canShutdown);
                         });
-
-                    }
-                });
-            });
-        });
+                    } // end for loop over [-1,1]
+                }); // end conditions loop
+            }); // end "Testing" describe
+        }); // end minerSetups
     }); // "canForceShutdown function"
 
 
