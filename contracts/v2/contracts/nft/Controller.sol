@@ -170,6 +170,13 @@ contract NftController is GeniusCore, IERC1155Receiver {
         uint40 claimedOn;
 // TODO: remove this if it remains
         uint8 unused;
+// TODO: implement
+// We need a way for "Claim Storage" to also specify the NFT token ID that is
+// minted :)  This will allow GENFTs to be "burned" into new prizes...
+//
+// Alternatively, we could have a claim storage that specifies a contract,
+// function, and parameters to call???  This could make a very dynamic GENFT
+// setup...
     }
 
     // When we only have the Miner's Genius amount and we want the Share Weight,
