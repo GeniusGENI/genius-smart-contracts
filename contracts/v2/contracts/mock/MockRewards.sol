@@ -8,6 +8,13 @@ contract MockRewards is Rewards {
         // MockRewards constructor
     }
 
+    function currentGeniusDayMock()
+        external view returns(uint256)
+    {
+        return currentGeniusDay();
+    }
+
+
     function canReleaseSharesMock(LibGenius.MinerStorage memory miner)
         external view returns(bool)
     {
