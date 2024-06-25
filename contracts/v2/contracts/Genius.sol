@@ -80,6 +80,7 @@ interface IGeniusV1 {
  *
  ******************************************************************************/
 
+// TODO -- _grantor and _treasury not used. Decide if we want them or not.
 contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     constructor(
 // TODO: JOHNATHAN: remove the grantor/treasury parameters...we will grab them
@@ -1921,6 +1922,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         emit LibGenius.ClaimGenius(participant, uint64(amount));
     }
 
+// TODO -- params not implemented.
+// TODO -- callbackContract not (really) implemented.
 // TODO V2: removed 'settleCollateral' parameter, and this will only be added
 // back if it is determined necessary for potential future features.  At the
 // worst case scenario, a settleCollateral address can be packed into the params

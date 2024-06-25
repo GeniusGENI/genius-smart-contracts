@@ -420,7 +420,6 @@ interface IVaultPublic {
     // USED BY MINERS.SOL
     // And Auctions
     function newMinerCollateralToken(address owner, address token, uint256 minerKey) external;
-
 }
 
 interface IMinersPublic {
@@ -628,9 +627,7 @@ uint256 constant GENFT_READY_BLOCKS = 2;
 // need for this?
 // TODO -- UPDATE/Increase EXODUS_DEADLINE_DAY
 uint256 constant EXODUS_DEADLINE_DAY = 554;
-
-
-    // replaced with existing variable: MINER_MAX_GENIUS
+// replaced with existing variable: MINER_MAX_GENIUS
 //    uint256 internal constant MAX_GENITO_PRINCIPAL = 4444000000000000000;
 
 
