@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022-2024. All Rights Reserved.
+// Genius (C) 2023-2024. All Rights Reserved.
 pragma solidity 0.8.23;
 
 // TODO: Remix tests and gas reports to see how much less gas this shiz is :)
@@ -220,16 +220,30 @@ contract Gift is GeniusCore, AssemblyERC20 {
     function giftGenius(uint256 _amount, uint256 _shareRate)
         public pure returns(uint256 genius)
     {
+// TODO: research
+// WHAT IS THE MAXIMUM GIFT TOKEN AMOUNT???  Should be enforced within this contract so that there are
+// no overflows...
+
         // Overflow not possible:
         // Max value = (2^128-1) * INITIAL_SHARE_RATE --> ~169.3 bits
         //      / SHARE_PRECISION * INITIAL_SHARE_RATE --> ~150.7 bits
         //      / MAX_SHARE_RATE * (PHI_PRECISION - PHI_DIV_100) --> ~176.3 bits
+//        unchecked {
+//// TODO: gas optimization -- simplify calculation
+//            genius = _amount * INITIAL_SHARE_RATE / SHARE_PRECISION
+//                // STEP 2: calculate the amount of Genius after decay
+//                * INITIAL_SHARE_RATE / _shareRate
+//                // STEP 3: remove the GIFT premium from the Genius calculation
+//                * (PHI_PRECISION - PHI_DIV_100) / PHI_PRECISION;
+//        }
+
+        // Overflow not possible:
+        // Max value = (2^64-1) * (2^82.51) * (10^27) --> ~236.2 bits
+        // Divided by (2^64-1) * (10^27) * (10^18) --> ~213.5 bits
         unchecked {
-            genius = _amount * INITIAL_SHARE_RATE / SHARE_PRECISION
-                // STEP 2: calculate the amount of Genius after decay
-                * INITIAL_SHARE_RATE / _shareRate
-                // STEP 3: remove the GIFT premium from the Genius calculation
-                * (PHI_PRECISION - PHI_DIV_100) / PHI_PRECISION;
+            genius = _amount * INITIAL_SHARE_RATE_POW_2
+                * (PHI_PRECISION - PHI_DIV_100)
+                / (_shareRate * PHI_PRECISION * SHARE_PRECISION);
         }
     }
 
@@ -256,7 +270,7 @@ contract Gift is GeniusCore, AssemblyERC20 {
     }
 
     /**
-     * @notice Calculates the Base Genius from Today's Genius amount
+     * @notice Calculates the Base Genius from Today's Share Rate
      * @dev The maximum return value will be < 147 bits
      * @param _genius is Today's Genius amount
      * @return base the Original amount of Genius (on Day 1) before decaying

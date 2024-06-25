@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022-2023. All Rights Reserved.
+// Genius (C) 2022-2024. All Rights Reserved.
 pragma solidity 0.8.23;
 import "./Core.sol";
 
@@ -219,18 +219,23 @@ contract Auctions is GeniusCore {
     }
 
     /**
-     * @dev Cancels the auction -- must have zero bids!  If this is a privileged
-     * Genius contract, then we may cancel the auction if there are no bids,
-     * regardless of the miner's owner.  By providing both the `owner` and the
-     * `minerKey`, we avoid a potential race condition where someone cancels the
-     * auction, resulting in the index being replaced by a different auction.
+     * @notice Cancels the auction -- must have zero bids!  If this is a
+     * privileged Genius contract, then we may cancel the auction if there are
+     * no bids, regardless of the miner's owner.  By providing both the `owner`
+     * and the `minerKey`, we avoid a potential race condition where someone
+     * cancels the auction, resulting in the index being replaced by a different
+     * auction.
      *
      * @param index should be provided by the UI prior to calling this function
      * @param owner of the miner being auctioned
      * @param minerKey of the miner being auctioned
+     * @return true when the auction was successfully canceled
      */
     function cancel(uint256 index, address owner, uint256 minerKey)
-        external nonReentrant prohibitFirstIndex(index)
+// TODO: pack these parameters!  (And do it in the Collateral Auction contract,
+// too!)
+// TODO: is it better on gas to return bool or uint256? ;(
+        external nonReentrant prohibitFirstIndex(index) returns(uint256)
     {
 // TODO: is there an easier way for the UI to cancel a miner's auction?  From
 // directly the UI where the UI is focused on the Miner details?  (Not from the
@@ -239,6 +244,10 @@ contract Auctions is GeniusCore {
 // TODO: is this better as memory?  or a storage pointer?
         MinerAuctionStorage storage auction = auctionStorage[index];
         if (auction.minerKey != minerKey || auction.owner != owner) {
+            if (msg.sender == GENIUS_CONTRACT_REWARDS) {
+                // Inform the dev that their Auction specifications are WRONG
+                revert DevInvalidAuctionSpecs();
+            }
             revert EUnauthorized();
         }
 
@@ -260,24 +269,45 @@ contract Auctions is GeniusCore {
 // can this happen if the owner has 2 miners?
 
         // STEP 1: implement restrictions.  The Auction cannot be canceled if...
+        //
         // - The auction has bidders (`endingOn` will be greater than 0)
         //      NOTE: only `endingOn` and `owner` are read so that only 1 data
         //      slot is read.  This saves gas versus reading both data slots :)
-        // - The auction's owner is not the message sender
-        if (auction.endingOn != 0 ||
-            (msg.sender != auction.owner && msg.sender != GENIUS_CONTRACT_REWARDS)
-        ) {
+        //
+        // OR...
+        //
+        // - The message sender is not the auction's owner or a permitted Genius
+        //      contract.
+
+        // But if the message sender is the Rewards contract and the auction
+        // already has bids, end this function without reverting.  The Rewards
+        // contract will be managing a Miner's Release Shares, and it should
+        // know what it is doing :)
+        if (msg.sender == GENIUS_CONTRACT_REWARDS && auction.endingOn != 0) {
+            // No auction will be canceled
+            return 0;
+        }
+
+        // Else if the auction already started *OR* the one requesting to cancel
+        // is not the owner of the Miner...
+        else if (auction.endingOn != 0 || msg.sender != auction.owner) {
             revert EUnauthorized();
         }
+// TODO: unit tests: ^-- verify that these conditions are satisfactory
 
         // STEP 2: remove the 'auction' flag from the Miner
 // TODO: at this point (and for the next section of this function) does it cost
 // less gas to access auction.owner instead of msg.sender?
-        _v2miners.auctionCancel(msg.sender, auction.minerKey);
+        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+            // When the Rewards contract calls this function, the Rewards
+            // contract will handle the Miners data with the Miners contract.
+            _v2miners.auctionCancel(msg.sender, auction.minerKey);
+        }
 
-        // FINALLY:
+        // FINALLY: remove the auction data from storage
         _removeAuction(index, auctionStorage.length);
         emit MinerAuctionCancel(msg.sender, auction.minerKey);
+        return 1;
     }
 
     /**
@@ -420,7 +450,7 @@ contract Auctions is GeniusCore {
 
             journal[0] = IERC1618.AccountingEntry({
                 account: priorBidder,
-                genius: int88(int(receiving)),
+                normal: int88(int(receiving)),
                 mining: 0,
                 exiled: -int88(int(receiving)),
                 none: 0
@@ -433,7 +463,7 @@ contract Auctions is GeniusCore {
 
             journal[1] = IERC1618.AccountingEntry({
                 account: msg.sender,
-                genius: -int88(int(_bid)),
+                normal: -int88(int(_bid)),
                 mining: 0,
                 exiled: int88(int(_bid)),
                 none: 0
@@ -559,7 +589,7 @@ contract Auctions is GeniusCore {
 
         journal[0] = IERC1618.AccountingEntry({
             account: auction.owner,
-            genius: int88(int(dist.owner)),
+            normal: int88(int(dist.owner)),
             mining: 0,
             exiled: -int88(int(dist.owner)),
             none: 0
@@ -575,7 +605,7 @@ contract Auctions is GeniusCore {
         address cachet = _treasuryCache(treasury);
         journal[1] = IERC1618.AccountingEntry({
             account: cachet,
-            genius: int88(int(dist.treasury)),
+            normal: int88(int(dist.treasury)),
             mining: 0,
             exiled: -int88(int(dist.treasury)),
             none: 0
@@ -675,6 +705,7 @@ contract Auctions is GeniusCore {
      * @dev Breaks the amount into smaller parts for distribution within the
      * Genius economy.
      */
+// TODO: move to Lib Genius
     function _ownerCappedDistGenius(uint256 amount)
         internal pure returns(OwnerCappedDistGenius memory dist)
     {
@@ -691,6 +722,9 @@ contract Auctions is GeniusCore {
             uint256 phiNpow1 = amount * PHI_NPOW_1;
             uint256 phiNpow4 = amount * PHI_NPOW_4;
 
+// TODO: gas optimization
+// Convert this to the the OWNER receiving the bias atomic unit (currently, Revenue
+// receives any extra unit).
             dist = OwnerCappedDistGenius({
                 owner: phiNpow1 / PHI_PRECISION,
                 exile: phiNpow1 / PHI_PRECISION,
@@ -698,7 +732,7 @@ contract Auctions is GeniusCore {
                 // Prioritize `revenue` by giving it the remainder, which will
                 // be a number slightly larger than its proper share, due to
                 // non-floating numbers in solidity.
-                revenue: amount - (phiNpow1 * 2 + phiNpow4) / PHI_PRECISION
+                revenue: amount - ((phiNpow1 << 1) + phiNpow4) / PHI_PRECISION
             });
         }
     }

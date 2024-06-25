@@ -18,7 +18,7 @@ contract ExodusReceiver is ERC20, ReentrancyGuard {
         uint16 promiseDays;
         // if > 0, then the shares were released and the "Late End Miner"
         // reward was claimed by the msg.sender on this Genius day.
-        uint16 lemClaimDay;
+        uint16 rsPremiumDay;
         uint88 rewardShares;
         uint96 penaltyDelta;
 
@@ -44,7 +44,7 @@ contract ExodusReceiver is ERC20, ReentrancyGuard {
         uint256 promiseDays;
         uint256 rewardShares;
         uint256 startDay;
-        uint256 lemClaimDay;
+        uint256 rsPremiumDay;
         uint256 penaltyDelta;
         uint256 debtIssueRate;
         uint256 ended;
