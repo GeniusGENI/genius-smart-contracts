@@ -281,9 +281,27 @@ describe("Rewards Contract", function () {
         });
     }); // end "checkMinerForEnd Function"
 
+    describe("logCapGrossRewardsMock Function", function () {
+        function calculateExpectedRes(rewards) {
+            const uint72Max = ethers.BigNumber.from(2).pow(72).sub(1); // 2^72 - 1
+            const capped = rewards.gt(uint72Max) ? uint72Max : rewards;
+            return capped;
+        }
+
+        it("loops over values from 2^0 to 2^256", async function () {
+            const limit = ethers.BigNumber.from(1).shl(256).sub(1); // 2^256
+
+            for (let i = ethers.BigNumber.from(1); i.lte(limit); i = i.shl(16)) {
+                const res = await rewards.logCapGrossRewardsMock(i);
+                const expectedRes = calculateExpectedRes(i);
+                expect(res).to.be.equal(expectedRes);
+            }
+        });
+    });
+
+
 
 /// Internal Functions to potentially test
-//_logCapGrossRewards
 //_penaltiesLem
 
 // internal functions that are have public access

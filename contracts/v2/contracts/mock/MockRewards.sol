@@ -26,4 +26,8 @@ contract MockRewards is Rewards {
     {
         return _canForceShutdown(owner, miner);
     }
+
+    function logCapGrossRewardsMock(uint256 rewards) external pure returns(uint72 capped) {
+        return _logCapGrossRewards(rewards);
+    }
 }
