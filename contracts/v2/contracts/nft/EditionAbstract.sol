@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // This Genius Edition Abstract Contract is NOT LICENSED FOR COPYING.
-// Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.4;
+// Genius (C) 2022-2024. All Rights Reserved.
+pragma solidity 0.8.23;
 import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
 import "@openzeppelin/contracts/utils/Strings.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -16,6 +16,15 @@ import "./erc1155enu/token/ERC1155/base/ERC1155Base.sol";
 import "./erc1155enu/token/ERC1155/enumerable/ERC1155Enumerable.sol";
 import "./erc1155enu/token/ERC1155/metadata/ERC1155Metadata.sol";
 import {IERC165, ERC165, ERC165Storage} from "./erc1155enu/introspection/ERC165.sol";
+
+/**
+ * @notice DEPRECATED.
+ *
+ * This contract is deprecated because the Genius AI NFT Controller has an
+ * important change that breaks this Abstract!  For there to be another
+ * abstract, this abstract needs to be carefully re-considered and re-
+ * implemented.
+ */
 
 
 abstract contract EditionAbstract is
@@ -45,20 +54,6 @@ IERC1155Receiver
         uint8 rarity,
         uint8 variety
     );
-
-    // helps with finding the event
-    // https://github.com/OpenZeppelin/openzeppelin-contracts/blob/c80b675b8db1d951b8b3734df59530d0d3be064b/contracts/token/ERC1155/IERC1155.sol#L21
-//    /**
-//     * @dev Equivalent to multiple {TransferSingle} events, where `operator`, `from` and `to` are the same for all
-//     * transfers.
-//     */
-//    event TransferBatch(
-//        address indexed operator,
-//        address indexed from,
-//        address indexed to,
-//        uint256[] ids,
-//        uint256[] values
-//    );
 
     /**
      * Common Edition Variables
@@ -236,16 +231,13 @@ IERC1155Receiver
         //      -> Miners
 
         // TODO: only 'miners' and RRC
-        // TODO -- REMOVE COMMENTS AFTER DEVELOPMENT
-        // TODO -- Consider authorizing controller
-//        if (msg.sender != minersAddress &&
-//        msg.sender != royaltyAddress &&
-//            msg.sender != calendarAddress)
-////            msg.sender != geniAddress)
-//        {
-//            revert ErrorUnauthorized();
-//        }
-
+        if (msg.sender != minersAddress &&
+        msg.sender != royaltyAddress &&
+            msg.sender != calendarAddress)
+//            msg.sender != geniAddress)
+        {
+            revert ErrorUnauthorized();
+        }
         _burn(account, id, amount);
         // TODO: who uses this?
         // RRC

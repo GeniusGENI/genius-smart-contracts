@@ -142,6 +142,10 @@ contract RoyaltyReceiver is GeniusCore {
      * address  the subscriber's account (msg.sender)
      * uint40  when their subscription expires
      */
+    // Once the upgrade is applied, this flag will prevent the contract from
+    // being upgraded again.
+    bool public contractLocked;
+
     mapping(address => uint256) public subscription;
     // The (default) cost to subscribe to this contract's revenue features.
 // TODO: Allow the Special Access NFTs to have a free 1 month subscription
@@ -243,13 +247,19 @@ contract RoyaltyReceiver is GeniusCore {
      */
     receive() external payable {}
 
+// TODO: gas optimization
+// We do not need 'edition' any more because burning a GENFT assumes the latest
+// edition, always!  The NFT Controller now handles all of this.  Like it should
+// have in the beginning :D
+
     /**
-     * @dev    Subscribes msg.sender through burning genfts. Subscription time
-     *         starts at the latter of the current timestamp or current subscription time
-     *         Amount added is constrained to four possibilities:
-     *         1,2, or 3 weeks or 1 month (30 day). NFT amounts that do not are less than the
-     *         monthly cost but not aligned with weekly cost are reverted. Amounts above the monthly
-     *         cost are accepted, not matter how high/over.
+     * @dev Subscribes msg.sender through burning genfts. Subscription time
+     * starts at the latter of the current timestamp or current subscription
+     * time Amount added is constrained to four possibilities:
+     *      - 1, 2, or 3 weeks or 1 month (30 day). NFT amounts that do not are
+     *          less than the monthly cost but not aligned with weekly cost are
+     *          reverted. Amounts above the monthly cost are accepted, not
+     *          matter how high/over.
      * @param  genftIds  the GENFTs to burn
      * @param  amounts  the quantity of the GENFT IDs to burn.
      */
@@ -312,16 +322,19 @@ contract RoyaltyReceiver is GeniusCore {
         // Therefore, do monthly if:
         //      burn >= (monthly cost)
         unchecked {
-        if (tokensToBurn >= subscriptionSettings.subMonthlyBurnCost) {
-            // Subscribe the user for 1 month
-            subscriptionTime += 30 days;
-        }
-        else {
-            // Subscribe the user for either 1, 2, etc. weeks
-            subscriptionTime += uint40(
-                7 days * tokensToBurn / subscriptionSettings.subWeeklyBurnCost);
-            // ^-- + 7 days * burn / (weekly cost)
-        }
+            if (tokensToBurn >= subscriptionSettings.subMonthlyBurnCost) {
+                // Subscribe the user for 1 month
+                subscriptionTime += 30 days;
+            }
+            else {
+                // Subscribe the user for either 1, 2, etc. weeks
+                subscriptionTime += uint40(
+                    7 days
+                    * tokensToBurn
+                    / subscriptionSettings.subWeeklyBurnCost
+                );
+                // ^-- + 7 days * burn / (weekly cost)
+            }
         } // end unchecked
 
         // store to state
@@ -331,7 +344,23 @@ contract RoyaltyReceiver is GeniusCore {
         _v2nftController.burnGenftBatch(msg.sender, genftIds, amounts);
     }
 
-    /// It seems like there should be only one way to end the miner and support functions
+// TODO: discuss
+// I do not believe this is necessary.  UI can check token addresses without
+// this functionality implemented into the contract.
+
+//    /**
+//     * @dev  get the balance of the contract for a given token (native, erc20)
+//     * @param  tokenAddress  the address of the token to retrieve balance for
+//     */
+//    function balanceOf(address tokenAddress) external view returns (uint256) {
+//        return tokenAddress == address(0) ?
+//            address(this).balance :
+//            IERC20(tokenAddress).balanceOf(address(this));
+//    }
+
+// TODO: discuss
+/// It seems like there should be only one way to end the miner and support functions
+
     /**
      * @dev  End a collateral miner, current miner index increased.  The msg
      *       sender receives a reward of the collateral (or all) of their choice
@@ -397,8 +426,8 @@ contract RoyaltyReceiver is GeniusCore {
             // STEP 1B: handle the GENFT "burn payment" -- depending on how many
             // token rewards were claimed.  The msg.sender will not receive a reward
             // if they did not specify any tokens OR if they have not subscribed!
-            // TODO -- review logic of subscribed, which is never false
-            // TODO -- contradictory directions with "Step 1". Do we end the miner or not if not subscribed?
+// TODO -- review logic of subscribed, which is never false
+// TODO -- contradictory directions with "Step 1". Do we end the miner or not if not subscribed?
             if (totalTargetedTokens == 0 || !subscribed) {
                 return;
             }
@@ -410,16 +439,23 @@ contract RoyaltyReceiver is GeniusCore {
         // more tokens than necessary.
         {
             uint256 tokensToBurn;
+
+// TODO: discuss
+// Does this actually cost less gas than having i < amounts.length within the
+// loop?  My guess is yes considering the constant conditional check; however,
+// this is solidity we are talking about so I'm looking for a definite answer :)
+// I believe solidity 0.8.23 already handles these items.  Well, while I see
+// it here now, I'm going to change the `for` loop into a `do...while`.
             uint256 amountLength = amounts.length;
-            for (uint256 i = 0; i < amountLength; ) {
-                // Note -- overflow can happen here, but
-                // since it only hurts the user if it overflows, we keep it
+            uint256 i;
+            do {
+                // NOTE: overflow can happen here, but since it only hurts the
+                // user if it overflows, we keep it.
                 unchecked {
                     tokensToBurn += amounts[i];
                     ++i;
                 }
-                // TODO -- consider checking for 0 amount and reverting
-            }
+            } while (i < amountLength);
 
             // NOTE: the amount of tokens to be burned is allowed to be more
             // than 1 GENFT per 'token commission reward' paid to the user.
@@ -430,6 +466,11 @@ contract RoyaltyReceiver is GeniusCore {
             }
         }
 
+// TODO: test case
+// Consider checking for 0 amount and reverting.  Currently, the 0 check is not
+// happening because the implementation assumes that the end user will not get
+// anything out of the setting 0 tokens to be burned.
+
         // STEP 3: accept the payment :)
         // TODO -- there is no confirmation of ownership. This allows Alice to burn Bob's tokens.
         _v2nftController.burnGenftBatch(msg.sender, genftIds, amounts);
@@ -439,6 +480,9 @@ contract RoyaltyReceiver is GeniusCore {
         //
         // NOTE: RoyaltyReceiver must have a balance of at least 7 of the smallest
         // units in order for msg.sender to receive any reward.
+
+// TODO: implement
+// Use `do...while` instead of `for`.
 
         // TODO -- to pay out 14.6% of the balance seems enormously huge
         /// Shouldn't this number be constrained to the balance of a particular miner?
@@ -455,6 +499,7 @@ contract RoyaltyReceiver is GeniusCore {
 /// However, this 7 is different than the other 7s in this contract
             if (balance < 7) {
                 unchecked { ++i; }
+// TODO: we actually want to break here, right?
                 continue;
             }
 
@@ -471,14 +516,15 @@ contract RoyaltyReceiver is GeniusCore {
                 IERC20(targetTokens[i]).transfer(msg.sender, reward);
             }
 
+// TODO: why was this commented out with rewards code?  Inspect this
+// functionality...it may be broken now :(
             unchecked { ++i; }
         }
     }
 
-// TODO -- add more details to @dev please
     /**
-     * @dev    Creates a collateral auction for token or does a proofOfBenevolence for genius
-     *         msg.sender is given a 0.1688 % (?)  reward for this action.
+     * @dev Creates a Credit Miner token if not GENI, otherwise performs a Proof
+     * of Benevolence.  msg.sender is given a 10% of PHI reward for this action.
      * @param  token  will be used mint the new miner
      * @param  genft  the GENFT ID that will be burned
      * @param  force  the token will be 'deployed' for benefitting Genius users
@@ -516,11 +562,13 @@ contract RoyaltyReceiver is GeniusCore {
             reward = balance * PHI_DIV_10 / PHI_PRECISION;
 
 // TODO -- is there a reason the reward isn't counted in the geniCreditAmount for genius? ie, balance -reward
+// <answer> Yes, the importance of this calculation is to determine the *weight*
+// of the miner.  Once the weight is determined, then it is known whether or not
+// the caller will receive the reward.
             geniCreditAmount = token != GENIUS_CONTRACT_TOKEN
                 ? _calcGeniusDebtToIssue(token, balance - reward)
                 : balance;
         }
-
 
         // Step 2: If not forced, revert if weight not sufficient
         uint256 weight = _v2vault.geniusWeight(geniCreditAmount);
@@ -668,32 +716,15 @@ contract RoyaltyReceiver is GeniusCore {
      *
      **************************************************************************/
 
-    /**
-     * @dev checks the user's subscription; either reverts or returns True.
-     * @return  bool  always true -- will revert if false
-     */
-    function _checkUserSubscription() internal view returns(bool) {
-        uint256 mySubscription = subscription[msg.sender];
-        if (block.timestamp > mySubscription) {
-            if (mySubscription == 0) {
-                revert ErrorNoSubscription();
-            }
-            // The subscription has expired
-            revert ErrorExpiredSubscription();
-        }
+// TODO -- msg.sender should not be used if we expect these to be called by a another contract
+/// consider adding an address parameter
+// TODO -- review functions that use this for reentrancy-attacks vectors
 
-        return true;
-    }
-
-    // TODO -- msg.sender should not be used if we expect these to be called by a another contract
-    /// consider adding an address parameter
-    // TODO -- review functions that use this for reentrancy-attacks vectors
     /**
-     * @dev    Pay the EOA an amount of native tokens as a reward.  Before
-     *         calling this function, check that the 'reward' is greater than
-     *         zero.  All calls to this function, at the moment of this commit,
-     *         have code that ensures the 'reward' parameter is > 0.
-     *
+     * @dev Pay the EOA an amount of native tokens as a reward.  Before calling
+     * this function, check that the 'reward' is greater than zero.  All calls
+     * to this function, at the moment of this commit, have code that ensures
+     * the 'reward' parameter is > 0.
      * @param  reward  the amount to pay in the native token's smallest units.
      */
     function _payEoaNativeToken(uint256 reward) internal {
@@ -708,10 +739,29 @@ contract RoyaltyReceiver is GeniusCore {
         }
     }
 
+    /**
+     * @dev checks the user's subscription; either reverts or returns True.
+     * @return bool always True; will revert if false
+     */
+    function _checkUserSubscription() internal view returns(bool) {
+        uint256 _sub = subscription[msg.sender];
+        if (block.timestamp > _sub) {
+            if (_sub == 0) {
+                revert ErrorNoSubscription();
+            }
+
+            // The subscription has expired
+            revert ErrorExpiredSubscription();
+        }
+
+        return true;
+    }
+
 // TODO: implement
 // Re-implement this function.  Maybe the Vault can have a function to calculate
 // this?  Or maybe that just costs too much gas... well, this function will be
 // calling the Vault contract anyways, so there is no concern with the CCC.
+
     /**
      * @dev    calculate Genius debt to be issued - internal function
      * @param  token  will be used mint the new miner

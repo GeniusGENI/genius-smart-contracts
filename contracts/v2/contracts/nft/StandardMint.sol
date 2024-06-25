@@ -3,7 +3,6 @@
 // Genius (C) 2023. All Rights Reserved.
 pragma solidity 0.8.4;
 
-
 /**
  * feeForUltimate: collateral amount cost to mint 1 "ULTIMATE PACK" NFT, this is
  *      in the smallest unit for the token.

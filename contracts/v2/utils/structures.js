@@ -1,3 +1,5 @@
+const { BigNumber } = require('ethers');
+
 class PackedNewGeniusMiner {
     constructor(token, amount, beneficiary, flags, promiseDays, unused1, coAccess, unused2) {
         this.token = token;
@@ -20,11 +22,11 @@ class PackedGiftRedeem {
 }
 
 class MinerStorage {
-    constructor(state, genius, promiseDays, share, startDay, eraStart, premiumStart) {
+    constructor(state = 0, genius = BigNumber.from(0), promiseDays = 0, share = BigNumber.from(0), startDay = 0, eraStart = 0, premiumStart = 0) {
         this.state = state; // uint8 can be represented as a regular number
-        this.genius = genius; // uint64 might need a big number library if values are large
+        this.genius = BigNumber.from(genius); // uint64, using BigNumber for large values
         this.promiseDays = promiseDays; // uint16 can be represented as a regular number
-        this.share = share; // uint88 might need a big number library if values are large
+        this.share = BigNumber.from(share); // uint88, using BigNumber for large values
         this.startDay = startDay; // uint24 can be represented as a regular number
         this.eraStart = eraStart; // uint24 can be represented as a regular number
         this.premiumStart = premiumStart; // uint32 can be represented as a regular number
@@ -47,9 +49,9 @@ class TodayStorage {
 
 class ERC1618Supply {
     constructor(genius, mining, exiled) {
-        this.genius = ethers.BigNumber.from(genius);
-        this.mining = ethers.BigNumber.from(mining);
-        this.exiled = ethers.BigNumber.from(exiled);
+        this.genius = BigNumber.from(genius);
+        this.mining = BigNumber.from(mining);
+        this.exiled = BigNumber.from(exiled);
     }
 
     total() {
@@ -152,7 +154,20 @@ class MinerEnd {
     }
 }
 
+/**
+ * Represents a summarized state for a specific calendar period, packing various metrics.
+ */
 class PackedCalendarSummarize {
+    /**
+     * Constructs an instance of PackedCalendarSummarize with initial values.
+     *
+     * @param {boolean} mintNft - Indicates if NFT minting is enabled for the period.
+     * @param {string} summarizer - Address of the summarizer.
+     * @param {number} miningSupply - The total mining supply for the period.
+     * @param {number} maxWork - The maximum work (days) allowed for the period.
+     * @param {number} period - The period being summarized.
+     * @param {number} reserveSupply - The total reserve supply for the period.
+     */
     constructor(mintNft, summarizer, miningSupply, maxWork, period, reserveSupply) {
         this.mintNft = mintNft;
         this.summarizer = summarizer;
@@ -164,9 +179,9 @@ class PackedCalendarSummarize {
 }
 
 class PerformanceStorage {
-    constructor(advanced, basic) {
-        this.advanced = advanced;
-        this.basic = basic;
+    constructor(advanced=0, basic=0) {
+        this.advanced = BigNumber.from(advanced);
+        this.basic = BigNumber.from(basic);
     }
 }
 
@@ -187,24 +202,6 @@ class CalendarResults {
     }
 }
 
-
-class AdvShareStorage {
-    constructor(amount, pending, rate) {
-        this.amount = BigInt(amount);
-        this.pending = BigInt(pending);
-        this.rate = BigInt(rate);
-    }
-}
-
-class BasicShareStorage {
-    constructor(amount, pending, mining) {
-        this.amount = BigInt(amount);
-        this.pending = BigInt(pending);
-        this.mining = BigInt(mining);
-    }
-}
-
-// TODO -- add more details to dev notes
 /**
  * Class to manage and encode the state of various miner flags into a 16-bit integer.
  * Each flag corresponds to a specific bit in the 16-bit integer, allowing compact
@@ -230,21 +227,21 @@ class BasicShareStorage {
  * @property {boolean} policy - Flag marking policy state.
  */
 class MinerFlags {
-    constructor() {
-        this.era = false;
-        this.exodus = false;
-        this.reserved = false;
-        this.lemClaim = false;
-        this.noTx = false;
-        this.ruAccess = false;
-        this.auction = false;
-        this.guaranteed = false;
-        this.mintNft = false;
-        this.beneficiary = false;
-        this.coAccess = false;
-        this.released = false;
-        this.credit = false;
-        this.policy = false;
+    constructor(flags = 0) {
+        this.era = !!(flags & (1 << 0));
+        this.exodus = !!(flags & (1 << 1));
+        this.reserved = !!(flags & (1 << 2));
+        this.lemClaim = !!(flags & (1 << 3));
+        this.noTx = !!(flags & (1 << 4));
+        this.ruAccess = !!(flags & (1 << 5));
+        this.auction = !!(flags & (1 << 6));
+        this.guaranteed = !!(flags & (1 << 7));
+        this.mintNft = !!(flags & (1 << 8));
+        this.beneficiary = !!(flags & (1 << 11));
+        this.coAccess = !!(flags & (1 << 12));
+        this.released = !!(flags & (1 << 13));
+        this.credit = !!(flags & (1 << 14));
+        this.policy = !!(flags & (1 << 15));
     }
 
     /**
@@ -273,11 +270,134 @@ class MinerFlags {
 
         return flags;
     }
+
+    /**
+     * Prints all the flags that are set to true.
+     */
+    printTrueFlags() {
+        console.log(`miner flags with value ${this.encodeFlags()} has these flags set:`);
+        console.log("####################");
+        for (const [key, value] of Object.entries(this)) {
+            if (value === true) {
+                console.log(`${key}`);
+            }
+        }
+        console.log("####################");
+    }
+}
+
+
+
+class PackedMintNft {
+    constructor(chances, mode, weight, salt, unused = 0) {
+        this.chances = chances;
+        this.mode = mode;
+        this.weight = weight;
+        this.salt = salt;
+        this.unused = unused;
+    }
+}
+
+
+class OwnerCappedDistCredit {
+    constructor(owner, vault) {
+        this.owner = owner; // number
+        this.vault = vault;
+    }
+
+    total() {
+        return this.owner.add(this.vault);
+    }
+
+}
+
+
+class MinerCollateralAuctionStorage {
+    constructor(highestBidder, highestBid, biddingFees, totalBids, endingOn, minerKey, owner, collateral) {
+        this.highestBidder = highestBidder;
+        this.highestBid = highestBid;
+        this.biddingFees = biddingFees;
+        this.totalBids = totalBids;
+        this.endingOn = endingOn;
+        this.minerKey = minerKey;
+        this.owner = owner;
+        this.collateral = collateral;
+    }
+}
+
+class MinerCredit {
+    constructor(collateral = '0x0000000000000000000000000000000000000000', creditIssueRate = 0) {
+        this.collateral = collateral;
+        this.creditIssueRate = creditIssueRate;
+    }
+}
+
+class MinerReservedStorage {
+    /**
+     * @param {number} lemClaimDay - The day the LEM claim was made.
+     * @param {string} reserved - Data reserved for future use.
+     */
+    constructor(lemClaimDay = 0, reserved = BigNumber.from(0)) {
+        this.lemClaimDay = lemClaimDay;
+        this.reserved = reserved;
+    }
+}
+
+
+class ValidatedNumbers {
+    _validateInput(input, max, name) {
+        if (input.lt(0) || input.gt(max)) {
+            throw new Error(`${name} (${input}) must be a number between 0 and ${max}`);
+        }
+        return input;
+    }
+
+    _formatNumber(num) {
+        return num.toLocaleString('en-US', { maximumFractionDigits: 0 });
+    }
+}
+
+class AdvShareStorage extends ValidatedNumbers {
+    constructor(amount=0, pending=0, rate=0) {
+        super();
+        this.amount = this._validateInput(BigNumber.from(amount), BigNumber.from(2).pow(96).sub(1), 'amount');
+        this.pending = this._validateInput(BigNumber.from(pending), BigNumber.from(2).pow(96).sub(1), 'pending');
+        this.rate = this._validateInput(BigNumber.from(rate), BigNumber.from(2).pow(64).sub(1), 'rate');
+    }
+}
+
+class BasicShareStorage extends ValidatedNumbers {
+    constructor(amount=0, pending=0, mining=0) {
+        super();
+        this.amount = this._validateInput(BigNumber.from(amount), BigNumber.from(2).pow(88).sub(1), 'amount');
+        this.pending = this._validateInput(BigNumber.from(pending), BigNumber.from(2).pow(80).sub(1), 'pending');
+        this.mining = this._validateInput(BigNumber.from(mining), BigNumber.from(2).pow(88).sub(1), 'mining');
+    }
+}
+
+
+class RewardSummary {
+    constructor(rewards, premium, geniusPremium, rewardsPremium, premiumLevel) {
+        // Assuming the values are capped at uint88, we will ensure they don't exceed the limit
+        const MAX_UINT88 = BigInt("0xFFFFFFFFFFFFFFFFFFFF"); // Equivalent to 2^88 - 1
+
+        this.rewards = BigInt(rewards);
+        this.premium = BigInt(premium);
+        this.geniusPremium = BigInt(geniusPremium);
+        this.rewardsPremium = BigInt(rewardsPremium);
+        this.premiumLevel = BigInt(premiumLevel);
+
+        if (this.rewards > MAX_UINT88 || this.premium > MAX_UINT88 || this.geniusPremium > MAX_UINT88 || this.rewardsPremium > MAX_UINT88 || this.premiumLevel > MAX_UINT88) {
+            throw new Error("Value exceeds uint88 limit");
+        }
+    }
 }
 
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
-                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, MinerFlags
+                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, MinerFlags,
+                   MinerCollateralAuctionStorage, PackedMintNft, OwnerCappedDistCredit, MinerCredit,
+                   MinerReservedStorage, RewardSummary
                  };

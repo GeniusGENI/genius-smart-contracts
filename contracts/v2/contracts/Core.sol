@@ -873,7 +873,7 @@ abstract contract GeniusCore is ReentrancyGuard {
     error MustRemoveDevelopmentMode();
 
 // DEVELOPMENT_MODE
-    modifier forDevelopment {
+    modifier DEVELOPMENT_ONLY {
         if (DEVELOPMENT_MODE) {
             _;
         }
@@ -886,6 +886,8 @@ abstract contract GeniusCore is ReentrancyGuard {
 // 'treasury' with cache, and Grantor can just not be grantor: it just costs more
 // for the CCC.
     modifier onlyGrantor {
+        // TODO -- _v2genius.grantor is no longer implemented
+        /// implement _v2genius.grantor() or similar
         if (msg.sender != _v2genius.grantor()) {
             revert EUnauthorized();
         }

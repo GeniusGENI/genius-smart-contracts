@@ -1,8 +1,13 @@
 const { MerkleTree } = require("merkletreejs");
 const keccak256 = require("keccak256");
 const { ethers } = require("hardhat");
-const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, GENIUS_LAUNCH_TIME, PHI_CALCULATED,
-        PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4, PHI_POW_PHI, PHI, GENIUS_PRECISION} = require("./constants.js");
+const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GENIUS_FOR_GIFT, MINER_MAX_GENIUS,
+        GENIUS_LAUNCH_TIME, PHI, PHI_CALCULATED, PHI_NPOW_1, PHI_NPOW_2, PHI_NPOW_4, PHI_POW_PHI, GENIUS_PRECISION,
+        GENFT_READY_BLOCKS, SUMMARY_REWARD_1_DAY, SUMMARY_REWARD_10_DAYS, SUMMARY_REWARD_100_DAYS,
+        SUMMARY_REWARD_1000_DAYS, SUMMARY_REWARD_TOTAL_MOD_10, SUMMARY_REWARD_TOTAL_MOD_100, CALENDAR_MAX_PPS,
+        PPS_EXTRA_PRECISION, PHI_NPOW_3, SUMMARY_REWARD_TOTAL_MOD_1000, GENIUS_RATIO, MAX_DAILY_INFLATION,
+        PHI__TO__GENIUS_PRECISION }
+        = require("./constants.js");
 const { BigNumber } = require("ethers");
 const { OwnerCappedDistGenius } = require("./structures.js")
 
@@ -160,8 +165,36 @@ const ownerCappedDistGenius = (amount) => {
         amount.sub(phiNpow2.mul(2).add(phiNpow4).div(PHI_PRECISION))
     );
 
+//    console.log(dist)
+//    const v2 = ownerCappedDistGeniusV2(amount);
+//    console.log('v2 dist: ');
+//    console.log(v2)
+//    console.log(dist.owner==v2.owner.toString())
+//    console.log(dist.exile==v2.exile.toString())
+//    console.log(dist.treasury==v2.treasury.toString())
+//    console.log(dist.revenue==v2.revenue.toString())
+
     return dist;
 };
+
+//// v2 results in slightly different revenue (off by like 0.00000000001%)
+//const ownerCappedDistGenius = (amount) => {
+//    console.log('amount: ', amount)
+//    const phiNpow2 = amount/PHI_CALCULATED**2;
+//    const phiNpow4 = amount/PHI_CALCULATED**4;
+//
+//    console.log('phiNpow2', phiNpow2.toString())
+//
+//    const dist = new OwnerCappedDistGenius(
+//        ethers.BigNumber.from(Math.floor(phiNpow2)),
+//        ethers.BigNumber.from(Math.floor(phiNpow2)),
+//        ethers.BigNumber.from(Math.floor(phiNpow4)),
+//        ethers.BigNumber.from(Math.floor(amount - (phiNpow2*2 + phiNpow4)))
+//    );
+//    console.log(dist)
+//    return dist;
+//};
+//
 
 // this is the reward shares used in Mining.sol
 const calculateRewardShares = (genius, promiseDays, shareRate) => {
@@ -183,6 +216,7 @@ function _min(a, b) {
     return a.lt(b) ? a : b;
 }
 
+// TODO -- this should be phased out for use of the class GeniusCalculator
 // Calculate the commitment bonus
 const commitmentBonus = (genius, promiseDays) => {
     return _min(
@@ -191,6 +225,7 @@ const commitmentBonus = (genius, promiseDays) => {
     );
 }
 
+// TODO -- this should be phased out for use of the class GeniusCalculator
 // Calculate the genito size bonus
 const genitoSizeBonus = (genius) => {
     return genius
@@ -199,6 +234,7 @@ const genitoSizeBonus = (genius) => {
         .div(PHI_PRECISION);
 }
 
+// TODO -- this should be phased out for use of the class GeniusCalculator
 // Calculate the effective genius
 const calculateEffectiveGenius = (genius, promiseDays) => {
     // Ensure that the parameters are BigNumber instances
@@ -209,7 +245,6 @@ const calculateEffectiveGenius = (genius, promiseDays) => {
         .add(commitmentBonus(geniusBN, promiseDaysBN))
         .add(genitoSizeBonus(geniusBN));
 }
-
 
 /**
  * GeniusCalculator - A class for calculating various aspects of the Genius token economics.
@@ -275,12 +310,13 @@ class GeniusCalculator {
 
     /**
      * Calculates the Genius amount based on the effective Genius and the number of promise days.
+     *  This is a simplified calculation that is not accurate but is used as a starting guess.
      *
      * @param {string|number|BigNumber} effectiveGenius - The effective Genius amount.
      * @param {string|number|BigNumber} promiseDays - The number of days for which the Genius is promised.
      * @returns {BigNumber} The calculated Genius amount.
      */
-    calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays) {
+    guessGeniusFromEffectiveGenius(effectiveGenius, promiseDays) {
         const effectiveGeniusBN = BigNumber.from(effectiveGenius);
         const promiseDaysBN = BigNumber.from(promiseDays);
 
@@ -308,6 +344,7 @@ class GeniusCalculator {
             .div(shareRate);
 
         // Assuming you want to return a uint88 value, you can mask the higher bits
+        // If you create a test problem that overflows, change the test numbers.
         const rewardSharesMasked = rewardShares.and(ethers.BigNumber.from("0xFFFFFFFFFFFFFFFFFFFF"));
         if (!rewardSharesMasked.eq(rewardShares)){
             console.log("OVERFLOW in class calculateRewardShares");
@@ -328,40 +365,47 @@ class GeniusCalculator {
     }
 
     /**
-     * Calculates the original genius amount from the reward shares, the number of promise days, and the share rate.
+     * Approximates the original genius amount from the reward shares, promise days, and share rate.
+     * This method provides starts with a guess and approximates the best answer over a loop.
      *
      * @param {BigNumber} rewardShares - The reward shares.
      * @param {BigNumber} promiseDays - The number of days for the promise.
      * @param {BigNumber} shareRate - The share rate.
-     * @returns {BigNumber} - The original genius amount.
+     * @returns {BigNumber} - The approximate original genius amount.
      */
-    calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRate, maxIterations=25, diffThreshold =ethers.BigNumber.from(1) ) {
-        const SHARE_PRECISION = ethers.BigNumber.from(10).pow(18);
-        promiseDays = ethers.BigNumber.from(promiseDays);
-        rewardShares = ethers.BigNumber.from(rewardShares);
-        shareRate = ethers.BigNumber.from(shareRate);
+    calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRate) {
+        const effectiveGenius = this.rewardSharesToEffectiveGenius(rewardShares, shareRate); // rewardShares.div(shareRate);
+        return this.calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays);
+    }
 
-        // Convert reward shares to effective genius
-        const effectiveGenius = this.rewardSharesToEffectiveGenius(rewardShares, shareRate);
+    /**
+     * Approximates the original genius amount from the effective genius and the number of promise days.
+     * This method provides starts with a guess and approximates the best answer over a loop.
+     *
+     * @param {BigNumber} effectiveGenius - The effective genius amount.
+     * @param {BigNumber} promiseDays - The number of days for the promise.
+     * @param {number} [maxIterations=20] - The maximum number of iterations for the approximation.
+     * @param {BigNumber} [tolerance=BigNumber.from(1)] - The tolerance for the approximation.
+     * @returns {BigNumber} - The more accurately approximated original genius amount.
+     */
+    calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays, maxIterations = 20, tolerance = BigNumber.from(1)) {
+        let currentGuess = this.guessGeniusFromEffectiveGenius(effectiveGenius, promiseDays);
+        let iteration = 0;
 
-        // Estimate the original genius amount by subtracting a portion of the bonuses
-        let estimatedOriginalGenius = effectiveGenius.sub(this.commitmentBonus(effectiveGenius, promiseDays).div(2)).sub(this.genitoSizeBonus(effectiveGenius).div(2));
-
-        // Refine the estimate by iteratively adjusting for the bonuses
-        let iterations = 0;
-        while (iterations < maxIterations) {
-            let calculatedEffectiveGenius = this.calculateEffectiveGenius(estimatedOriginalGenius, promiseDays);
-            let difference = calculatedEffectiveGenius.sub(effectiveGenius);
-
-            if (difference.abs().lte(diffThreshold)) {
-                break;
+        while (iteration < maxIterations) {
+            const currentEffectiveGenius = this.calculateEffectiveGenius(currentGuess, promiseDays);
+            const difference = currentEffectiveGenius.sub(effectiveGenius);
+            if (difference.abs().lte(tolerance)) {
+                return currentGuess;
             }
 
-            estimatedOriginalGenius = estimatedOriginalGenius.sub(difference.div(2));
-            iterations++;
+            const derivative = this.calculateEffectiveGenius(currentGuess.add(tolerance), promiseDays).sub(currentEffectiveGenius);
+            currentGuess = currentGuess.sub(difference.mul(tolerance).div(derivative));
+
+            iteration++;
         }
 
-        return estimatedOriginalGenius;
+        return currentGuess;
     }
 } // end genius class
 
@@ -428,6 +472,368 @@ const constructShareFlags = (flags) => {
   return shareFlags;
 };
 
+/**
+ * This class summarizes daily activity and calculates performance metrics.
+ */
+class CalendarDaySummarizer {
+    /**
+     * Initializes class attributes with global constants.
+     */
+    constructor() {
+        this.SUMMARY_REWARD_TOTAL_MOD_1000 = SUMMARY_REWARD_TOTAL_MOD_1000;
+        this.SUMMARY_REWARD_TOTAL_MOD_100 = SUMMARY_REWARD_TOTAL_MOD_100;
+        this.SUMMARY_REWARD_TOTAL_MOD_10 = SUMMARY_REWARD_TOTAL_MOD_10;
+        this.SUMMARY_REWARD_1_DAY = SUMMARY_REWARD_1_DAY;
+        this.PHI = PHI;
+        this.PHI_NPOW_1 = PHI_NPOW_1;
+        this.PHI_NPOW_3 = PHI_NPOW_3;
+        this.PHI_PRECISION = PHI_PRECISION;
+        this.PPS_EXTRA_PRECISION = PPS_EXTRA_PRECISION;
+        this.SHARE_PRECISION = SHARE_PRECISION;
+        this.CALENDAR_MAX_PPS = CALENDAR_MAX_PPS;
+        this.GENIUS_RATIO = GENIUS_RATIO;
+        this.MAX_DAILY_INFLATION = MAX_DAILY_INFLATION;
+        this.PHI__TO__GENIUS_PRECISION = PHI__TO__GENIUS_PRECISION;
+    }
+
+
+    /**
+     * Calculates daily inflation and performance per share over n days.
+     *
+     * @param {number} initialReserveSupply: ethers.BigNumber - Initial reserve supply.
+     * @param {Object} shares: ShareSummary - Contains the advanced and basic shares for each day. .
+     * @param {Object} t - Contains the revenue for each day.
+     * @param {number} n - Number of days to calculate over.
+     */
+    calculateInflationAndPerformanceOverNDays(initialReserveSupply, shares, t, n) {
+        let reserveSupply = initialReserveSupply;
+        let performanceOverNDays = {}; // Change to an object
+        let shareRateInc = ethers.BigNumber.from('0');
+        let minted = 0;
+
+        // force to big number
+        t.premium = BigNumber.from(t.premium);
+
+        for (let day = 0; day < n; day++) {
+            let localGeniusDay = parseInt(t.daySummaries);
+            let res = this.calculateInflationAndPerformance(reserveSupply, shares, t);
+            let dailyPerf = res.perf;
+            minted += res.newInflation;
+
+            shareRateInc = shareRateInc.add(this.PHI.mul(Math.floor(localGeniusDay / 360) + 1));
+
+            if (localGeniusDay % 90 === 0) {
+                t.premium = t.premium.mul(this.PHI_NPOW_1).div(this.PHI_PRECISION);
+            }
+
+            const previousReserveSupply = reserveSupply;
+            reserveSupply = reserveSupply.add(reserveSupply.mul(this.GENIUS_RATIO).div(this.PHI_PRECISION));
+
+            if (reserveSupply.sub(previousReserveSupply).gt(this.MAX_DAILY_INFLATION)) {
+                reserveSupply = previousReserveSupply.add(this.MAX_DAILY_INFLATION);
+            }
+
+            shares.advanced = shares.advanced.add(shares.advancedPending);
+            shares.basic = shares.basic.add(shares.basicPending);
+            shares.advancedPending = ethers.BigNumber.from(0);
+            shares.basicPending = ethers.BigNumber.from(0);
+
+            performanceOverNDays[localGeniusDay] = dailyPerf; // Store performance with the day as the key
+
+            t.daySummaries += 1;
+        }
+
+        return {
+            minted: reserveSupply.sub(initialReserveSupply),
+            shareRateInc: shareRateInc.div(this.PHI__TO__GENIUS_PRECISION),
+            numPeriods: n,
+            premiumLevel: t.premium,
+            perf: performanceOverNDays
+        };
+    }
+
+   /**
+     * Calculates daily inflation and performance per share based on mining and reserve supply.
+     *
+     * @param {Object} packed - Object containing current day's data.
+     * @param {number} miningSupply - Total mining supply for the day.
+     * @param {number} reserveSupply - Total reserve supply for the day.
+     * @param {number} localGeniusDay - Index of the current day being processed.
+     * @param {Object} shares - Contains the advanced and basic shares for the day.
+     * @param {Object} t - Contains the revenue for the day.
+     */
+    calculateInflationAndPerformance(reserveSupply, shares, t) {
+        let newInflation = reserveSupply.mul(this.GENIUS_RATIO).div(this.PHI_PRECISION);
+        const localGeniusDay = t.daySummaries;
+
+        if (newInflation > this.MAX_DAILY_INFLATION) {
+            newInflation = this.MAX_DAILY_INFLATION;
+        }
+
+        let perf = {
+            advanced: this.calculatePps(true, localGeniusDay, newInflation, t.revenue, shares.advanced, shares.basic),
+            basic: this.calculatePps(false, localGeniusDay, newInflation, t.revenue, shares.advanced, shares.basic)
+        };
+
+//        console.log("OFF CONTRACT perf values");
+//        console.log("perf: ", perf);
+
+        return {
+            perf: perf,
+            newInflation: newInflation
+        };
+    }
+
+    /**
+     * Calculates the Performance Per Share (PPS) for a given day, depending on policy, shares, and revenue.
+     *
+     * @param {boolean} _policy - Indicates whether the mining policy is advanced (true) or basic (false).
+     * @param {number} _dayIndex - The index of the current day being processed.
+     * @param {number} _minted - The gross amount of tokens minted for the day.
+     * @param {number} _revenue - The revenue earned by the economy for the day.
+     * @param {number} _advShares - The total advanced shares actively mining for the day.
+     * @param {number} _basicShares - The total basic shares actively mining for the day.
+     * @returns {number} The calculated PPS for the given day.
+     */
+    calculatePps(_policy, _dayIndex, _minted, _revenue, _advShares, _basicShares) {
+        if (_dayIndex === 0) {
+            return BigNumber.from(0);
+        }
+
+        // Convert parameters to BigNumber if they are not already
+        _minted = BigNumber.from(_minted);
+        _revenue = BigNumber.from(_revenue);
+        _advShares = BigNumber.from(_advShares);
+        _basicShares = BigNumber.from(_basicShares);
+
+        let summaryRewards;
+        if (_dayIndex % 1000 === 0) {
+            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_1000;
+        } else if (_dayIndex % 100 === 0) {
+            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_100;
+        } else if (_dayIndex % 10 === 0) {
+            summaryRewards = this.SUMMARY_REWARD_TOTAL_MOD_10;
+        } else {
+            summaryRewards = this.SUMMARY_REWARD_1_DAY;
+        }
+
+        let pps = BigNumber.from(0);
+        // advanced shares
+        if (_policy) {
+            if (_advShares.isZero()) {
+                return BigNumber.from(0);
+            } else {
+                let basicPerformance = BigNumber.from(0);
+                if (!_basicShares.isZero()) {
+                    basicPerformance = _minted.sub(summaryRewards)
+                        .mul(this.PHI_NPOW_3.min(
+                            this.PHI_NPOW_3.mul(_basicShares).div(_advShares)
+                        )).div(this.PHI_PRECISION);
+                }
+
+                pps = _minted.add(_revenue).sub(summaryRewards).sub(basicPerformance)
+                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION).div(_advShares);
+            }
+        // basic shares
+        } else {
+            if (_basicShares.isZero()) {
+                return BigNumber.from(0);
+            } else if (_advShares.isZero()) {
+                pps = _minted.sub(summaryRewards)
+                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION)
+                    .div(_basicShares);
+            } else {
+                pps = _minted.sub(summaryRewards)
+                    .mul(this.PHI_NPOW_3.min(
+                        this.PHI_NPOW_3.mul(_basicShares).div(_advShares)
+                    )).div(this.PHI_PRECISION)
+                    .mul(this.PPS_EXTRA_PRECISION).mul(this.SHARE_PRECISION)
+                    .div(_basicShares);
+            }
+        }
+
+        if (pps.gt(this.CALENDAR_MAX_PPS)) {
+            pps = this.CALENDAR_MAX_PPS;
+        }
+
+        return pps;
+    }
+
+}
+
+/**
+ * VaultHelper - A class to interact with a vault contract and perform various calculations.
+ *
+ * This class provides methods to retrieve the price per Dai for a target token, the amount of tokens
+ * equivalent to $1, and to calculate the rate and genius credit for a target token. It also handles
+ * the retrieval of token decimals for accurate calculations.
+ *
+ * @param {Contract} vaultContract - An instance of the vault contract with necessary methods.
+ * @param {string} daiAddress - The address of the Dai token.
+ *
+ * Usage:
+ * const vaultHelper = new VaultHelper(vaultContract, daiAddress);
+ * const { ratePerDai, decimals } = await vaultHelper.getPriceInDai(targetTokenAddress);
+ * const { dollarEquiv, decimals } = await vaultHelper.getDollarEquiv(targetTokenAddress);
+ * const { rate, geniusCredit, decimals } = await vaultHelper.getRateAndGeniusCredit(targetTokenAddress);
+ * const expectedShares = await vaultHelper.getExpectedShares(targetTokenAddress, promiseDays, shareRate);
+ */
+class VaultHelper {
+    /**
+     * Constructor for the VaultHelper class.
+     *
+     * @param {Contract} vaultContract - An instance of the vault contract with necessary methods.
+     * @param {string} daiAddress - The address of the Dai token.
+     */
+    constructor(vaultContract, daiAddress) {
+        this.vaultContract = vaultContract;
+        this.daiAddress = daiAddress;
+        this.geniusCalculator = new GeniusCalculator();
+        this.GENIUS_PRECISION = GENIUS_PRECISION; // Adjust this value as needed
+    }
+
+    /**
+     * Retrieves the price per Dai (dollar) for a given target token.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @returns {Promise<Object>} - An object containing the rate per dollar and the number of decimals for the Dai token.
+    */
+    async getPriceInDai(targetTokenAddress) {
+        const rateInDollar = await this.vaultContract.pricePerToken(targetTokenAddress, this.daiAddress);
+        const decimals = await this.getTokenDecimals(this.daiAddress);
+        return { rateInDollar, decimals };
+    }
+
+    /**
+     * Retrieves the amount of target tokens equivalent to $1.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @returns {Promise<Object>} - An object containing the dollar equivalent in target tokens and the number of decimals for the target token.
+    */
+    async getDollarEquiv(targetTokenAddress) {
+        const dollarEquiv = await this.vaultContract.pricePerToken(this.daiAddress, targetTokenAddress);
+        const decimals = await this.getTokenDecimals(targetTokenAddress);
+        return { dollarEquiv, decimals };
+    }
+
+    /**
+     * Calculates and returns the rate and genius credit for a target token.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @returns {Promise<Object>} - An object containing the rate, genius credit, and the number of decimals for the target token.
+    */
+    async getRateAndGeniusCredit(targetTokenAddress) {
+        // rate in Genius (10**9 atomic units)
+        const rate = await this.vaultContract.price(targetTokenAddress);
+        const { dollarEquiv, decimals } = await this.getDollarEquiv(targetTokenAddress);
+        const geniusCredit = dollarEquiv * this.GENIUS_PRECISION / rate;
+        return { rate, geniusCredit, decimals };
+    }
+
+    /**
+     * Retrieves the number of decimals for a given ERC20 target token.
+     * Assumes 18 decimals for the native blockchain coin if the target token is the null address.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @returns {Promise<number>} - The number of decimals for the target token.
+     */
+    async getTokenDecimals(targetTokenAddress) {
+        if (targetTokenAddress === '0x0000000000000000000000000000000000000000') {
+            return 18; // Assume 18 decimals for the native blockchain coin
+        }
+        const tokenContract = new ethers.Contract(targetTokenAddress, [
+            "function decimals() view returns (uint8)"
+        ], this.vaultContract.provider);
+        const decimals = await tokenContract.decimals();
+        return decimals;
+    }
+
+    /**
+     * Calculates and returns the expected shares based on the genius credit, promise days, and share rate.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @param {number} promiseDays - The number of days for the promise.
+     * @param {number} shareRate - The share rate.
+     * @returns {Promise<number>} - The expected shares.
+     */
+    async getExpectedShares(targetTokenAddress, promiseDays, shareRate) {
+        const { geniusCredit } = await this.getRateAndGeniusCredit(targetTokenAddress);
+        const expectedShares = this.geniusCalculator.calculateRewardShares(geniusCredit, promiseDays, shareRate);
+        return expectedShares;
+    }
+
+
+
+    /**
+     * Retrieves collateral details for a list of token addresses.
+     *
+     * @param {Array<string>} tokenAddresses - The list of token addresses.
+     * @param {number} promiseDays - The number of days for the promise.
+     * @param {number} shareRate - The share rate.
+     * @returns {Promise<Array<Object>>} - A sorted array of objects containing collateral details.
+     */
+    async getCollateralDetails(tokenAddresses, promiseDays, shareRate) {
+        const collateralDetails = await Promise.all(
+            tokenAddresses.map(async (tokenAddress) => {
+                const { dollarEquiv, decimals } = await this.getDollarEquiv(tokenAddress);
+                const dollarEquivalentAsDecimal = this.parse(dollarEquiv, decimals);
+                const rewardShares = await this.getExpectedShares(tokenAddress, promiseDays, shareRate);
+                return {
+                    tokenAddress,
+                    dollarEquivalent: dollarEquiv.toString(),
+                    dollarEquivalentAsDecimal,
+                    rewardShares: rewardShares.toString()
+                };
+            })
+        );
+
+        // Sort the array by rewardShares (increasing order) and then by dollarEquivalent (increasing order)
+        collateralDetails.sort((a, b) => {
+            if (a.rewardShares !== b.rewardShares) {
+                return a.rewardShares - b.rewardShares;
+            } else {
+                return a.dollarEquivalent - b.dollarEquivalent;
+            }
+        });
+
+        return collateralDetails;
+    }
+
+    /**
+     * Parses a value based on the number of decimals.
+     *
+     * @param {string|number|BigNumber} value - The value to parse.
+     * @param {number} decimals - The number of decimals.
+     * @returns {number} - The parsed value as a floating-point number.
+     */
+    parse(value, decimals) {
+        // Ensure decimals is a valid integer
+        if (!Number.isInteger(decimals) || decimals < 0) {
+            throw new Error(`Invalid decimals: ${decimals}`);
+        }
+
+        // Convert value to a decimal string if it's in scientific notation
+        let valueString;
+        if (typeof value === 'number' && value.toString().includes('e')) {
+            const [base, exponent] = value.toString().split('e');
+            const zerosToAdd = Math.abs(Number(exponent)) - (base.includes('.') ? base.split('.')[1].length : 0);
+            valueString = base.replace('.', '') + new Array(zerosToAdd + 1).join('0');
+        } else {
+            valueString = value.toString();
+        }
+
+        // Convert value to BigNumber
+        const bigValue = ethers.BigNumber.from(valueString);
+
+        // Use formatUnits to divide by 10**decimals and convert to a floating-point number
+        const formattedValue = ethers.utils.formatUnits(bigValue, decimals);
+
+        return parseFloat(formattedValue);
+    }
+}
+
+
+
 
 module.exports = {
   format,
@@ -445,6 +851,8 @@ module.exports = {
   calculateRewardShares,
   calculateEffectiveGenius,
   GeniusCalculator,
+  VaultHelper,
   getSharesFlags,
-  constructShareFlags
+  constructShareFlags,
+  CalendarDaySummarizer
 };

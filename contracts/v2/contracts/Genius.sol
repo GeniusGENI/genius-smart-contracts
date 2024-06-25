@@ -5,14 +5,12 @@ pragma solidity 0.8.23;
 // TODO: remove all of these imports that we do not need any more
 // TODO: update all copyright years for all contracts
 // TODO: Replace MerkleProof with Solady's version
+import "./Core.sol";
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./ERC1618/ERC1618.sol";
-import "./Core.sol";
-import "./LibGenius.sol";
 import "./ERC1618/extensions/ERC1618Permit.sol";
-//import "@openzeppelin/contracts/utils/Strings.sol";
 
 /*******************************************************************************
  *
@@ -95,6 +93,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         }
 
 // TODO: remove when done with DEVELOPMENT_MODE
+// NOTE: this will also be replaced when the Exodus actions are implemented
         if (DEVELOPMENT_MODE) {
             // NOTE: why is this even a problem?  what code fails as a result of
             // there being no exiled supply?  This should be documented, here,
@@ -446,6 +445,11 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         // {_transfer} ensures that no amount is sent to/from the NULL, Mining,
         // and Exiled account.  No system accounts are allowed!  Contracts must
         // use a Genius contract function that uses the proper ERC1618 function.
+// TODO: gas optimization
+// It will be the responsibility of the calling privileged contract to do these
+// checks.  Ensure that they are doing the following checks:
+//      - amount != 0
+//      - to != from
         _transfer(from, to, amount);
     }
 
@@ -1918,8 +1922,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         emit LibGenius.ClaimGenius(participant, uint64(amount));
     }
 
-    // TODO -- params not implemented.
-    // TODO -- callbackContract not (really) implemented.
+// TODO -- params not implemented.
+// TODO -- callbackContract not (really) implemented.
 // TODO V2: removed 'settleCollateral' parameter, and this will only be added
 // back if it is determined necessary for potential future features.  At the
 // worst case scenario, a settleCollateral address can be packed into the params
