@@ -285,7 +285,7 @@ abstract contract WeightedByGenius {
      *
      **************************************************************************/
 
-    function geniusWeight(uint256 genius) external view returns(uint256 w) {
+    function geniusWeight(uint256 genius) public view returns(uint256 w) {
         w = _weight(_percentile(genius));
     }
 
@@ -296,10 +296,6 @@ abstract contract WeightedByGenius {
      *
      *
      **************************************************************************/
-
-    function geniusWeight(uint256 genius) public view returns(uint256 w) {
-        w = _weight(_percentile(genius));
-    }
 
     /**
      * @notice increases the miner population by 1, as well as increases the OOM

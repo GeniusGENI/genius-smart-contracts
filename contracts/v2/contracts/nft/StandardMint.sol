@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2023. All Rights Reserved.
-pragma solidity 0.8.4;
+pragma solidity 0.8.23;
 
 /**
  * feeForUltimate: collateral amount cost to mint 1 "ULTIMATE PACK" NFT, this is
