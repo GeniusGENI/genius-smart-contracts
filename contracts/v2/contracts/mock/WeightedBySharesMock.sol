@@ -25,22 +25,22 @@ contract WeightedBySharesMock is WeightedByShares {
     /// New Functions for private/external data/functions
     //////////////////////////////////////////////////////////
 
-    function sharesPopulation() public view returns(SharesPopulation memory) {
+    function sharesPopulation() public view returns(SharesPopulationStorage memory) {
         return _sharesPopulation;
     }
 
-    function incMinerPopulation(uint256 _shares) public {
-        _incMinerPopulation(_shares);
+    function incPopulation(uint256 _shares) public {
+        _incPopulation(_shares);
     }
 
-    function decMinerPopulation(uint256 _shares) public {
-        _decMinerPopulation(_shares);
+    function decPopulation(uint256 _shares) public {
+        _decPopulation(_shares);
     }
 
 
-    function findOom(uint256 number) public pure returns(uint256 order) {
-        return _findOom(number);
-    }
+//    function findOom(uint256 number) public pure returns(uint256 order) {
+//        return _findOom(number);
+//    }
 
 
     function oomPopulation(uint256 oom) public view returns(uint256 pop) {
@@ -81,8 +81,8 @@ contract WeightedBySharesMock is WeightedByShares {
 //    }
 
 
-    function findOomX(uint256 number) public returns(uint256 order) {
-        return _findOom(number);
-    }
+//    function findOomX(uint256 number) public returns(uint256 order) {
+//        return _findOom(number);
+//    }
 
 }
