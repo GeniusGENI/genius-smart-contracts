@@ -294,7 +294,6 @@ describe("Rewards Contract", function () {
             expect(res).to.be.true;
         });
 
-
         it("should revert w/ EInvalidGeniusMiner, when promiseDays is 0", async function () {
             const cgd = ethers.BigNumber.from(100);
             const premiumNow = ethers.BigNumber.from(50);
@@ -310,7 +309,6 @@ describe("Rewards Contract", function () {
             await expect(rewards.checkMinerForEndMock(minerEndResults, cgd, premiumNow))
                  .to.be.revertedWith('EInvalidGeniusMiner');
         });
-
 
         it("should revert w/ EAlreadyAuctioned when MINER_STATE_AUCTION flag is true", async function () {
             const cgd = ethers.BigNumber.from(100);
@@ -365,8 +363,6 @@ describe("Rewards Contract", function () {
                 }
             };
 
-            console.log({minerEndResults})
-
             await expect(rewards.checkMinerForEndMock(minerEndResults, cgd, premiumNow))
                  .to.be.revertedWith('EShutdownRequired');
         });
@@ -389,8 +385,6 @@ describe("Rewards Contract", function () {
                 }
             };
 
-            console.log({minerEndResults});
-
             await expect(rewards.checkMinerForEndMock(minerEndResults, cgd, premiumNow))
                  .to.be.revertedWith('ENotAllDaysServed');
         });
@@ -408,15 +402,70 @@ describe("Rewards Contract", function () {
                 }
             };
 
-            console.log({minerEndResults});
-
-
             await expect(rewards.checkMinerForEndMock(minerEndResults, cgd, premiumNow))
                  .to.be.revertedWith('ENotAllDaysServed');
         });
 
+        it("should revert w/ EBlackoutDays when promiseDays != servedDays and share_policy flag is set", async function () {
+            const cgd = ethers.BigNumber.from(80);
+            const premiumNow = ethers.BigNumber.from(50);
+            const myMinerShareData = new MinerShareData("123456789");
+            myMinerShareData.policy = true;
+            const share = myMinerShareData.getShareDataNumber();
 
-        it("should revert w/ EBlackoutDays when ????????  ", async function () {
+            // set values so forcedShutDown day is low
+            const minerEndResults = {
+                ...baseMinerEndResults,
+                data: {
+                    ...baseMinerEndResults.data,
+                    startDay: 75,
+                    eraStart: 0,
+                    promiseDays: 31,
+                    share: share
+                }
+            };
+
+            await expect(rewards.checkMinerForEndMock(minerEndResults, cgd, premiumNow), "should revert")
+                 .to.be.revertedWith('EBlackoutDays');
+
+            //
+            const minerEndResultsB = {
+                ...baseMinerEndResults,
+                data: {
+                    ...baseMinerEndResults.data,
+                    startDay: 75,
+                    eraStart: 0,
+                    promiseDays: 31,
+                }
+            };
+
+            // this should not revert, showing the edge case between EBlackoutDays
+            await rewards.checkMinerForEndMock(minerEndResultsB, cgd, premiumNow);
+
+        });
+
+// TODO -- this could use some fine tuning and reviewing of intention for EBlackoutDays error
+// TODO -- make versions of EBlackoutDays that do not revert. Ie, keep policy flag off and show this doesn't revert
+        it("should not revert w/ EBlackoutDays when promiseDays != servedDays and share_policy flag is not set (special case)", async function () {
+            const cgd = ethers.BigNumber.from(80);
+            const premiumNow = ethers.BigNumber.from(50);
+            const minerEndResultsB = {
+                ...baseMinerEndResults,
+                data: {
+                    ...baseMinerEndResults.data,
+                    startDay: 75,
+                    eraStart: 0,
+                    promiseDays: 31,
+                }
+            };
+
+            // this should not revert, showing the edge case between EBlackoutDays
+            await rewards.checkMinerForEndMock(minerEndResultsB, cgd, premiumNow);
+
+        });
+
+
+        it("should revert w/ EBlackoutDays when promiseDays are much greater than servedDays", async function () {
             const cgd = ethers.BigNumber.from(100);
             const premiumNow = ethers.BigNumber.from(50);
 
@@ -425,18 +474,33 @@ describe("Rewards Contract", function () {
                 ...baseMinerEndResults,
                 data: {
                     ...baseMinerEndResults.data,
-                    startDay: 9999,
+                    startDay: 75,
                     eraStart: 0,
-                    promiseDays: 4443
+                    promiseDays: 400
                 }
             };
-
-            console.log({minerEndResults})
 
             await expect(rewards.checkMinerForEndMock(minerEndResults, cgd, premiumNow))
                  .to.be.revertedWith('EBlackoutDays');
         });
 
+        it("creditMiner should revert w/ ENotAllDaysServed when promiseDays!= servedDays", async function () {
+            const cgd = ethers.BigNumber.from(100);
+            const premiumNow = ethers.BigNumber.from(50);
+
+            const minerEndResults = {
+                ...baseMinerEndResults,
+                data: {
+                    ...baseMinerEndResults.data,
+                    servedDays: 25,
+                    eraStart: 0,
+                    promiseDays: 26
+                }
+            };
+
+            await expect(rewards.checkMinerForEndMock(minerEndResults, cgd, premiumNow))
+                 .to.be.revertedWith('ENotAllDaysServed');
+        });
 
 
     }); // end "checkMinerForEndMock function"
