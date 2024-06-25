@@ -959,6 +959,22 @@ function checkDataFitsClass(data, cls, nullExample = undefined) {
     }
 }
 
+function calculateFsdExtension(fromOwner, policyFlag, eraStart) {
+    let extension = 0;
+    if (eraStart !== 0) {
+        extension += 15;
+    } else if (policyFlag !== 0) {
+        extension += 274;
+    } else {
+        extension += 439;
+    }
+    if (!fromOwner) {
+        extension += 1;
+    }
+    return extension;
+};
+
+
 module.exports = {
   format,
   parse,
@@ -982,5 +998,6 @@ module.exports = {
   getEventsByName,
   modifyAllContractsFile,
   MinerShareData,
-  checkDataFitsClass
+  checkDataFitsClass,
+  calculateFsdExtension
 };

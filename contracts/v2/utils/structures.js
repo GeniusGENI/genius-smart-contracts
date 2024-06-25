@@ -393,11 +393,39 @@ class RewardSummary {
     }
 }
 
+class MinerEndResults {
+    constructor(
+        data = new MinerStorage(),
+        servedDays = 0,
+        lastDayServed = 0,
+        rsPremium = hre.ethers.BigNumber.from(0),
+        currentShareRate = hre.ethers.BigNumber.from(0),
+        unused1 = hre.ethers.BigNumber.from(0),
+        collateral = "0x0000000000000000000000000000000000000000",
+        creditIssueRate = hre.ethers.BigNumber.from(0),
+        beneficiary = "0x0000000000000000000000000000000000000000",
+        key = 0,
+        unused3 = hre.ethers.BigNumber.from(0)
+    ) {
+        this.data = data;
+        this.servedDays = servedDays;
+        this.lastDayServed = lastDayServed;
+        this.rsPremium = rsPremium;
+        this.currentShareRate = currentShareRate;
+        this.unused1 = unused1;
+        this.collateral = collateral;
+        this.creditIssueRate = creditIssueRate;
+        this.beneficiary = beneficiary;
+        this.key = key;
+        this.unused3 = unused3;
+    }
+}
+
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
                    PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, MinerFlags,
                    MinerCollateralAuctionStorage, PackedMintNft, OwnerCappedDistCredit, MinerCredit,
-                   MinerReservedStorage, RewardSummary
+                   MinerReservedStorage, RewardSummary, MinerEndResults
                  };
