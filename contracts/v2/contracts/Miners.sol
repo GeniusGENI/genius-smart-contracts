@@ -1396,12 +1396,12 @@ contract Miners is GeniusCore {
                 }
             } // end if (basic miner) else (advanced miner)
 
-            _v2nftController.mintNft(owner, PackedMintNft({
+            _v2nftController.mintNft(PackedMintNft({
+                recipient: owner,
                 chances: chances,
                 mode: MODE_SHARES,
                 weight: uint88(rewardShares),
-                salt: 1,
-                unused: 0
+                salt: 1
             }));
         } // end if Mint NFT flagged
     }
@@ -1870,8 +1870,7 @@ contract Miners is GeniusCore {
         // STEP 3: burn the user's latest edition GENFT.  All GENFTs allow
         // The Miners contract to have access.  GENFTs of the future may allow
         // other contracts to have access...
-        IGenftAccess(_v2nftController.currentEditionAddress())
-            .burn(msg.sender, genftId, 1);
+        _v2nftController.burnGenft(msg.sender, genftId);
 
         // TODO: test case for both of these should yield no problems.  Remember
         // that promiseDays is uint16.
@@ -1968,17 +1967,30 @@ contract Miners is GeniusCore {
             revert EMinerAlreadyStarted();
         }
 
+// TODO: what if the GENFT ID is 0? =X
+
         // STEP 3: burn both GENFTs
+// TODO: gas optimization
+// Is it better on gas to create this as a new scope?
+        uint256[] memory genfts;
+        uint256[] memory amount;
+
         if (genftId1 == genftId2) {
             // save some gas :)
-            IGenftAccess(_v2nftController.currentEditionAddress())
-                .burn(msg.sender, genftId1, 2);
+            genfts = new uint256[](1);
+            amount = new uint256[](1);
+            genfts[0] = genftId1;
+            amount[0] = 2;
         }
         else {
-// TODO: CCC policy
-            _burnGenft(genftId1);
-            _burnGenft(genftId2);
+            genfts = new uint256[](2);
+            amount = new uint256[](2);
+            genfts[0] = genftId1;
+            genfts[1] = genftId2;
+            amount[0] = 1;
+            amount[1] = 1;
         }
+        _v2nftController.burnGenftBatch(msg.sender, genfts, amount);
 
         // STEP 4: delete the miner -- call a function to delete the Miner.
         // Because then we can guarantee that the "Oldest Miner Key" is set
@@ -2076,7 +2088,7 @@ contract Miners is GeniusCore {
         }
 
         // STEP 3: burn the user's latest edition GENFT.
-        _burnGenft(genftId);
+        _v2nftController.burnGenft(msg.sender, genftId);
 
         // TODO !!!!
         // Checklist of things to be sure this remains compatible...
@@ -2249,7 +2261,7 @@ contract Miners is GeniusCore {
         }
 
         // STEP 3: burn the user's latest edition GENFT
-        _burnGenft(genftId);
+        _v2nftController.burnGenft(msg.sender, genftId);
 
         // TODO !!!!
         // Checklist of things to be sure this remains compatible...
@@ -3255,23 +3267,23 @@ contract Miners is GeniusCore {
                 //
                 // Alternative idea: maybe give a special "exodus" token? xD
                 if (mintNft) {
-                    _v2nftController.mintNft(msg.sender, PackedMintNft({
+                    _v2nftController.mintNft(PackedMintNft({
+                        recipient: msg.sender,
                         chances: uint96(PHI_PRECISION),
                         mode: MODE_GENIUS,
                         weight: uint88(miner.genius),
-                        salt: uint40(200000 + i),
-                        unused: 0
+                        salt: uint40(200000 + i)
                     }));
                 }
             }
             else if (mintNft)
             {
-                _v2nftController.mintNft(msg.sender, PackedMintNft({
+                _v2nftController.mintNft(PackedMintNft({
+                    recipient: msg.sender,
                     chances: uint96(PHI_DIV_10),
                     mode: MODE_GENIUS,
                     weight: uint88(miner.genius),
-                    salt: uint40(200000 + i),
-                    unused: 0
+                    salt: uint40(200000 + i)
                 }));
             }
 
@@ -3521,19 +3533,6 @@ contract Miners is GeniusCore {
         if (flags & MINER_SHARE_PACK16_BENEFICIARY != 0 && bene != address(0)) {
             minerBeneficiary[owner][account.nextMinerKey] = bene;
         }
-    }
-
-// TODO: yea, use this elsewhere... code be gettin' copied
-    function _burnGenft(uint256 genftId) internal {
-// TODO: WOW!!! this is a lot of extra contract address reading :(
-// maybe we should just call the NFT Controller instead? :(
-// The NFT Controller can do this shiz on its own...
-//
-// Good point: it's better to call the NFT Controller for this because,
-// ultimately, the controller is going to know the latest edition without spending
-// too much gas to check the new edition address cache.
-        IGenftAccess(_v2nftController.currentEditionAddress())
-            .burn(msg.sender, genftId, 1);
     }
 
     /**

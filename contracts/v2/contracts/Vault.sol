@@ -3823,13 +3823,13 @@ contract Vault is GeniusCore, WeightedByGenius {
         // STEP 4: register the beneficiary's chance to mint a Genius NFT.  Do
         // not attempt to mint if the beneficiary is the null account.
         if (packed.mintNft != 0 && packed.beneficiary != address(0)) {
-            _v2nftController.mintNft(packed.beneficiary, PackedMintNft({
+            _v2nftController.mintNft(PackedMintNft({
+                recipient: packed.beneficiary,
                 chances: uint96(PHI_NPOW_3),
 // TODO: all mode constants should already be 8 bit
                 mode: MODE_GENIUS,
                 weight: uint88(effectiveGenius),
-                salt: 50000,
-                unused: 0
+                salt: 50000
             }));
         }
 

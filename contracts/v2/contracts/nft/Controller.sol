@@ -2,9 +2,9 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2024. All Rights Reserved.
 pragma solidity 0.8.23;
+import "../Core.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
-import "../Core.sol";
 
 /*******************************************************************************
  *
@@ -40,8 +40,6 @@ error EBlockhashUnknown();
  *
  ******************************************************************************/
 
-interface IGenft {}
-
 /*******************************************************************************
  *
  * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
@@ -66,6 +64,7 @@ uint40 constant NFT_001_EDITION_LAUNCH = 1691900147;
 contract NftController is GeniusCore, IERC1155Receiver {
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
+        _v2vault = IVaultPublic(GENIUS_CONTRACT_VAULT);
 
         // Migrate prior Genius NFT editions to this new contract
         editions.push(V1_GENIUS_CONTRACT_NFT_001_EDITION);
@@ -85,6 +84,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
 
     // Genius v2
     ICalendarAccess internal immutable _v2calendar;
+    IVaultPublic internal immutable _v2vault;
 
     /***************************************************************************
      *
@@ -106,9 +106,17 @@ contract NftController is GeniusCore, IERC1155Receiver {
 // of array storage, why not used the fixed array size?  For example, if we are
 // going to check whether the element's index 'exists' (is not 0), then we may
 // as well use the Miners.sol style of storage.
-    event GenftReady(address indexed account, uint256 index, uint40 readyBlock);
-    event GenftClaimed(address indexed account, uint256 index, uint256 genftId);
+//
+// TODO: gas optimization
+// It'd sure be nice (if we will log the `index`) to lower its size and have a
+// cap on how many Claims can be outstanding... ;x
+// (what to do with new claims?  just empty them into the void... user will un-
+// fortunately be wasting gas... UI should let them know... UI should probably
+// remove setting mintNft=True when the Claim capacity has been met...)
+    event GenftNewClaim(address indexed account, uint256 index, uint40 readyBlock);
+    event GenftClaimed(address indexed account, uint256 genftId);
     // NOTE: no event is emitted if the end user's claim does not yield a GENFT
+    event GenftClaimedBulk(address indexed account, uint256[] genftId);
 
     /***************************************************************************
      *
@@ -153,10 +161,14 @@ contract NftController is GeniusCore, IERC1155Receiver {
         // And therefore, we will push the `readyBlock` up to the current block
         // plus the GENFT_READY_BLOCKS amount.
         uint40 readyBlock;
+
         // Total number of chances out of PHI_PRECISION
         // NOTE: 2^96/10^27 = 79.22.  So technically, the "chances" can be
         // almost 80x higher than expected.  Which the intention will be to mint
         // a GENFT that is ultimately a much higher rarity class.
+        //
+        // NOTE: `chances` of 0 means that this is an invalid claim storage, as
+        // in: the end user already claimed their chance to win an NFT! :)
         //
         // TODO: Research that specifying 2x higher than PHI_PRECISION will end-
         // up giving the user double the chances to receive any of the other
@@ -167,9 +179,15 @@ contract NftController is GeniusCore, IERC1155Receiver {
         uint96 chances;
         uint32 weight;
         uint40 salt;
-        uint40 claimedOn;
+// TODO: gas optimization
+// Remove this because the fact that it gets updated just makes things more
+// expensive :(
+//        uint40 claimedOn;
+
+// Remaining slot space...
 // TODO: remove this if it remains
-        uint8 unused;
+//        uint48 unused;
+
 // TODO: implement
 // We need a way for "Claim Storage" to also specify the NFT token ID that is
 // minted :)  This will allow GENFTs to be "burned" into new prizes...
@@ -291,6 +309,8 @@ contract NftController is GeniusCore, IERC1155Receiver {
      *
      **************************************************************************/
 
+// TODO: also, instead of using this, can also gate *only* the contracts that
+// call these functions -- if contract byte size permits.
     modifier onlyGeniusContracts {
 // TODO:
 // Other Genius contracts that will likely have access:
@@ -300,14 +320,24 @@ contract NftController is GeniusCore, IERC1155Receiver {
 //      3. Calendar
 //      4. Miners
 
-        if (msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS
-//            && msg.sender !=
-//            && msg.sender != GENIUS_CONTRACT_MINERS
+// TODO: gas optimization
+// Put these in order with the highest traffic contracts that will call this
+// function.  --or the contract that should have the LEAST gas fee for minting
+// new GENFTs ;)
+
+        if (msg.sender == GENIUS_CONTRACT_AUCTIONS ||
+            msg.sender == GENIUS_CONTRACT_COLLATERAL_AUCTIONS ||
+            msg.sender == GENIUS_CONTRACT_CALENDAR ||
+            msg.sender == GENIUS_CONTRACT_MINERS ||
+            msg.sender == GENIUS_CONTRACT_VAULT ||
+            msg.sender == GENIUS_CONTRACT_TOKEN ||
+            msg.sender == GENIUS_CONTRACT_REWARDS
         ) {
+            _;
+        }
+        else {
             revert EUnauthorized();
         }
-
-        _;
     }
 
     /**
@@ -355,11 +385,14 @@ contract NftController is GeniusCore, IERC1155Receiver {
 // Maybe have a version of this function that allows approved Apps to (batch)
 // burn GENFTs?
 // TODO: consider renaming to burn()
-    function burnGenft(address account, uint256 id) external onlyGeniusContracts {
+    function burnGenft(address account, uint256 id) external onlyGeniusContracts
+    {
 // TODO: does this even need to be non-reentrant?
 // TODO: consider renaming interface so that it is less ambiguous between a
 // GENFT (Genius Edition NFT) and the Genius Edition NFT Contract.  Wait.  They
 // are the same, linguistically, right?
+// TODO: gas optimization?  better to cast here?  Probably since the latest
+// edition always changes...
         IGenftAccess(_latestEdition).burn(account, id, 1);
     }
 
@@ -423,6 +456,11 @@ contract NftController is GeniusCore, IERC1155Receiver {
       * @param _edition to expel
       */
 // TODO: test this
+// TODO: when expelling, the edition that will be the "prior" editioni should
+// be specified.  Maybe the DAO wants the prior edition to remain as the latest
+// or maybe they want it to be a more historic edition?  Not sure.  Or maybe it
+// reverts back to the default address(0) edition?  Or GENIUS_CONTRACT_DEFAULT_
+// EDITION ?
     function expelEdition(address _edition) external onlyGrantor {
 //        if (msg.sender != _v2genius.grantor()) {
 //            revert EUnauthorized();
@@ -489,52 +527,19 @@ contract NftController is GeniusCore, IERC1155Receiver {
      * @param _edition address for the edition contract
      * @param _reserved reserved data (max 216 bits)
     */
+// TODO: what is 'reserved'?  The Miner's data?
     function setReserved(address _edition, uint256 _reserved)
         external onlyGrantor
     {
 // TODO: have the 'new edition' function set reserved data -- for da future :D
 // This way, when the Grantor sets a new edition's data, they also are able to
 // set the Reserved data at the time that the 'new edition' is create.
-//
-//        if (msg.sender != _v2genius.grantor()) {
-//            revert EUnauthorized();
-//        }
 
         if (editionStorage[_edition].startTime == 0) {
             revert EEditionNotFound();
         }
 
         editionStorage[_edition].reserved = uint216(_reserved);
-    }
-
-    /***************************************************************************
-     *
-     *
-     * EXTERNAL FUNCTIONALITY for the user's interface
-     *
-     *
-     **************************************************************************/
-
-    // GENIUS V1 SUPPORT!
-    /**
-     * @dev For compatibility with v1 RRC and Editions contracts, only!
-     */
-// TODO: test this
-    function currentEdition() external view returns(StandardEdition memory oe) {
-        address current = _latestEdition;
-        oe = StandardEdition({
-            editionAddress: current,
-            id: 2,//VERSION,
-            startTime: editionStorage[current].startTime
-        });
-    }
-
-// TODO: if we deploy a new RRC and editions contract, then we do not need this
-    /**
-     * @dev Necessary to support the Genius v1 style Royalty Receiver Contract
-     */
-    function currentEditionAddress() external view returns(address edition) {
-        edition = _latestEdition;
     }
 
     /**
@@ -545,8 +550,11 @@ contract NftController is GeniusCore, IERC1155Receiver {
      * @param _packed packed data
      * @return claim data about when their GENFT will be ready
      */
-    function mintNft(address _recipient, PackedMintNft calldata _packed)
-        external nonReentrant returns(ClaimStorage memory claim)
+// TODO: rename this to something that makes more sense -.-
+// Like... mintClaim ?  newClaim?
+    function mintNft(PackedMintNft calldata _packed)
+        external nonReentrant onlyGeniusContracts
+        returns(ClaimStorage memory claim)
     {
 // TODO: does this need to be nonReentrant?
         /**
@@ -558,26 +566,42 @@ contract NftController is GeniusCore, IERC1155Receiver {
 
 // TODO: gas optimization
 // Is it faster to have a bool memory array and do if (!authorized[CONTRACT]) revert EUnauthorized(); ?
-        if (
-// TODO: verify that ONLY the addresses that call mintNft are within this condition
-            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
-            msg.sender != GENIUS_CONTRACT_CALENDAR &&
-            msg.sender != GENIUS_CONTRACT_MINERS &&
-            msg.sender != GENIUS_CONTRACT_VAULT &&
-            msg.sender != GENIUS_CONTRACT_TOKEN &&
-            msg.sender != GENIUS_CONTRACT_REWARDS
-        ) {
-            revert EUnauthorized();
-        }
+// TODO: isn't there an "only Genius contracts" function?  we should use an OR
+// modifier that doesn't check every condition (but stops once the first
+// condition is satisfied), executes the code, else reverts due to the error
+// EUnauthorized().
+//        if (
+//// TODO: verify that ONLY the addresses that call mintNft are within this condition
+//            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
+//            msg.sender != GENIUS_CONTRACT_CALENDAR &&
+//            msg.sender != GENIUS_CONTRACT_MINERS &&
+//            msg.sender != GENIUS_CONTRACT_VAULT &&
+//            msg.sender != GENIUS_CONTRACT_TOKEN &&
+//            msg.sender != GENIUS_CONTRACT_REWARDS
+//        ) {
+//            revert EUnauthorized();
+//        }
 
-        if (_packed.salt == 0) {
-            revert EInvalidSalt();
+        if (_packed.salt == 0 || _packed.chances == 0) {
+// TODO: another issue
+// If weight is PRE_CALC and weight is > type(uint32).max, then the weight
+// will be processed in a manner that the developer probably unintended.  We
+// should make the Developer aware of this, and also find a way to remove
+// this check...
+            revert DevInvalidMint();
         }
 
         // STEP 1: calculate the weight if necessary
 // TODO: may be better to specify weight as uint32 from the start.  Research
 // this and put code with the more economic gas.
         uint256 weight;
+// TODO: discuss
+// I believe this logic needs to be updated because many functions DO specify
+// an initial weight with MODE_GENIUS and MODE_SHARES, right?  Or would that
+// not be useful for the developer?
+
+        // NOTE: weight may be 0 to disable modifying the mint chances by Genius
+        // or Shares weight.
         if (_packed.weight != 0) {
             if (_packed.mode == MODE_GENIUS) {
                 // Step 1: Get the Share Rate (cached)
@@ -593,22 +617,34 @@ contract NftController is GeniusCore, IERC1155Receiver {
                 // is passed to the Calendar's Weighting system to get the
                 // latest weight by Shares.
 // TODO: inspect CCC policy for this...
-// TODO: consider using the _v2vault.geniusWeight (or {weight}) since the mode is for the
-// GENIUS weight!
-                weight = _v2calendar.shareWeight(_packed.weight
-                    * SHARE_PRECISION / ds.shareRate);
+                // OR 1 prevents the `weight` from having 0, meaning that
+                // the weight will not affect the chances.  A `weight` of 1
+                // will successfully drag the weight down majorly.
+// TODO: research
+// Is it even possible for the weight to ever be 1?  I believe the lowest weight
+// is like 15 or something.
+                weight = _v2vault.geniusWeight(_packed.weight) | 1;
             }
             else if (_packed.mode == MODE_SHARES) {
 // TODO: inspect CCC policy for this... consider using {weight} since I believe that is
 // the name of the function anyways =X
-                weight = _v2calendar.shareWeight(_packed.weight);
+                // OR 1 prevents the `weight` from having 0, meaning that
+                // the weight will not affect the chances.  A `weight` of 1
+                // will successfully drag the weight down majorly.
+// TODO: research
+// Is it even possible for the weight to ever be 1?  I believe the lowest weight
+// is like 15 or something.
+                weight = _v2calendar.shareWeight(_packed.weight) | 1;
             }
+// TODO: research
+// Will this condition ever even happen?
             else {
                 // For any other mode, we will just assume that the weight was
                 // pre-calculated :)
                 weight = _packed.weight;
             }
         }
+        // Else: weight is already set to 0
 
         // STEP 2: create the claim
         unchecked {
@@ -619,40 +655,112 @@ contract NftController is GeniusCore, IERC1155Receiver {
                 readyBlock: uint40(block.number + GENFT_READY_BLOCKS),
                 chances: _packed.chances,
                 weight: uint32(weight),
-                salt: _packed.salt,
-                claimedOn: 0,
-                unused: 0
+                salt: _packed.salt
             });
 
-            claimStorage[_recipient].push(claim);
-            emit GenftReady(msg.sender, claimStorage[_recipient].length - 1,
-                claim.readyBlock);
+            claimStorage[_packed.recipient].push(claim);
+            emit GenftNewClaim(
+                msg.sender,
+                claimStorage[_packed.recipient].length - 1,
+                claim.readyBlock
+            );
+        }
+    }
+
+    /***************************************************************************
+     *
+     *
+     * EXTERNAL FUNCTIONALITY for the user's interface
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @notice Allows the latest GENFT to remove Claims to get gas rebates.
+     * This will be very useful for expensive functions like minting from packs.
+     * @dev Developer will need to consider the extra costs of the CCC.  DO NOT
+     * WASTE GAS by passing an empty calldata array!
+     * @param _account that owns the claims to be used for the gas rebate
+     * @param _deadClaims that will be deleted for the gas rebate
+     */
+    function gasRebateLatestEdition(
+        address _account,
+        uint256[] calldata _deadClaims
+    ) external {
+// TODO: if the contract has extra byte size remaining, then how about copy/
+// paste {_deleteClaims} instead of having that internal function?  Sure, the
+// code will be less dry, but ONLY CONSIDER DOING THIS if it will actually have
+// an useful impact on gas fees.
+        if (msg.sender == _latestEdition) {
+            _deleteClaims(_account, _deadClaims);
+        }
+        else {
+            // The developer should use {gasRebatePriorEdition}
+            revert EUnauthorized();
         }
     }
 
     /**
-     * @notice The DAPP must be aware of how many `deadClaims` are passed since
+     * @notice Allows a PRIOR GENFT contract to remove Claims to get gas
+     * rebates.  This will be very useful for expensive functions like minting
+     * from packs.
+     * @dev Developer will need to consider the extra costs of the CCC.  DO NOT
+     * WASTE GAS by passing an empty calldata array!
+     * @param _account that owns the claims to be used for the gas rebate
+     * @param _deadClaims that will be deleted for the gas rebate
+     */
+    function gasRebatePriorEdition(
+        address _account,
+        uint256[] calldata _deadClaims
+    ) external {
+// TODO: if the contract has extra byte size remaining, then how about copy/
+// paste {_deleteClaims} instead of having that internal function?  Sure, the
+// code will be less dry, but ONLY CONSIDER DOING THIS if it will actually have
+// an useful impact on gas fees.
+        if (editionStorage[msg.sender].startTime == 0) {
+            // Caller is not a prior edition contract
+            revert EUnauthorized();
+        }
+
+        _deleteClaims(_account, _deadClaims);
+    }
+
+    /**
+     * @notice The DAPP must be aware of how many `_deadClaims` are passed since
      * too many `deadClaims` will result in wasted gas rebates.
      * @dev Checks a claim for a specific Claim index.  Also marks that index
      * as having been read previously.  This way, the end user can save gas when
      * they decide to use claimAllNfts() :D
-     * @param index of the GENFT Claim storage to claim the user's GENFT
-     * @param deadClaims are GENFT Claim storage indexes that the user wants to
-     * discard for a gas rebate.
+     * @param _params includes the claim storage index and the flags to specify
+     * the gas rebate policy for this claim.
+     * @param _deadClaims are extra GENFT Claim storage indexes to delete for
+     * the gas rebate.
      */
 // TODO: give the option to delete an index, too
 // 'deadClaims' will be deleted.
-    function claimNft(uint256 index, uint256[] calldata deadClaims)
+//    function claimNft(uint256 index, uint256[] calldata deadClaims)
+    function claimNft(
+        LibGenius.PackedClaimNft calldata _params,
+        uint256[] calldata _deadClaims
+    )
+// TODO: can this function become less expensive?
+// Note that the Bulk Claim will have to modify its salt value
+// ...now that I think about it, how do we prevent salts from going out of
+// bounds?  Maybe we prevent it by casting the uint of salt up to 256...
         external oneClaimProcessPerBlock nonReentrant returns(uint256 genftId)
+// TODO: security
+// Does this even need to be nonReentrant...?
     {
         address latest = _latestEdition;
+// TODO: discuss
+// Will we consider using a default edition?
         if (latest == address(0)) {
             revert ENoEditionsAvailable();
         }
 
         // STEP 1: load and validate the claim
 // TODO: do we cache the claim?  will that save gas?
-        ClaimStorage memory claim = claimStorage[msg.sender][index];
+        ClaimStorage memory claim = claimStorage[msg.sender][_params.index];
         _validateClaim(claim, true);
 
 // TODO: if we do this state variable, then do we even need to modify this
@@ -664,11 +772,15 @@ contract NftController is GeniusCore, IERC1155Receiver {
 // TODO: how about make a batch claim?  then the 0 for salt (3rd parameter, below)
 // can increment...
 
+// TODO: test
+// Need to test that the block hash is available even when the condition below is
+// at its outer limit of the readyBlock being block.number - 256 - 1.
         if (claim.readyBlock > block.number - 256) {
             genftId = _processClaimToMint(claim, latest, 0);
 
             // STEP 4: update the claim so it is not used again
-            claimStorage[msg.sender][index].claimedOn = uint40(block.timestamp);
+// NOTE: we will not do this as to prevent things from getting too expensive.
+//            claimStorage[msg.sender][index].claimedOn = uint40(block.timestamp);
 
             // TODO: consider using the same storage mechanism as Auctions.sol
 // TODO: how much gas is even saved when using this 'pop' method?  Because if
@@ -682,81 +794,146 @@ contract NftController is GeniusCore, IERC1155Receiver {
 //            }
 //            claimStorage[msg.sender].pop();
 
-            if (genftId != 0) {
-                emit GenftClaimed(msg.sender, index, genftId);
+
+            // If the user failed to mint an NFT :(
+            if (genftId == 0) {
+                if (_params.flag == CLAIM_NFT_REBATE_ON_FAIL) {
+                    delete claimStorage[msg.sender][_params.index];
+                }
             }
+            else {
+                // The user succeeded in minting an NFT! :)
+                emit GenftClaimed(msg.sender, genftId);
+                if (_params.flag == CLAIM_NFT_REBATE_ON_SUCCESS) {
+                    delete claimStorage[msg.sender][_params.index];
+                }
+                else {
+                    // User opted to pay extra gas to update this storage record
+                    // ...making it impossible to claim again =X
+                    claimStorage[msg.sender][_params.index].chances = 0;
+                }
+            }
+// TODO: research
+// Is it even possible for the user to attempt to mint this this again?
+// Do we need to prevent the user from trying again to yield a different result?
+// If we need to, then implement a logic where the claim's `chances` is set to
+// 0, which will effectively make it impossible to mint a GENFT.
         }
-// TODO: nothing because the claim expired :(
-// Revert saying that the claim expired.  (Do not recreate the claim)
+        // Else the claim has expired :(
         else {
-            // If the Claim's ready block is over 256 blocks ago, then we will
-            // have to reset the claim's ready block.
-            claimStorage[msg.sender][index].readyBlock
-                = uint40(block.number + GENFT_READY_BLOCKS);
-// TODO: rename this
-            emit GenftReady(
-                msg.sender,
-                index,
-                uint40(block.number + GENFT_READY_BLOCKS)
-            );
+            // When the Claim's ready block is over 256 blocks ago, the claim
+            // has expired and the user cannot mint an NFT :\  The best they can
+            // do is save this Claim and use it for a gas rebate in the future.
+            revert EClaimExpired();
         }
 
         // FINALLY: if there are dead claims to use for a gas refund, get to it!
-        if (deadClaims.length != 0) {
+        if (_deadClaims.length != 0) {
             uint256 i;
             do {
-                delete claimStorage[msg.sender][deadClaims[i]];
+                delete claimStorage[msg.sender][_deadClaims[i]];
                 unchecked { ++i; }
-            } while (i < deadClaims.length);
+            } while (i < _deadClaims.length);
         }
     }
 
     /**
      * @dev Checks *all* available claim data and mints NFTs when lucky :)
+     * @param _flag CLAIM_NFT_ flags to determine how to handle claim rebates
+     * @param _indexes all of the claim IDs to check for NFT mint claiming
+     * @param _deadClaims are the claims to use for gas rebate
      */
-    function claimAllNfts()
+// TODO: get feedback from UI development as to whether these rebate options are
+// helpful or not...
+    function claimNftBatch(
+        uint256 _flag,
+        uint256[] calldata _indexes,
+        uint256[] calldata _deadClaims
+    )
         external oneClaimProcessPerBlock nonReentrant
+// TODO: security
+// Does this even need to be nonReentrant...?
         returns(uint256[] memory genftId)
+// TODO: genftId array is dynamic and needs to have its memory allocated
     {
 // TODO: allow the user to specify dead claims...?
         address latest = _latestEdition;
+// TODO: discuss
+// Consider using a default edition.  Maybe that can be the Special Edition...?
         if (latest == address(0)) {
             revert ENoEditionsAvailable();
+        }
+
+// NOTE: if _indexes length is zero... thennnn we gotta do something like fail?
+        if (_indexes.length == 0) {
+// TODO: discuss
+// Should we also revert if the length is < 2 ?  Not sure why anyone will use
+// this functionality if they're not doing it in bulk...?
+            revert DappNoIndex();
         }
 
 // TODO: if we do this state variable, then do we even need to modify this
 // function with nonReentrant?
         // STEP 1: update the last block that any NFT was claimed by the user
+        // NOTE: bulk claims can be done within a single block.
         lastClaimBlock[msg.sender] = block.number;
-
-// TODO: is there a possible way to save gas by using different storage?
-
+// ^-- TODO: is there a possible way to save gas by using different storage?
 
 // TODO: when we claim all, we must increment the salt so thattttt,
-// so that people can claim a shitload per transaction.
+// so that people can claim a shitload per transaction without minting the same
+// GENFTs (more random).
 
         // STEP 2: if there are no claims, then revert with the generic Claim(s)
         // Do(es) Not Exist error.
-        uint256 numClaims = claimStorage[msg.sender].length;
-        if (numClaims == 0) {
-            revert EClaimDoesNotExist();
-        }
+//        uint256 numClaims = claimStorage[msg.sender].length;
+//        if (numClaims == 0) {
+//            revert EClaimDoesNotExist();
+//        }
 
         uint256 i;
         do {
             // STEP 3: load and validate the claim
-// TODO: do we cache the claim?  will that save gas?
-            ClaimStorage memory claim = claimStorage[msg.sender][i];
+// TODO: gas optimization
+// Do we cache the claim?  Will that save gas?
+// Also, is it better on gas to do the declaration outside of the loop?
+            ClaimStorage memory claim = claimStorage[msg.sender][_indexes[i]];
             if (!_validateClaim(claim, false)) {
-                genftId[i] = 0;
+// TODO: gas optimization
+// I believe we do not need to set this to zero.
+//                genftId[i] = 0;
                 unchecked { ++i; }
                 continue;
             }
 
-            // STEP 4: see if the user received a random GENFT! :)
-            genftId[i] = _processClaimToMint(claim, latest, i);
+// TODO: gas optimization / DRY-ness
+// It may be good on Genius AI gas policies for this to be within an internal
+// function _claimNft ?
+
+            // Ensure that the claim has not expired
+            if (claim.readyBlock > block.number - 256) {
+                // STEP 4: see if the user received a random GENFT! :)
+// TODO: gas optimization!!!
+// This can also be done in bulk form
+                genftId[i] = _processClaimToMint(claim, latest, i);
+
+                // Whether the user failed to mint an NFT, execute the user's
+                // preference for gas rebates.
+                if (genftId[i] == 0) {
+                    if (_flag == CLAIM_NFT_REBATE_ON_FAIL) {
+                        delete claimStorage[msg.sender][_indexes[i]];
+                    }
+                }
+                else {
+                    // The user succeeded in minting an NFT! :)
+                    if (_flag == CLAIM_NFT_REBATE_ON_SUCCESS) {
+                        delete claimStorage[msg.sender][_indexes[i]];
+                    }
+                }
+            }
+            // Else it expired.  (Do nothing.)
+
             unchecked { ++i; }
-        } while(i < numClaims);
+        } while(i < _indexes.length);
 
         // NOTE: even if no claims were processed, the code below is all valid
         // and must execute for cleanup.
@@ -771,7 +948,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
 
 // PROBLEM!!!!  the next time the user goes to mint a GENFT, it will cost them
 // double the gas to create this claim storage :|
-        delete claimStorage[msg.sender];
+//        delete claimStorage[msg.sender];
 
 // TODO: --^
 // considering this problem, what's a better solution?  Is it a solution to pop
@@ -784,6 +961,21 @@ contract NftController is GeniusCore, IERC1155Receiver {
 //            unchecked { --i; }
 //        } while(i > 0);
 //        claimStorage[msg.sender][0].claimedOn = uint40(block.timestamp);
+
+        // FINALLY: if there are dead claims to use for a gas refund, get to it!
+        if (_deadClaims.length != 0) {
+            i = 0;
+            do {
+                delete claimStorage[msg.sender][_deadClaims[i]];
+                unchecked { ++i; }
+            } while (i < _deadClaims.length);
+        }
+
+// TODO: gas optimization
+// If all of the values are 0, then how about we do not emit this?
+// Likewise, shouldn't we only emit the successful genftId(s)?  Do we need to
+// repeat the `_indexes` ?  Will that even be useful?
+        emit GenftClaimedBulk(msg.sender, genftId);
     }
 
     /**
@@ -802,6 +994,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
      * @return `bytes4(keccak256("onERC1155Received(address,address,uint256,uint256,bytes)"))` if transfer is allowed
      */
     function onERC1155Received(
+// TODO: this gives compiler warnings.  What are we to do about them?
         address operator,
         address from,
         uint256 id,
@@ -828,6 +1021,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
      * @return `bytes4(keccak256("onERC1155BatchReceived(address,address,uint256[],uint256[],bytes)"))` if transfer is allowed
      */
     function onERC1155BatchReceived(
+// TODO: this gives compiler warnings.  What are we to do about them?
         address operator,
         address from,
         uint256[] calldata ids,
@@ -859,8 +1053,23 @@ contract NftController is GeniusCore, IERC1155Receiver {
      **************************************************************************/
 
     /**
+     * @notice Removes the `_account`'s ClaimStorage from storage
+     * @param _account that owns the claims to be used for the gas rebate
+     * @param _deadClaims that will be deleted for the gas rebate
+     */
+    function _deleteClaims(address _account, uint256[] calldata _deadClaims)
+        internal
+    {
+        uint256 i;
+        do {
+            delete claimStorage[_account][_deadClaims[i]];
+            unchecked { ++i; }
+        } while (i < _deadClaims.length);
+    }
+
+    /**
      * @dev will revert one of the many errors if there is an issue with the
-     * user's claim.
+     * user's claim.  Will not revert or return false if the claim has expired.
      * @param claim to be examined and validated
      * @param die is set to 'true' if you want to revert when invalid
      * @return bool whether or not the claim is valid
@@ -889,7 +1098,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
         }
 
         // STEP 3: has this claim already been claimed?
-        if (claim.claimedOn > 0) {
+        if (claim.chances == 0) {
             if (die) {
                 revert EAlreadyClaimed();
             }
@@ -919,6 +1128,8 @@ contract NftController is GeniusCore, IERC1155Receiver {
         unchecked {
             // NOTE: overflow is acceptable due to how the salting is intended
             // to work--to simply be a different value.
+// TODO: implement
+// Salt of 0, is that acceptable?
             salt = salt == 0 ? claim.salt : claim.salt + salt;
         }
 
@@ -938,28 +1149,14 @@ contract NftController is GeniusCore, IERC1155Receiver {
         ) {
             // STEP 4: they did!  Mint it! :)  In regards to "unchecked",
             // the addition (below) intentionally overloads the salt value.
-            try IGenftAccess(latestEdition).mint(
+            genftId = IGenftAccess(latestEdition).mint(
                 msg.sender,
 // TODO: what if the end user waits too long to claim their GENFTs???  it appears
 // that only 1 hour of blocks is saved for Ethereum, and that's going to be much
 // less for Binance and others...
                 _rand(msg.sender, claim.readyBlock - 1, salt + PHI_NPOW_2),
                 _rand(msg.sender, claim.readyBlock - 1, salt + PHI_NPOW_3)
-            ) returns(uint256 id) {
-                genftId = id;
-            }
-            catch {
-                // Upon failing to mint the expected Version 2 parameters,
-                // use the legacy GENFT Version 1 minting parameters.  The extra
-                // parameter specifies a quantity of 1 GENFTs to mint.
-// TODO: test that minting the first edition works, and test that minting future
-// editions will work using the new format within 'try' (above).
-                (genftId,,) = IGenftAccess(latestEdition).mint(
-                    msg.sender, 1,
-                    _rand(msg.sender, claim.readyBlock - 1, salt + PHI_NPOW_2),
-                    _rand(msg.sender, claim.readyBlock - 1, salt + PHI_NPOW_3)
-                );
-            }
+            );
         }
         else {
             genftId = 0;
@@ -1071,8 +1268,14 @@ contract NftController is GeniusCore, IERC1155Receiver {
     }
 
 /**
- * @dev You tell the function the "probability" that something will happen, and
- * this function tells you if it happened :)
+ * @notice You tell the function the "probability" that something will happen,
+ * and this function tells you if it happened :)
+ *
+ * @dev Before calling this function, we may as well do the following before
+ * invoking this method:
+ *
+ *      // Skip checking the probability if the chances are already 100%
+ *      if (chances == PHI_PRECISION || _probability(...
  *
  * @param account address used for the calculation.
  * @param blockNumber the block to fetch the hash.
@@ -1097,8 +1300,15 @@ contract NftController is GeniusCore, IERC1155Receiver {
     ) internal view returns(bool) {
         // STEP 1: modify the chances based on weight, if specified.  A weight
         // of 0 will disable weighing the chances.
-        if (weight > 0) {
+// TODO: is it even possible for weight to be 0?  ah yes, it looks like having
+// weight 0 is important...
+        if (weight != 0) {
+// TODO: gas optimization
+// Needs to be unchecked (and proven to not overflow)
             chances = chances * weight / PREMIUM_PRECISION;
+            if (chances == 0) {
+                return false;
+            }
         }
 
 // TODO: how can we "carry over" the total to increase the chances of minting
@@ -1107,7 +1317,10 @@ contract NftController is GeniusCore, IERC1155Receiver {
 // than PHI_PRECISION, then it failed.  And if the number is > PHI_PRECISION,
 // then there's a "multiple" to increase the end user's changes of minting a
 // more rare GENFT...
-        if (chances >= PHI_PRECISION) {
+//
+// NOTE: the function checking this should already check to see if chances ==
+// PHI_PRECISION... let's go ahead and just check > here.
+        if (chances > PHI_PRECISION) {
             return true;
         }
 
@@ -1116,6 +1329,8 @@ contract NftController is GeniusCore, IERC1155Receiver {
         // in an overflow.
 
         // STEP 2: Find a random number between 0 and the total.
+// TODO: gas optimization
+// Uncheck %, right?  I believe those are still checked...
         uint256 r = _rand(account, blockNumber, salt) % PHI_PRECISION;
 
         // STEP 3: Is the random number within the probability range of chance?

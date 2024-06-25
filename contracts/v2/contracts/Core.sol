@@ -158,6 +158,8 @@ interface IVaultAccess is IVaultPublic {
 }
 
 interface IGenftAccess is IGenftPublic {
+// TODO: remove
+// Only if this is deprecated...is it?
     // Genius Version 1 NFT Edition support
     function mint(address _to, uint256 _amount, uint256 _rand1, uint256 _rand2)
         external returns(uint256, uint8, uint8);
@@ -332,10 +334,17 @@ interface INftControllerAccess is INftControllerPublic {
         uint256[] calldata amounts
     ) external;
 
-// TODO: NOTE that if a new edition is being launched, we can finally rename mintNft to mintGenft
-// *AND* change the useless "1 quantity" that happens every time ;(
-    function mintNft(address _recipient, PackedMintNft calldata _packed)
-        external returns(uint256);
+    function mintNft(PackedMintNft calldata _packed) external returns(uint256);
+
+    function gasRebateLatestEdition(
+        address _account,
+        uint256[] calldata _deadClaims
+    ) external;
+
+    function gasRebatePriorEdition(
+        address _account,
+        uint256[] calldata _deadClaims
+    ) external;
 
 //    // Required by Inactive Shares contract
 //    // Required by Miners contract
@@ -686,7 +695,11 @@ struct PackedVaultSettleClear {
 }
 
 struct PackedMintNft {
+    // Slot 1
+    address recipient;
     uint96 chances;
+
+    // Slot 2
 
     // MODE_PRECALC
     // Mode = 0 when the weight was pre-calculated by the function caller.
@@ -724,10 +737,14 @@ struct PackedMintNft {
 
     // The weight is the number of principal or shares; however, when Mode is 0,
     // the weight becomes the pre-calculated weight (uint32).
+// TODO: POTENTIAL OVERFLOW
+// NOTE: doesn't weight need to be 96 since the Share amount can be set to weight?
+// Weight will ultimately be "crunched down" to a 32 bit number.
     uint88 weight;
     uint40 salt;
-// TODO: remove this if it is not used when deploy time comes
-    uint24 unused;
+// TODO: REMAINING DATA SPACE
+// Remove this if it is not used when deploy time comes:
+//    uint120 unused;
 }
 
 // NOTE: Due to the MINER_MAX_GENIUS constraint, the maximum bit size of the

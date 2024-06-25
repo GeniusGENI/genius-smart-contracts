@@ -1155,12 +1155,12 @@ contract Calendar is GeniusCore, WeightedByShares {
                 if (packed.mintNft != 0) {
                     unchecked {
 // TODO: why not pack the summarizer in with the PackedMintNft data?
-                        _v2nftController.mintNft(packed.summarizer, PackedMintNft({
+                        _v2nftController.mintNft(PackedMintNft({
+                            recipient: packed.summarizer,
                             chances: uint96(PHI_PRECISION),
                             mode: 0,
                             weight: 0,
-                            salt: uint40(10000 + i),
-                            unused: 0
+                            salt: uint40(10000 + i)
                         }));
                     }
                 }

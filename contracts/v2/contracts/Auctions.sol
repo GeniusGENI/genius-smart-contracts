@@ -630,12 +630,12 @@ contract Auctions is GeniusCore {
         // STEP 5: if `mintNft` was enabled and this function was called by
         // an EOA other than the miner's prior owner...
         if (mintNft && msg.sender != auction.owner) {
-            _v2nftController.mintNft(msg.sender, PackedMintNft({
+            _v2nftController.mintNft(PackedMintNft({
+                recipient: msg.sender,
                 chances: uint96(PHI_NPOW_5),
                 mode: MODE_GENIUS,
                 weight: auction.highestBid,
-                salt: 1,
-                unused: 0
+                salt: 1
             }));
         }
 

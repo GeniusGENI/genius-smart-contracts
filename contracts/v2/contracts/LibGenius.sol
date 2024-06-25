@@ -157,12 +157,17 @@ error ECancelNotEligible();
 error EOwnerExclusiveRequired();
 
 // NFT Controller and Genius NFT Editions
-error EInvalidSalt();
+// TODO: grep to find all 'error Dev' ... they need to be removed before launch!
+// ...actually wait, some errors can happen as a result of the UI developer.  Ok,
+// UI developer errors will just be pre-pended with "Dapp"
+error DevInvalidMint();
+error DappNoIndex();
 error EEditionNotFound();
 error EOnlyClaimOncePerBlock();
 error EClaimDoesNotExist();
 error EAlreadyClaimed();
 error EClaimNotReady();
+error EClaimExpired();
 
 //error ESaltIsZero();
 //error EEditionAddress();
@@ -190,19 +195,7 @@ error EClaimNotReady();
 // TODO: upgrade all interfaces to have external/public functions in here for the public to use <3
 // TODO: abc-order these babies!
 
-interface IGenftPublic {
-// TODO: Only include all standard functions that will be available for GENFTs...
-    function tokenToRarity(uint256 genftId) external view returns(uint8);
-    function tokenToVariety(uint256 genftId) external view returns(uint8);
-    // The number of varieties per rarity class
-    function VARIETIES(uint256 index) external view returns(uint256);
-    // The contract that handles distributing GENFT Packs for this Edition
-    function packAddress() external view returns(address);
-
-// TODO: why will we have this here?  it's broken :(
-//    function claimFreeNft(address recipient, uint256 sacGrantAmount, bytes32[] calldata merkleProof)
-//        external returns(uint256);
-
+interface IGenftAbstract {
     // Standard ERC1155 -- Abstract
     function contractURI() external view returns(string memory);
     function baseURI() external view returns(string memory);
@@ -211,6 +204,21 @@ interface IGenftPublic {
         external returns(bytes4);
     function onERC1155BatchReceived(address, address, uint256[] memory, uint256[] memory,
         bytes memory) external returns(bytes4);
+// TODO: Only include all standard functions that will be available for GENFTs...
+    function tokenToRarity(uint256 genftId) external view returns(uint8);
+    function tokenToVariety(uint256 genftId) external view returns(uint8);
+    // The number of varieties per rarity class
+    function VARIETIES(uint256 index) external view returns(uint256);
+    // The contract that handles distributing GENFT Packs for this Edition
+    function packAddress() external view returns(address);
+}
+
+interface IGenftPublic is IGenftAbstract {
+// TODO: why will we have this here?  it's broken :(
+// <answer> it should be here because it can be called by anyone--not just the
+// Genius contracts via gated privilege!
+//    function claimFreeNft(address recipient, uint256 sacGrantAmount, bytes32[] calldata merkleProof)
+//        external returns(uint256);
 }
 
 interface IGenftPacksPublic {
@@ -468,11 +476,16 @@ interface IRoyaltyReceiverPublic {
 }
 
 interface INftControllerPublic {
+    function claimNft(
+        LibGenius.PackedClaimNft calldata _params,
+        uint256[] calldata _deadClaims
+    ) external returns(uint256 genftId);
 
-    // TODO: remove these because they only temporarily help migrate from v1 -> v2
-
-// TODO: is this the function we want to give people? ;x
-    function currentEditionAddress() external view returns(address);
+    function claimNftBatch(
+        uint256 _flag,
+        uint256[] calldata _indexes,
+        uint256[] calldata _deadClaims
+    ) external returns(uint256[] memory genftId);
 }
 
 interface IRewardsPublic {
@@ -616,10 +629,18 @@ uint256 constant MIN_GIFT = 375786;
  * @dev Constants regarding Genius NFTs
  */
 // the number of blocks into the future that the user can check to see if they
-// won a GENFT.
+// won a GENFT.  This value must be at least 2, but it is better for the value
+// to be larger to prevent from deterministic chain reorgs...which is only going
+// to be possible on significantly smaller chains that will likely not be
+// supported by Genius AI NFTs...
+//
 // TODO: remove this comment line and the next comment line before publishing
 // this source file: this constant must be greater than 1. (@dev @notice)
-uint256 constant GENFT_READY_BLOCKS = 2;
+uint256 constant GENFT_READY_BLOCKS = 4;
+
+uint128 constant CLAIM_NFT_NO_REBATE = 0;
+uint128 constant CLAIM_NFT_REBATE_ON_FAIL = 1;
+uint128 constant CLAIM_NFT_REBATE_ON_SUCCESS = 2;
 
 /**
  * @dev important contract management constants
@@ -887,6 +908,22 @@ library LibGenius {
      * Are used within the Genius smart contracts are defined here, below.
      *
      **************************************************************************/
+
+    struct PackedClaimNft {
+        uint128 index;
+
+        // Valid flags:
+        //      0 - CLAIM_NFT_NO_REBATE
+        //          Do not rebate this claim whether it fails or succeeds to
+        //          mint a Genius NFT.
+        //      1 - CLAIM_NFT_REBATE_ON_FAIL
+        //          Rebate this claim if it fails to mint an NFT.
+        //      *** NOTE *** if the claim has expired, this is considered
+        //          neither a fail nor a success!
+        //      2 - CLAIM_NFT_REBATE_ON_SUCCESS
+        //          Rebate this claim if minting an NFT is successful.
+        uint128 flag;
+    }
 
 // TODO: remove this and embed `activeKey` into the packed calendar summarize struct
     struct PackedActiveMiner {

@@ -611,12 +611,12 @@ contract CollateralAuctions is GeniusCore {
 // TODO: how (or WHY?!) do we determine that this function was called by someone
 // other than the prior owner / highest bidder?
         if (mintNft && msg.sender != auction.owner) {
-            _v2nftController.mintNft(msg.sender, PackedMintNft({
+            _v2nftController.mintNft(PackedMintNft({
+                recipient: msg.sender,
                 chances: uint96(PHI_NPOW_5),
                 mode: MODE_PRECALC,
                 weight: 0,
-                salt: 1,
-                unused: 0
+                salt: 1
             }));
         }
 

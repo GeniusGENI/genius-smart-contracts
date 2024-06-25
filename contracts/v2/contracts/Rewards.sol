@@ -1451,26 +1451,26 @@ contract Rewards is GeniusCore {
                 // Set to PHI_PRECISION so that there is a 100% chance of
                 // minting a Genius NFT.  Note that if the Miner's collateral is
                 // GENI itself, then the premium was set by the Vault to 0.
-                _v2nftController.mintNft(msg.sender, PackedMintNft({
+                _v2nftController.mintNft(PackedMintNft({
+                    recipient: msg.sender,
 // TODO: consider < 100% chance.  People will game anything that is 100% !
                     chances: uint96(PHI_PRECISION),
                     mode: 0,
                     weight: 0,
-                    salt: 1,
-                    unused: 0
+                    salt: 1
                 }));
             }
             // Else if the caller wishes to take a chance to mint a Genius NFT
             else if (packed.mintNft != 0) {
-                _v2nftController.mintNft(msg.sender, PackedMintNft({
+                _v2nftController.mintNft(PackedMintNft({
+                    recipient: msg.sender,
 // TODO: encode to the actual chances to mint an NFT for Release Shares.
 // For example, I believe the weight on the chances should be relative to the
 // amount of Shares released!
                     chances: uint96(PHI_NPOW_3),
                     mode: 0,
                     weight: 0,
-                    salt: 1,
-                    unused: 0
+                    salt: 1
                 }));
             }
         }
@@ -1482,15 +1482,15 @@ contract Rewards is GeniusCore {
 
             // STEP 6B: Mint a Genius NFT
             if (packed.mintNft != 0) {
-                _v2nftController.mintNft(msg.sender, PackedMintNft({
+                _v2nftController.mintNft(PackedMintNft({
+                    recipient: msg.sender,
 // TODO: encode to the actual chances to mint an NFT for Release Shares.
 // For example, I believe the weight on the chances should be relative to the
 // amount of Shares released!
                     chances: uint96(PHI_NPOW_3),
                     mode: 0,
                     weight: 0,
-                    salt: 1,
-                    unused: 0
+                    salt: 1
                 }));
             }
         }
@@ -1836,7 +1836,8 @@ contract Rewards is GeniusCore {
 // TODO: implement
         if (_mintNft) {
             unchecked {
-                _v2nftController.mintNft(msg.sender, PackedMintNft({
+                _v2nftController.mintNft(PackedMintNft({
+                    recipient: msg.sender,
                     chances: uint96(PHI_NPOW_3),
 // TODO: consider using enumerated thingies?  to make the 'mode' easier to read
 // and look up (reference).
@@ -1844,8 +1845,7 @@ contract Rewards is GeniusCore {
                     weight: 0,
 // TODO: consider having all of these 'salts' be in Core.sol ... and all salts will
 // have a constant name so that we do not accidentally collide them!)
-                    salt: uint40(210000 + _key),
-                    unused: 0
+                    salt: uint40(210000 + _key)
                 }));
             }
         }

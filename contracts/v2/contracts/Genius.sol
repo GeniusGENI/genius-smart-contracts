@@ -1892,12 +1892,12 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         claimed[participant] = true;
         if (mintNft) {
 // TODO: test that this guarantees a mint (100% probability)
-            _v2nftController.mintNft(participant, PackedMintNft({
+            _v2nftController.mintNft(PackedMintNft({
+                recipient: participant,
                 chances: uint96(PHI_PRECISION),
                 mode: 0,
                 weight: 0,
-                salt: 1,
-                unused: 0
+                salt: 1
             }));
         }
 
@@ -2197,7 +2197,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     ) internal {
         if (mintNft) {
 // TODO: redo all {mintNft}
-            _v2nftController.mintNft(msg.sender, PackedMintNft({
+            _v2nftController.mintNft(PackedMintNft({
+                recipient: msg.sender,
                 chances: uint96(PHI_DIV_100),
 // TODO: look at all of these items.  MODE_PRECALC should not be used any more
 // because it will be problematic.  I propose 2 other modes be created:
@@ -2207,8 +2208,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //          the Share weight.
                 mode: MODE_PRECALC,
                 weight: uint88(tokenAmount),
-                salt: 123000,
-                unused: 0
+                salt: 123000
             }));
         }
 
