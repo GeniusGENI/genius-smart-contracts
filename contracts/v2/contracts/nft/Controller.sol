@@ -988,19 +988,19 @@ contract NftController is GeniusCore, IERC1155Receiver {
 // cost of incrementing the `numGenfts` variable, but I do know the cost is 3
 // gas per byte that is emitted.  HELP! <3
         if (numGenfts != genftId.length && numGenfts != 0) {
-// TODO: gas efficiency
-// TODO: research
-// Will this fail if `numGenfts` is 0?  Also, should we use if (not zero) on
-// these to prevent useless operations?
+// TODO: gas optimization
+// Does this even save gas?  I think it'll save 96 gas for each 0-valued
+// element that is not emitted!
+            uint256[] memory reportIds = new uint256[](numGenfts);
             assembly {
-                mstore(genftId, numGenfts)
+                mcopy(reportIds, genftId, numGenfts)
             }
+            emit GenftClaimedBatch(msg.sender, reportIds);
         }
-
-        // No event will be logged if no GENFTs were minted
-        if (numGenfts != 0) {
+        else if (numGenfts != 0) {
             emit GenftClaimedBatch(msg.sender, genftId);
         }
+        // No event will be logged if no GENFTs were minted
     }
 
     /**
