@@ -116,7 +116,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
     event GenftNewClaim(address indexed account, uint256 index, uint40 readyBlock);
     event GenftClaimed(address indexed account, uint256 genftId);
     // NOTE: no event is emitted if the end user's claim does not yield a GENFT
-    event GenftClaimedBulk(address indexed account, uint256[] genftId);
+    event GenftClaimedBatch(address indexed account, uint256[] genftId);
 
     /***************************************************************************
      *
@@ -744,7 +744,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
         uint256[] calldata _deadClaims
     )
 // TODO: can this function become less expensive?
-// Note that the Bulk Claim will have to modify its salt value
+// Note that the Batch Claim will have to modify its salt value
 // ...now that I think about it, how do we prevent salts from going out of
 // bounds?  Maybe we prevent it by casting the uint of salt up to 256...
         external oneClaimProcessPerBlock nonReentrant returns(uint256 genftId)
@@ -795,7 +795,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
 //            claimStorage[msg.sender].pop();
 
 
-            // If the user failed to mint an NFT :(
+            // If the user failed to mint an NFT :(  No event is logged!
             if (genftId == 0) {
                 if (_params.flag == CLAIM_NFT_REBATE_ON_FAIL) {
                     delete claimStorage[msg.sender][_params.index];
@@ -871,6 +871,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
 // this functionality if they're not doing it in bulk...?
             revert DappNoIndex();
         }
+        genftId = new uint256[](_indexes.length);
 
 // TODO: if we do this state variable, then do we even need to modify this
 // function with nonReentrant?
@@ -890,6 +891,10 @@ contract NftController is GeniusCore, IERC1155Receiver {
 //            revert EClaimDoesNotExist();
 //        }
 
+        // `numGenfts` will be used to re-size the array of GENFT IDs that were
+        // minted by the user's claims.  This saves gas when logging the array
+        // of minted GENFTs.
+        uint256 numGenfts;
         uint256 i;
         do {
             // STEP 3: load and validate the claim
@@ -914,11 +919,11 @@ contract NftController is GeniusCore, IERC1155Receiver {
                 // STEP 4: see if the user received a random GENFT! :)
 // TODO: gas optimization!!!
 // This can also be done in bulk form
-                genftId[i] = _processClaimToMint(claim, latest, i);
+                genftId[numGenfts] = _processClaimToMint(claim, latest, i);
 
                 // Whether the user failed to mint an NFT, execute the user's
                 // preference for gas rebates.
-                if (genftId[i] == 0) {
+                if (genftId[numGenfts] == 0) {
                     if (_flag == CLAIM_NFT_REBATE_ON_FAIL) {
                         delete claimStorage[msg.sender][_indexes[i]];
                     }
@@ -928,6 +933,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
                     if (_flag == CLAIM_NFT_REBATE_ON_SUCCESS) {
                         delete claimStorage[msg.sender][_indexes[i]];
                     }
+                    unchecked { ++numGenfts; }
                 }
             }
             // Else it expired.  (Do nothing.)
@@ -975,7 +981,26 @@ contract NftController is GeniusCore, IERC1155Receiver {
 // If all of the values are 0, then how about we do not emit this?
 // Likewise, shouldn't we only emit the successful genftId(s)?  Do we need to
 // repeat the `_indexes` ?  Will that even be useful?
-        emit GenftClaimedBulk(msg.sender, genftId);
+
+// TODO: research
+// Do we effectively save gas by re-sizing the array in assembly here and
+// logging less bytes?  I am unsure of the mstore cost here combined with the
+// cost of incrementing the `numGenfts` variable, but I do know the cost is 3
+// gas per byte that is emitted.  HELP! <3
+        if (numGenfts != genftId.length && numGenfts != 0) {
+// TODO: gas efficiency
+// TODO: research
+// Will this fail if `numGenfts` is 0?  Also, should we use if (not zero) on
+// these to prevent useless operations?
+            assembly {
+                mstore(genftId, numGenfts)
+            }
+        }
+
+        // No event will be logged if no GENFTs were minted
+        if (numGenfts != 0) {
+            emit GenftClaimedBatch(msg.sender, genftId);
+        }
     }
 
     /**
