@@ -11,6 +11,7 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./ERC1618/ERC1618.sol";
 import "./ERC1618/extensions/ERC1618Permit.sol";
+import "hardhat/console.sol";
 
 /*******************************************************************************
  *
@@ -610,6 +611,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         if (
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_MINERS &&
+            msg.sender != GENIUS_CONTRACT_VAULT &&
             msg.sender != GENIUS_CONTRACT_GIFT_TOKEN
         ) {
             revert EUnauthorized();
@@ -1311,9 +1313,20 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     ) external {
 // TODO: does this need to be nonReentrant?  maybe
 // ^-- YES if ETH is being paid out.
-        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+// TODO -- add this gate back in after testing
+        if (msg.sender != GENIUS_CONTRACT_REWARDS &&
+            msg.sender != GENIUS_CONTRACT_VAULT
+        ) {
+            console.log("IN CONTRACT MSG.SENDER");
+            console.log(msg.sender);
             revert EUnauthorized();
         }
+
+        console.log("HELLO?");
+
+//        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+//            revert EUnauthorized();
+//        }
 
 // TODO: gas optimization:
 // Combine these transactions so that there are less reads/updates to storage.

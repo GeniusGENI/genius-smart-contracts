@@ -10,6 +10,7 @@ const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GEN
         = require("./constants.js");
 const { BigNumber } = require("ethers");
 const { OwnerCappedDistGenius } = require("./structures.js")
+const fs = require('fs');
 
 const genMTree = (data) => {
   result = Object.keys(data).map(
@@ -165,37 +166,10 @@ const ownerCappedDistGenius = (amount) => {
         amount.sub(phiNpow2.mul(2).add(phiNpow4).div(PHI_PRECISION))
     );
 
-//    console.log(dist)
-//    const v2 = ownerCappedDistGeniusV2(amount);
-//    console.log('v2 dist: ');
-//    console.log(v2)
-//    console.log(dist.owner==v2.owner.toString())
-//    console.log(dist.exile==v2.exile.toString())
-//    console.log(dist.treasury==v2.treasury.toString())
-//    console.log(dist.revenue==v2.revenue.toString())
-
     return dist;
 };
 
-//// v2 results in slightly different revenue (off by like 0.00000000001%)
-//const ownerCappedDistGenius = (amount) => {
-//    console.log('amount: ', amount)
-//    const phiNpow2 = amount/PHI_CALCULATED**2;
-//    const phiNpow4 = amount/PHI_CALCULATED**4;
-//
-//    console.log('phiNpow2', phiNpow2.toString())
-//
-//    const dist = new OwnerCappedDistGenius(
-//        ethers.BigNumber.from(Math.floor(phiNpow2)),
-//        ethers.BigNumber.from(Math.floor(phiNpow2)),
-//        ethers.BigNumber.from(Math.floor(phiNpow4)),
-//        ethers.BigNumber.from(Math.floor(amount - (phiNpow2*2 + phiNpow4)))
-//    );
-//    console.log(dist)
-//    return dist;
-//};
-//
-
+// TODO -- phase this out and use the class GeniusCalculator
 // this is the reward shares used in Mining.sol
 const calculateRewardShares = (genius, promiseDays, shareRate) => {
     const effectiveGenius =  calculateEffectiveGenius(genius, promiseDays);
@@ -216,7 +190,7 @@ function _min(a, b) {
     return a.lt(b) ? a : b;
 }
 
-// TODO -- this should be phased out for use of the class GeniusCalculator
+// TODO -- phase this out and use the class GeniusCalculator
 // Calculate the commitment bonus
 const commitmentBonus = (genius, promiseDays) => {
     return _min(
@@ -409,26 +383,35 @@ class GeniusCalculator {
     }
 } // end genius class
 
+// TODO -- phase this out for MinerShareData class
 // TODO -- I'm not  sure this is accurate. Docs conflict w/ smart contracts.
 /**
  * Extracts share data and flags from a bigNumber. Bits:
  *
- *   | bit 88 | bit 87 | bit 86   | bit 85    | bit 84      | bit 82 - 83 | bit 81  | bit 80 ... bit 1  |
- *   | Policy | Credit | Released | CO Access | Beneficiary | Reserved    | mintNft | Shares            |
+ *   | bit 88 | bit 87 | bit 86   | bit 85    | bit 84      | bit 83      | bit 82  | bit 81  | bit 80 ... bit 1  |
+ *   | Policy | Credit | Released | CO Access | Beneficiary | ReservedB   | ReservedA | mintNft | Shares           |
  *
- * @param {BigInt|string} shareData - The big number, either as a BigInt or a string that can be parsed as BigInt,
+ * @param {BigNumber|string} shareData - The big number, either as an ethers.BigNumber or a string that can be parsed as ethers.BigNumber,
  *                                    representing the encoded shares and flags.
  * @returns {Object} An object containing the shares amount and boolean values for each flag.
-*/
+ */
 const getSharesFlags = (shareData) => {
-  // Ensure shareData is a BigInt, even if passed as a string
-  const bigNumber = typeof shareData === 'string' ? BigInt(shareData) : shareData;
+  // Ensure shareData is a BigNumber, even if passed as a string
+  let bigNumber;
+  if (typeof shareData === 'string') {
+    bigNumber = BigNumber.from(shareData);
+  } else if (BigNumber.isBigNumber(shareData)) {
+    bigNumber = shareData;
+  } else {
+    throw new Error('shareData must be a BigNumber or a string');
+  }
 
   // Extract flags
-  const flags = Number(bigNumber >> BigInt(80));  // Extract flags and convert to a standard integer
+  const flags = bigNumber.shr(80).toNumber();  // Extract flags and convert to a standard integer
 
   // Extract shares
-  const shares = bigNumber & (BigInt(1) << BigInt(80)) - BigInt(1); // Mask the first 83 bits to get the shares
+  const mask = BigNumber.from(2).pow(80).sub(1); // Create a mask for the first 80 bits
+  const shares = bigNumber.and(mask); // Mask the first 80 bits to get the shares
 
   // Decode each flag
   const policy = (flags >> 7) & 1;
@@ -436,20 +419,26 @@ const getSharesFlags = (shareData) => {
   const released = (flags >> 5) & 1;
   const coAccess = (flags >> 4) & 1;
   const beneficiary = (flags >> 3) & 1;
+  const reservedB = (flags >> 2) & 1;
+  const reservedA = (flags >> 1) & 1;
   const mintNft = (flags >> 0) & 1;
 
   return {
     shares,
+    flags,
     mintNft: Boolean(mintNft),
     beneficiary: Boolean(beneficiary),
     coAccess: Boolean(coAccess),
     released: Boolean(released),
     credit: Boolean(credit),
+    reservedA: Boolean(reservedA),
+    reservedB: Boolean(reservedB),
     policy: Boolean(policy)
   };
 };
 
-
+// TODO -- phase this out for MinerShareData class
+// It would be nice to easily get the "shares" values, which includes shares and flags
 /**
  * Constructs the shareFlags integer from the given boolean flags.
  * Each flag is represented as one of the 5 least significant bits, with the order
@@ -658,7 +647,314 @@ class CalendarDaySummarizer {
 
         return pps;
     }
+}
 
+/**
+ * @title MinerShareData
+ * @dev This class extracts and manipulates share data and flags from a big number. The bit layout is as follows:
+ *
+ *   | bit 88 | bit 87 | bit 86   | bit 85    | bit 84      | bit 83      | bit 82  | bit 81  | bit 80 ... bit 1  |
+ *   | Policy | Credit | Released | CO Access | Beneficiary | ReservedB   | ReservedA | mintNft | Shares           |
+ */
+class MinerShareData {
+  /**
+   * @notice Constructs a MinerShareData instance.
+   *
+   * @param {BigNumber|string} shareDataNumber - The big number, either as an ethers.BigNumber or a string that can be parsed as ethers.BigNumber,
+   *                                             representing the encoded shares and flags.
+   * @throws Will throw an error if the input is neither a string nor a BigNumber.
+   */
+  constructor(shareDataNumber) {
+    this.shareDataNumber = this.ensureBigNumber(shareDataNumber);
+    this.parseShareData();
+  }
+
+  /**
+   * @notice Ensures the input is an ethers.BigNumber.
+   *
+   * @param {BigNumber|string} data - The input data.
+   * @returns {BigNumber} The ethers.BigNumber representation of the input data.
+   * @throws Will throw an error if the input is neither a string nor a BigNumber.
+   */
+  ensureBigNumber(data) {
+    if (typeof data === 'string') {
+      return BigNumber.from(data);
+    } else if (BigNumber.isBigNumber(data)) {
+      return data;
+    } else {
+      throw new Error('shareDataNumber must be a BigNumber or a string');
+    }
+  }
+
+  /**
+   * @notice Parses the shareDataNumber to extract shares and flags.
+   */
+  parseShareData() {
+    const flags = this.shareDataNumber.shr(80).toNumber();  // Extract flags and convert to a standard integer
+    const mask = BigNumber.from(2).pow(80).sub(1); // Create a mask for the first 80 bits
+    this.shares = this.shareDataNumber.and(mask); // Mask the first 80 bits to get the shares
+
+    // Decode each flag
+    this.policy = Boolean((flags >> 7) & 1);
+    this.credit = Boolean((flags >> 6) & 1);
+    this.released = Boolean((flags >> 5) & 1);
+    this.coAccess = Boolean((flags >> 4) & 1);
+    this.beneficiary = Boolean((flags >> 3) & 1);
+    this.reservedB = Boolean((flags >> 2) & 1);
+    this.reservedA = Boolean((flags >> 1) & 1);
+    this.mintNft = Boolean((flags >> 0) & 1);
+  }
+
+  /**
+   * @notice Constructs the shareFlags integer from the current boolean flags.
+   *
+   * @returns {number} The integer representing the encoded share flags.
+   */
+  getShareFlags() {
+    let shareFlags = 0;
+    if (this.policy) shareFlags |= (1 << 7);        // Bit 7 (most significant)
+    if (this.credit) shareFlags |= (1 << 6);        // Bit 6
+    if (this.released) shareFlags |= (1 << 5);      // Bit 5
+    if (this.coAccess) shareFlags |= (1 << 4);      // Bit 4
+    if (this.beneficiary) shareFlags |= (1 << 3);   // Bit 3
+    if (this.reservedB) shareFlags |= (1 << 2);     // Bit 2
+    if (this.reservedA) shareFlags |= (1 << 1);     // Bit 1
+    if (this.mintNft) shareFlags |= (1 << 0);       // Bit 0 (least significant)
+    return shareFlags;
+  }
+
+  /**
+   * @notice Recalculates the shareDataNumber based on shares and share flags.
+   *
+   * @returns {BigNumber} The recalculated shareDataNumber.
+   */
+  getShareDataNumber() {
+    const shareFlags = BigNumber.from(this.getShareFlags());
+    return this.shares.or(shareFlags.shl(80));
+  }
+
+  /**
+   * @notice Updates the flags using a given flag number and readjusts all the flags.
+   *
+   * @param {number|BigNumber} flagNumber - The integer or BigNumber representing the encoded share flags.
+   * @throws Will throw an error if the input is neither a number nor a BigNumber.
+   */
+  updateFlagsByFlagNumber(flagNumber) {
+    let bigFlagNumber;
+
+    if (typeof flagNumber === 'number') {
+      bigFlagNumber = BigNumber.from(flagNumber);
+    } else if (BigNumber.isBigNumber(flagNumber)) {
+      bigFlagNumber = flagNumber;
+    } else {
+      throw new Error('flagNumber must be a number or a BigNumber');
+    }
+
+    const newShareDataNumber = this.shares.or(bigFlagNumber.shl(80));
+    this.shareDataNumber = newShareDataNumber;
+    this.parseShareData();
+  }
+}
+
+/**
+ * @notice Analyzes and prints event information from a list of events and contracts.
+ *           This is particularly useful to see where events are coming from and what they are
+ *          when they would have been not formatted into human-readable form due to cross-chain calls.
+ * @param {Object} contracts - An object containing contract instances keyed by their names.
+ * @param {Array} events - An array of events to analyze.
+ */
+function analyzeAndPrintEvents(contracts, events) {
+    // Helper function to get event name from topic
+    const getEventNameFromTopic = (contractAbis, topic) => {
+        for (const abi of contractAbis) {
+            const abiInterface = new ethers.utils.Interface(abi);
+            try {
+                const eventFragment = abiInterface.getEvent(topic);
+                return eventFragment.name;
+            } catch (error) {
+                // Continue if this ABI doesn't decode the topic
+                continue;
+            }
+        }
+        return undefined;
+    };
+
+    // Collect all ABIs from the contracts
+    const contractAbis = Object.values(contracts).map(contract => contract.interface.format(ethers.utils.FormatTypes.json));
+
+    // Initialize a map to keep track of event counts by contract and event name
+    const eventCounts = {};
+
+    // Process each event to categorize and count them
+    events.forEach((event) => {
+        const eventName = getEventNameFromTopic(contractAbis, event.topics[0]);
+        const eventAddress = event.address;
+
+        // Find the contract name from the address
+        let contractName = "Unknown Contract";
+        for (const [name, contract] of Object.entries(contracts)) {
+            if (contract.address === eventAddress) {
+                contractName = name;
+                break;
+            }
+        }
+
+        // Initialize nested structure if not already done
+        if (!eventCounts[contractName]) {
+            eventCounts[contractName] = {};
+        }
+        if (!eventCounts[contractName][eventName]) {
+            eventCounts[contractName][eventName] = 0;
+        }
+
+        // Increment the event count
+        eventCounts[contractName][eventName]++;
+    });
+
+    // Log the categorized event counts
+    console.log("Event Counts by Contract and Event Name:");
+    for (const contractName in eventCounts) {
+        console.log(`Contract: ${contractName}`);
+        for (const eventName in eventCounts[contractName]) {
+            console.log(`  Event: ${eventName || 'Unknown Event'}, Count: ${eventCounts[contractName][eventName]}`);
+        }
+    }
+
+    // Log the total number of events
+    console.log("number of events: ", events.length);
+}
+
+/**
+ * Extracts and returns all events of a specific type from a transaction receipt.
+ *
+ * @param {Contract} contract - An ethers.js contract instance.
+ * @param {TransactionReceipt} receipt - The transaction receipt containing logs.
+ * @param {string} eventName - The name of the event to filter for.
+ * @returns {Array} An array of event objects with decoded arguments.
+ */
+async function getEventsByName(contract, receipt, eventName) {
+    // Get the event topic hash from the event name
+    const eventTopic = contract.interface.getEventTopic(eventName);
+
+    // Filter the logs to find events with the matching topic
+    const eventLogs = receipt.logs.filter(log => log.topics[0] === eventTopic);
+
+    // Decode each log to get a readable event object
+    const events = eventLogs.map(log => contract.interface.parseLog(log));
+
+    // Extract the parsed event data
+    return events.map(event => ({
+        eventName: event.name,
+        args: event.args
+    }));
+}
+
+/**
+ * @notice Modifies specified contract addresses in the given Solidity file.
+ * @dev This function reads a Solidity contract file, modifies the specified contract addresses,
+ *      and writes the modified content back to the file. If any specified contract name is not found,
+ *      or if the file does not exist, an error is thrown.
+ * @param filePath The relative or absolute path to the Solidity contract file.
+ * @param modifications An array of objects containing the contract names and their new addresses.
+ *                      Each object should have the properties:
+ *                      - contractName: The name of the contract constant to be modified.
+ *                      - address: The new address to replace the existing one.
+ * @throws Will throw an error if the contract file does not exist.
+ * @throws Will throw an error if there is an issue reading the contract file.
+ * @throws Will throw an error if a specified contract name is not found in the file.
+ * @throws Will throw an error if there is an issue writing to the contract file.
+ */
+function modifyAllContractsFile(filePath, modifications) {
+    // Check if the contract file exists
+    if (!fs.existsSync(filePath)) {
+        throw new Error(`Contract file at ${filePath} does not exist.`);
+    }
+
+    // Read the contract file
+    let contractContent;
+    try {
+        contractContent = fs.readFileSync(filePath, 'utf8');
+    } catch (err) {
+        throw new Error(`Error reading the contract file: ${err.message}`);
+    }
+
+    // Track modifications
+    let modificationTracker = {};
+
+    // Apply modifications
+    modifications.forEach(mod => {
+        const regex = new RegExp(`(address constant ${mod.contractName} = ).*;`, 'g');
+        const match = contractContent.match(regex);
+
+//        console.log(`Searching for: ${regex}`);
+//        console.log(`Matches found: ${match}`);
+
+        if (match) {
+            modificationTracker[mod.contractName] = true;
+            contractContent = contractContent.replace(regex, `$1${mod.address};`);
+        } else {
+            throw new Error(`Contract name ${mod.contractName} not found.`);
+        }
+    });
+
+    // Check if all modifications were applied
+    modifications.forEach(mod => {
+        if (!modificationTracker[mod.contractName]) {
+            throw new Error(`Contract name ${mod.contractName} was not modified.`);
+        }
+    });
+
+    // Write the modified content back to the file
+    try {
+        fs.writeFileSync(filePath, contractContent, 'utf8');
+        console.log('Contract modified successfully.');
+    } catch (err) {
+        throw new Error(`Error writing the contract file: ${err.message}`);
+    }
+}
+
+// TODO -- this should probably be called assertDataFitsClass, since it throught errors
+/**
+ * Checks if the attributes of an object fit the types defined in a class.
+ * @param {Array} data - The array of data to check.
+ * @param {Function} cls - The class definition.
+ * @returns {boolean} - Returns true if the object fits the class definition, otherwise throws an error.
+ */
+function checkDataFitsClass(data, cls) {
+    try {
+        const instance = new cls(); // Create an instance of the class to get the default values
+        const keys = Object.keys(instance);
+
+        if (data.length !== keys.length) {
+            throw new Error(`Data length (${data.length}) does not match class length (${keys.length})`);
+        }
+
+        // Loop through each attribute in the class instance
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const expectedType = typeof instance[key];
+
+            if (expectedType === 'object' && BigNumber.isBigNumber(instance[key])) {
+                // Check if the attribute is a BigNumber
+                if (!BigNumber.isBigNumber(data[i])) {
+                    throw new Error(`${key} should be a BigNumber`);
+                }
+            } else {
+                // Check the type of the attribute
+                if (typeof data[i] !== expectedType) {
+                    throw new Error(`${key} should be of type ${expectedType}`);
+                }
+            }
+        }
+
+        // create instance of class
+        const myInstance = new cls(...data);
+
+        return true;
+    } catch (error) {
+        console.error("Error in checkDataFitsClass:", error);
+        throw error;
+    }
 }
 
 /**
@@ -832,9 +1128,6 @@ class VaultHelper {
     }
 }
 
-
-
-
 module.exports = {
   format,
   parse,
@@ -854,5 +1147,10 @@ module.exports = {
   VaultHelper,
   getSharesFlags,
   constructShareFlags,
-  CalendarDaySummarizer
+  CalendarDaySummarizer,
+  analyzeAndPrintEvents,
+  getEventsByName,
+  modifyAllContractsFile,
+  MinerShareData,
+  checkDataFitsClass
 };

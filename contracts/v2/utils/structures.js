@@ -403,11 +403,53 @@ class PackedSettleGeniusCredit {
     }
 }
 
+class TotalCreditStorage {
+    constructor(issued = 0, settled = 0, autoPause = 0, autoResume = 0) {
+        this.issued = ethers.BigNumber.from(issued); // uint88
+        this.settled = ethers.BigNumber.from(settled); // uint88
+        this.autoPause = autoPause; // ethers.BigNumber.from(autoPause); // uint40
+        this.autoResume = autoResume;  // ethers.BigNumber.from(autoResume); // uint40
+    }
+}
+
+class RefundStorage {
+    constructor(amount = 0, expiration = 0, unused = 0) {
+        this.amount = ethers.BigNumber.from(amount); // uint88
+        this.expiration = expiration; // uint40
+        this.unused = ethers.BigNumber.from(unused); // uint128
+    }
+}
+
+class MinerCreditStorage {
+    constructor(collateral = "0x0000000000000000000000000000000000000000", creditIssueRate = 0) {
+        this.collateral = collateral; // address
+        this.creditIssueRate = ethers.BigNumber.from(creditIssueRate); // uint96
+    }
+}
+
+class CreditAccountingStorage {
+    constructor(issued = 0, settled = 0, flags = 0, refunds = 0) {
+        this.issued = BigNumber.from(issued); // uint80
+        this.settled = BigNumber.from(settled); // uint80
+        this.flags = flags; // uint8
+        this.refunds = BigNumber.from(refunds); // uint88
+    }
+}
+
+class CreditRateStorage {
+    constructor(rate = 0, when = 0, unused = 0) {
+        this.rate = BigNumber.from(rate); // uint128
+        this.when = BigNumber.from(when); // uint64
+        this.unused = BigNumber.from(unused); // uint64
+    }
+}
+
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
                    PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, MinerFlags,
                    MinerCollateralAuctionStorage, PackedMintNft, OwnerCappedDistCredit, MinerCredit,
-                   MinerReservedStorage, RewardSummary, PackedSettleGeniusCredit
+                   MinerReservedStorage, RewardSummary, PackedSettleGeniusCredit, TotalCreditStorage,
+                   RefundStorage, MinerCreditStorage, CreditAccountingStorage, CreditRateStorage
                  };
