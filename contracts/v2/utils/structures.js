@@ -325,6 +325,7 @@ class MinerCollateralAuctionStorage {
     }
 }
 
+// TODO -- this is a duplicate of MinerCreditStorage. Deprecate.
 class MinerCredit {
     constructor(collateral = '0x0000000000000000000000000000000000000000', creditIssueRate = 0) {
         this.collateral = collateral;

@@ -6,7 +6,6 @@
 const { PackedSettleGeniusCredit, PackedNewGeniusMiner, TotalCreditStorage, RefundStorage,
         MinerCreditStorage, CreditAccountingStorage, CreditRateStorage
        } = require('../../utils/structures.js');
-const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares, modifyAllContractsFile,
         checkDataFitsClass} = require('../../utils/index.js');
@@ -24,7 +23,7 @@ var geniusContractGiftTokenAddress = process.env.GENIUS_CONTRACT_GIFT_TOKEN;
 var geniusContractMinersAddress = process.env.GENIUS_CONTRACT_MINERS;
 var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
 
-const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
+const publicKey = new hre.ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
 const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
 
@@ -48,7 +47,7 @@ describe("Vault Contract", function () {
 
     before(async function () {
         // get addresses from ethers
-        [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
+        [owner, addr1, addr2, ...addrs] = await hre.ethers.getSigners();
 
         ////////////////////////////////////////
         // Adjust AllContracts.sol
@@ -277,25 +276,25 @@ describe("Vault Contract", function () {
         });
 
         it("should return correct localMaxSystemDebt", async function () {
-            const expectedLocalMaxSystemDebt = ethers.BigNumber.from("9999999999999");
+            const expectedLocalMaxSystemDebt = hre.ethers.BigNumber.from("9999999999999");
             expect(stabilityMetrics.localMaxSystemDebt).to.equal(expectedLocalMaxSystemDebt);
             expect(0, "not implemented").to.be.equal(1);
         });
 
         it("should return correct rate", async function () {
-            const expectedRate = ethers.BigNumber.from("1000000000");
+            const expectedRate = hre.ethers.BigNumber.from("1000000000");
             expect(stabilityMetrics.rate).to.equal(expectedRate);
             expect(0, "not implemented").to.be.equal(1);
         });
 
         it("should return correct totalIssuedGenitos", async function () {
-            const expectedTotalIssuedGenitos = ethers.BigNumber.from("2500000000000");
+            const expectedTotalIssuedGenitos = hre.ethers.BigNumber.from("2500000000000");
             expect(stabilityMetrics.totalIssuedGenitos).to.equal(expectedTotalIssuedGenitos);
             expect(0, "not implemented").to.be.equal(1);
         });
 
         it("should return correct maxTxDebt", async function () {
-            const expectedMaxTxDebt = ethers.BigNumber.from("9999999999999");
+            const expectedMaxTxDebt = hre.ethers.BigNumber.from("9999999999999");
             expect(stabilityMetrics.maxTxDebt).to.equal(expectedMaxTxDebt);
             expect(0, "not implemented").to.be.equal(1);
         });
@@ -451,7 +450,7 @@ describe("Vault Contract", function () {
 
             it("'when' attribute updated to present timestamp", async function () {
                 // advance time so that current "when" is far away
-                await advanceBlockchainTime(ethers.provider, 7*24*3600);
+                await advanceBlockchainTime(hre.ethers.provider, 7*24*3600);
 
                 // get creditAccounting values before and after resumeCreditIssuance
                 const mCreditRateStorageInit = new CreditRateStorage(... await vault.creditRate(dai.address));
@@ -496,13 +495,39 @@ describe("Vault Contract", function () {
         });
     }); // end "issueGeniusCreditWithPermit Function"
 
-
-
 // TODO -- continue here
 // TODO -- this function looks like it is not fully implemented
+// TODO -- misleading naming convention for parameters
     describe("migrationAddMiner Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        let owner, minerKey, genius, credit;
+        beforeEach(async function () {
+            owner = addr1.address;
+            minerKey = 212;
+            genius = hre.ethers.BigNumber.from("9999999999999");
+            credit = new MinerCreditStorage(dai.address,
+                hre.ethers.BigNumber.from("333333333333333"));
+
+            await vault.migrationAddMiner(
+                owner,
+                minerKey,
+                genius,
+                credit
+            );
+        });
+
+        it("minerCredit updated correctly", async function () {
+            const myMinerCredit = new MinerCreditStorage(... await vault.minerCredit(owner, minerKey));
+
+            expect(myMinerCredit).to.deep.equal(credit);
+        });
+
+// TODO -- an absolute update does not seem right/like a good idea
+/// review if this should be incrementing instead of assigning
+        it("totalCredit updated correctly", async function () {
+            const totalCredit =await vault.totalCredit();
+            console.log({totalCredit});
+
+            expect(totalCredit.issued).to.be.equal(genius);
         });
     }); // end "migrationAddMiner Function"
 
