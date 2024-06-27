@@ -658,7 +658,17 @@ describe("Vault Contract", function () {
 
     describe("_cacheRefundAccounting Function", function () {
         beforeEach(async function () {
-            const balBefore = await ethers.provider.getBalance(owner.address);
+        });
+        it("test1", async function () {
+            const ra = new RefundAccounting(1000, 5000);
+            await vault.cacheRefundAccountingMock()
+            expect(0, "test not implemented").to.be.equal(1);
+        });
+
+    }); // end "_cacheRefundAccounting Function"
+
+    describe("_saveRefundAccounting Function", function () {
+        beforeEach(async function () {
         });
         it("test1", async function () {
             const ra = new RefundAccounting(1000, 5000);
@@ -666,7 +676,8 @@ describe("Vault Contract", function () {
             expect(0, "test not implemented").to.be.equal(1);
         });
 
-    }); // end "_cacheRefundAccounting Function"
+    }); // end "_saveRefundAccounting Function"
+
 
 
 // TODO --
@@ -674,10 +685,21 @@ describe("Vault Contract", function () {
 //_saveRefundAccounting
 
     describe("claimRefund Function", function () {
+        beforeEach(async function () {
+            const balBefore = await ethers.provider.getBalance(owner.address);
+
+            // Inorganically, Send ETH to the vault's address
+            const sendValue = balBefore.div(10);
+            await owner.sendTransaction({
+                to: vault.address,
+                value: sendValue
+            });
+        });
+
         it("should emit ClaimRefund event with correct values", async function () {
-            // Simulate a deposit and a condition where a refund is needed.
-            // Add your deposit and refund simulation logic here
-            const expectedAmount = ethers.BigNumber.from("999999999999999999299")
+            const user = addr1.address;
+            const myRefundStorage = new RefundStorage(2000,3000,4000);
+            await vault.updateRefundMock(user, myRefundStorage)
 
             // Perform the claimRefund operation
             const tx = await vault.connect(addr1).claimRefund();
@@ -688,10 +710,31 @@ describe("Vault Contract", function () {
             // Check for the event
             await expect(tx)
                 .to.emit(vault, 'ClaimRefund')
-                .withArgs(addr1.address, expectedAmount);
-
-            expect(0, "review needed").to.be.equal(1);
+                .withArgs(user, myRefundStorage.amount);
         });
+
+        // we do a single test to show the functionality of _processRefund has been triggered.
+        // it has been tested more extensively in its own section
+        it("refund variable deleted", async function () {
+            // create non-null refund
+            const user = addr1.address;
+            const myRefundStorage = new RefundStorage(2000,3000,4000);
+            const nullRefundStorage = new RefundStorage();
+            await vault.updateRefundMock(user, myRefundStorage)
+
+            const refundBefore = new RefundStorage(...await vault.refund(user));
+            // assert non-null refund created
+            expect(refundBefore).to.not.deep.equal(nullRefundStorage);
+            // assert values as expected
+            expect(refundBefore).to.deep.equal(myRefundStorage);
+
+            await vault.processRefundMock(addr1.address, false);
+
+            // assert final refund is deleted (null)
+            const refundAfter = new RefundStorage(... await vault.refund(user));
+            expect(refundAfter).to.deep.equal(nullRefundStorage);
+        });
+
     }); // end "claimRefund Function"
 
 // TODO -- do this test on the "situational tests" phase
