@@ -78,21 +78,13 @@ describe("Vault Contract", function () {
         await genius.connect(addr1).mintFree();
         await genius.connect(addr2).mintFree();
 
-//        // advance a day to make colleral viable for auction (must wait a day)
-//        await advanceBlockchainTime(ethers.provider, 24*3600);
-//
-//        await vault.connect(geniusOAWallet)
-//             .beginCreditIssuance(dai.address, 1000000000000000);
-
         // deploy mock miners
         vault = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockVault.sol:MockVault', {signer: owner});
         vault = await vault.deploy(1098039216000);
         await vault.deployed();
 //        console.log(vault.address)
 
-//    const grantor = await geniusContractV2.grantor();
         await vault.connect(owner).beginCreditIssuance(dai.address, 1000000000000000);
-
 
         const daiBal = await dai.balanceOf(owner.address);
         await dai.transfer(addr1.address, daiBal.div(4));
@@ -114,14 +106,7 @@ describe("Vault Contract", function () {
         await dai.approve(vault.address, amountForMiner);
         await vault.connect(owner).issueGeniusCredit(packedNewGeniusMiner);
 
-//        shareRate = await miners.shareRate();
-//        rewardShares = calculateRewardShares(packedNewGeniusMiner.amount, packedNewGeniusMiner.promiseDays, shareRate);
-//        shareSummary = await miners.shareSummary();
-
-
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
-
-
     }); // end before
 
     afterEach(async () => {
@@ -131,11 +116,6 @@ describe("Vault Contract", function () {
     });
 
     describe("Basic Tests", function () {
-        it("example a", async function () {
-//            await expect(0, "not implemented").not.to.be.reverted;
-//            await expect(0, "not implemented").to.be.equal(1);
-        });
-
         it("_v2calendar set correctly", async function () {
             await expect(0, "not implemented").to.be.equal(1);
         });
@@ -261,7 +241,7 @@ describe("Vault Contract", function () {
             let balAfter = await dai.balanceOf(benAddress);
 
             await expect(balAfter.gt(balBefore), "dai should be greater").to.be.equal(true);
-            // TODO
+// TODO -- calculate exact amount and check
 //            await expect(0, "not implemented -- exact amount check").to.be.equal(1);
         });
 
@@ -322,6 +302,9 @@ describe("Vault Contract", function () {
         });
     }); // end "beginCreditIssuance Function"
 
+// TODO -- in the code, it is not checking for a flag match but an only flag match.
+/// v-------- Review if this is the desired intention:
+///        if (cas.flags != VAULT_ACTIVE) {
     describe("minerCollateralAuction Function", function () {
         it("test1", async function () {
             expect(0, "not implemented").to.be.equal(1);
