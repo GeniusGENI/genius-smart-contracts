@@ -531,9 +531,132 @@ describe("Vault Contract", function () {
         });
     }); // end "migrationAddMiner Function"
 
+
+    describe("_processRefund Function", function () {
+        beforeEach(async function () {
+            const balBefore = await ethers.provider.getBalance(owner.address);
+
+            // Inorganically, Send ETH to the vault's address
+            const sendValue = balBefore.div(10);
+            await owner.sendTransaction({
+                to: vault.address,
+                value: sendValue
+            });
+        });
+
+        it("if rs.amount == 0, revert w/ EInvalidRefund", async function () {
+            await expect(vault.processRefundMock(addr1.address, false))
+                        .to.be.revertedWith("EInvalidRefund");
+        });
+
+        it("refund variable deleted", async function () {
+            // create non-null refund
+            const user = addr1.address;
+            const myRefundStorage = new RefundStorage(2000,3000,4000);
+            const nullRefundStorage = new RefundStorage();
+            await vault.updateRefundMock(user, myRefundStorage)
+
+            const refundBefore = new RefundStorage(...await vault.refund(user));
+            // assert non-null refund created
+            expect(refundBefore).to.not.deep.equal(nullRefundStorage);
+            // assert values as expected
+            expect(refundBefore).to.deep.equal(myRefundStorage);
+
+            await vault.processRefundMock(addr1.address, false);
+
+            // assert final refund is deleted (null)
+            const refundAfter = new RefundStorage(... await vault.refund(user));
+            expect(refundAfter).to.deep.equal(nullRefundStorage);
+        });
+
+        it("balance increases as expected", async function () {
+            // create non-null refund
+            const user = addr1.address;
+            const myRefundStorage = new RefundStorage(2000,3000,4000);
+            const nullRefundStorage = new RefundStorage();
+            await vault.updateRefundMock(user, myRefundStorage)
+
+            const balBefore = await ethers.provider.getBalance(user);
+
+            await vault.connect(addr2).processRefundMock(addr1.address, true);
+
+            const balAfter = await ethers.provider.getBalance(user);
+
+            expect(balBefore.add(myRefundStorage.amount))
+                .to.be.equal(balAfter);
+        });
+
+        it("balance no change when send flag = false", async function () {
+            // create non-null refund
+            const user = addr1.address;
+            const myRefundStorage = new RefundStorage(2000,3000,4000);
+            const nullRefundStorage = new RefundStorage();
+            await vault.updateRefundMock(user, myRefundStorage)
+
+            const balBefore = await ethers.provider.getBalance(user);
+
+            await vault.connect(addr2).processRefundMock(addr1.address, false);
+
+            const balAfter = await ethers.provider.getBalance(user);
+
+            expect(balBefore).to.be.equal(balAfter);
+        });
+
+
+        it("refundStorage.amount returned correctly", async function () {
+            // create non-null refund
+            const user = addr1.address;
+            const myRefundStorage = new RefundStorage(2000,3000,4000);
+            await vault.updateRefundMock(user, myRefundStorage)
+
+            const balBefore = await ethers.provider.getBalance(user);
+
+            let amount = await vault.connect(addr2).callStatic
+                .processRefundMock(user, false);
+
+            expect(amount).to.be.equal(myRefundStorage.amount);
+        });
+
+        it("cacheRefundAccounting updated as expected", async function () {
+            // create non-null refund
+            const user = addr1.address;
+            const myRefundStorage = new RefundStorage(2000,3000,4000);
+            await vault.updateRefundMock(user, myRefundStorage)
+
+            expect(0, "test not implemented").to.be.equal(1);
+        });
+
+        it("exploit test??", async function () {
+            // create non-null refund
+            const user = addr1.address;
+            const myRefundStorage = new RefundStorage(2000,3000,4000);
+            await vault.updateRefundMock(user, myRefundStorage)
+
+            expect(0, "test not implemented").to.be.equal(1);
+        });
+
+
+    }); // end "_processRefund Function"
+
+
     describe("claimRefund Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        it("should emit ClaimRefund event with correct values", async function () {
+            // Simulate a deposit and a condition where a refund is needed.
+            // Add your deposit and refund simulation logic here
+            const expectedAmount = ethers.BigNumber.from("999999999999999999299")
+
+            // Perform the claimRefund operation
+            const tx = await vault.connect(addr1).claimRefund();
+
+            // Await for the transaction to be mined
+            await tx.wait();
+
+            // Check for the event
+            await expect(tx)
+                .to.emit(vault, 'ClaimRefund')
+                .withArgs(addr1.address, expectedAmount);
+
+            expect(0, "review needed").to.be.equal(1);
         });
     }); // end "claimRefund Function"
 

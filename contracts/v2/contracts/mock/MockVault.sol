@@ -225,6 +225,21 @@ contract MockVault is Vault {
         creditAccounting[collateral] = creditAccount;
     }
 
+    /**
+     * @dev Handles all logic necessary for processing refunds; the accounting
+     * and the remittance.
+     * @param owner is the account that is the beneficiary (owner) of the refund
+     * @param send is true when the refund will be sent to the owner
+     * @return amount of the refund
+     */
+    function processRefundMock(address owner, bool send) external returns(uint88) {
+        return _processRefund(owner, send);
+    }
+
+    function updateRefundMock(address user, RefundStorage calldata refundStorage) external {
+    refund[user] = refundStorage;
+}
+
     /***************************************************************************
      *
      *
