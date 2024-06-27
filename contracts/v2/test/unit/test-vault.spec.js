@@ -30,6 +30,13 @@ const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.p
 
 DEVELOPMENT_MODE = true
 
+
+const VAULT_EXISTS = 0x1;
+const VAULT_ACTIVE = 0x3;
+const VAULT_MASK_FLAGS = 0x3;
+const VAULT_REFUND_OVERAGE = 0xfc;
+
+
 describe("Vault Contract", function () {
     let Gift, Miners, Genius;
 //    let gift, miners, genius, calendar, auctions;
@@ -312,15 +319,165 @@ describe("Vault Contract", function () {
     }); // end "minerCollateralAuction Function"
 
     describe("pauseCreditIssuance Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        it("calling with nullAddress reverts wtih EUnauthorized", async function () {
+            await expect(vault.pauseCreditIssuance(nullAddress))
+                        .to.be.revertedWith("EUnauthorized");
+        });
+
+        it("calling with geniAddress reverts wtih EUnauthorized", async function () {
+            await expect(vault.pauseCreditIssuance(genius.address))
+                        .to.be.revertedWith("EUnauthorized");
+        });
+
+// TODO -- review intention
+        it("creditAccounting flags set to VAULT_EXISTS | VAULT_REFUND_OVERAGE, refund overage off", async function () {
+            const myCreditAccountingInit = new CreditAccountingStorage(... await vault.creditAccounting(dai.address));
+            await vault.pauseCreditIssuance(dai.address);
+            const myCreditAccountingFin = new CreditAccountingStorage(... await vault.creditAccounting(dai.address));
+            const expectedFlags = ( myCreditAccountingInit.flags & VAULT_REFUND_OVERAGE )
+                                  | VAULT_EXISTS;
+            expect(myCreditAccountingFin.flags, "flags mismatch").to.be.equal(expectedFlags);
+        });
+
+// TODO -- the requirements to run this function ( creditAccounting[token].flags != VAULT_ACTIVE )
+/// Contrast with the flags being set by the function:
+///         creditAccounting[token].flags
+///            = (creditAccounting[token].flags & VAULT_REFUND_OVERAGE)
+///            | VAULT_EXISTS;
+        it("creditAccounting flags set to VAULT_EXISTS | VAULT_REFUND_OVERAGE, refund overage on", async function () {
+            // set refund overage on
+            const myCreditAccountingInit = new CreditAccountingStorage(... await vault.creditAccounting(dai.address));
+            const collateral = dai.address;
+            const updatedFlags = myCreditAccountingInit.flags | VAULT_REFUND_OVERAGE;
+            const myCreditAccountingStorage = new CreditAccountingStorage(0,0,updatedFlags,0)
+            await vault.updateCreditAccountingMock(collateral, myCreditAccountingStorage);
+
+            const myCreditAccountingMid = new CreditAccountingStorage(... await vault.creditAccounting(dai.address));
+            const expectedFlags = ( myCreditAccountingMid.flags & VAULT_REFUND_OVERAGE )
+                                  | VAULT_EXISTS;
+
+            await vault.pauseCreditIssuance(dai.address);
+            const myCreditAccountingFin = new CreditAccountingStorage(... await vault.creditAccounting(dai.address));
+            expect(myCreditAccountingFin.flags, "flags mismatch").to.be.equal(expectedFlags);
+        });
+
+        it("can be called directly with dai as param", async function () {
+            await vault.pauseCreditIssuance(dai.address);
+        });
+
+// TODO -- confirm intention
+        it("calling twice reverts with EInvalidCollateral", async function () {
+            await vault.pauseCreditIssuance(dai.address);
+            await expect(vault.pauseCreditIssuance(dai.address))
+                        .to.be.revertedWith("EInvalidCollateral");
+        });
+
+        it("when all flags set -- including VAULT_ACTIVE-- calling reverts with EInvalidCollateral", async function () {
+            // set collateral to have all flags. This includes VAULT_ACTIVE, making a distinct clarification
+            // as to whether we want a flag match or an absolute match.
+            const collateral = dai.address;
+            const myCreditAccountingStorage = new CreditAccountingStorage(0,0,2**8-1,0)
+            await vault.updateCreditAccountingMock(collateral, myCreditAccountingStorage);
+            const myCreditAccountingFin = new CreditAccountingStorage(... await vault.creditAccounting(collateral));
+
+            await expect(vault.pauseCreditIssuance(collateral))
+                        .to.be.revertedWith("EInvalidCollateral");
         });
     }); // end "pauseCreditIssuance Function"
 
     describe("resumeCreditIssuance Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        it("calling with nullAddress reverts with EUnauthorized", async function () {
+            await expect(vault.resumeCreditIssuance(nullAddress))
+                        .to.be.revertedWith("EUnauthorized");
         });
+
+        it("calling with geniAddress reverts with EUnauthorized", async function () {
+            await expect(vault.resumeCreditIssuance(genius.address))
+                        .to.be.revertedWith("EUnauthorized");
+        });
+
+// TODO -- review intention
+        it("creditAccounting flags set to VAULT_ACTIVE | VAULT_REFUND_OVERAGE, refund overage off", async function () {
+            const myCreditAccountingInit = new CreditAccountingStorage(... await vault.creditAccounting(dai.address));
+            await vault.resumeCreditIssuance(dai.address);
+            const myCreditAccountingFin = new CreditAccountingStorage(... await vault.creditAccounting(dai.address));
+            const expectedFlags = ( myCreditAccountingInit.flags & VAULT_REFUND_OVERAGE )
+                                  | VAULT_ACTIVE;
+            expect(myCreditAccountingFin.flags, "flags mismatch").to.be.equal(expectedFlags);
+        });
+
+        it("creditAccounting flags set to VAULT_ACTIVE | VAULT_REFUND_OVERAGE, refund overage on", async function () {
+            // set refund overage on
+            const myCreditAccountingInit = new CreditAccountingStorage(... await vault.creditAccounting(dai.address));
+            const collateral = dai.address;
+            const updatedFlags = myCreditAccountingInit.flags | VAULT_REFUND_OVERAGE;
+            const myCreditAccountingStorage = new CreditAccountingStorage(0,0,updatedFlags,0)
+            await vault.updateCreditAccountingMock(collateral, myCreditAccountingStorage);
+
+            const myCreditAccountingMid = new CreditAccountingStorage(... await vault.creditAccounting(dai.address));
+            const expectedFlags = ( myCreditAccountingMid.flags & VAULT_REFUND_OVERAGE )
+                                  | VAULT_ACTIVE;
+
+            await vault.resumeCreditIssuance(dai.address);
+            const myCreditAccountingFin = new CreditAccountingStorage(... await vault.creditAccounting(dai.address));
+            expect(myCreditAccountingFin.flags, "flags mismatch").to.be.equal(expectedFlags);
+        });
+
+        it("when all flags set -- including VAULT_ACTIVE-- calling reverts with EInvalidCollateral", async function () {
+            // set collateral to have all flags. This includes VAULT_ACTIVE, making a distinct clarification
+            // as to whether we want a flag match or an absolute match.
+            const collateral = dai.address;
+            const myCreditAccountingStorage = new CreditAccountingStorage(0,0,2**8-1,0)
+            await vault.updateCreditAccountingMock(collateral, myCreditAccountingStorage);
+            const myCreditAccountingFin = new CreditAccountingStorage(... await vault.creditAccounting(collateral));
+
+            await expect(vault.resumeCreditIssuance(collateral))
+                        .to.be.revertedWith("EInvalidCollateral");
+        });
+
+        describe("setting updatedFlags = VAULT_EXISTS", function () {
+
+// TODO -- Review: we need to set VAULT_EXISTS as flags (not | ), which seems wrong
+            beforeEach(async function () {
+                const collateral = dai.address;
+                const updatedFlags = VAULT_EXISTS;
+                const myCreditAccountingStorage = new CreditAccountingStorage(0, 0, updatedFlags, 0)
+                await vault.updateCreditAccountingMock(collateral, myCreditAccountingStorage);
+            });
+
+            it("can be called directly with dai as param", async function () {
+                await vault.resumeCreditIssuance(dai.address);
+            });
+
+            it("'when' attribute updated to present timestamp", async function () {
+                // advance time so that current "when" is far away
+                await advanceBlockchainTime(ethers.provider, 7*24*3600);
+
+                // get creditAccounting values before and after resumeCreditIssuance
+                const mCreditRateStorageInit = new CreditRateStorage(... await vault.creditRate(dai.address));
+                await vault.resumeCreditIssuance(dai.address);
+                const mCreditRateStorageFin = new CreditRateStorage(... await vault.creditRate(dai.address));
+
+                // get timestamp for comparisons
+                const block = await hre.ethers.provider.getBlock('latest');
+                const ts = block.timestamp;
+
+                console.log({mCreditRateStorageInit});
+                console.log({mCreditRateStorageFin});
+
+                expect(mCreditRateStorageInit.when.sub(ts).abs(), "initial when should be far away").to.be.at.least(1000);
+
+                // compare final 'when'
+                expect(mCreditRateStorageFin.when.sub(ts).abs(), "final when should be close").to.be.at.most(10);
+            });
+
+// TODO -- confirm intention
+            it("calling twice reverts with EInvalidCollateral", async function () {
+                await vault.resumeCreditIssuance(dai.address);
+                await expect(vault.resumeCreditIssuance(dai.address))
+                            .to.be.revertedWith("EInvalidCollateral");
+            });
+        }); // end "setting updatedFlags = updatedFlags"
     }); // end "resumeCreditIssuance Function"
 
 // TODO -- do this test on the "situational tests" phase
@@ -339,6 +496,9 @@ describe("Vault Contract", function () {
         });
     }); // end "issueGeniusCreditWithPermit Function"
 
+
+
+// TODO -- continue here
 // TODO -- this function looks like it is not fully implemented
     describe("migrationAddMiner Function", function () {
         it("test1", async function () {

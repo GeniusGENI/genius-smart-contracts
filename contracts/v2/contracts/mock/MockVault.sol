@@ -209,6 +209,22 @@ contract MockVault is Vault {
      *
      **************************************************************************/
 
+    function pauseCreditIssuanceMock(address token) external {
+        _pauseCreditIssuance(token);
+    }
+
+    /**
+     * @notice Updates the CreditAccountingStorage for a given address.
+     * @param collateral The address of the collateral.
+     * @param creditAccount The CreditAccountingStorage struct.
+     */
+    function updateCreditAccountingMock(
+        address collateral,
+        CreditAccountingStorage memory creditAccount
+    ) external {
+        creditAccounting[collateral] = creditAccount;
+    }
+
     /***************************************************************************
      *
      *
