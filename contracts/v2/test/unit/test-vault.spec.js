@@ -4,7 +4,7 @@
 // Coverage Tests: npx hardhat coverage
 
 const { PackedSettleGeniusCredit, PackedNewGeniusMiner, TotalCreditStorage, RefundStorage,
-        MinerCreditStorage, CreditAccountingStorage, CreditRateStorage
+        MinerCreditStorage, CreditAccountingStorage, CreditRateStorage, RefundAccounting
        } = require('../../utils/structures.js');
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares, modifyAllContractsFile,
@@ -617,14 +617,34 @@ describe("Vault Contract", function () {
             expect(amount).to.be.equal(myRefundStorage.amount);
         });
 
-        it("cacheRefundAccounting updated as expected", async function () {
-            // create non-null refund
-            const user = addr1.address;
-            const myRefundStorage = new RefundStorage(2000,3000,4000);
-            await vault.updateRefundMock(user, myRefundStorage)
+        [true, false].forEach(sendRefund => {
+            it(`cacheRefundAccounting (CreditAccountingStorage) for ETH updated as expected with sendRefund=${sendRefund}`, async function () {
+                const collateral = dai.address;
+                const initialRefunds = ethers.BigNumber.from("7000000000");
 
-            expect(0, "test not implemented").to.be.equal(1);
-        });
+                // create non-null refund
+                const user = addr1.address;
+                const myRefundStorage = new RefundStorage(2000,3000,4000);
+                await vault.updateRefundMock(user, myRefundStorage)
+
+                // set refunds for eth
+                const myCreditAccountingStorage = new CreditAccountingStorage(0,0,0,initialRefunds)
+
+                await vault.updateCreditAccountingMock(nullAddress, myCreditAccountingStorage);
+
+                // calculated expected refunds. Note, we use nullAddress to get ETH amount
+                const myCreditAccountingInit = await vault.creditAccounting(nullAddress);
+                const expectedRefunds = myCreditAccountingInit.refunds.sub(myRefundStorage.amount);
+
+                // Process refund with sendRefund variable
+                await vault.connect(addr2).processRefundMock(addr1.address, sendRefund);
+
+                // Note, we use nullAddress to get ETH amount
+                const myCreditAccountingFin = await vault.creditAccounting(nullAddress);
+
+                expect(myCreditAccountingFin.refunds).to.be.equal(expectedRefunds);
+            });
+        }); // end true/false sendRefund loop
 
         it("exploit test??", async function () {
             // create non-null refund
@@ -634,10 +654,24 @@ describe("Vault Contract", function () {
 
             expect(0, "test not implemented").to.be.equal(1);
         });
-
-
     }); // end "_processRefund Function"
 
+    describe("_cacheRefundAccounting Function", function () {
+        beforeEach(async function () {
+            const balBefore = await ethers.provider.getBalance(owner.address);
+        });
+        it("test1", async function () {
+            const ra = new RefundAccounting(1000, 5000);
+            await vault.saveRefundAccountingMock(ra)
+            expect(0, "test not implemented").to.be.equal(1);
+        });
+
+    }); // end "_cacheRefundAccounting Function"
+
+
+// TODO --
+//_cacheRefundAccounting
+//_saveRefundAccounting
 
     describe("claimRefund Function", function () {
         it("should emit ClaimRefund event with correct values", async function () {

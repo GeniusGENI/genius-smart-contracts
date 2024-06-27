@@ -445,6 +445,13 @@ class CreditRateStorage {
     }
 }
 
+class RefundAccounting {
+    constructor(flags = 0, refunds = 0) {
+        this.flags = ethers.BigNumber.from(flags);
+        this.refunds = ethers.BigNumber.from(refunds);
+    }
+}
+
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
@@ -452,5 +459,6 @@ module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodaySt
                    PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, MinerFlags,
                    MinerCollateralAuctionStorage, PackedMintNft, OwnerCappedDistCredit, MinerCredit,
                    MinerReservedStorage, RewardSummary, PackedSettleGeniusCredit, TotalCreditStorage,
-                   RefundStorage, MinerCreditStorage, CreditAccountingStorage, CreditRateStorage
+                   RefundStorage, MinerCreditStorage, CreditAccountingStorage, CreditRateStorage,
+                   RefundAccounting
                  };

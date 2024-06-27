@@ -238,7 +238,11 @@ contract MockVault is Vault {
 
     function updateRefundMock(address user, RefundStorage calldata refundStorage) external {
     refund[user] = refundStorage;
-}
+    }
+
+    function saveRefundAccountingMock(RefundAccounting memory ra) public {
+        _saveRefundAccounting(ra);
+    }
 
     /***************************************************************************
      *
