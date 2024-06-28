@@ -716,12 +716,14 @@ describe("Vault Contract", function () {
         const MAX_TOTAL_REFUNDS = hre.ethers.BigNumber.from("2").pow(94).sub(1);
         const MAX_USER_REFUND = hre.ethers.BigNumber.from("2").pow(88).sub(1);
 
+// TODO -- this error appears to come from _issueGeniusCredit function and not be part of this functionality -- confirm intention
         it("refund over MAX_TOTAL_REFUNDS reverts with EUnableToRefund", async function () {
             const ra = new RefundAccounting(flags = 1000, refunds = MAX_TOTAL_REFUNDS.add(1));
             await expect(vault.saveRefundAccountingMock(ra))
                         .to.be.revertedWith("EUnableToRefund");
         });
 
+// TODO -- this error appears to come from _issueGeniusCredit function and not be part of this functionality -- confirm intention
         it("2**255 refund reverts with EUnableToRefund", async function () {
             const ra = new RefundAccounting(flags = 1000, refunds = hre.ethers.BigNumber.from("2").pow(255));
             await expect(vault.saveRefundAccountingMock(ra))
