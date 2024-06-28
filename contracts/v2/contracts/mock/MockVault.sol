@@ -248,6 +248,20 @@ contract MockVault is Vault {
         _saveRefundAccounting(ra);
     }
 
+    /**
+     * @notice PUBLIC FACING
+     * @param token contract's address
+     * @return rate current issue rate
+     */
+    function issueRateMock(
+        CreditAccountingStorage memory ca,
+        CreditRateStorage memory col,
+        IVaultPublic.TotalCreditStorage memory tc,
+        address token
+    ) external view returns(uint256 rate) {
+        return _issueRate(ca, col, tc, token);
+    }
+
     /***************************************************************************
      *
      *

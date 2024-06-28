@@ -9,7 +9,7 @@ const { PackedSettleGeniusCredit, PackedNewGeniusMiner, TotalCreditStorage, Refu
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares, modifyAllContractsFile,
         checkDataFitsClass} = require('../../utils/index.js');
-const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
+const { GENIUS_LAUNCH_TIME, GENIUS_PRECISION } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 //const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
 //      } = require("./calculatedResults/calendar")
@@ -1276,10 +1276,69 @@ describe("Vault Contract", function () {
     }); // end "expireOwnRefund Function"
 
 // TODO -- come back to as it is complicated
+// TODO -- ChatgpT suggestions:
+//GENI Token: If the token is GENI, the function returns a fixed rate.
+//Non-active Collaterals: If the collateral is inactive or paused, it returns the last rate.
+//Time Calculation: Calculates the number of days since the last issuance.
+//Rate Decay: Applies decay to the rate based on the number of phi days.
+//Minimum Rate: Ensures the rate doesn't fall below a minimum threshold.
+    /**
+     * ************  Notes from solidity function *******************************
+     * @dev  calculates and returns the latest collateral issue rate for
+     *       issuing credit into a collateral miner.  This "issueRate" calculator
+     *       must enforce a rule that if the Miner's Weight is a weighted value
+     *       within the 25-30th percentile, then 36 units for a precision 6
+     *       ERC-20 token's issue rate will effectively increase the issue rate
+     *       when it is pumped by the "_issueGeniusCredit" function.
+     *
+     *  This value must
+     *          not be less than a certain value, or else it will become
+     *          impossible for the Credit Issue Rate to be pumped by math.  This
+     *          value is effectively a "Market Value" for receiving GENI Credit.
+     *
+    */
     describe("issueRate Function", function () {
-        it("test1", async function () {
+        it("token == GENIUS_CONTRACT_TOKEN,  returns GENIUS_PRECISION", async function () {
+            const expectedRate = GENIUS_PRECISION;
+            const rate = await vault.issueRate(genius.address);
+            expect(rate).to.be.equal(expectedRate);
+        });
+
+        it("if VAULT_EXISTS flag, return col.rate", async function () {
+            const expectedRate = GENIUS_PRECISION;
+            const rate = await vault.issueRate(genius.address);
             expect(0, "not implemented").to.be.equal(1);
         });
+
+        describe("mock function direct access", function () {
+            it("Mock function, token == GENIUS_CONTRACT_TOKEN, return GENIUS_PRECISION", async function () {
+                // Create instances of the storage classes with default values
+                const ca = new CreditAccountingStorage();
+                const col = new CreditRateStorage();
+                const tc = new TotalCreditStorage();
+
+                // Call the function with GENIUS_CONTRACT_TOKEN
+                const rate = await vault.issueRateMock(ca, col, tc, genius.address);
+
+                // Check if the returned rate is equal to GENIUS_PRECISION
+                expect(rate).to.equal(GENIUS_PRECISION);
+            });
+
+    // TODO -- we will want to explore the various scenarios
+            it("other tests", async function () {
+                // Create instances of the storage classes with default values
+                const ca = new CreditAccountingStorage();
+                const col = new CreditRateStorage();
+                const tc = new TotalCreditStorage();
+
+                // Call the function with GENIUS_CONTRACT_TOKEN
+                const rate = await vault.issueRateMock(ca, col, tc, genius.address);
+
+                // Check if the returned rate is equal to GENIUS_PRECISION
+                expect(rate).to.equal(GENIUS_PRECISION);
+                expect(0, "not implemented").to.equal(1);
+            });
+        }); // end "mock function direct access"
     }); // end "issueRate Function"
 
     describe("price Function", function () {
@@ -1341,8 +1400,8 @@ describe("Vault Contract", function () {
 
 // internal functions
 
-//_cacheRefundAccounting
-//_saveRefundAccounting
+
+// TODO -- evaluate if we need mock function to access and test these:
 //_geniusMaxSupply
 //_pumpIssueRate
 //_emitNewRedeemRate
