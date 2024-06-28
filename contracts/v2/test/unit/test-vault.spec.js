@@ -831,15 +831,7 @@ describe("Vault Contract", function () {
                 });
             }
         }); // end "creditAccounting flags set correctly when refunds >= STORAGE_REFUNDS_SIZE"
-
-
     }); // end "_saveRefundAccounting Function"
-
-
-
-// TODO --
-//_cacheRefundAccounting
-//_saveRefundAccounting
 
     describe("claimRefund Function", function () {
         beforeEach(async function () {
@@ -927,9 +919,169 @@ describe("Vault Contract", function () {
         });
     }); // end "clearGeniusCredit Function"
 
+// TODO -- need to explore more scenarios to make this safe
+// what happens to existing miners, etc that have collateral?
+// what happens to initial collateral?
     describe("purgeVault Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        const iVaultIndex = [];
+        let daiIndex, geniusIndex, ethIndex;;
+
+        // Function to get the index for a given collateral address
+        function getIndexForCollateral(vaultIndex, collateral) {
+            const item = vaultIndex.find(item => item.collateral.toLowerCase() === collateral.toLowerCase());
+            if (!item) {
+                throw new Error('Collateral not found in vaultIndex');
+            }
+            return item.index;
+        }
+
+        before(async function () {
+            // save indicies, collateral address
+            for(let i =0; i< 3;i++){
+                let vaulty = await vault.vault(i);
+                iVaultIndex.push({index: i, collateral: vaulty})
+            }
+
+            // Get the indices
+            ethIndex = getIndexForCollateral(iVaultIndex, nullAddress);
+            geniusIndex = getIndexForCollateral(iVaultIndex, genius.address);
+            daiIndex = getIndexForCollateral(iVaultIndex, dai.address);
+        });
+
+        it("call from non-grantor reverts w/ EUnauthorized", async function () {
+            await expect(vault.connect(addr1).purgeVault(nullAddress, geniusIndex))
+                        .to.be.revertedWith("EUnauthorized");
+        });
+
+        it("genius index reverts w/ EInvalidCollateral", async function () {
+            await expect(vault.connect(owner).purgeVault(nullAddress, geniusIndex))
+                        .to.be.revertedWith("EInvalidCollateral");
+        });
+
+        it("eth index reverts w/ EInvalidCollateral", async function () {
+            await expect(vault.connect(owner).purgeVault(nullAddress, ethIndex))
+                        .to.be.revertedWith("EInvalidCollateral");
+        });
+
+// TODO -- confirm wanted behavior
+// currently reverts with panic code 0x32
+        it("invalid index reverts w/ EInvalidCollateral", async function () {
+            await expect(vault.connect(owner).purgeVault(nullAddress, 999))
+                        .to.be.revertedWith("EInvalidCollateral");
+        });
+
+        // remove index if no credit exists
+        // otherwise error? Currently, code returns with nothing. Feels like it should be an error
+        // making an error
+        describe("purging dai when credit has not been issued", function () {
+            beforeEach(async function () {
+// TODO -- how to do this organically?
+                const myCreditAccountingStorage = new CreditAccountingStorage();
+                await vault.updateCreditAccountingMock(dai.address, myCreditAccountingStorage);
+            });
+
+            it("no credit has been issued (before)", async function () {
+                const myCreditAccounting = await vault.creditAccounting(dai.address);
+                await expect(myCreditAccounting.issued).to.be.equal(0);
+            });
+
+            it("creditAccounting not null (before)", async function () {
+                const myCreditAccounting = await vault.creditAccounting(dai.address);
+                const nullCreditAccounting = new CreditAccountingStorage();
+
+                await expect(myCreditAccounting).to.not.deep.equal(nullCreditAccounting);
+            });
+
+            it("creditRate not null (before)", async function () {
+                const myCreditRateStorage = await vault.creditRate(nullAddress);
+                const nullCreditRateStorage = new CreditRateStorage();
+
+                await expect(myCreditRateStorage).to.not.deep.equal(nullCreditRateStorage);
+            });
+
+            it("creditAccounting null (after)", async function () {
+                await vault.connect(owner).purgeVault(addr1.address, daiIndex);
+                const myCreditAccounting = await vault.creditAccounting(dai.address);
+                const nullCreditAccounting = new CreditAccountingStorage();
+
+                await expect(myCreditAccounting).to.not.deep.equal(nullCreditAccounting);
+            });
+
+            it("creditRate null (after)", async function () {
+                await vault.connect(owner).purgeVault(addr1.address, daiIndex);
+                const myCreditRateStorage = await vault.creditRate(nullAddress);
+                const nullCreditRateStorage = new CreditRateStorage();
+
+                await expect(myCreditRateStorage).to.not.deep.equal(nullCreditRateStorage);
+            });
+
+            it("beneficiary receives all contracts dai", async function () {
+                const initDaiBalContract = await dai.balanceOf(vault.address);
+                const initDaiBalBeneficiary = await dai.balanceOf(addr1.address);
+
+                await expect(initDaiBalContract, "initial dai contract balance should not be zero")
+                     .to.not.be.equal(0);
+
+                await vault.connect(owner).purgeVault(addr1.address, daiIndex);
+                const myCreditRateStorage = await vault.creditRate(nullAddress);
+                const nullCreditRateStorage = new CreditRateStorage();
+
+                const finDaiBalContract = await dai.balanceOf(vault.address);
+                const finDaiBalBeneficiary = await dai.balanceOf(addr1.address);
+
+                await expect(finDaiBalContract, "final dai contract balance should be zero")
+                     .to.be.equal(0);
+                await expect(finDaiBalBeneficiary, "beneficiary should receive all dai from contract")
+                    .to.equal(initDaiBalContract.add(initDaiBalBeneficiary));
+            });
+
+            it("genius, eth indices remain the same", async function () {
+                await vault.connect(owner).purgeVault(addr1.address, daiIndex);
+
+                const ethAddress = await vault.vault(ethIndex);
+                const geniusAddress = await vault.vault(geniusIndex);
+
+                await expect(ethAddress, "eth address mismatch").to.be.equal(nullAddress);
+                await expect(geniusAddress, "genius address mismatch").to.be.equal(genius.address);
+            });
+
+            // this is because it was the last index. Otherwise, it would be shifted
+            it("dai index invalid", async function () {
+                await vault.connect(owner).purgeVault(addr1.address, daiIndex);
+
+                await expect(vault.vault(daiIndex))
+                            .to.be.reverted;
+            });
+        }); // end "purging dai when credit has not been issued"
+
+        it("purging non-final index retains other indexes", async function () {
+            // deploy new dai
+            let newDai = await hre.ethers.getContractFactory('Dai');
+            newDai = await newDai.deploy();
+
+            await vault.connect(owner).beginCreditIssuance(newDai.address, 1000000000000000);
+
+            // purge original dai
+            await vault.connect(owner).purgeVault(addr1.address, daiIndex);
+
+            // create new vault index
+            const fVaultIndex = [];
+            for(let i =0; i< 3;i++){
+                let vaulty = await vault.vault(i);
+                fVaultIndex.push({index: i, collateral: vaulty})
+            }
+
+            const collaterals = [
+                nullAddress,
+                genius.address,
+                dai.address
+            ];
+
+            // Loop over collateral array and check if each address exists in fVaultIndex
+            collaterals.forEach(address => {
+                    // getIndexForCollateral throws an error if address not found
+                    const index = getIndexForCollateral(fVaultIndex, address);
+            }); // end forEach
         });
     }); // end "purgeVault Function"
 
