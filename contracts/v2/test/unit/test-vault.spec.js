@@ -146,7 +146,6 @@ describe("Vault Contract", function () {
 
         it("creditAccounting exists and is of type CreditAccountingStorage", async function () {
             const creditAccounting = await vault.creditAccounting(addr1.address);
-            console.log({creditAccounting})
             checkDataFitsClass(creditAccounting, CreditAccountingStorage);
         });
 
@@ -659,22 +658,178 @@ describe("Vault Contract", function () {
     describe("_cacheRefundAccounting Function", function () {
         beforeEach(async function () {
         });
-        it("test1", async function () {
-            const ra = new RefundAccounting(1000, 5000);
-            await vault.cacheRefundAccountingMock()
-            expect(0, "test not implemented").to.be.equal(1);
+
+// TODO -- review logic/intention of smart contract
+        it("full overage adds 252 << 86 to refunds", async function () {
+            // set creditAccounting of ETH to have overage and balance
+            const updatedFlags = VAULT_REFUND_OVERAGE;
+            const myCreditAccountingStorage = new CreditAccountingStorage(0,0,updatedFlags,
+                hre.ethers.BigNumber.from("10").pow(18));
+            await vault.updateCreditAccountingMock(nullAddress, myCreditAccountingStorage);
+
+            // Shift VAULT_REFUND_OVERAGE left by 86 bits
+            const shiftedValue = ethers.BigNumber.from(VAULT_REFUND_OVERAGE).shl(86);
+
+            // Perform bitwise OR with myCreditAccountingStorage.refund
+            const expectedRefund = shiftedValue.or(myCreditAccountingStorage.refunds);
+
+            const ra = new RefundAccounting(... await vault.cacheRefundAccountingMock());
+
+            expect(ra.refunds).to.be.equal(expectedRefund);
         });
 
+        it("128 overage flag adds 128 << 86 to refunds", async function () {
+            // set creditAccounting of ETH to have overage and balance
+            const updatedFlags = 128;
+            const myCreditAccountingStorage = new CreditAccountingStorage(0,0,updatedFlags,
+                hre.ethers.BigNumber.from("10").pow(18));
+            await vault.updateCreditAccountingMock(nullAddress, myCreditAccountingStorage);
+
+            // Shift VAULT_REFUND_OVERAGE left by 86 bits
+            const shiftedValue = ethers.BigNumber.from(
+                myCreditAccountingStorage.flags & VAULT_REFUND_OVERAGE).shl(86);
+
+            // Perform bitwise OR with myCreditAccountingStorage.refund
+            const expectedRefund = shiftedValue.or(myCreditAccountingStorage.refunds);
+
+            const ra = new RefundAccounting(... await vault.cacheRefundAccountingMock());
+
+            expect(ra.refunds).to.be.equal(expectedRefund);
+        });
+
+        it("no overage flag returns refunds", async function () {
+            // set creditAccounting of ETH to have overage and balance
+            const updatedFlags = 0;
+            const myCreditAccountingStorage = new CreditAccountingStorage(0,0,updatedFlags,
+                hre.ethers.BigNumber.from("10").pow(18));
+            await vault.updateCreditAccountingMock(nullAddress, myCreditAccountingStorage);
+
+            const ra = new RefundAccounting(... await vault.cacheRefundAccountingMock());
+
+            expect(ra.refunds).to.be.equal(myCreditAccountingStorage.refunds);
+        });
     }); // end "_cacheRefundAccounting Function"
 
+// TODO -- review intention
     describe("_saveRefundAccounting Function", function () {
-        beforeEach(async function () {
+        const STORAGE_REFUNDS_SIZE = hre.ethers.BigNumber.from("2").pow(88).sub(1);
+        const MAX_TOTAL_REFUNDS = hre.ethers.BigNumber.from("2").pow(94).sub(1);
+        const MAX_USER_REFUND = hre.ethers.BigNumber.from("2").pow(88).sub(1);
+
+        it("refund over MAX_TOTAL_REFUNDS reverts with EUnableToRefund", async function () {
+            const ra = new RefundAccounting(flags = 1000, refunds = MAX_TOTAL_REFUNDS.add(1));
+            await expect(vault.saveRefundAccountingMock(ra))
+                        .to.be.revertedWith("EUnableToRefund");
         });
-        it("test1", async function () {
-            const ra = new RefundAccounting(1000, 5000);
+
+        it("2**255 refund reverts with EUnableToRefund", async function () {
+            const ra = new RefundAccounting(flags = 1000, refunds = hre.ethers.BigNumber.from("2").pow(255));
+            await expect(vault.saveRefundAccountingMock(ra))
+                        .to.be.revertedWith("EUnableToRefund");
+        });
+
+        it("refund of MAX_TOTAL_REFUNDS does not revert", async function () {
+            const ra = new RefundAccounting(flags = 0, refunds = MAX_TOTAL_REFUNDS);
             await vault.saveRefundAccountingMock(ra)
-            expect(0, "test not implemented").to.be.equal(1);
         });
+
+        it("creditAccounting set to refunds input when refunds < STORAGE_REFUNDS_SIZE", async function () {
+            const ra = new RefundAccounting(flags = 0, refunds = 5000);
+            await vault.saveRefundAccountingMock(ra)
+
+            // get updated credit accounting
+            const myCreditAccounting = await vault.creditAccounting(nullAddress);
+
+            expect(myCreditAccounting.refunds).to.be.equal(ra.refunds);
+        });
+
+        it("creditAccounting set to refunds input when refunds >= STORAGE_REFUNDS_SIZE", async function () {
+            const ra = new RefundAccounting(flags = 1000, refunds = 5000);
+            await vault.saveRefundAccountingMock(ra)
+
+            // get updated credit accounting
+            const myCreditAccounting = await vault.creditAccounting(nullAddress);
+
+            expect(myCreditAccounting.refunds).to.be.equal(ra.refunds);
+        });
+
+        describe("refunds >= STORAGE_REFUNDS_SIZE", function () {
+            // Generate test cases with varying 6 leftmost bits
+            for (let i = 0; i < 64; i++) {
+                it(`flags, refunds, and cacheRefund set correctly for refund value with leftmost 6 bits: ${i}`, async function () {
+                    const lessSigValue = ethers.BigNumber.from(ethers.utils.randomBytes(11)); // 88 bits
+                    const leftmostBits = ethers.BigNumber.from(i).shl(88);
+                    const fullValue = leftmostBits.or(lessSigValue);
+
+                    // Create a new RefundAccounting object
+                    const raArg = {
+                        flags: 255,
+                        refunds: fullValue
+                    };
+
+                    // Save the RefundAccounting object
+                    await vault.saveRefundAccountingMock(raArg);
+
+                    // Get updated credit accounting
+                    const myCreditAccounting = await vault.creditAccounting(nullAddress);
+
+                    // Assert the refunds value is set correctly
+                    expect(myCreditAccounting.refunds, "refunds should equal right 87 bits")
+                        .to.be.equal(lessSigValue);
+
+                    // Assert flags set correctly
+                    const expectedFlags = (i << 2) | (raArg.flags & VAULT_MASK_FLAGS);
+                    expect(myCreditAccounting.flags, "flags should equal expectedFlags")
+                        .to.be.equal(expectedFlags);
+
+                    // Assert refunds should only be the "randomVal
+                    const ra = new RefundAccounting(... await vault.cacheRefundAccountingMock());
+                    expect(ra.refunds, "cached refund should equal full value")
+                        .to.be.equal(fullValue);
+                });
+            }
+        }); // end "creditAccounting flags set correctly when refunds >= STORAGE_REFUNDS_SIZE"
+
+        describe("refunds < STORAGE_REFUNDS_SIZE", function () {
+            // Generate test cases with varying 4-bit shifts
+            const numCases = 11;
+            const step = 4;
+
+            for (let i = 0; i < numCases; i++) {
+                const shiftAmount = i * step;
+                it(`flags, refunds, and cacheRefund set correctly for refund value with ${shiftAmount} bit shift`, async function () {
+                    const lessSigValue = ethers.BigNumber.from(ethers.utils.randomBytes(i+1));
+                    const fullValue = lessSigValue;
+
+                    // Create a new RefundAccounting object
+                    const raArg = {
+                        flags: 255,
+                        refunds: fullValue
+                    };
+
+                    // Save the RefundAccounting object
+                    await vault.saveRefundAccountingMock(raArg);
+
+                    // Get updated credit accounting
+                    const myCreditAccounting = await vault.creditAccounting(nullAddress);
+
+                    // Assert the refunds value is set correctly
+                    expect(myCreditAccounting.refunds, "refunds should equal right 87 bits")
+                        .to.be.equal(lessSigValue);
+
+                    // Assert flags set correctly
+                    const expectedFlags = raArg.flags & VAULT_MASK_FLAGS;
+                    expect(myCreditAccounting.flags, "flags should equal raArg.flags & VAULT_MASK_FLAGS")
+                        .to.be.equal(expectedFlags);
+
+                    // Assert refunds should only be the "randomVal"
+                    const ra = new RefundAccounting(...await vault.cacheRefundAccountingMock());
+                    expect(ra.refunds, "cached refund should equal full value")
+                        .to.be.equal(fullValue);
+                });
+            }
+        }); // end "creditAccounting flags set correctly when refunds >= STORAGE_REFUNDS_SIZE"
+
 
     }); // end "_saveRefundAccounting Function"
 
