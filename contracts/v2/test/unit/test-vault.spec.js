@@ -1275,6 +1275,7 @@ describe("Vault Contract", function () {
         });
     }); // end "expireOwnRefund Function"
 
+// TODO -- come back to as it is complicated
     describe("issueRate Function", function () {
         it("test1", async function () {
             expect(0, "not implemented").to.be.equal(1);
