@@ -1086,14 +1086,192 @@ describe("Vault Contract", function () {
     }); // end "purgeVault Function"
 
     describe("expireRefund Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        beforeEach(async function () {
+            const balBefore = await ethers.provider.getBalance(owner.address);
+
+            // Inorganically, Send ETH to the vault's address
+            const sendValue = balBefore.div(10);
+            await owner.sendTransaction({
+                to: vault.address,
+                value: sendValue
+            });
+
+            // set refund as 1 eth
+            const myCreditAccountingStorage = new CreditAccountingStorage(
+                0,0,0,hre.ethers.BigNumber.from("10").pow(18))
+            await vault.updateCreditAccountingMock(nullAddress, myCreditAccountingStorage);
+
         });
+
+        it("when ts < expiration, reverts w/ ERefundNotExpired", async function () {
+            // get current ts
+            // get timestamp for comparisons
+            const block = await hre.ethers.provider.getBlock('latest');
+            const ts = block.timestamp;
+
+            const myRefundStorage = new RefundStorage(
+                amount=2000,expiration=ts+99999,unused=4000);
+            await vault.updateRefundMock(addr1.address, myRefundStorage)
+
+            await expect(vault.expireRefund(addr1.address))
+                        .to.be.revertedWith("ERefundNotExpired");
+        });
+
+        it("when expiration == 0, reverts w/ ERefundNotExpired", async function () {
+            const myRefundStorage = new RefundStorage(
+                amount=2000,expiration=0,unused=4000);
+            await vault.updateRefundMock(addr1.address, myRefundStorage)
+
+            await expect(vault.expireRefund(addr1.address))
+                        .to.be.revertedWith("ERefundNotExpired");
+        });
+
+        it("when refund amount == 0, reverts w/ EInvalidRefund", async function () {
+            const myRefundStorage = new RefundStorage(
+                amount=0,expiration=25,unused=4000);
+            await vault.updateRefundMock(addr1.address, myRefundStorage)
+
+            await expect(vault.expireRefund(addr1.address))
+                        .to.be.revertedWith("EInvalidRefund");
+        });
+
+        it("ExpireRefund event emitted with correct values", async function () {
+            const myRefundStorage = {
+                amount: 5000,
+                expiration: 3,
+                unused: 4000
+            };
+            await vault.updateRefundMock(addr1.address, myRefundStorage);
+
+            const tx = await vault.connect(addr2).expireRefund(addr1.address);
+
+            // Check that the event exists
+            const receipt = await tx.wait();
+            const event = receipt.events.find(e => e.event === 'ExpireRefund');
+            expect(event, "ExpireRefund event should exist").to.not.be.undefined;
+
+            // Check that the event is emitted with correct values
+            await expect(tx)
+                .to.emit(vault, 'ExpireRefund')
+                .withArgs(addr2.address, myRefundStorage.amount);
+        });
+
+        it("caller does not receive any ETH", async function () {
+            // Set up refundable values
+            const myRefundStorage = {
+                amount: hre.ethers.BigNumber.from("10").pow(18),
+                expiration: 3,
+                unused: 4000
+            };
+            await vault.updateRefundMock(addr1.address, myRefundStorage);
+
+            const caller = addr2; // This is an account, not an address
+
+            // Get initial ETH balance of caller
+            const initialBalance = await hre.ethers.provider.getBalance(caller.address);
+
+            // Perform the transaction
+            const tx = await vault.connect(caller).expireRefund(addr1.address);
+
+            // Get final ETH balance of caller
+            const finalBalance = await hre.ethers.provider.getBalance(caller.address);
+
+            // Calculate gas cost of the transaction
+            const receipt = await tx.wait();
+            const gasUsed = receipt.gasUsed;
+            const gasPrice = tx.gasPrice;
+            const gasCost = gasUsed.mul(gasPrice);
+
+            // Calculate expected final balance
+//            const expectedFinalBalance = initialBalance.add(myRefundStorage.amount).sub(gasCost); // if they had received
+            const expectedFinalBalance = initialBalance.sub(gasCost);
+
+            // Assert (expect) that the final balance is equal to the expected final balance
+            expect(finalBalance).to.be.equal(expectedFinalBalance);
+        });
+
     }); // end "expireRefund Function"
 
     describe("expireOwnRefund Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        beforeEach(async function () {
+            const balBefore = await ethers.provider.getBalance(owner.address);
+
+            // Inorganically, Send ETH to the vault's address
+            const sendValue = balBefore.div(10);
+            await owner.sendTransaction({
+                to: vault.address,
+                value: sendValue
+            });
+
+            // set refund as 1 eth
+            const myCreditAccountingStorage = new CreditAccountingStorage(
+                0,0,0,hre.ethers.BigNumber.from("10").pow(18))
+            await vault.updateCreditAccountingMock(nullAddress, myCreditAccountingStorage);
+
+        });
+
+        it("when account has no refund, reverts w/ EInvalidRefund", async function () {
+            const myRefundStorage = new RefundStorage(
+                amount=0,expiration=25,unused=4000);
+            await vault.updateRefundMock(addr1.address, myRefundStorage)
+
+            await expect(vault.connect(addr1).expireOwnRefund())
+                        .to.be.revertedWith("EInvalidRefund");
+        });
+
+        it("ExpireRefund event emitted with correct values", async function () {
+            const myRefundStorage = {
+                amount: 5000,
+                expiration: 3,
+                unused: 4000
+            };
+            await vault.updateRefundMock(addr1.address, myRefundStorage);
+
+            const tx = await vault.connect(addr1).expireOwnRefund();
+
+            // Check that the event exists
+            const receipt = await tx.wait();
+            const event = receipt.events.find(e => e.event === 'ExpireRefund');
+            expect(event, "ExpireRefund event should exist").to.not.be.undefined;
+
+            // Check that the event is emitted with correct values
+            await expect(tx)
+                .to.emit(vault, 'ExpireRefund')
+                .withArgs(addr1.address, myRefundStorage.amount);
+        });
+
+        it("caller does not receive any ETH", async function () {
+            // Set up refundable values
+            const myRefundStorage = {
+                amount: hre.ethers.BigNumber.from("10").pow(18),
+                expiration: 3,
+                unused: 4000
+            };
+            await vault.updateRefundMock(addr1.address, myRefundStorage);
+
+            const caller = addr1; // This is an account, not an address
+
+            // Get initial ETH balance of caller
+            const initialBalance = await hre.ethers.provider.getBalance(caller.address);
+
+            // Perform the transaction
+            const tx = await vault.connect(caller).expireOwnRefund();
+
+            // Get final ETH balance of caller
+            const finalBalance = await hre.ethers.provider.getBalance(caller.address);
+
+            // Calculate gas cost of the transaction
+            const receipt = await tx.wait();
+            const gasUsed = receipt.gasUsed;
+            const gasPrice = tx.gasPrice;
+            const gasCost = gasUsed.mul(gasPrice);
+
+            // Calculate expected final balance
+//            const expectedFinalBalance = initialBalance.add(myRefundStorage.amount).sub(gasCost); // if they had received
+            const expectedFinalBalance = initialBalance.sub(gasCost);
+
+            // Assert (expect) that the final balance is equal to the expected final balance
+            expect(finalBalance).to.be.equal(expectedFinalBalance);
         });
     }); // end "expireOwnRefund Function"
 
