@@ -51,6 +51,7 @@ const BASIC_MINER_FLAGS = 32768;
 const MIN_PUMPABLE_RATE = 180000;
 const VAULT_PRECISION = ethers.BigNumber.from('10').pow(18);;
 const GENIUS_AND_VAULT_PRECISION = GENIUS_PRECISION.mul(VAULT_PRECISION);
+const MAX_REDEEM_RATE = ethers.BigNumber.from('2').pow(128).sub(1);
 
 const MinerFlagsEnums = {
   State: Object.freeze({
@@ -114,5 +115,6 @@ module.exports = {
     MINER_MAX_LEGACY,
     MIN_PUMPABLE_RATE,
     VAULT_PRECISION,
-    GENIUS_AND_VAULT_PRECISION
+    GENIUS_AND_VAULT_PRECISION,
+    MAX_REDEEM_RATE
 };

@@ -10,10 +10,12 @@ const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares, modifyAllContractsFile,
         checkDataFitsClass} = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME, GENIUS_PRECISION, MIN_PUMPABLE_RATE, PHI_PRECISION, PHI,
-        GENIUS_AND_VAULT_PRECISION, VAULT_PRECISION } = require('../../utils/constants.js');
+        GENIUS_AND_VAULT_PRECISION, VAULT_PRECISION, MAX_REDEEM_RATE } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 //const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
 //      } = require("./calculatedResults/calendar")
+const { setBalance } = require("@nomicfoundation/hardhat-network-helpers");
+
 const path = require('path');
 //const { parse } = require("../../utils");
 
@@ -1628,9 +1630,140 @@ describe("Vault Contract", function () {
     }); // end "pricePerToken Function"
 
     describe("redeemRate Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        const MAX_RATE = MAX_REDEEM_RATE.mul(VAULT_PRECISION);
+
+        function calculateExpectedRate(balance, ca) {
+            let expectedRate = balance
+                .mul(GENIUS_PRECISION)
+                .mul(VAULT_PRECISION)
+                .div(ca.issued.sub(ca.settled));
+
+            const MAX_RATE = MAX_REDEEM_RATE.mul(VAULT_PRECISION);
+            if (expectedRate.gt(MAX_RATE)) {
+                expectedRate = MAX_RATE;
+            }
+
+            return expectedRate;
+        }
+
+        it("token = genius, rate = GENIUS_PRECISION", async function () {
+            const rate = await vault.redeemRate(genius.address);
+            expect(rate).to.be.equal(GENIUS_PRECISION);
         });
+
+        describe("non-genius token", function () {
+            it("ca.issued == ca.settled, rate = 0", async function () {
+                const collateral = dai.address;
+                const myCreditAccountingStorage = new CreditAccountingStorage(555,555,0,0)
+                await vault.updateCreditAccountingMock(collateral, myCreditAccountingStorage);
+
+                const rate = await vault.redeemRate(collateral);
+                expect(rate).to.be.equal(0);
+            });
+
+            it("ETH, rate maxes out at MAX_REDEEM_RATE", async function () {
+                const collateral = nullAddress;
+                const ca = new CreditAccountingStorage(ethers.BigNumber.from(1), 0, 0, 0);
+                await vault.updateCreditAccountingMock(collateral, ca);
+
+                const initialBalance = await ethers.provider.getBalance(vault.address);
+
+                const minBalanceForMaxRate = MAX_REDEEM_RATE.div(GENIUS_PRECISION).mul(
+                    ca.issued.sub(ca.settled)).add(ca.refunds);
+                const overBal = minBalanceForMaxRate.mul(2);
+                let amountToSend = ethers.BigNumber.from(0);
+
+                // the min balance was HUGE -- well over 100 ether, so we needed to mint more
+                await setBalance(owner.address, minBalanceForMaxRate.mul(3));
+
+                if (initialBalance.lt(overBal)) {
+                    amountToSend = overBal.sub(initialBalance);
+                    if (amountToSend.gt(0)) {
+                        await owner.sendTransaction({ to: vault.address, value: amountToSend });
+                    }
+                }
+                const finalBalance = await ethers.provider.getBalance(vault.address);
+                const expectedRate = calculateExpectedRate(finalBalance, ca);
+
+                const rate = await vault.redeemRate(nullAddress);
+
+                expect(rate, "calculations as expected").to.be.equal(expectedRate);
+                expect(rate, "rate should equal max rate").to.be.equal(MAX_RATE);
+            });
+
+            it("DAI, ca.issued != ca.settled, rate = GENIUS_PRECISION", async function () {
+                const ca = new CreditAccountingStorage(ethers.BigNumber.from(1), ethers.BigNumber.from(0), 0, ethers.BigNumber.from(0));
+                await vault.updateCreditAccountingMock(dai.address, ca);
+
+                const initialBalance = await dai.balanceOf(vault.address);
+
+                const minBalanceForMaxRate = MAX_REDEEM_RATE.div(GENIUS_PRECISION)
+                    .mul(ca.issued.sub(ca.settled));
+                const overBal = minBalanceForMaxRate.mul(2);
+
+                let amountToSend = ethers.BigNumber.from(0);
+
+                if (initialBalance.lt(overBal)) {
+                    amountToSend = overBal.sub(initialBalance);
+                    if (amountToSend.gt(0)) {
+// TODO -- print more dai (we'd need to make a new function)? or adjust rate
+// But, as a note, this number is not specific to dai. all ERC20 tokens will require this HUGE balance -- or more.
+// this is the absolute minimum, where the multiplier (issued - settled) is 1
+                        console.log("dai amount to send");
+                        console.log({amountToSend});
+                        await dai.transfer(vault.address, amountToSend);
+                    }
+                }
+
+                const finalBalance = await dai.balanceOf(vault.address);
+                const expectedRate = calculateExpectedRate(finalBalance, ca);
+
+                const rate = await vault.redeemRate(dai.address);
+
+                expect(rate, "calculations as expected").to.be.equal(expectedRate);
+                expect(rate, "rate should equal max rate").to.be.equal(MAX_RATE);
+            });
+
+            it("ETH, rate matches calculations", async function () {
+                const collateral = nullAddress;
+                const ca = new CreditAccountingStorage(ethers.BigNumber.from(1), 0, 0, 0);
+                await vault.updateCreditAccountingMock(collateral, ca);
+
+                const initialBalance = await ethers.provider.getBalance(vault.address);
+
+                const minBalanceForMaxRate = MAX_REDEEM_RATE.div(GENIUS_PRECISION).mul(
+                    ca.issued.sub(ca.settled)).add(ca.refunds);
+
+                expect(initialBalance.lt(minBalanceForMaxRate),
+                    "initial balance should be lower than minBalanceForMaxRate").to.be.equal(true);
+
+                const expectedRate = calculateExpectedRate(initialBalance, ca);
+
+                const rate = await vault.redeemRate(nullAddress);
+
+                expect(rate, "calculations as expected").to.be.equal(expectedRate);
+            });
+
+            it("DAI, rate matches calculations", async function () {
+                const ca = new CreditAccountingStorage(ethers.BigNumber.from(1), ethers.BigNumber.from(0), 0, ethers.BigNumber.from(0));
+                await vault.updateCreditAccountingMock(dai.address, ca);
+
+                const initialBalance = await dai.balanceOf(vault.address);
+
+                const minBalanceForMaxRate = MAX_REDEEM_RATE.div(GENIUS_PRECISION)
+                    .mul(ca.issued.sub(ca.settled));
+
+                expect(initialBalance.lt(minBalanceForMaxRate),
+                    "initial balance should be lower than minBalanceForMaxRate").to.be.equal(true);
+
+                const expectedRate = calculateExpectedRate(initialBalance, ca);
+
+                const rate = await vault.redeemRate(dai.address);
+
+                expect(rate, "calculations as expected").to.be.equal(expectedRate);
+            });
+
+        }); // end "non-genius token"
     }); // end "redeemRate Function"
 
     describe("genitosRequiredToClear Function", function () {
