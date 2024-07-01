@@ -93,7 +93,6 @@ contract MockMiners is Miners {
 
     /***************************************************************************
      *
-     *
      * GENIUS CONTRACTS
      * TODO: remove this comment line after reading: append name with v1/v2
      *
