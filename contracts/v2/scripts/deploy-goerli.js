@@ -2,8 +2,9 @@ const hre = require("hardhat");
 
 async function main() {
 
-  const {legacyContractGoerli, oaGrantor, publicKeyTestnet, oaBeneficiary} = process.env;
-  
+# oaGrantor, which did not seem to have a purpose,  has been moved to GRANTOR_ADDRESS
+  const {legacyContractGoerli, GRANTOR_ADDRESS, publicKeyTestnet, oaBeneficiary} = process.env;
+
   const [geniusPrivKey, calendarPrivKey, auctionPrivKey, vaultPrivKey, minersPrivKey, gnftPrivKey, giftPrivKey] = await hre.ethers.getSigners();
 
   let GeniusLib = await hre.ethers.getContractFactory("LibGenius");

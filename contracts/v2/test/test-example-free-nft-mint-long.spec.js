@@ -8,8 +8,8 @@ describe('example', async () => {
 
   let daiContract;
 
-  const GENIUS_OA = process.env.GENIUS_OA;
-  const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
+  const GRANTOR_ADDRESS = process.env.GRANTOR_ADDRESS;
+  const GRANTOR_PRIVATE_KEY = process.env.GRANTOR_PRIVATE_KEY;
 
   let legacyContract, geniusContractV1, stabilityPoolV1, auctionsContractV1, calendarContractV1, penaltyContractV1, minersContractV1, hexodusContractV1, genftContractV1;
   let auctionsContractV2, calendarContractV2, giftTokenContractV2, vaultContractV2, minersContractV2, genftContractV2, geniusContractV2, royaltyReceiverContractV2, editionContractV2;
@@ -17,9 +17,9 @@ describe('example', async () => {
   beforeEach(async () => {
     await hre.ethers.provider.send('hardhat_reset', []);
 
-    // GENIUS_OA wallet
+    // GRANTOR_ADDRESS wallet
     // Certain contract calls require transactions from this account, else will receive error: 'EUnauthorized()'
-    const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
+    const grantorWallet = new hre.ethers.Wallet(GRANTOR_PRIVATE_KEY, hre.ethers.provider);
     [alice] = await ethers.getSigners();
 
     // v1
@@ -28,11 +28,11 @@ describe('example', async () => {
     await legacyContract.deployed();
 
     geniusContractV1 = await hre.ethers.getContractFactory('contracts/v1/contracts/Genius.sol:Genius');
-    geniusContractV1 = await geniusContractV1.deploy(GENIUS_OA, GENIUS_OA);
+    geniusContractV1 = await geniusContractV1.deploy(GRANTOR_ADDRESS, GRANTOR_ADDRESS);
     await geniusContractV1.deployed();
 
     stabilityPoolV1 = await hre.ethers.getContractFactory('contracts/v1/contracts/StabilityPool.sol:StabilityPool');
-    stabilityPoolV1 = await stabilityPoolV1.deploy(geniusContractV1.address, GENIUS_OA, GENIUS_OA);
+    stabilityPoolV1 = await stabilityPoolV1.deploy(geniusContractV1.address, GRANTOR_ADDRESS, GRANTOR_ADDRESS);
     await stabilityPoolV1.deployed();
 
     auctionsContractV1 = await hre.ethers.getContractFactory('contracts/v1/contracts/Auction.sol:GeniusAuctionHouse');
@@ -114,14 +114,14 @@ describe('example', async () => {
     await auctionsContractV2.deployed();
 
     geniusContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Genius.sol:Genius', {signer: GENIUS_CONTRACT_TOKEN});
-    geniusContractV2 = await geniusContractV2.deploy(GENIUS_OA, GENIUS_OA);
+    geniusContractV2 = await geniusContractV2.deploy(GRANTOR_ADDRESS, GRANTOR_ADDRESS);
     await geniusContractV2.deployed();
 
     vaultContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Vault.sol:Vault', {signer: GENIUS_CONTRACT_VAULT});
     vaultContractV2 = await vaultContractV2.deploy(1098039216000);
     await vaultContractV2.deployed();
 
-    await vaultContractV2.connect(geniusOAWallet).beginCreditIssuance(daiContract.address, 1000000000000000);
+    await vaultContractV2.connect(grantorWallet).beginCreditIssuance(daiContract.address, 1000000000000000);
 
     calendarContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Calendar.sol:Calendar', {signer: GENIUS_CONTRACT_CALENDAR});
     calendarContractV2 = await calendarContractV2.deploy();
@@ -148,7 +148,7 @@ describe('example', async () => {
     editionContractV2 = await editionContractV2.deploy(geniusContractV2.address, genftContractV2.address, genftContractV2.address, minersContractV2.address, royaltyReceiverContractV2.address, "ipfs://QmREBr7uRAL1bCRnSVRv4mGfMHV2b4YaEX7gAuLYdvzxwF/");
     await editionContractV2.deployed();
 
-    const tx = await genftContractV2.connect(geniusOAWallet).newEdition(editionContractV2.address, 0);
+    const tx = await genftContractV2.connect(grantorWallet).newEdition(editionContractV2.address, 0);
     await tx.wait();
 
     console.log('geniusContractV1', geniusContractV1.address)

@@ -20,14 +20,14 @@ const util = require('util');
 
 require('dotenv').config();
 
-const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
+const GRANTOR_PRIVATE_KEY = process.env.GRANTOR_PRIVATE_KEY;
 
 DEVELOPMENT_MODE = true
 
 describe("Migration Contract", function () {
     let Gift, Miners, Genius, FakePhi;
     let myContracts, gift, miners, genius, geniusV1, calendar, auctions;
-    let owner, addr1, addr2, addrs, geniusOAWallet;
+    let owner, addr1, addr2, addrs, grantorWallet;
     let snapshotId, snapshotIdBeforeStage, amountForMiner, packedNewGeniusMiner;
     let shareRate, rewardShares, shareSummary, packedMintNft, daiForMiner;
     const nullAddress = '0x0000000000000000000000000000000000000000';
@@ -55,8 +55,8 @@ describe("Migration Contract", function () {
         // get addresses from ethers
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
 
-        // GENIUS_OA wallet
-        geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
+        // GRANTOR_ADDRESS wallet
+        grantorWallet = new hre.ethers.Wallet(GRANTOR_PRIVATE_KEY, hre.ethers.provider);
 
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
@@ -255,19 +255,19 @@ describe("Migration Contract", function () {
     describe("setBurnCosts Function", function () {
         describe("Revert Conditions", function() {
             it("should revert if weekly amount is zero", async function () {
-                await expect(royalty.connect(geniusOAWallet).setBurnCosts(0, 10))
+                await expect(royalty.connect(grantorWallet).setBurnCosts(0, 10))
                             .to.be.revertedWith("ErrorBurnAmountInvalid");
             });
 
             it("should revert if monthly amount is zero", async function () {
-                await expect(royalty.connect(geniusOAWallet).setBurnCosts(10, 0))
+                await expect(royalty.connect(grantorWallet).setBurnCosts(10, 0))
                             .to.be.revertedWith("ErrorBurnAmountInvalid");
             });
 
             it("should revert if weekly amount is not less than monthly amount", async function () {
-                await expect(royalty.connect(geniusOAWallet).setBurnCosts(10, 5))
+                await expect(royalty.connect(grantorWallet).setBurnCosts(10, 5))
                             .to.be.revertedWith("ErrorBurnAmountInvalid");
-                await expect(royalty.connect(geniusOAWallet).setBurnCosts(10, 10))
+                await expect(royalty.connect(grantorWallet).setBurnCosts(10, 10))
                             .to.be.revertedWith("ErrorBurnAmountInvalid");
             });
 
@@ -280,7 +280,7 @@ describe("Migration Contract", function () {
 
         describe("Successful Update", function() {
             it("should correctly update weekly and monthly burn costs", async function () {
-                await royalty.connect(geniusOAWallet).setBurnCosts(5, 15);
+                await royalty.connect(grantorWallet).setBurnCosts(5, 15);
                 const settings = await royalty.subscriptionSettings();
                 expect(settings.subWeeklyBurnCost).to.equal(5);
                 expect(settings.subMonthlyBurnCost).to.equal(15);
@@ -289,7 +289,7 @@ describe("Migration Contract", function () {
 
         describe("Event Emission", function() {
             it("should emit SettingsChanged event on successful update", async function () {
-                await expect(royalty.connect(geniusOAWallet).setBurnCosts(7, 21))
+                await expect(royalty.connect(grantorWallet).setBurnCosts(7, 21))
                     .to.emit(royalty, "SettingsChanged")
                     .withArgs(7, 21);
             });
@@ -305,16 +305,16 @@ describe("Migration Contract", function () {
 
             it("should revert if the contract is already locked", async function () {
                 // First call to lock the contract
-                await royalty.connect(geniusOAWallet).lockContract();
+                await royalty.connect(grantorWallet).lockContract();
 
                 // Second call should fail
-                await expect(royalty.connect(geniusOAWallet).lockContract()).to.be.revertedWith("ErrorContractLocked");
+                await expect(royalty.connect(grantorWallet).lockContract()).to.be.revertedWith("ErrorContractLocked");
             });
         }); // end "Access Control"
 
         describe("Successful call", function() {
             it("should lock the contract when called by the grantor", async function () {
-                await royalty.connect(geniusOAWallet).lockContract();
+                await royalty.connect(grantorWallet).lockContract();
 
                 const isLocked = await royalty.contractLocked();
                 expect(isLocked).to.be.true;
@@ -323,7 +323,7 @@ describe("Migration Contract", function () {
 // TODO -- confirm whether we want event or not. Audits will likely want it.
             it("should emit event", async function () {
                 this.skip();
-                await expect(royalty.connect(geniusOAWallet).lockContract())
+                await expect(royalty.connect(grantorWallet).lockContract())
                     .to.emit(royalty, "ContractLocked")  // Assuming there is an event emitted
                     .withArgs(true);
             });
@@ -381,7 +381,7 @@ describe("Migration Contract", function () {
                 // Resetting the state for clarity in test
                 const weekCost = 2; // Set costs explicitly for clarity
                 const monthCost = 7;
-                await royalty.connect(geniusOAWallet).setBurnCosts(weekCost, monthCost);
+                await royalty.connect(grantorWallet).setBurnCosts(weekCost, monthCost);
 
                 await royalty.connect(addr1).subscribe(editionAddress, [1], [weekCost]);
                 let subscriptionTime = await royalty.subscription(addr1.address);
@@ -435,7 +435,7 @@ describe("Migration Contract", function () {
                 rewardsAddress: rewardsAddress
             };
 
-            await royalty.connect(geniusOAWallet).updateEcosystemContracts(ecosystemContracts);
+            await royalty.connect(grantorWallet).updateEcosystemContracts(ecosystemContracts);
         });
 
         describe("Function Behavior Based on Contract Lock and GENI Phase", function() {
@@ -444,7 +444,7 @@ describe("Migration Contract", function () {
                 await fakePhiNew.setPhase(3);  // Assuming setPhase simulates phase setting
 
                 // lock contract
-                await royalty.connect(geniusOAWallet).lockContract();
+                await royalty.connect(grantorWallet).lockContract();
 
                 try {
                     // Attempt to perform the action and expect it to emit an event
@@ -489,7 +489,7 @@ describe("Migration Contract", function () {
                 await fakePhiNew.setPhase(999);  // Assuming setPhase simulates phase setting
 
                 // lock contract
-                await royalty.connect(geniusOAWallet).lockContract();
+                await royalty.connect(grantorWallet).lockContract();
 
                 try {
                     // Attempt to perform the action and expect it to emit an event
@@ -582,7 +582,7 @@ describe("Migration Contract", function () {
                     approvalAddress: approvalAddress
                 };
 
-                await royalty.connect(geniusOAWallet).updateEcosystemContracts(ecosystemContracts);
+                await royalty.connect(grantorWallet).updateEcosystemContracts(ecosystemContracts);
 
             });
 

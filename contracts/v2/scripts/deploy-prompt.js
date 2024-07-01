@@ -34,13 +34,13 @@ const main = async () => {
     {signer: GENIUS_CONTRACT_REWARDS, name: 'Rewards'},
     {signer: GENIUS_CONTRACT_TOKEN, name: 'Token'},
   ];
-  const GENIUS_OA = process.env.GENIUS_OA;
+  const GRANTOR_ADDRESS = process.env.GRANTOR_ADDRESS;
 
-  const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
+  const GRANTOR_PRIVATE_KEY = process.env.GRANTOR_PRIVATE_KEY;
 
-  // GENIUS_OA wallet
+  // GRANTOR_ADDRESS wallet
   // Certain contract calls require transactions from this account, else will receive error: 'EUnauthorized()'
-  const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
+  const grantorWallet = new hre.ethers.Wallet(GRANTOR_PRIVATE_KEY, hre.ethers.provider);
 
 
   // v1
@@ -58,11 +58,11 @@ const main = async () => {
         await LGenius.deployed();
 
         let GeniusV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Genius.sol:Genius");
-        GeniusV1 = await GeniusV1.deploy(GENIUS_OA, GENIUS_OA);
+        GeniusV1 = await GeniusV1.deploy(GRANTOR_ADDRESS, GRANTOR_ADDRESS);
         await GeniusV1.deployed();
 
         let StabilityPoolV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/StabilityPool.sol:StabilityPool");
-        StabilityPoolV1 = await StabilityPoolV1.deploy(GeniusV1.address, GENIUS_OA, GENIUS_OA);
+        StabilityPoolV1 = await StabilityPoolV1.deploy(GeniusV1.address, GRANTOR_ADDRESS, GRANTOR_ADDRESS);
         await StabilityPoolV1.deployed();
 
         let AuctionHouseV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Auction.sol:GeniusAuctionHouse");
@@ -212,7 +212,7 @@ const main = async () => {
       name: 'GeniusV2',
       signer: GENIUS_CONTRACT_TOKEN,
       path: 'contracts/v2/contracts/Genius.sol:Genius',
-      params: [GENIUS_OA, GENIUS_OA]
+      params: [GRANTOR_ADDRESS, GRANTOR_ADDRESS]
     },
     {
       id: 1,
@@ -290,7 +290,7 @@ const main = async () => {
     // dev
     if (config.name === 'VaultV2') {
       if (Dai) {
-        const tx = await contract.connect(geniusOAWallet).beginCreditIssuance(Dai.address, 1400000000000000);
+        const tx = await contract.connect(grantorWallet).beginCreditIssuance(Dai.address, 1400000000000000);
         await waitForTx(tx);
         console.log('beginCreditIssuance DAI');
       }

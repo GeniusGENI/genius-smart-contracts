@@ -8,18 +8,18 @@ describe("Create Miner", async () => {
 
   before(async () => {
     [owner, user1, user2, user3, user4, user5, user6, user7, user8, user9] = await hre.ethers.getSigners();
-    const {GENIUS_OA} = process.env;
+    const {GRANTOR_ADDRESS} = process.env;
 
     LGenius = await hre.ethers.getContractFactory("LegacyGenius");
     LGenius = await LGenius.deploy();
     await LGenius.deployed();
 
     GeniusV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Genius.sol:Genius");
-    GeniusV1 = await GeniusV1.deploy(GENIUS_OA, GENIUS_OA);
+    GeniusV1 = await GeniusV1.deploy(GRANTOR_ADDRESS, GRANTOR_ADDRESS);
     await GeniusV1.deployed();
 
     StabilityPoolV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/StabilityPool.sol:StabilityPool");
-    StabilityPoolV1 = await StabilityPoolV1.deploy(GeniusV1.address, GENIUS_OA, GENIUS_OA);
+    StabilityPoolV1 = await StabilityPoolV1.deploy(GeniusV1.address, GRANTOR_ADDRESS, GRANTOR_ADDRESS);
     await StabilityPoolV1.deployed();
 
     AuctionHouseV1 = await hre.ethers.getContractFactory("contracts/v1/contracts/Auction.sol:GeniusAuctionHouse");
@@ -109,7 +109,7 @@ describe("Create Miner", async () => {
     await Migration.deployed();
 
     GeniusV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
-    GeniusV2 = await GeniusV2.deploy(GENIUS_OA, GENIUS_OA);
+    GeniusV2 = await GeniusV2.deploy(GRANTOR_ADDRESS, GRANTOR_ADDRESS);
     await GeniusV2.deployed();
 
     VaultV2 = await hre.ethers.getContractFactory("contracts/v2/contracts/Vault.sol:Vault");

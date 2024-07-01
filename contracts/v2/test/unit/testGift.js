@@ -32,7 +32,7 @@ describe("Gift Contract", function () {
     let owner, addr1, addr2, addrs;
     const initialAmountToGive = ethers.utils.parseUnits("1000", 18);
     const nullAddress = '0x0000000000000000000000000000000000000000';
-    const GENIUS_OA = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
+    const GRANTOR_ADDRESS = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
 
     beforeEach(async function () {
 
@@ -46,7 +46,7 @@ describe("Gift Contract", function () {
 
         // Deploy Genius
 //        Genius = await ethers.getContractFactory("contracts/v2/contracts/Genius.sol:Genius");
-//        genius = await Genius.deploy(GENIUS_OA, GENIUS_OA); // params: grantor, treasury
+//        genius = await Genius.deploy(GRANTOR_ADDRESS, GRANTOR_ADDRESS); // params: grantor, treasury
 //        await genius.deployed();
 //
 //        // Deploy Gift
