@@ -1000,6 +1000,10 @@ contract Rewards is GeniusCore {
         }
     }
 
+// TODO: remove if this remains unused
+// TODO: implement
+// Furthermore, if this function will be used, it is better to use the pure
+// function found in LibGenius.sol {_max}.
     /**
      * @dev Returns the Miner's Gross Rewards, but capped at the maximum value of uint72
      */
