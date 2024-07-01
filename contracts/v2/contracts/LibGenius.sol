@@ -432,6 +432,11 @@ interface IMinersPublic {
     function minerStorage(address owner, uint256 key)
         external view returns(LibGenius.MinerStorage memory);
 
+    function newGeniusMiner(
+        LibGenius.PackedNewGeniusMiner calldata params,
+        LibGenius.PackedNewGeniusMinerMeta calldata meta
+    ) external returns(uint256 minerKey);
+
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
     // Used by Genius
@@ -997,16 +1002,17 @@ library LibGenius {
 // remove it!  Or have it as `reserved1` for future stuff.
 // TODO: remove this.  unused1 won't be used anyways and coAccess will go to another slot
         uint64 unused1;
+// TODO: gas optimization
+// ^-- have flags uint32 and promiseDays uint64? may cost less with packing
 
         // slot 3
         address coAccess;
-// TODO: gas optimization: do we save gas by having this here?  if not... let's
-// remove it!  Or have it as `reserved2` for future stuff.
-        uint96 unused2;
-// ^-- credit?
+    }
 
-// TODO: perhaps add 'owner'?  cause, why not allow anyone to just create a
-// Miner for someone else?
+    struct PackedNewGeniusMinerMeta {
+        // NOTE: only the Vault is allowed to set the `owner`
+        address owner;
+        uint96 credit;
     }
 
     struct PackedSettleGeniusCredit {

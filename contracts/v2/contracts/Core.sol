@@ -289,8 +289,6 @@ interface IGeniusAccess is IGeniusPublic {
         uint256 params,
         bool mintNft
     ) external;
-
-    function PHI() external view returns (uint256);
 }
 
 interface IRewards {
@@ -322,11 +320,6 @@ interface IMinersAccess is IMinersPublic {
     function increaseShareRate(uint64 increase) external;
 
     // Required for Vault contract
-    function newGeniusMiner(
-        LibGenius.PackedNewGeniusMiner calldata params,
-        address owner,
-        uint96 credit
-    ) external returns(uint256 minerKey);
 
     // Required for Rewards
     function endMiningData(address owner, uint256 minerKey)

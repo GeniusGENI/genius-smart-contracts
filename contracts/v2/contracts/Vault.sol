@@ -3001,11 +3001,18 @@ contract Vault is GeniusCore, WeightedByGenius {
         _incPopulation(newIssuedCredit);
 
         // STEP 2: Create the miner
-        uint256 minerKey = _v2miners.newGeniusMiner(
-            params,
-            msg.sender,
-            uint96(newIssuedCredit)
-        );
+// TODO: contract size
+// These 2 'meta' memory items add 39 bytes to contract size.  Maybe the
+// contract size can be smaller by embedding this directly into the contract
+// call itself?  Or maybe that's worse on gas for the end user?  Remember: the
+// top priority is less gas for the end user!
+        LibGenius.PackedNewGeniusMinerMeta memory meta
+            = LibGenius.PackedNewGeniusMinerMeta({
+                owner: msg.sender,
+                credit: uint96(newIssuedCredit)
+            });
+
+        uint256 minerKey = _v2miners.newGeniusMiner(params, meta);
 
         minerCredit[msg.sender][minerKey] = IVaultPublic.MinerCreditStorage({
             collateral: GENIUS_CONTRACT_TOKEN,
@@ -3343,12 +3350,14 @@ contract Vault is GeniusCore, WeightedByGenius {
 
         // PART C: Create the Miner
         _incPopulation(newIssuedCredit);
-        minerKey = _v2miners.newGeniusMiner(
-            params,
-            msg.sender,
-// TODO: better to just keep using the packed thing?
-            uint96(newIssuedCredit)
-        );
+
+        LibGenius.PackedNewGeniusMinerMeta memory meta
+            = LibGenius.PackedNewGeniusMinerMeta({
+                owner: msg.sender,
+                credit: uint96(newIssuedCredit)
+            });
+
+        minerKey = _v2miners.newGeniusMiner(params, meta);
 
         minerCredit[msg.sender][minerKey] = IVaultPublic.MinerCreditStorage({
             collateral: lCollateralToken,
