@@ -9,7 +9,7 @@ const { PackedSettleGeniusCredit, PackedNewGeniusMiner, TotalCreditStorage, Refu
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares, modifyAllContractsFile,
         checkDataFitsClass} = require('../../utils/index.js');
-const { GENIUS_LAUNCH_TIME, GENIUS_PRECISION } = require('../../utils/constants.js');
+const { GENIUS_LAUNCH_TIME, GENIUS_PRECISION, MIN_PUMPABLE_RATE, PHI_PRECISION, PHI } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 //const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
 //      } = require("./calculatedResults/calendar")
@@ -1275,13 +1275,13 @@ describe("Vault Contract", function () {
         });
     }); // end "expireOwnRefund Function"
 
-// TODO -- come back to as it is complicated
+// TODO -- review the initial arguments for the calculations to make sure they are in line with expectations
 // TODO -- ChatgpT suggestions:
-//GENI Token: If the token is GENI, the function returns a fixed rate.
 //Non-active Collaterals: If the collateral is inactive or paused, it returns the last rate.
 //Time Calculation: Calculates the number of days since the last issuance.
 //Rate Decay: Applies decay to the rate based on the number of phi days.
 //Minimum Rate: Ensures the rate doesn't fall below a minimum threshold.
+
     /**
      * ************  Notes from solidity function *******************************
      * @dev  calculates and returns the latest collateral issue rate for
@@ -1298,46 +1298,235 @@ describe("Vault Contract", function () {
      *
     */
     describe("issueRate Function", function () {
+        let ca, col, tc;
+
+        // reset our variables
+        beforeEach(async function () {
+            // Create instance of CreditAccountingStorage
+            ca = new CreditAccountingStorage(
+                0, // issued
+                0, // settled
+                0, // flags
+                0  // refunds
+            );
+
+            // Create instance of CreditRateStorage
+            col = new CreditRateStorage(
+                0, // rate
+                0, // when
+                0  // unused
+            );
+
+            // Create instance of TotalCreditStorage
+            tc = new TotalCreditStorage(
+                0, // issued
+                0, // settled
+                0, // autoPause
+                0  // autoResume
+            );
+        });
+
         it("token == GENIUS_CONTRACT_TOKEN,  returns GENIUS_PRECISION", async function () {
             const expectedRate = GENIUS_PRECISION;
             const rate = await vault.issueRate(genius.address);
+
             expect(rate).to.be.equal(expectedRate);
         });
 
-        it("if VAULT_EXISTS flag, return col.rate", async function () {
-            const expectedRate = GENIUS_PRECISION;
-            const rate = await vault.issueRate(genius.address);
+        describe("mock function direct access", function () {
+            let ts;
+            beforeEach(async function () {
+                // get timestamp for comparisons
+                const block = await hre.ethers.provider.getBlock('latest');
+                ts = block.timestamp;
+            });
+
+            function calculateColWhen(blockTimestamp, autoResume, autoPause, desiredPhiSinceLastSet) {
+                blockTimestamp = hre.ethers.BigNumber.from(blockTimestamp);
+                autoResume = hre.ethers.BigNumber.from(autoResume);
+                autoPause = hre.ethers.BigNumber.from(autoPause);
+                desiredPhiSinceLastSet = hre.ethers.BigNumber.from(desiredPhiSinceLastSet);
+                const ONE_DAY = 3600*24;
+
+                if (autoPause.eq(0)) {
+                    // tc.autoPause == 0
+                    // desiredPhiSinceLastSet = (blockTimestamp - colWhen) * PHI / (1 days * PHI_PRECISION)
+                    // colWhen = blockTimestamp - (desiredPhiSinceLastSet * (1 days * PHI_PRECISION) / PHI)
+                    return blockTimestamp.sub(desiredPhiSinceLastSet.mul(ONE_DAY).mul(PHI_PRECISION).div(PHI));
+                } else if (autoResume.gt(autoPause)) {
+                    // tc.autoResume > tc.autoPause
+                    // desiredPhiSinceLastSet = (blockTimestamp - colWhen + autoResume - autoPause) * PHI / (1 days * PHI_PRECISION)
+                    // colWhen = blockTimestamp + autoResume - autoPause - (desiredPhiSinceLastSet * (1 days * PHI_PRECISION) / PHI)
+                    return blockTimestamp.add(autoResume).sub(autoPause).sub(desiredPhiSinceLastSet.mul(ONE_DAY).mul(PHI_PRECISION).div(PHI));
+                } else {
+                    // tc.autoResume <= tc.autoPause
+                    // desiredPhiSinceLastSet = ((blockTimestamp << 1) - colWhen - autoPause) * PHI / (1 days * PHI_PRECISION)
+                    // colWhen = (blockTimestamp << 1) - autoPause - (desiredPhiSinceLastSet * (1 days * PHI_PRECISION) / PHI)
+                    return blockTimestamp.shl(1).sub(autoPause).sub(desiredPhiSinceLastSet.mul(ONE_DAY).mul(PHI_PRECISION).div(PHI));
+                }
+            }
+
+            it("token == GENIUS_CONTRACT_TOKEN, return GENIUS_PRECISION", async function () {
+                const token = genius.address;
+
+                // Call the function with GENIUS_CONTRACT_TOKEN
+                const rate = await vault.issueRateMock(ca, col, tc, token);
+
+                // Check if the returned rate is equal to GENIUS_PRECISION
+                expect(rate).to.equal(GENIUS_PRECISION);
+            });
+
+            it("VAULT_EXISTS on, col.rate returned", async function () {
+                col.rate = 12345;
+                // we only care about the last 2 bits here
+                ca.flags = VAULT_EXISTS;
+
+                const token = dai.address;
+
+                // Call the function with GENIUS_CONTRACT_TOKEN
+                const rate = await vault.issueRateMock(ca, col, tc, token);
+
+                expect(rate).to.equal(col.rate);
+            });
+
+            it("tc.autoResume < tc.autoPause, col.rate returned", async function () {
+                tc.autoResume = 24;
+                tc.autoPause = 25;
+                col.rate = 12345;
+
+                const token = dai.address;
+
+                // Call the function with GENIUS_CONTRACT_TOKEN
+                const rate = await vault.issueRateMock(ca, col, tc, token);
+
+                expect(rate).to.equal(col.rate);
+            });
+
+            describe("3 cases when phiSinceLastSet == 0, col.rate returned", function () {
+                it("when tc.autoPause == 0, col.rate returned", async function () {
+                    tc.autoResume = 25;
+                    tc.autoPause = 0;
+                    col.rate = 12345;
+                    col.when = calculateColWhen(ts, tc.autoResume, tc.autoPause, 0);
+                    ca.flags = VAULT_MASK_FLAGS;
+
+                    const token = dai.address;
+
+                    // Call the function with GENIUS_CONTRACT_TOKEN
+                    const rate = await vault.issueRateMock(ca, col, tc, token);
+
+                    expect(rate).to.equal(col.rate);
+                });
+
+                it("when tc.autoResume > tc.autoPause, col.rate returned", async function () {
+                    tc.autoResume = 25;
+                    tc.autoPause = 24;
+                    col.rate = 12345;
+                    ca.flags = VAULT_MASK_FLAGS;
+                    col.when = calculateColWhen(ts, tc.autoResume, tc.autoPause, 0);
+
+                    const token = dai.address;
+
+                    // Call the function with GENIUS_CONTRACT_TOKEN
+                    const rate = await vault.issueRateMock(ca, col, tc, token);
+
+                    expect(rate).to.equal(col.rate);
+                });
+
+// TODO v---- Note: this will only ever happen when tc.autoResume == tc.autoPause && tc.autoResume != 0
+                it("when tc.autoResume == tc.autoPause (!=0), col.rate returned", async function () {
+                    tc.autoResume = 100;
+                    tc.autoPause = 100;
+                    col.rate = 12345;
+                    ca.flags = VAULT_MASK_FLAGS;
+                    col.when = calculateColWhen(ts, tc.autoResume, tc.autoPause, 0);
+
+                    console.log("when: ", col.when)
+
+                    const token = dai.address;
+
+                    // Call the function with GENIUS_CONTRACT_TOKEN
+                    const rate = await vault.issueRateMock(ca, col, tc, token);
+
+                    expect(rate).to.equal(col.rate);
+                });
+            }); // end "3 cases when phiSinceLastSet == 0, col.rate returned"
+
+            for(let phiSinceLastSet = 95; phiSinceLastSet < 4445; phiSinceLastSet+= 100){
+                it(`phiSinceLastSet (${phiSinceLastSet}) > 94 , rate = MIN_PUMPABLE_RATE`, async function () {
+                    tc.autoResume = 25;
+                    tc.autoPause = 24;
+                    col.rate = 12345;
+                    ca.flags = VAULT_MASK_FLAGS;
+                    col.when = calculateColWhen(ts, tc.autoResume, tc.autoPause, phiSinceLastSet);
+
+                    const token = dai.address;
+
+                    // Call the function with GENIUS_CONTRACT_TOKEN
+                    const rate = await vault.issueRateMock(ca, col, tc, token);
+
+                    expect(rate).to.equal(MIN_PUMPABLE_RATE);
+                });
+            } // end loop over phiSinceLastSet
+
+// TODO -- consider adding more-detailed rate tests based on additional expectations
+//            for(let phiSinceLastSet = 1; phiSinceLastSet < 94; phiSinceLastSet++){
+//                it("0 < phiSinceLastSet < 94, rate ...", async function () {
+//                    tc.autoResume = 25;
+//                    tc.autoPause = 24;
+//                    col.rate = 12345;
+//                    col.when = calculateColWhen(ts, tc.autoResume, tc.autoPause, phiSinceLastSet);
+//
+//                    const token = dai.address;
+//
+//                    // Call the function with GENIUS_CONTRACT_TOKEN
+//                    const rate = await vault.issueRateMock(ca, col, tc, token);
+//
+//                    expect(rate).to.not.equal(MIN_PUMPABLE_RATE);
+//                    expect(0, "not implemented").to.equal(1);
+//                });
+//            } // end loop through phiSinceLastSet
+
+            it("should yield non-increasing rate not below MIN_PUMPABLE_RATE for 92 phiDays (1 - 93)", async function () {
+                let previousRate = hre.ethers.BigNumber.from("2").pow(256).sub(1); // Start with the maximum possible rate
+
+                tc.autoResume = 25;
+                tc.autoPause = 24;
+                col.rate = 12345;
+
+                for (let phiSinceLastSet = 1; phiSinceLastSet < 94; phiSinceLastSet++) {
+
+                    // Calculate the col.when for the current phiSinceLastSet
+                    col.when = calculateColWhen(ts, tc.autoResume, tc.autoPause, phiSinceLastSet);
+
+                    // Call the function to get the current rate
+                    const currentRate = await vault.issueRateMock(ca, col, tc, genius.address);
+
+                    // Check if the current rate is non-increasing
+                    expect(currentRate, "currentRate must be lte previousRate").to.be.lte(previousRate);
+
+                    // Check if the current rate is not below MIN_PUMPABLE_RATE
+                    expect(currentRate , "must be >= MIN_PUMPABLE_RATE").to.be.gte(MIN_PUMPABLE_RATE);
+
+                    // Update the previous rate for the next iteration
+                    previousRate = currentRate;
+                }
+            });
+
+// TODO -- additional overflow tests
+// I would benefit from more information about the variables here in order to understand potential overflows
+  // Calculate the time since last issuance (phi days)
+//    uint256 phiSinceLastSet;
+//    if (tc.autoPause == 0) {
+//        phiSinceLastSet = (block.timestamp - col.when) * PHI / (1 days * PHI_PRECISION);
+//    } else if (tc.autoResume > tc.autoPause) {
+//        phiSinceLastSet = (block.timestamp - col.when + tc.autoResume - tc.autoPause) * PHI / (1 days * PHI_PRECISION);
+//    } else {
+//        phiSinceLastSet = ((block.timestamp << 1) - col.when - tc.autoPause) * PHI / (1 days * PHI_PRECISION);
+//    }
+        it("overflow tests", async function () {
             expect(0, "not implemented").to.be.equal(1);
         });
-
-        describe("mock function direct access", function () {
-            it("Mock function, token == GENIUS_CONTRACT_TOKEN, return GENIUS_PRECISION", async function () {
-                // Create instances of the storage classes with default values
-                const ca = new CreditAccountingStorage();
-                const col = new CreditRateStorage();
-                const tc = new TotalCreditStorage();
-
-                // Call the function with GENIUS_CONTRACT_TOKEN
-                const rate = await vault.issueRateMock(ca, col, tc, genius.address);
-
-                // Check if the returned rate is equal to GENIUS_PRECISION
-                expect(rate).to.equal(GENIUS_PRECISION);
-            });
-
-    // TODO -- we will want to explore the various scenarios
-            it("other tests", async function () {
-                // Create instances of the storage classes with default values
-                const ca = new CreditAccountingStorage();
-                const col = new CreditRateStorage();
-                const tc = new TotalCreditStorage();
-
-                // Call the function with GENIUS_CONTRACT_TOKEN
-                const rate = await vault.issueRateMock(ca, col, tc, genius.address);
-
-                // Check if the returned rate is equal to GENIUS_PRECISION
-                expect(rate).to.equal(GENIUS_PRECISION);
-                expect(0, "not implemented").to.equal(1);
-            });
         }); // end "mock function direct access"
     }); // end "issueRate Function"
 
