@@ -48,6 +48,9 @@ const GENIUS_RATIO = ethers.BigNumber.from('115251152511525115251152');
 // TODO -- make a better description of the type of miner. Implement more.
 const COLLATERAL_MINER_FLAGS = 49152;
 const BASIC_MINER_FLAGS = 32768;
+const MIN_PUMPABLE_RATE = 180000;
+const VAULT_PRECISION = ethers.BigNumber.from('10').pow(18);;
+const GENIUS_AND_VAULT_PRECISION = GENIUS_PRECISION.mul(VAULT_PRECISION);
 
 const MinerFlagsEnums = {
   State: Object.freeze({
@@ -108,5 +111,8 @@ module.exports = {
     MAX_DAILY_INFLATION,
     PHI__TO__GENIUS_PRECISION,
     LGENI_GENI_DIFF_PRECISION,
-    MINER_MAX_LEGACY
+    MINER_MAX_LEGACY,
+    MIN_PUMPABLE_RATE,
+    VAULT_PRECISION,
+    GENIUS_AND_VAULT_PRECISION
 };

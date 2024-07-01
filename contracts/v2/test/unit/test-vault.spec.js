@@ -9,7 +9,8 @@ const { PackedSettleGeniusCredit, PackedNewGeniusMiner, TotalCreditStorage, Refu
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares, modifyAllContractsFile,
         checkDataFitsClass} = require('../../utils/index.js');
-const { GENIUS_LAUNCH_TIME, GENIUS_PRECISION, MIN_PUMPABLE_RATE, PHI_PRECISION, PHI } = require('../../utils/constants.js');
+const { GENIUS_LAUNCH_TIME, GENIUS_PRECISION, MIN_PUMPABLE_RATE, PHI_PRECISION, PHI,
+        GENIUS_AND_VAULT_PRECISION, VAULT_PRECISION } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 //const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
 //      } = require("./calculatedResults/calendar")
@@ -1276,12 +1277,6 @@ describe("Vault Contract", function () {
     }); // end "expireOwnRefund Function"
 
 // TODO -- review the initial arguments for the calculations to make sure they are in line with expectations
-// TODO -- ChatgpT suggestions:
-//Non-active Collaterals: If the collateral is inactive or paused, it returns the last rate.
-//Time Calculation: Calculates the number of days since the last issuance.
-//Rate Decay: Applies decay to the rate based on the number of phi days.
-//Minimum Rate: Ensures the rate doesn't fall below a minimum threshold.
-
     /**
      * ************  Notes from solidity function *******************************
      * @dev  calculates and returns the latest collateral issue rate for
@@ -1376,6 +1371,7 @@ describe("Vault Contract", function () {
                 expect(rate).to.equal(GENIUS_PRECISION);
             });
 
+            //Non-active Collaterals: If the collateral is inactive or paused, it returns the last rate.
             it("VAULT_EXISTS on, col.rate returned", async function () {
                 col.rate = 12345;
                 // we only care about the last 2 bits here
@@ -1389,6 +1385,7 @@ describe("Vault Contract", function () {
                 expect(rate).to.equal(col.rate);
             });
 
+            //Non-active Collaterals: If the collateral is inactive or paused, it returns the last rate.
             it("tc.autoResume < tc.autoPause, col.rate returned", async function () {
                 tc.autoResume = 24;
                 tc.autoPause = 25;
@@ -1524,27 +1521,109 @@ describe("Vault Contract", function () {
 //    } else {
 //        phiSinceLastSet = ((block.timestamp << 1) - col.when - tc.autoPause) * PHI / (1 days * PHI_PRECISION);
 //    }
-        it("overflow tests", async function () {
+// QUESTIONS: will these ever happen
+// col.when > block.timestamp
+// col.when + tc.autoPause - tc.autoResume > block.timestamp
+// col.when + tc.autoPause > block.timestamp << 1
+
+        it("over/underflow tests", async function () {
             expect(0, "not implemented").to.be.equal(1);
         });
         }); // end "mock function direct access"
     }); // end "issueRate Function"
 
+// TODO -- come back to price function after writing other tests
     describe("price Function", function () {
         it("test1", async function () {
             expect(0, "not implemented").to.be.equal(1);
         });
     }); // end "price Function"
 
+// TODO -- set up actual expected price
     describe("geniusPer Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+
+// TODO -- this returned an actual value, which seems like a bad idea
+//{ geniusPer: BigNumber { value: "5555555555555555555555" } }
+        it("token not in vault reverts with ", async function () {
+            const geniusPer = await vault.geniusPer(addr1.address);
+//            console.log({geniusPer})
+            await expect(vault.geniusPer(addr1.address))
+                        .to.be.revertedWith("E???");
+        });
+
+        it("genius token returns VAULT_PRECISION ", async function () {
+            const geniusPer = await vault.geniusPer(genius.address);
+            expect(geniusPer).to.be.equal(VAULT_PRECISION);
+        });
+
+        it("dai token returns GENIUS_AND_VAULT_PRECISION / price ", async function () {
+            const price = await vault.price(dai.address);
+            const geniusPer = await vault.geniusPer(dai.address);
+            expect(geniusPer).to.be.equal(GENIUS_AND_VAULT_PRECISION.div(price));
+        });
+
+// TODO -- potentially problematic. Should there be constraints to not allow geniusPer to fall to 0?
+// like, can't issueCredit in a way that does this? Or is geniusPer = 0 acceptable?
+        it("what to do when geniusPer is 0?", async function () {
+            const price = await vault.price(dai.address);
+            const geniusPer = await vault.geniusPer(dai.address);
+            expect(geniusPer).to.not.be.equal(0);
         });
     }); // end "geniusPer Function"
 
+//        value = geniusPer(token) * price(denomination) / GENIUS_PRECISION;
     describe("pricePerToken Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        // initiate it with 3 so that our loop runs (we populate it correctly after)
+        let tokens = new Array(3).fill(null);
+
+        beforeEach(async function () {
+            tokens = [
+                nullAddress,
+                genius.address,
+                dai.address
+            ]
+        });
+
+        describe("ppt matches component calculation", function () {
+            for (let i = 0; i < tokens.length; i++) {
+                for (let j = 0; j < tokens.length; j++) {
+                    it(`collateral: ${tokens[i]}, denomination: ${tokens[j]} `, async function () {
+                        const token = tokens[i];
+                        const denomination = tokens[j];
+                        console.log("Testing for token:", token);
+
+                        const geniusPer = await vault.geniusPer(token);
+                        const price = await vault.price(denomination);
+                        const pricePerToken = await vault.pricePerToken(token, denomination);
+                        const expectedPPT = geniusPer.mul(price).div(GENIUS_PRECISION);
+
+                        expect(pricePerToken, "ppt should be as expected").to.be.equal(expectedPPT);
+
+// TODO -- review expected behavior
+                        expect(pricePerToken, "ppt should not equal 0").to.not.equal(0);
+                    });
+                } // end for loop over denominations
+            } // end for loop over tokens
+        }); // end "ppt matches component calculation"
+
+// TODO -- review expected behavior. this currently returns a non-zero value
+        it("when token does not exist in vault, revert with E??? ", async function () {
+            //ppt: BigNumber { value: "5555555555555555555555000000000000000000000000" }
+            const ppt = await vault.pricePerToken(addr1.address, dai.address);
+            console.log({ppt})
+
+            await expect(vault.pricePerToken(addr1.address, dai.address))
+                        .to.be.revertedWith("E???");
+        });
+
+// TODO -- review expected behavior. this currently returns a non-zero value
+        it("when denominations does not exist in vault, revert with E??? ", async function () {
+            //ppt: BigNumber { value: "5555555555555555555555000000000000000000000000" }
+            const ppt = await vault.pricePerToken(addr1.address, dai.address);
+            console.log({ppt})
+
+            await expect(vault.pricePerToken(dai.address, addr1.address))
+                        .to.be.revertedWith("E???");
         });
     }); // end "pricePerToken Function"
 
