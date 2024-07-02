@@ -8,6 +8,8 @@ contract FakePhi is AssemblyERC20 {
     uint256 private number;
     uint256 internal constant WEIGHT_PRECISION = 10**12;
     address public edition;
+    uint256 public phase;
+    uint256 cgd;
 
     struct StandardEdition {
         address editionAddress;
@@ -71,10 +73,6 @@ contract FakePhi is AssemblyERC20 {
         edition = _edition;
     }
 
-    function issueGeniusDebt(address _token, uint256 _balance, uint256 _unkown, bool _unknownTwo) external {
-    }
-
-
     function burnBatch(
         address account,
         uint256[] memory ids,
@@ -96,14 +94,14 @@ contract FakePhi is AssemblyERC20 {
     }
 
     function claimRefund() external {
-        number +=1;
+        number += 1;
     }
 
     function freeMint() external {
         _mint(msg.sender, 10**24);
     }
 
-    function minerWeight(uint256 _amount) external returns (uint256) {
+    function minerWeight(uint256 _principal) external returns (uint256) {
         return WEIGHT_PRECISION + 500;
     }
 
@@ -117,7 +115,20 @@ contract FakePhi is AssemblyERC20 {
     function endMiner(uint256 _nextMinerToEnd, bool _unknownA, bool _unknownB) external {}
 
     function getCurrentGeniusDay() public view returns (uint256){
-        return 9999;
+        return cgd;
+    }
+
+    function setCurrentGeniusDay(uint256 _cgd) public {
+        cgd = _cgd;
+    }
+
+
+    function setPhase(uint256 _phase) public {
+        phase = _phase;
+    }
+
+    function phase3() public view returns (bool){
+        return phase==3;
     }
 
 }
