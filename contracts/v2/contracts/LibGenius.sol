@@ -147,7 +147,9 @@ error ErrorDaysLate();
 
 // The maximum number of Basic Shares has been reached, and this error reports
 // the amount of share capacity remaining.
-error EOverBasicSharesLimit(uint256 capacityRemaining);
+error EMaxBasicShares();
+error EMaxBasicSharesPending();
+error EMaxBasicMining();
 
 // Miners + GENFT Abilities
 error EAuctionNotAllowed();
@@ -610,12 +612,15 @@ uint64 constant MAX_SHARE_RATE = type(uint64).max;
 // a value that is sufficiently held by 89 bits.  Since the Basic Mining Share
 // population counter is stored as uint88, the Miners contract will not allow
 // more than this number of Basic Mining Shares to enter the ecosystem.
-uint256 constant MAX_TOTAL_BASIC_SHARES = type(uint88).max;
+uint256 constant MAX_BASIC_SHARES = type(uint88).max;
+uint256 constant MAX_BASIC_SHARES_PENDING = type(uint80).max;
+uint256 constant MAX_BASIC_MINING = type(uint88).max;
 
 // Genius IQ Feature Token
 // The Minimum GIFT amount of atomic units that will yield 1 Genito.  Review the
 // Genius Math Proofs for more information.
 uint256 constant MIN_GIFT = 375786;
+// TODO: make functionality that will combine GIFT cards
 
 /**
  * @dev Constants regarding Genius NFTs
@@ -713,6 +718,11 @@ uint88 constant MINER_SHARE_COACCESS = 2**84;
 uint88 constant MINER_SHARE_RELEASED = 2**85;
 uint88 constant MINER_SHARE_CREDIT = 2**86;
 uint88 constant MINER_SHARE_POLICY = 2**87;
+
+// TODO: replace in-code values with this.  Makes it MUCH easier to switch over
+// the policy types... (the plan is for "advanced" to be the default value of 0)
+uint256 constant MINER_SHARE_POLICY_BASIC = 0;
+uint256 constant MINER_SHARE_POLICY_ADVANCED = 1;
 
 /**
  * @dev Miner Event Logs - State Flags (8 bits) that override the meaning of
@@ -890,6 +900,14 @@ library LibGenius {
      * Are used within the Genius smart contracts are defined here, below.
      *
      **************************************************************************/
+
+    // This is a common structure where the miner's owner and key are packed
+    // together in anticipation of needing a 24 bit key.
+    struct MinerOwnerKey {
+        address owner;
+        uint24 key;
+        uint72 unused;
+    }
 
 // TODO: remove this and embed `activeKey` into the packed calendar summarize struct
     struct PackedActiveMiner {

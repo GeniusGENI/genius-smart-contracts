@@ -113,6 +113,20 @@ contract NftController is GeniusCore, IERC1155Receiver {
     /***************************************************************************
      *
      *
+     * GENFT Ability Events
+     *
+     * TODO: is it possible to put events into the Genius Library?  This will
+     * allow us to publicize all events.  Then again, maybe that's not a good
+     * idea for people to use our events...?  Could it mess with our UIs
+     *
+     **************************************************************************/
+
+    event AbilityMinerUpgraded(address indexed powner, uint24 minerKey,
+        uint64 genius, uint88 shares);
+
+    /***************************************************************************
+     *
+     *
      * Storage Data Structs
      *
      *
@@ -856,10 +870,108 @@ contract NftController is GeniusCore, IERC1155Receiver {
     /***************************************************************************
      *
      *
+     * GENIUS EDITION NFT ABILITIES
+     *
+     * Public Manual:
+     *      https://geni.to/nft-guide
+     *
+     * All abilities have a...
+     *      Phrase: the word to "call" to activate the ability.  This is the
+     *          function name :)
+     *      Effect: the result of calling the Phrase.
+     *      Target: the thing that is effected by the Effect.  Base abilities
+     *          can only affect the following targets: Royalty Receiver, Token,
+     *          and Genius Miner.
+     *      Cost: the number of (current edition) NFTs that will be sent to the
+     *          incinerator to call the Phrase and reach the desired Effect.
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev Upgrades the caller's Basic Miner to an Advanced Miner.  Reverts if
+     * there is a problem.
+     * @param minerKey of the owner's Miner
+     * @param genftId to burn
+     */
+    function upgradeToAdvanced(uint256 minerKey, uint256 genftId) external {
+// TODO !!!!
+// Checklist of things to be sure this remains compatible...
+//        //  -> Exodus
+//        //  -> Non Transferable
+//        //  -> Policy?
+//        //  -> Auctioned?
+//        //  -> startDay?
+//        //  -> promiseDays?
+//        //  -> rsPremiumDay? -- -- -- not possible for rsPremiumDay to be set!
+//        //  -> rewardShares?
+//        //  -> penaltyDelta?
+//        //  -> ended? -- -- -- not possible for 'ended' to be set!
+//        //  -> principal?
+//        //  -> debtIssueRate?
+
+        // STEP 1: phrase target and effect
+        LibGenius.MinerStorage memory miner
+            = _v2miners.upgradeToAdvanced(LibGenius.MinerOwnerKey({owner: msg.sender, key: uint24(minerKey), unused: 0}), genftId);
+            //msg.sender, minerKey, genftId);
+
+        // STEP 2: ability rules:
+        //
+        //  1. The Miner must exist
+        //
+        if (miner.promiseDays == 0) {
+            // If they are upgrading an Exodus'd miner, then that's cool!  This
+            // will net more benefit to the entire Genius economy.
+            revert EMinerNotActive();
+        }
+
+        // - Upgrade can only happen before the miner starts!
+
+        //  2. Miner cannot be in the auction pool.  This way, people who are
+        //      bidding on the auction do not get any surprises, such as having
+        //      placed a bid on a Miner that ends up getting canceled!
+        //
+        if (miner.state & MINER_STATE_AUCTION != 0) {
+            revert EAuctionNotAllowed();
+        }
+
+        //  3. Only Basic Miners are allowed!  This is checked within the Miners
+        //      contract.
+        //
+        //  4. Upgrade can only happen before the miner starts!
+        //
+        if (currentGeniusDay() >= miner.startDay) {
+            revert EMinerAlreadyStarted();
+        }
+
+        // STEP 3: accept the ability cost
+        _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+        emit AbilityMinerUpgraded(
+            msg.sender,
+            uint24(minerKey),
+            uint64(miner.genius),
+            uint88(miner.share & MINER_SHARE_MASK_AMOUNT)
+        );
+    }
+
+    function cancelMiner(uint256 minerKey, uint256 genftId1, uint256 genftId2)
+        external
+    {
+    }
+
+    /***************************************************************************
+     *
+     *
      * INTERNAL FUNCTIONALITY
      *
      *
      **************************************************************************/
+
+    function _burnGenft(address account, uint256 id) internal {
+        IGenftAccess(_latestEdition).burn(account, id, 1);
+    }
 
     /**
      * @dev will revert one of the many errors if there is an issue with the

@@ -27,9 +27,9 @@ import "./Core.sol";
 
 // TODO: these may be still in use.  Check when cleaning up the code...
 error EOverLegacyMaximum();
-error ENeedRewardShares();
+error ENeedBasicShares();
 error EInvalidExodusContract();
-error EInvalidBenevolenceContract();
+//error EInvalidBenevolenceContract();
 
 /*******************************************************************************
  *
@@ -219,9 +219,6 @@ contract Miners is GeniusCore {
         uint88 shares
     );
 
-    event MinerUpgraded(address indexed powner, uint24 minerKey, uint64 genius,
-        uint88 shares);
-
 // TODO: consider removing for a "special" flag that prevents the miner from ending =X
     event MinerNonTransferable(address indexed powner, uint24 minerKey);
 
@@ -400,12 +397,6 @@ contract Miners is GeniusCore {
         uint256 rate;
     }
 
-    struct BasicShare {
-        uint256 amount;
-        uint256 pending;
-        uint256 mining;
-    }
-
     /***************************************************************************
      *
      * LEGACY
@@ -458,6 +449,8 @@ contract Miners is GeniusCore {
     mapping(address => mapping(uint256 => LibGenius.MinerStorage))
         public minerStorage;
 
+    mapping(address => mapping(uint256 => bytes32)) public minerComment;
+
 // TODO: make a view that grabs the reserved data *ONLY IF* the owner allows it
 // likewise, make a view that sets the reserved data *ONLY IF* owner permits
     mapping(address => mapping(uint256 => MinerReservedStorage))
@@ -483,11 +476,20 @@ contract Miners is GeniusCore {
      **************************************************************************/
 
 // TODO: remove this if there's only 1 use of this modifier
-    modifier onlyExodusContract {
-        if (msg.sender != GENIUS_CONTRACT_EXODUS) {
+//    modifier onlyExodusContract {
+//        if (msg.sender != GENIUS_CONTRACT_EXODUS) {
+//            revert EUnauthorized();
+//        }
+//        _;
+//    }
+
+    modifier genftAbility {
+        if (msg.sender == GENIUS_CONTRACT_NFT_CONTROLLER) {
+            _;
+        }
+        else {
             revert EUnauthorized();
         }
-        _;
     }
 
     /***************************************************************************
@@ -1122,7 +1124,8 @@ contract Miners is GeniusCore {
 // TODO: we can register ~160 bits of RESERVED DATA here :)
     function newGeniusMiner(
         LibGenius.PackedNewGeniusMiner calldata params,
-        LibGenius.PackedNewGeniusMinerMeta memory meta
+        LibGenius.PackedNewGeniusMinerMeta memory meta,
+        bytes32 comment
     ) external nonReentrant returns(uint256 minerKey) {
         // STEP 1: Manage token accounting and token-specific requirement checks
         uint256 genius;
@@ -1319,6 +1322,11 @@ contract Miners is GeniusCore {
             ++ma.minerCount;
         } // end unchecked
         _saveMinerAccount(meta.owner, ma);
+
+        // STEP 3: if the Miner has a comment, save it!
+        if (params.flags & MINER_STATE_COMMENT != 0 && comment != bytes32(0)) {
+            minerComment[meta.owner][minerKey] = comment;
+        }
 
         // FINALLY: give the owner a chance to mint a Genius NFT
         if (params.flags & MINER_SHARE_PACK16_MINT_NFT != 0) {
@@ -1643,7 +1651,7 @@ contract Miners is GeniusCore {
             uint64(m.genius),
             uint16(m.promiseDays),
             _unpackShareFlags(m.share),
-            _unpackShareAmount(m.share)
+            uint88(m.share & MINER_SHARE_MASK_AMOUNT)
         );
     }
 
@@ -1671,110 +1679,63 @@ contract Miners is GeniusCore {
 //            uint256 share;
 //        }
 
-// TODO V2: upgrade to an advanced miner.
     /**
      * @dev  Upgrades a Basic Miner to an Advanced Miner
-     * @param  minerKey  the user's miner
-     * @param  genftId  the GENFT being paid (burnt) for this functionality
+     * @param packed Miner owner and key
+     * @param genftId is the GENFT being paid (burnt) for this functionality
+     * @return m is the Miner Storage struct
      */
-// TODO: upgrade this to use v2 miner data
     function upgradeToAdvanced(
-        uint256 minerKey,
+        LibGenius.MinerOwnerKey calldata packed,
         uint256 genftId
-    ) external {
-        // TODO V2: should this be non-reentrant? o.O
-        // my guess is YES because supply accounting is adjusted here...
+    ) external genftAbility returns(LibGenius.MinerStorage memory m) {
+// TODO V2: should this be non-reentrant? o.O
+// my guess is YES because supply accounting is adjusted here...
 
         // STEP 1: load the pertinent data from the Miner's storage.
-//        _MinerGenftUpgrade memory miner;
-// TODO: gas optimization: how about no cache?  will that be better on gas?
-        LibGenius.MinerStorage memory m = minerStorage[msg.sender][minerKey];
+        m = minerStorage[packed.owner][packed.key];
 
-        // Separate scope to handle miner loading (less chance of overflow?)
-//        {
-//            MinerStorage memory m = minerStorage[msg.sender][minerKey];
-//        miner.auction = m.state & MINER_STATE_AUCTION;
-//        miner.startDay = m.startDay;
-//        miner.promiseDays = m.promiseDays;
-//        miner.share = m.share;
-//        }
-
-        // STEP 2: upgrade rules and restrictions
-        //
-        // - The miner must exist
-        if (m.promiseDays == 0) {
-            // If they are upgrading an Exodus'd miner, then that's cool!  This
-            // will net more benefit to the entire Genius economy.
-            revert EMinerNotActive();
-        }
-        // - Miner cannot be in the auction pool.  This way, people who are
-        //   bidding on the auction do not get any surprises, such as having
-        //   placed a bid on a Miner that ends up getting canceled!
-        if (m.state & MINER_STATE_AUCTION != 0) {
-            revert EAuctionNotAllowed();
-        }
-
-        // - Only Basic Miners are allowed!
-        if (m.share & MINER_SHARE_POLICY != 0) {
-            // These are "Advanced Shares", Basic Shares are required :(
-            revert ENeedRewardShares();
-        }
-
-        // - Upgrade can only happen before the miner starts!
-        if (currentGeniusDay() >= m.startDay) {
-            revert EMinerAlreadyStarted();
-        }
-
-        // STEP 3: burn the user's latest edition GENFT.
-        _burnGenft(genftId);
-
-        // TODO !!!!
-        // Checklist of things to be sure this remains compatible...
-//        //  -> Exodus
-//        //  -> Non Transferable
-//        //  -> Policy?
-//        //  -> Auctioned?
-//        //  -> startDay?
-//        //  -> promiseDays?
-//        //  -> rsPremiumDay? -- -- -- not possible for rsPremiumDay to be set!
-//        //  -> rewardShares?
-//        //  -> penaltyDelta?
-//        //  -> ended? -- -- -- not possible for 'ended' to be set!
-//        //  -> principal?
-//        //  -> debtIssueRate?
-
-        // STEP 4: update miner's policy to Advanced and ensure that the minimum
+        // STEP 2: update miner's policy to Advanced and ensure that the minimum
         // Promise Days are set.
+        if (m.share & MINER_SHARE_POLICY != 0) {
+            revert ENeedBasicShares();
+        }
+
+// TODO: gas optimization
+// if 0 is advanced, then it's possible that promise Days is also 0 ... this is
+// a safe area to revert (once Advanced = flag off) without doing extra checks!
+// Saves gas on users who are legit? :D
+
+// TODO: discuss
+// Switch the policy to "on" (Advanced, for now)
+
         m.share |= MINER_SHARE_POLICY;
         if (m.promiseDays < 90) {
             m.promiseDays = 90;
         }
-        minerStorage[msg.sender][minerKey] = m;
+        minerStorage[packed.owner][packed.key] = m;
 
-        // STEP 5: adjust accounting accordingly!
-        // TODO V2: this is pretty dangerous... needs to be researched!!!
+        // STEP 3: adjust accounting accordingly!
+// TODO V2: this is pretty dangerous... needs to be researched!!!
 // TODO: combine these and emit the event!
 // TODO: gas optimization
-        uint256 shareAmount = uint256(_unpackShareAmount(m.share));
+        uint256 shareAmount = m.share & MINER_SHARE_MASK_AMOUNT;
         unchecked {
-            BasicShare memory bs = _cacheBasicShare();
+            BasicShareStorage memory bs = g_basicShare;//_cacheBasicShare();
+
             // No need to incredment the amount of Advanced Miner Genius that is
             // locked up because we derive it by subtracting the value of the
             // Basic Miner Genius that's locked.
             bs.mining -= m.genius;
-            bs.pending -= shareAmount;
-            _saveBasicShare(bs);
+            bs.pending -= uint80(shareAmount);
+            g_basicShare = bs;
+//            _saveBasicShare(bs);
 
 // TODO: maybe we don't need to cast this to uint96?  (since shareAmount uint88 < uint96)
 // let's see what the compiler says :)
             // Increase the system's newest Advanced Shares by the share amount
             g_share.pending += uint96(shareAmount);
         }
-
-//        _v2genius.moveBasicToAdvancedSupply(m.principal);
-//        _v2calendar.moveBasicToAdvancedShares(m.rewardShares);
-        emit MinerUpgraded(msg.sender, uint24(minerKey), uint64(m.genius),
-            uint88(shareAmount));
     }
 
     // TODO V2:
@@ -2360,15 +2321,8 @@ contract Miners is GeniusCore {
             revert EUnauthorized();
         }
 
-        // STEP 3: update Miner information assuming that ERA mining completes
-        // successfully -- calling contract must revert otherwise :)
-        miner.data.state |= MINER_STATE_ERA;
 // TODO: discuss
-// Do we even need the ERA flag?  We can simply determine if the Miner has ERA
-// by checking whether the Miner data `eraStart` is non zero.
-// ^-- copied from LibGenius.sol
-//
-// Likewise, should MINER_STATE_GUARANTEED be set? ;x
+// Should MINER_STATE_GUARANTEED be set? ;x
 
         // Calculate and save the new `eraStart` day.  When the end user calls
         // the Rewards contract's {earlyRewardsAccess} function in the future,
@@ -3044,6 +2998,31 @@ contract Miners is GeniusCore {
         emit AccountUserReplaced(accountOwner, accountUser);
     }
 
+    /**
+     * @notice sets the Miner's comment
+     * @param key of the user's Miner
+     * @param comment can be null to "erase" the comment
+     */
+    function setComment(uint256 key, bytes32 comment) external {
+        LibGenius.MinerStorage memory miner = minerStorage[msg.sender][key];
+
+        // STEP 1: ensure that this Miner is operational
+// TODO: security
+// User is able to set *any* comment information.  Could the user do this for
+// any nefarious reason?
+        if (miner.promiseDays == 0) {
+            revert EInvalidGeniusMiner();
+        }
+
+        // STEP 2: turn on the 'comment' flag if it is already off
+        if (miner.state & MINER_STATE_COMMENT == 0) {
+            miner.state |= MINER_STATE_COMMENT;
+            minerStorage[msg.sender][key] = miner;
+        }
+
+        minerComment[msg.sender][key] = comment;
+    }
+
     /***************************************************************************
      *
      *
@@ -3268,42 +3247,6 @@ contract Miners is GeniusCore {
         delete minerStorage[_owner][_key];
     }
 
-// TODO: for any of these functions that are no-longer used, get rid of them!
-    function _cacheBasicShare() internal view returns(BasicShare memory s) {
-        BasicShareStorage memory basic = g_basicShare;
-        s = BasicShare({
-            amount: basic.amount,
-            pending: basic.pending,
-            mining: basic.mining
-        });
-    }
-
-    function _saveBasicShare(BasicShare memory s) internal {
-        g_basicShare = BasicShareStorage({
-            amount: uint88(s.amount),
-            pending: uint80(s.pending),
-            mining: uint88(s.mining)
-        });
-    }
-
-    function _cacheAdvShare() internal view returns(AdvShare memory s) {
-        AdvShareStorage memory adv = g_share;
-        s = AdvShare({
-            amount: adv.amount,
-            pending: adv.pending,
-            rate: adv.rate
-        });
-    }
-
-// TODO: note that this has NOT BEEN USED YET.  So we will delete it if it does not get used by end of project.
-    function _saveAdvShare(AdvShare memory s) internal {
-        g_share = AdvShareStorage({
-            amount: uint96(s.amount),
-            pending: uint96(s.pending),
-            rate: uint64(s.rate)
-        });
-    }
-
     /**
      * @dev Initiates a new genius miner
      * @param _owner the owner of this miner
@@ -3496,24 +3439,34 @@ contract Miners is GeniusCore {
         else {
 // TODO: check if we are even saving gas by using the cached structure
 // (use the gas policy sheet for Miner Struct)
-            BasicShare memory bs = _cacheBasicShare();
+            BasicShareStorage memory bs = g_basicShare;
             unchecked {
                 // Enforce limitation on the number of Basic Shares allowed
                 // within the Genius economy.
-                if (MAX_TOTAL_BASIC_SHARES <
+                if (MAX_BASIC_SHARES <
                     bs.mining + bs.pending + rewardShares)
                 {
                     // communicate how many shares over the limit this was...
-                    revert EOverBasicSharesLimit(
-                        bs.mining + bs.pending + rewardShares
-                        - MAX_TOTAL_BASIC_SHARES
-                    );
+                    revert EMaxBasicShares();
                 }
 
-                bs.pending += uint88(rewardShares);
-                bs.mining += _genius;
+// TODO: do we even need to do this?
+                if (MAX_BASIC_SHARES_PENDING < bs.pending + rewardShares) {
+                    revert EMaxBasicSharesPending();
+                }
+
+// TODO: research
+// Is it even possible to reach this maximum?  I think so... but if it's not
+// possible, then do not check.
+                if (MAX_BASIC_MINING < bs.mining + _genius) {
+                    revert EMaxBasicMining();
+                }
+
+                bs.pending += uint80(rewardShares);
+                bs.mining += uint88(_genius);
             }
-            _saveBasicShare(bs);
+            g_basicShare = bs;
+//            _saveBasicShare(bs);
         }
 
 // EXTRA ITEMS TO SET WITH MINERS V2:
@@ -3645,81 +3598,11 @@ contract Miners is GeniusCore {
         });
     }
 
-    function _packState(LibGenius.MinerState memory state) private pure returns(uint8 packed) {
-// TODO: there's gotta be a better way to encode / implement this... any ideas?
-// TODO: yup, there's a better way!  but for now, program what works.  Refactor later.
-        if (state.era) {
-            packed |= MINER_STATE_ERA;
-        }
-        if (state.exodus) {
-            packed |= MINER_STATE_EXODUS;
-        }
-        if (state.allowReserved) {
-            packed |= MINER_STATE_RESERVED;
-        }
-        if (state.lemClaimed) {
-            packed |= MINER_STATE_RSPREMIUM;
-        }
-        if (state.nonTransferable) {
-            packed |= MINER_STATE_NOTX;
-        }
-        if (state.ruAccess) {
-            packed |= MINER_STATE_RUACCESS;
-        }
-        if (state.auction) {
-            packed |= MINER_STATE_AUCTION;
-        }
-        if (state.guaranteed || state.era) {
-            packed |= MINER_STATE_GUARANTEED;
-        }
-    }
-
-    function _packShare(LibGenius.MinerShare memory s) private pure returns(uint88 packed) {
-        // bits 0-82 is share.amount
-        // bit 83 is share.beneficiary
-        // bit 84 is share.coAccess
-        // bit 85 is share.released
-        // bit 86 is share.credit
-        // bit 87 is share.policy
-
-        // Compress the Share amount to the first 82 bits
-        //                              0x1         2         3         4         5         6         1234
-        //                              0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
-        //                                1234         6         5         4         3         2         1
-//        packed |= uint88(s.amount & 0x00000000000000000000000000000000000000000003ffffffffffffffffffff);
-        packed |= uint88(s.amount & MINER_SHARE_MASK_AMOUNT);
-
-// TODO: does solidity calculate these large numbers in byte code?  or does solidity always do the calculations when
-// this function runs?  if the latter, then it's better to simply use a constant, right?
-        if (s.beneficiary) {
-            packed |= MINER_SHARE_BENEFICIARY;
-        }
-        if (s.coAccess) {
-            packed |= MINER_SHARE_COACCESS;
-        }
-        if (s.released) {
-            packed |= MINER_SHARE_RELEASED;
-        }
-        if (s.credit) {
-            packed |= MINER_SHARE_CREDIT;
-        }
-        if (s.policy) {
-            packed |= MINER_SHARE_POLICY;
-        }
-    }
-
     /**
      * @dev Unpacks only the "share flags" from the LibGenius.MinerStorage `share`.
      */
     function _unpackShareFlags(uint256 s) internal pure returns(uint8 shareFlags) {
         shareFlags = uint8(s >> 80);
-    }
-
-    /**
-     * @dev Unpacks only the `amount` from the LibGenius.MinerStorage `s`.
-     */
-    function _unpackShareAmount(uint256 s) internal pure returns(uint88 amount) {
-        amount = uint88(s & MINER_SHARE_MASK_FLAGS);
     }
 
     /***************************************************************************
