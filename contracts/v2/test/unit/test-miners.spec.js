@@ -43,6 +43,8 @@ require('dotenv').config();
 //const MINER_SHARE_PACK16_POLICY = 2**15;
 
 
+// TODO -- the flags have been modified and will need review. The solidity code is not up to date w/ doc changes
+// wait until solidity updates have been performed (for example, MINER_STATE_NOTX no longer exists in the docs)
 const MINER_SHARE_LOG_BENEFICIARY = 2**MinerFlagsEnums.Share.BENEFICIARY;
 const MINER_SHARE_LOG_COACCESS = 2**MinerFlagsEnums.Share.CO_ACCESS;
 
