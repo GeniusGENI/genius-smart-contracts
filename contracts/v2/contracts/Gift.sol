@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2023-2024. All Rights Reserved.
-pragma solidity 0.8.23;
+pragma solidity 0.8.26;
 
 // TODO: Remix tests and gas reports to see how much less gas this shiz is :)
 // The AssemblyERC20 has both the permit functionality and standard ERC20 items
