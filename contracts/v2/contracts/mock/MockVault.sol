@@ -282,6 +282,34 @@ contract MockVault is Vault {
         return _pumpIssueRate(currentRate, genius);
     }
 
+    /**
+     * @dev implemented to prevent stack-too-deep :)
+     */
+    function emitNewRedeemRateMock(address token, uint256 rate) external {
+        _emitNewRedeemRate(token, rate);
+    }
+
+    /**
+     * @dev implemented to prevent stack-too-deep :)
+     */
+    function emitMiningCreditClearMock(
+        PackedClearGeniusCredit calldata param,
+        IVaultPublic.MinerCreditStorage memory mc,
+// TODO: gas optimization
+// Since these are already packed/truncated later, let's just do that here?  If
+// we can defeat the Stack Too Deep...
+        uint256 collateralReturned,
+        uint256 premium,
+        uint256 netGeniusCredit
+    ) external {
+        _emitMiningCreditClear(
+            param,
+            mc,
+            collateralReturned,
+            premium,
+            netGeniusCredit);
+    }
+
     /***************************************************************************
      *
      *

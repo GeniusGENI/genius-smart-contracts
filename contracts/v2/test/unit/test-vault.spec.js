@@ -184,7 +184,7 @@ describe("Vault Contract", function () {
             );
         });
 
-        // TODO -- is this what is intended?
+// TODO -- is this what is intended?
         it("settleGeniusCredit reduces sender genius by pSettleCredit.genius", async function () {
             const settler = addr2;
             let balBefore = await genius.balanceOf(settler.address);
@@ -202,7 +202,7 @@ describe("Vault Contract", function () {
             let balAfter = await dai.balanceOf(benAddress);
 
             await expect(balAfter.gt(balBefore), "dai should be greater").to.be.equal(true);
-            // TODO
+// TODO
 //            await expect(0, "not implemented -- exact amount check").to.be.equal(1);
         });
     }); // end "settleGeniusCredit function"
@@ -223,7 +223,7 @@ describe("Vault Contract", function () {
             tipReceiver = addrs[0];
         });
 
-        // TODO -- is this what is intended?
+// TODO -- is this what is intended?
         it("settleGeniusCreditWithTip reduces sender genius by (pSettleCredit.genius + tip)", async function () {
             const settler = addr2;
             let balBefore = await genius.balanceOf(settler.address);
@@ -498,8 +498,6 @@ describe("Vault Contract", function () {
         });
     }); // end "issueGeniusCreditWithPermit Function"
 
-// TODO -- continue here
-// TODO -- this function looks like it is not fully implemented
 // TODO -- misleading naming convention for parameters
     describe("migrationAddMiner Function", function () {
         let owner, minerKey, genius, credit;
@@ -1997,13 +1995,72 @@ describe("Vault Contract", function () {
         });
     }); // end "_pumpIssueRate Function"
 
+    describe("_emitNewRedeemRate Function", function () {
+        it("emits NewRedeemRate with correct values", async function () {
+            const token = dai.address;
+            const rate = hre.ethers.BigNumber.from("15486523879");
+            const tx = await vault.emitNewRedeemRateMock(token, rate);
+
+            // Check the event arguments
+            const receipt = await tx.wait();
+            const event = receipt.events.find(event => event.event === "NewRedeemRate");
+
+            expect(event, "NewRedeemRate event should be found").to.exist;
+            expect(event.args.token, "Token address in event should match").to.equal(token);
+            expect(event.args.rate, "Rate in event should match").to.equal(rate);
+        });
+    }); // end "_emitNewRedeemRate Function"
+
+    describe("_emitMiningCreditClear Function", function () {
+        it("emits MiningCreditClear with correct values", async function () {
+            const param = {
+                owner: addr1.address,
+                minerKey: 12345,
+                benevolence: 1,
+                genius: hre.ethers.BigNumber.from("1000"),
+                beneficiary: addr2.address,
+                normalSupply: hre.ethers.BigNumber.from("2000"),
+                unused: 0,
+                startDay: hre.ethers.BigNumber.from("1")
+            };
+            const mc = {
+                collateral: dai.address,
+                creditIssueRate: hre.ethers.BigNumber.from("100")
+            };
+            const collateralReturned = hre.ethers.BigNumber.from("500");
+            const premium = hre.ethers.BigNumber.from("100");
+            const netGeniusCredit = hre.ethers.BigNumber.from("800");
+
+            const tx = await vault.emitMiningCreditClearMock(
+                param, mc, collateralReturned, premium, netGeniusCredit
+            );
+
+            // Check the event arguments
+            const receipt = await tx.wait();
+            const event = receipt.events.find(event => event.event === "MiningCreditClear");
+
+            expect(event, "MiningCreditClear event should be found").to.exist;
+            expect(event.args.powner, "Owner address in event should match").to.equal(param.owner);
+            expect(event.args.minerKey, "Miner key in event should match").to.equal(param.minerKey);
+            expect(event.args.collateral, "Collateral address in event should match").to.equal(mc.collateral);
+            expect(event.args.collateralReturned, "Collateral returned in event should match").to.equal(collateralReturned);
+            expect(event.args.collateralPremium, "Collateral premium in event should match").to.equal(premium);
+            expect(event.args.creditCleared, "Credit cleared in event should match").to.equal(param.genius);
+            expect(event.args.creditReturned, "Credit returned in event should match").to.equal(netGeniusCredit);
+            expect(event.args.creditReleased, "Credit released in event should match").to.equal(param.genius.sub(netGeniusCredit));
+            expect(event.args.creditPremium, "Credit premium in event should match").to.equal(param.genius);
+            expect(event.args.benevolence, "Benevolence in event should match").to.equal(param.benevolence);
+        });
+    }); // end "_emitMiningCreditClear Function"
+
+
+// TODO -- price function
+// price
+// _beginCreditIssuance // use mock
+
 
 // internal functions
 // TODO -- evaluate if we need mock function to access and test these:
-//_pumpIssueRate
-//_emitNewRedeemRate
-//_emitMiningCreditClear
-
 
 }); // // end "Vault Contract"
 
