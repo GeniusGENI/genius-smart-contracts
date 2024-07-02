@@ -1767,8 +1767,46 @@ describe("Vault Contract", function () {
     }); // end "redeemRate Function"
 
     describe("genitosRequiredToClear Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        it("when cas.issued == cas.settled, netGeniusCredit = 0", async function () {
+            const ca = new CreditAccountingStorage(25, 25, 45, 52);
+
+            const netGeniusCredit = await vault.genitosRequiredToClear(ca, 12345);
+
+            expect(netGeniusCredit).to.be.equal(0);
+        });
+
+// TODO -- review that this case never happens
+// isolated test to show non-named revert
+// This would only happen if issues is allowed to be zero when settled is nonzero
+// this currently reverts with panic code 18
+        it("when cas.issued =0 != cas.settled, revert", async function () {
+            const ca = new CreditAccountingStorage(0, 15, 25, 45);
+
+            // this causes division by zero
+            const netGeniusCredit = await vault.genitosRequiredToClear(ca, 12345);
+        });
+
+// TODO -- review that this case never happens
+// isolated tests to show that overflow can happen
+        it("when cas.issued =0 != cas.settled, avoids overflow", async function () {
+            const amount = hre.ethers.BigNumber.from("12345");
+            const ca = new CreditAccountingStorage(100, 200, 25, 45);
+
+            // this causes overflow
+            const netGeniusCredit = await vault.genitosRequiredToClear(ca, amount);
+            expect(amount.gt(netGeniusCredit)).to.be.true;
+        });
+
+        it("when cas.issued != cas.settled, netGeniusCredit as expected", async function () {
+            const amount = hre.ethers.BigNumber.from("12345");
+            const ca = new CreditAccountingStorage(25, 25, 45, 52);
+
+            const netGeniusCredit = await vault.genitosRequiredToClear(ca, amount);
+            const expectedNGC = amount.sub(amount.mul(ca.settled).div(ca.issued))
+
+            expect(amount.gt(netGeniusCredit), "should be less than genius in").to.be.true;
+            expect(netGeniusCredit, "netGeniusCredit mismatch with calc")
+                .to.be.equal(expectedNGC);
         });
     }); // end "genitosRequiredToClear Function"
 
