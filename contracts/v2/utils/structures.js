@@ -289,44 +289,6 @@ class MinerFlags {
     }
 }
 
-
-module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
-                   MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
-                   PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
-                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, MinerFlags
-
-class ValidatedNumbers {
-    _validateInput(input, max, name) {
-        if (input.lt(0) || input.gt(max)) {
-            throw new Error(`${name} (${input}) must be a number between 0 and ${max}`);
-        }
-        return input;
-    }
-
-    _formatNumber(num) {
-        return num.toLocaleString('en-US', { maximumFractionDigits: 0 });
-    }
-}
-
-class AdvShareStorage extends ValidatedNumbers {
-    constructor(amount, pending, rate) {
-        super();
-        this.amount = this._validateInput(BigNumber.from(amount), BigNumber.from(2).pow(96).sub(1), 'amount');
-        this.pending = this._validateInput(BigNumber.from(pending), BigNumber.from(2).pow(96).sub(1), 'pending');
-        this.rate = this._validateInput(BigNumber.from(rate), BigNumber.from(2).pow(64).sub(1), 'rate');
-    }
-}
-
-class BasicShareStorage extends ValidatedNumbers {
-    constructor(amount, pending, mining) {
-        super();
-        this.amount = this._validateInput(BigNumber.from(amount), BigNumber.from(2).pow(88).sub(1), 'amount');
-        this.pending = this._validateInput(BigNumber.from(pending), BigNumber.from(2).pow(80).sub(1), 'pending');
-        this.mining = this._validateInput(BigNumber.from(mining), BigNumber.from(2).pow(88).sub(1), 'mining');
-    }
-}
-
-
 class RewardSummary {
     constructor(rewards, premium, geniusPremium, rewardsPremium, premiumLevel) {
         // Assuming the values are capped at uint88, we will ensure they don't exceed the limit
@@ -347,5 +309,5 @@ class RewardSummary {
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
                    PackedCalendarEndMining, MinerEnd, PackedCalendarSummarize, PerformanceStorage,
-                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, RewardSummary
+                   PackedTotalPps, CalendarResults, AdvShareStorage, BasicShareStorage, RewardSummary, MinerFlags
                  };
