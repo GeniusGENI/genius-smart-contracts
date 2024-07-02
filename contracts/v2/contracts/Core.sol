@@ -423,6 +423,8 @@ uint8 constant MODE_SHARES = 2;
  ******************************************************************************/
 
 // Default permit deadlines
+// TODO: the permit deadlines should NOT be constant!  Instead, automatically
+// calculate a deadline.  The gas is cheap, and the security will be worth it!
 uint256 constant DEADLINE
     = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 

@@ -434,7 +434,8 @@ interface IMinersPublic {
 
     function newGeniusMiner(
         LibGenius.PackedNewGeniusMiner calldata params,
-        LibGenius.PackedNewGeniusMinerMeta calldata meta
+        LibGenius.PackedNewGeniusMinerMeta calldata meta,
+        bytes32 comment
     ) external returns(uint256 minerKey);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
@@ -676,7 +677,7 @@ address constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
 // TODO: discuss
 // Do we even need the ERA flag?  We can simply determine if the Miner has ERA
 // by checking whether the Miner data `eraStart` is non zero.
-uint8 constant MINER_STATE_ERA = 2**0;
+uint8 constant MINER_STATE_COMMENT = 2**0;
 uint8 constant MINER_STATE_EXODUS = 2**1;
 // Flag marking to allow access to reserved data
 uint8 constant MINER_STATE_RESERVED = 2**2;

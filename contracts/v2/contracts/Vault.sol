@@ -715,6 +715,31 @@ contract Vault is GeniusCore, WeightedByGenius {
      *
      **************************************************************************/
 
+    /**
+     * @dev used by the Miners contract to transfer Miner credit information
+     * @param receiver that will have the new Genius Credit Miner
+     * @param nextKey the receiver's next Miner Key for Miner storage
+     * @param owner of the Genius Credit Miner being transferred
+     * @param key of the owner's Miner storage
+     */
+    function minerTransferCredit(
+// TODO: do we even need this function???
+// TODO: do we save gas by packing this? prob not since it's a CCC :(
+// YES!  Pack this!  We can turn 4 parameters into 3 (miner keys are 24 bits)
+        address receiver,
+        uint256 nextKey,
+        address owner,
+        uint256 key
+    ) external {
+// TODO: non reentrant?
+        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+            revert EUnauthorized();
+        }
+
+        minerCredit[receiver][nextKey] = minerCredit[owner][key];
+        delete minerCredit[owner][key];
+    }
+
     // TODO -- the functions here do not exist, but they were expected by RoyaltyReceiver.sol. Implement.
     /// @dev This function provides a consolidated view of various metrics related to system stability for a specific royalty receiver.
     /// @param _rSupply The reference supply amount used to calculate certain stability metrics.
@@ -929,9 +954,13 @@ contract Vault is GeniusCore, WeightedByGenius {
      * @dev calculate and issue genius credit to a new credit miner with transferable
      * nonTransferable = false so that it can be auctioned
      * @param params from LibGenius.PackedNewGeniusMiner
+     * @param comment is the encoded Miner name/ comment.
      */
 // TODO: we can register ~160 bits of RESERVED DATA here :)
-    function issueGeniusCredit(LibGenius.PackedNewGeniusMiner calldata params)
+    function issueGeniusCredit(
+        LibGenius.PackedNewGeniusMiner calldata params,
+        bytes32 comment
+    )
 // TODO: for this function and w/ Permit, make a function that can delegate the miner?
 // but wait, if the miner is delegated... then shouldn't that contract just hold onto
 // the miner?  for example, people issuing genius credit w/ GENI itself (and they end
@@ -940,10 +969,10 @@ contract Vault is GeniusCore, WeightedByGenius {
     {
         // The GENI token must use a separate internal function
         if (params.token == GENIUS_CONTRACT_TOKEN) {
-            _issueGeniusCreditWithGenius(params);
+            _issueGeniusCreditWithGenius(params, comment);
         }
         else {
-            _issueGeniusCredit(params);
+            _issueGeniusCredit(params, comment);
         }
     }
 
@@ -954,17 +983,22 @@ contract Vault is GeniusCore, WeightedByGenius {
      * @dev   permit token approval and settle genius credit for the specified collateral
      * with nonTransferable = false so that it can be auctioned
      * @param params from LibGenius.PackedNewGeniusMiner
+     * @param comment is the encoded Miner name/ comment.
      * @param v signature value
      * @param r signature value
      * @param s signature value
      */
     function issueGeniusCreditWithPermit(
         LibGenius.PackedNewGeniusMiner calldata params,
+        bytes32 comment,
         uint8 v,
         bytes32 r,
         bytes32 s
     ) external nonReentrant payable {
         if (params.token != address(0)) {
+// TODO: if the token is DAI, then there's a specific DAI permit we need to use >.<
+// Maybe the solution is to have a boolean that is set to True if, "this is a dai permit"?
+//
 // TODO: is this IERC20Permit backwards compatible with IERC1618?
 // Or how about we just use IERC1618 instead if that is compatible with ERC20?
             IERC20Permit(params.token).permit(msg.sender, address(this),
@@ -974,80 +1008,77 @@ contract Vault is GeniusCore, WeightedByGenius {
 
         // The GENI token must use a separate internal function
         if (params.token == GENIUS_CONTRACT_TOKEN) {
-            _issueGeniusCreditWithGenius(params);
+            _issueGeniusCreditWithGenius(params, comment);
         }
         else {
-            _issueGeniusCredit(params);
+            _issueGeniusCredit(params, comment);
         }
     }
 
-    // TODO V2: ^-- version of this function that will do this with the non-
-    // standard DAI permit.
-
-    /**
-     * @dev Migrates Genius v1 Credit Miner and accounting to v2.  This assumes
-     * that all Genius v1 Credit is settled.  Which it is :)
-     */
-// TODO: pack these parameters <3
-    function migrationAddMiner(
-        address owner,
-        uint256 minerKey,
-        uint256 genius,
-        LibGenius.MinerCredit calldata credit
-    ) external nonReentrant {
-// TODO: re-implement and finish implementing this shiz
-// TODO: wait, what contract uses this?
-
-        // STEP 1: Only allow the migration contract
-// TODO:
-//        if (msg.sender != _migration) {
-//// TODO: which library function is it again? :D
-//            revert EUnauthorized;
-//        }
-
-        // STEP 2: CV contract initialization -- and Update Collateral Account
-        //
-        // If the collateral vault does not yet exist in this contract, then add
-        // it.  The default status for the collateral will be inactive so that
-        // an Issue Rate can be specified by the Grantor.
-        //
-// TODO: need to implement the "begin collateral" function so that it anticipates that the collateral could've been one
-// that was migrated and never added by the Grantor in the past.  The Grantor will need to specify an issue rate!
-// Another restriction we need is in regards to "resume collateral".  When we resume, we should tell the Grantor to call
-// the "begin collateral" function when they resume collateral if we discover that the collateral's issue rate is 0.
-
-        // STEP 2: update collateral credit accounting
-// TODO: re-implement this
-//        LibGenius.CollateralCredit memory cc = _cacheCollateralCredit(credit.collateral);
-//// TODO: don't forget "unchecked" for these migration functions...
-//        unchecked {
-//            cc.issued += genius;
-//        }
-
-// TODO: instead, set all collaterals automatically within the constructor
-// Set the credit for every credit ever accepted in the current vault.
-// If the collateral is paused, have it be in the paused state.
-// Update the price to the latest -- especially for Native Tokens :)
-
-        // If the collateral does not exist yet, then the Grantor needs to create it!!! :(
-//        if (cc.flags == 0) {
-//// TODO: we do need to ensure that, once this is created, "active" flag is not true :)
-//// to make this collateral active, the Grantor will need to set the initial "issue" rate.
-//            _saveCollateralCredit(credit.collateral, cc);
-//        }
-
-        // STEP 2: save miner's collateral mapping
-// TODO: remember, Do Repeat Yourself until it becomes a problem :)
-        minerCredit[owner][minerKey] = IVaultPublic.MinerCreditStorage({
-            collateral: credit.collateral,
-            creditIssueRate: uint96(credit.creditIssueRate)
-        });
-
-        // STEP 3: update the total credit accounting
-        totalCredit.issued = uint88(genius);
-// TODO: implement
-// Since we are assuming that all credit is already settled, we also need to update the `settled` amount, right?
-    }
+//    /**
+//     * @dev Migrates Genius v1 Credit Miner and accounting to v2.  This assumes
+//     * that all Genius v1 Credit is settled.  Which it is :)
+//     */
+//// TODO: pack these parameters <3
+//    function migrationAddMiner(
+//        address owner,
+//        uint256 minerKey,
+//        uint256 genius,
+//        LibGenius.MinerCredit calldata credit
+//    ) external nonReentrant {
+//// TODO: re-implement and finish implementing this shiz
+//// TODO: wait, what contract uses this?
+//
+//        // STEP 1: Only allow the migration contract
+//// TODO:
+////        if (msg.sender != _migration) {
+////// TODO: which library function is it again? :D
+////            revert EUnauthorized;
+////        }
+//
+//        // STEP 2: CV contract initialization -- and Update Collateral Account
+//        //
+//        // If the collateral vault does not yet exist in this contract, then add
+//        // it.  The default status for the collateral will be inactive so that
+//        // an Issue Rate can be specified by the Grantor.
+//        //
+//// TODO: need to implement the "begin collateral" function so that it anticipates that the collateral could've been one
+//// that was migrated and never added by the Grantor in the past.  The Grantor will need to specify an issue rate!
+//// Another restriction we need is in regards to "resume collateral".  When we resume, we should tell the Grantor to call
+//// the "begin collateral" function when they resume collateral if we discover that the collateral's issue rate is 0.
+//
+//        // STEP 2: update collateral credit accounting
+//// TODO: re-implement this
+////        LibGenius.CollateralCredit memory cc = _cacheCollateralCredit(credit.collateral);
+////// TODO: don't forget "unchecked" for these migration functions...
+////        unchecked {
+////            cc.issued += genius;
+////        }
+//
+//// TODO: instead, set all collaterals automatically within the constructor
+//// Set the credit for every credit ever accepted in the current vault.
+//// If the collateral is paused, have it be in the paused state.
+//// Update the price to the latest -- especially for Native Tokens :)
+//
+//        // If the collateral does not exist yet, then the Grantor needs to create it!!! :(
+////        if (cc.flags == 0) {
+////// TODO: we do need to ensure that, once this is created, "active" flag is not true :)
+////// to make this collateral active, the Grantor will need to set the initial "issue" rate.
+////            _saveCollateralCredit(credit.collateral, cc);
+////        }
+//
+//        // STEP 2: save miner's collateral mapping
+//// TODO: remember, Do Repeat Yourself until it becomes a problem :)
+//        minerCredit[owner][minerKey] = IVaultPublic.MinerCreditStorage({
+//            collateral: credit.collateral,
+//            creditIssueRate: uint96(credit.creditIssueRate)
+//        });
+//
+//        // STEP 3: update the total credit accounting
+//        totalCredit.issued = uint88(genius);
+//// TODO: implement
+//// Since we are assuming that all credit is already settled, we also need to update the `settled` amount, right?
+//    }
 
     /**
      * @dev When EOA's deposit native token collateral (e.g. Ether) to Issue
@@ -1058,6 +1089,10 @@ contract Vault is GeniusCore, WeightedByGenius {
      * the native token when no credit can be settled.
      */
     function claimRefund() external nonReentrant {
+// TODO: is there a way we can get rid of the need for claiming a refund?  For
+// example, can we just instantly "give the change" to the user who issues
+// credit with the native token (NT)?  Can we simply change the amount of NT
+// being transferred?
         emit ClaimRefund(msg.sender, _processRefund(msg.sender, true));
     }
 
@@ -1113,6 +1148,8 @@ contract Vault is GeniusCore, WeightedByGenius {
 //            r = rs.refunds;
 //        }
 //    }
+
+// TODO: _cache and _save Refund Accounting are expensive on contract byte size!
 
 // TODO: need test case :D
     function _cacheRefundAccounting()
@@ -1203,7 +1240,6 @@ contract Vault is GeniusCore, WeightedByGenius {
             revert ECannotRedeemForGenius();
         }
 
-        _v2genius.permit(msg.sender, address(this), approvalAmount, DEADLINE, v, r, s);
         effectiveGenius = _settleGeniusCredit(
             packed,
             creditAccounting[packed.token]
@@ -2968,9 +3004,12 @@ contract Vault is GeniusCore, WeightedByGenius {
     /**
      * @notice this is the internal function to use when GENI collateral is
      * being deposited for Genius Credit.
+     * @param params from LibGenius.PackedNewGeniusMiner
+     * @param comment is the encoded Miner name/ comment.
      */
     function _issueGeniusCreditWithGenius(
-        LibGenius.PackedNewGeniusMiner calldata params
+        LibGenius.PackedNewGeniusMiner calldata params,
+        bytes32 comment
     ) internal {
 // TODO: review: ensure that these are implemented :)
         // PART A: the collateral token's limitations and requirements
@@ -3012,7 +3051,7 @@ contract Vault is GeniusCore, WeightedByGenius {
                 credit: uint96(newIssuedCredit)
             });
 
-        uint256 minerKey = _v2miners.newGeniusMiner(params, meta);
+        uint256 minerKey = _v2miners.newGeniusMiner(params, meta, comment);
 
         minerCredit[msg.sender][minerKey] = IVaultPublic.MinerCreditStorage({
             collateral: GENIUS_CONTRACT_TOKEN,
@@ -3041,9 +3080,11 @@ contract Vault is GeniusCore, WeightedByGenius {
      *
      * @dev calculate and issue genius credit to a new credit miner
      * @param params for LibGenius.PackedNewGeniusMiner
+     * @param comment is the encoded Miner name/ comment.
      */
     function _issueGeniusCredit(
-        LibGenius.PackedNewGeniusMiner calldata params
+        LibGenius.PackedNewGeniusMiner calldata params,
+        bytes32 comment
 //        address token,
 //// TODO: on parent calling function, implement the maximum uint96 size for the
 //// token amount.
@@ -3357,7 +3398,7 @@ contract Vault is GeniusCore, WeightedByGenius {
                 credit: uint96(newIssuedCredit)
             });
 
-        minerKey = _v2miners.newGeniusMiner(params, meta);
+        minerKey = _v2miners.newGeniusMiner(params, meta, comment);
 
         minerCredit[msg.sender][minerKey] = IVaultPublic.MinerCreditStorage({
             collateral: lCollateralToken,
@@ -3979,21 +4020,4 @@ contract Vault is GeniusCore, WeightedByGenius {
     //     refundStore.amount = uint96(refundCache.amount);
     //     refundStore.expiration = uint40(refundCache.expiration);
     // }
-
-    function minerTransferCredit(
-// TODO: do we even need this function???
-// TODO: do we save gas by packing this? prob not since it's a CCC :(
-        address receiver,
-        uint256 nextKey,
-        address owner,
-        uint256 key
-    ) external {
-// TODO: non reentrant?
-        if (msg.sender != GENIUS_CONTRACT_MINERS) {
-            revert EUnauthorized();
-        }
-
-        minerCredit[receiver][nextKey] = minerCredit[owner][key];
-        delete minerCredit[owner][key];
-    }
 }
