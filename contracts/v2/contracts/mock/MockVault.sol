@@ -262,6 +262,26 @@ contract MockVault is Vault {
         return _issueRate(ca, col, tc, token);
     }
 
+    /**
+     * @notice Updates the total credit storage
+     * @param newTotalCredit The new total credit storage values
+     */
+    function updateTotalCreditMock(IVaultPublic.TotalCreditStorage memory newTotalCredit) external {
+        totalCredit = newTotalCredit;
+    }
+
+
+    function geniusMaxSupplyMock() external view returns(uint256 maxSupply) {
+        return _geniusMaxSupply();
+    }
+
+    function pumpIssueRateMock(
+        uint256 currentRate,
+        uint256 genius
+    ) external view returns(uint256 newRate) {
+        return _pumpIssueRate(currentRate, genius);
+    }
+
     /***************************************************************************
      *
      *

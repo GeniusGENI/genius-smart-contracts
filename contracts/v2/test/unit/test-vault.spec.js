@@ -10,7 +10,8 @@ const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares, modifyAllContractsFile,
         checkDataFitsClass} = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME, GENIUS_PRECISION, MIN_PUMPABLE_RATE, PHI_PRECISION, PHI,
-        GENIUS_AND_VAULT_PRECISION, VAULT_PRECISION, MAX_REDEEM_RATE } = require('../../utils/constants.js');
+        GENIUS_AND_VAULT_PRECISION, VAULT_PRECISION, MAX_REDEEM_RATE, PHI_NPOW_1,
+        MAX_ISSUE_RATE, PHI_NPOW_6, PREMIUM_PRECISION } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 //const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
 //      } = require("./calculatedResults/calendar")
@@ -49,7 +50,7 @@ describe("Vault Contract", function () {
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
     before(async function () {
-        // get addresses from ethers
+        // get addresses from hre.ethers
         [owner, addr1, addr2, ...addrs] = await hre.ethers.getSigners();
 
         ////////////////////////////////////////
@@ -536,7 +537,7 @@ describe("Vault Contract", function () {
 
     describe("_processRefund Function", function () {
         beforeEach(async function () {
-            const balBefore = await ethers.provider.getBalance(owner.address);
+            const balBefore = await hre.ethers.provider.getBalance(owner.address);
 
             // Inorganically, Send ETH to the vault's address
             const sendValue = balBefore.div(10);
@@ -578,11 +579,11 @@ describe("Vault Contract", function () {
             const nullRefundStorage = new RefundStorage();
             await vault.updateRefundMock(user, myRefundStorage)
 
-            const balBefore = await ethers.provider.getBalance(user);
+            const balBefore = await hre.ethers.provider.getBalance(user);
 
             await vault.connect(addr2).processRefundMock(addr1.address, true);
 
-            const balAfter = await ethers.provider.getBalance(user);
+            const balAfter = await hre.ethers.provider.getBalance(user);
 
             expect(balBefore.add(myRefundStorage.amount))
                 .to.be.equal(balAfter);
@@ -595,11 +596,11 @@ describe("Vault Contract", function () {
             const nullRefundStorage = new RefundStorage();
             await vault.updateRefundMock(user, myRefundStorage)
 
-            const balBefore = await ethers.provider.getBalance(user);
+            const balBefore = await hre.ethers.provider.getBalance(user);
 
             await vault.connect(addr2).processRefundMock(addr1.address, false);
 
-            const balAfter = await ethers.provider.getBalance(user);
+            const balAfter = await hre.ethers.provider.getBalance(user);
 
             expect(balBefore).to.be.equal(balAfter);
         });
@@ -611,7 +612,7 @@ describe("Vault Contract", function () {
             const myRefundStorage = new RefundStorage(2000,3000,4000);
             await vault.updateRefundMock(user, myRefundStorage)
 
-            const balBefore = await ethers.provider.getBalance(user);
+            const balBefore = await hre.ethers.provider.getBalance(user);
 
             let amount = await vault.connect(addr2).callStatic
                 .processRefundMock(user, false);
@@ -622,7 +623,7 @@ describe("Vault Contract", function () {
         [true, false].forEach(sendRefund => {
             it(`cacheRefundAccounting (CreditAccountingStorage) for ETH updated as expected with sendRefund=${sendRefund}`, async function () {
                 const collateral = dai.address;
-                const initialRefunds = ethers.BigNumber.from("7000000000");
+                const initialRefunds = hre.ethers.BigNumber.from("7000000000");
 
                 // create non-null refund
                 const user = addr1.address;
@@ -671,7 +672,7 @@ describe("Vault Contract", function () {
             await vault.updateCreditAccountingMock(nullAddress, myCreditAccountingStorage);
 
             // Shift VAULT_REFUND_OVERAGE left by 86 bits
-            const shiftedValue = ethers.BigNumber.from(VAULT_REFUND_OVERAGE).shl(86);
+            const shiftedValue = hre.ethers.BigNumber.from(VAULT_REFUND_OVERAGE).shl(86);
 
             // Perform bitwise OR with myCreditAccountingStorage.refund
             const expectedRefund = shiftedValue.or(myCreditAccountingStorage.refunds);
@@ -689,7 +690,7 @@ describe("Vault Contract", function () {
             await vault.updateCreditAccountingMock(nullAddress, myCreditAccountingStorage);
 
             // Shift VAULT_REFUND_OVERAGE left by 86 bits
-            const shiftedValue = ethers.BigNumber.from(
+            const shiftedValue = hre.ethers.BigNumber.from(
                 myCreditAccountingStorage.flags & VAULT_REFUND_OVERAGE).shl(86);
 
             // Perform bitwise OR with myCreditAccountingStorage.refund
@@ -762,8 +763,8 @@ describe("Vault Contract", function () {
             // Generate test cases with varying 6 leftmost bits
             for (let i = 0; i < 64; i++) {
                 it(`flags, refunds, and cacheRefund set correctly for refund value with leftmost 6 bits: ${i}`, async function () {
-                    const lessSigValue = ethers.BigNumber.from(ethers.utils.randomBytes(11)); // 88 bits
-                    const leftmostBits = ethers.BigNumber.from(i).shl(88);
+                    const lessSigValue = hre.ethers.BigNumber.from(ethers.utils.randomBytes(11)); // 88 bits
+                    const leftmostBits = hre.ethers.BigNumber.from(i).shl(88);
                     const fullValue = leftmostBits.or(lessSigValue);
 
                     // Create a new RefundAccounting object
@@ -803,7 +804,7 @@ describe("Vault Contract", function () {
             for (let i = 0; i < numCases; i++) {
                 const shiftAmount = i * step;
                 it(`flags, refunds, and cacheRefund set correctly for refund value with ${shiftAmount} bit shift`, async function () {
-                    const lessSigValue = ethers.BigNumber.from(ethers.utils.randomBytes(i+1));
+                    const lessSigValue = hre.ethers.BigNumber.from(ethers.utils.randomBytes(i+1));
                     const fullValue = lessSigValue;
 
                     // Create a new RefundAccounting object
@@ -838,7 +839,7 @@ describe("Vault Contract", function () {
 
     describe("claimRefund Function", function () {
         beforeEach(async function () {
-            const balBefore = await ethers.provider.getBalance(owner.address);
+            const balBefore = await hre.ethers.provider.getBalance(owner.address);
 
             // Inorganically, Send ETH to the vault's address
             const sendValue = balBefore.div(10);
@@ -1090,7 +1091,7 @@ describe("Vault Contract", function () {
 
     describe("expireRefund Function", function () {
         beforeEach(async function () {
-            const balBefore = await ethers.provider.getBalance(owner.address);
+            const balBefore = await hre.ethers.provider.getBalance(owner.address);
 
             // Inorganically, Send ETH to the vault's address
             const sendValue = balBefore.div(10);
@@ -1197,7 +1198,7 @@ describe("Vault Contract", function () {
 
     describe("expireOwnRefund Function", function () {
         beforeEach(async function () {
-            const balBefore = await ethers.provider.getBalance(owner.address);
+            const balBefore = await hre.ethers.provider.getBalance(owner.address);
 
             // Inorganically, Send ETH to the vault's address
             const sendValue = balBefore.div(10);
@@ -1666,12 +1667,12 @@ describe("Vault Contract", function () {
                 const ca = new CreditAccountingStorage(ethers.BigNumber.from(1), 0, 0, 0);
                 await vault.updateCreditAccountingMock(collateral, ca);
 
-                const initialBalance = await ethers.provider.getBalance(vault.address);
+                const initialBalance = await hre.ethers.provider.getBalance(vault.address);
 
                 const minBalanceForMaxRate = MAX_REDEEM_RATE.div(GENIUS_PRECISION).mul(
                     ca.issued.sub(ca.settled)).add(ca.refunds);
                 const overBal = minBalanceForMaxRate.mul(2);
-                let amountToSend = ethers.BigNumber.from(0);
+                let amountToSend = hre.ethers.BigNumber.from(0);
 
                 // the min balance was HUGE -- well over 100 ether, so we needed to mint more
                 await setBalance(owner.address, minBalanceForMaxRate.mul(3));
@@ -1682,7 +1683,7 @@ describe("Vault Contract", function () {
                         await owner.sendTransaction({ to: vault.address, value: amountToSend });
                     }
                 }
-                const finalBalance = await ethers.provider.getBalance(vault.address);
+                const finalBalance = await hre.ethers.provider.getBalance(vault.address);
                 const expectedRate = calculateExpectedRate(finalBalance, ca);
 
                 const rate = await vault.redeemRate(nullAddress);
@@ -1692,7 +1693,7 @@ describe("Vault Contract", function () {
             });
 
             it("DAI, ca.issued != ca.settled, rate = GENIUS_PRECISION", async function () {
-                const ca = new CreditAccountingStorage(ethers.BigNumber.from(1), ethers.BigNumber.from(0), 0, ethers.BigNumber.from(0));
+                const ca = new CreditAccountingStorage(ethers.BigNumber.from(1), hre.ethers.BigNumber.from(0), 0, hre.ethers.BigNumber.from(0));
                 await vault.updateCreditAccountingMock(dai.address, ca);
 
                 const initialBalance = await dai.balanceOf(vault.address);
@@ -1701,7 +1702,7 @@ describe("Vault Contract", function () {
                     .mul(ca.issued.sub(ca.settled));
                 const overBal = minBalanceForMaxRate.mul(2);
 
-                let amountToSend = ethers.BigNumber.from(0);
+                let amountToSend = hre.ethers.BigNumber.from(0);
 
                 if (initialBalance.lt(overBal)) {
                     amountToSend = overBal.sub(initialBalance);
@@ -1729,7 +1730,7 @@ describe("Vault Contract", function () {
                 const ca = new CreditAccountingStorage(ethers.BigNumber.from(1), 0, 0, 0);
                 await vault.updateCreditAccountingMock(collateral, ca);
 
-                const initialBalance = await ethers.provider.getBalance(vault.address);
+                const initialBalance = await hre.ethers.provider.getBalance(vault.address);
 
                 const minBalanceForMaxRate = MAX_REDEEM_RATE.div(GENIUS_PRECISION).mul(
                     ca.issued.sub(ca.settled)).add(ca.refunds);
@@ -1745,7 +1746,7 @@ describe("Vault Contract", function () {
             });
 
             it("DAI, rate matches calculations", async function () {
-                const ca = new CreditAccountingStorage(ethers.BigNumber.from(1), ethers.BigNumber.from(0), 0, ethers.BigNumber.from(0));
+                const ca = new CreditAccountingStorage(ethers.BigNumber.from(1), hre.ethers.BigNumber.from(0), 0, hre.ethers.BigNumber.from(0));
                 await vault.updateCreditAccountingMock(dai.address, ca);
 
                 const initialBalance = await dai.balanceOf(vault.address);
@@ -1779,7 +1780,7 @@ describe("Vault Contract", function () {
 // isolated test to show non-named revert
 // This would only happen if issues is allowed to be zero when settled is nonzero
 // this currently reverts with panic code 18
-        it("when cas.issued =0 != cas.settled, revert", async function () {
+        it("when cas.issued =0 != cas.settled, reverts with named error", async function () {
             const ca = new CreditAccountingStorage(0, 15, 25, 45);
 
             // this causes division by zero
@@ -1811,16 +1812,86 @@ describe("Vault Contract", function () {
     }); // end "genitosRequiredToClear Function"
 
     describe("outstandingCredit Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+// TODO - review/ack
+// show underflow is possible
+        it("overflow is impossible", async function () {
+            // update to perhaps impossible tc
+            const tc = new TotalCreditStorage(100, 200, 0, 0)
+            await vault.updateTotalCreditMock(tc);
+
+            const oCredit = await vault.outstandingCredit();
+
+            expect(oCredit.lte(tc.issued) && oCredit.lte(tc.settled)).to.be.true;
+        });
+
+        it("values returned as expected", async function () {
+            // Create 5 test cases with larger numbers, ensuring issued is always greater than settled
+            const testCases = [
+                { issued: hre.ethers.BigNumber.from("1000000000000000000"),
+                  settled: hre.ethers.BigNumber.from("500000000000000000")
+                },
+                { issued: hre.ethers.BigNumber.from("2000000000000000000"),
+                  settled: hre.ethers.BigNumber.from("1500000000000000000")
+                },
+                { issued: hre.ethers.BigNumber.from("3000000000000000000"),
+                  settled: hre.ethers.BigNumber.from("2000000000000000000")
+                },
+                { issued: hre.ethers.BigNumber.from("4000000000000000000"),
+                  settled: hre.ethers.BigNumber.from("3000000000000000000")
+                },
+                { issued: hre.ethers.BigNumber.from("2").pow(88).sub(1),
+                  settled: hre.ethers.BigNumber.from("2").pow(87) }
+            ];
+
+            for (const testCase of testCases) {
+                const { issued, settled } = testCase;
+
+                // Update to perhaps impossible tc
+                const tc = new TotalCreditStorage(issued, settled, 0, 0);
+                await vault.updateTotalCreditMock(tc);
+
+                const oCredit = await vault.outstandingCredit();
+                const expected = issued.sub(settled);
+
+                // Check if outstanding credit is within expected limits
+                expect(oCredit).to.be.equal(expected);
+            }
         });
     }); // end "outstandingCredit Function"
 
     describe("creditCapacity Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        it("div by zero not possible", async function () {
+            // the test is that this does not revert
+            await vault.creditCapacity(25000, 0);
         });
-    }); // end "creditCapacity Function"
+
+        it("creditCapacity correctly handles various scenarios", async function () {
+            const testCases = [
+                { maxSupply: hre.ethers.BigNumber.from("1000"),
+                  totalSettled: hre.ethers.BigNumber.from("500"),
+                  description: "with small max supply" },
+                { maxSupply: hre.ethers.BigNumber.from("1000000000000000000"),
+                  totalSettled: hre.ethers.BigNumber.from("500000000000000000"),
+                  description: "with large max supply" },
+                { maxSupply: hre.ethers.BigNumber.from("2500000000000000000"),
+                  totalSettled: hre.ethers.BigNumber.from("0"),
+                  description: "with zero total settled" },
+                { maxSupply: hre.ethers.BigNumber.from("0"),
+                  totalSettled: hre.ethers.BigNumber.from("1000000000000000000"),
+                  description: "with zero max supply" },
+                { maxSupply: hre.ethers.BigNumber.from("2").pow(88).sub(1),
+                  totalSettled: hre.ethers.BigNumber.from("2").pow(88).sub(1),
+                  description: "with maximum values for max supply and total settled" }
+            ];
+
+            for (const { maxSupply, totalSettled, description } of testCases) {
+                const expected = maxSupply.mul(PHI_NPOW_1).div(PHI_PRECISION).add(totalSettled);
+                const result = await vault.creditCapacity(maxSupply, totalSettled);
+                console.log(`Testing creditCapacity ${description}`);
+                expect(result).to.be.equal(expected);
+            }
+        });
+    });
 
 // TODO -- do this test on the "situational tests" phase
     describe("releaseSharesRedeem Function", function () {
@@ -1830,8 +1901,11 @@ describe("Vault Contract", function () {
         });
     }); // end "releaseSharesRedeem Function"
 
+// TODO -- do this test on the "situational tests" phase
+// we can also make a call from mock miners
     describe("minerTransferCredit Function", function () {
         it("test1", async function () {
+            this.skip();
             expect(0, "not implemented").to.be.equal(1);
         });
     }); // end "minerTransferCredit Function"
@@ -1839,9 +1913,93 @@ describe("Vault Contract", function () {
 
 // internal functions
 
+    describe("_geniusMaxSupply Function", function () {
+        it("_geniusMaxSupply matches genius.MaxSupply", async function () {
+            const geniusMaxSupply = await vault.geniusMaxSupplyMock();
+            const geniusMaxSupplyGeniusContract = await genius.maxSupply();
 
+            expect(geniusMaxSupply).to.be.equal(geniusMaxSupplyGeniusContract);
+        });
+    }); // end "minerTransferCredit Function"
+
+    describe("_pumpIssueRate Function", function () {
+        it("calculates new rate correctly for given currentRate and genius", async function () {
+            const currentRate = hre.ethers.BigNumber.from("1000");
+            const genius = hre.ethers.BigNumber.from("500");
+            const expectedWeight = await vault.geniusWeight(genius);
+
+            expect(expectedWeight, "expectedWeight != 0").to.not.equal(0);
+
+            const expectedNewRate = currentRate.mul(
+                PHI_NPOW_6.mul(expectedWeight).add(PREMIUM_PRECISION.mul(PHI_PRECISION))
+            ).div(PREMIUM_PRECISION.mul(PHI_PRECISION));
+
+            const newRate = await vault.pumpIssueRateMock(currentRate, genius);
+            expect(newRate).to.equal(expectedNewRate);
+        });
+
+// TODO -- overflow happens here
+        it("avoids overflow and sets rate to MAX_ISSUE_RATE for huge numbers", async function () {
+            const currentRate = hre.ethers.BigNumber.from("2").pow(255);
+            const genius = hre.ethers.BigNumber.from("10").pow(16);
+            const expectedWeight = await vault.geniusWeight(genius);
+
+            expect(expectedWeight, "expectedWeight != 0").to.not.equal(0);
+
+            const newRate = await vault.pumpIssueRateMock(currentRate, genius);
+            expect(newRate).to.equal(MAX_ISSUE_RATE);
+        });
+
+        it("caps the new rate at MAX_ISSUE_RATE if it exceeds this value", async function () {
+            const currentRate = hre.ethers.BigNumber.from("2").pow(128);
+            const genius = hre.ethers.BigNumber.from("10").pow(16);
+            const expectedWeight = await vault.geniusWeight(genius);
+
+            expect(expectedWeight, "expectedWeight != 0").to.not.equal(0);
+
+            const newRate = await vault.pumpIssueRateMock(currentRate, genius);
+            expect(newRate).to.equal(MAX_ISSUE_RATE);
+        });
+
+        it("handles zero values correctly", async function () {
+            const currentRate = hre.ethers.BigNumber.from("0");
+            const genius = hre.ethers.BigNumber.from("500");
+            const newRate = await vault.pumpIssueRateMock(currentRate, genius);
+            expect(newRate, "rate mismatch when currentRate = 0").to.equal(ethers.BigNumber.from("0"));
+
+            const currentRate2 = hre.ethers.BigNumber.from("1000");
+            const genius2 = hre.ethers.BigNumber.from("0");
+
+            // expectedWeight is non-zero when genius = 0
+            const expectedWeight = await vault.geniusWeight(genius2);
+            const expectedNewRate = currentRate2.mul(
+                PHI_NPOW_6.mul(expectedWeight).add(PREMIUM_PRECISION.mul(PHI_PRECISION))
+            ).div(PREMIUM_PRECISION.mul(PHI_PRECISION));
+
+            const newRate2 = await vault.pumpIssueRateMock(currentRate2, genius2);
+            expect(newRate2, "rate mismatch when genius = 0").to.equal(expectedNewRate);
+        });
+
+        it("handles minimal and maximal values for currentRate and genius", async function () {
+            const minRate = hre.ethers.BigNumber.from("1");
+            const maxRate = hre.ethers.BigNumber.from("2").pow(255); // A very large number
+            const minGenius = hre.ethers.BigNumber.from("1");
+            const maxGenius = hre.ethers.BigNumber.from("2").pow(255); // A very large number
+
+            const newRateMin = await vault.pumpIssueRateMock(minRate, minGenius);
+            expect(ethers.BigNumber.isBigNumber(newRateMin),
+                "newRateMin should be a bigNumber").to.be.true;
+
+            const newRateMax = await vault.pumpIssueRateMock(maxRate, maxGenius);
+            expect(ethers.BigNumber.isBigNumber(newRateMax),
+                "newRateMax should be a bigNumber").to.be.true;
+            expect(newRateMax, "should be MAX_ISSUE_RATE").to.equal(MAX_ISSUE_RATE);
+        });
+    }); // end "_pumpIssueRate Function"
+
+
+// internal functions
 // TODO -- evaluate if we need mock function to access and test these:
-//_geniusMaxSupply
 //_pumpIssueRate
 //_emitNewRedeemRate
 //_emitMiningCreditClear

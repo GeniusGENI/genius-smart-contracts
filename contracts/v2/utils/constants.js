@@ -14,10 +14,14 @@ const PHI_NPOW_2 = ethers.BigNumber.from('381966011250105151795413165');
 const PHI_NPOW_3 = ethers.BigNumber.from('236067977499789696409173668');
 const PHI_NPOW_4 = ethers.BigNumber.from('145898033750315455386239496');
 const PHI_NPOW_5 = ethers.BigNumber.from('90169943749474241022934171');
+const PHI_NPOW_6 = ethers.BigNumber.from('55728090000841214363305325');
+const PHI_NPOW_7 = ethers.BigNumber.from('34441853748633026659628846');
 const PHI_POW_PHI = ethers.BigNumber.from('2178457567937599147372545702');
 const PHI_DIV_10 = PHI.div(10);
 //const phi = ethers.BigNumber.from('1618033988749894848204586834');
 const GENIUS_PRECISION = ethers.BigNumber.from('10').pow(9);
+const PREMIUM_PRECISION = ethers.BigNumber.from('10').pow(6);
+
 const GENFT_READY_BLOCKS = 2;
 // TODO -- update to use ethers
 const NULL_ADDRESS = '0x0000000000000000000000000000000000000000';
@@ -52,6 +56,7 @@ const MIN_PUMPABLE_RATE = 180000;
 const VAULT_PRECISION = ethers.BigNumber.from('10').pow(18);;
 const GENIUS_AND_VAULT_PRECISION = GENIUS_PRECISION.mul(VAULT_PRECISION);
 const MAX_REDEEM_RATE = ethers.BigNumber.from('2').pow(128).sub(1);
+const MAX_ISSUE_RATE = ethers.BigNumber.from('2').pow(96).sub(1);
 
 const MinerFlagsEnums = {
   State: Object.freeze({
@@ -92,9 +97,12 @@ module.exports = {
     PHI_NPOW_3,
     PHI_NPOW_4,
     PHI_NPOW_5,
+    PHI_NPOW_6,
+    PHI_NPOW_7,
     PHI_POW_PHI,
     PHI_DIV_10,
     GENIUS_PRECISION,
+    PREMIUM_PRECISION,
     GENFT_READY_BLOCKS,
     COLLATERAL_MINER_FLAGS,
     BASIC_MINER_FLAGS,
@@ -116,5 +124,6 @@ module.exports = {
     MIN_PUMPABLE_RATE,
     VAULT_PRECISION,
     GENIUS_AND_VAULT_PRECISION,
-    MAX_REDEEM_RATE
+    MAX_REDEEM_RATE,
+    MAX_ISSUE_RATE
 };
