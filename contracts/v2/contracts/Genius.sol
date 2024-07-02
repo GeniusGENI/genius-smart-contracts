@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2024. All Rights Reserved.
-pragma solidity 0.8.23;
+pragma solidity 0.8.26;
 // TODO: remove all of these imports that we do not need any more
 // TODO: update all copyright years for all contracts
 // TODO: Replace MerkleProof with Solady's version

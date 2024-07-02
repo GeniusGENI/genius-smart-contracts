@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2024. All Rights Reserved.
-pragma solidity 0.8.23;
+pragma solidity 0.8.26;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "./Core.sol";
@@ -1047,7 +1047,7 @@ contract Miners is GeniusCore {
 //     * @dev Reverts if the `activeKey`
 //     */
 //// TODO: implement: since we cannot get around calling this contract twice (SINCE
-//// MINERS SPACE IS LIMITED), 
+//// MINERS SPACE IS LIMITED),
 //    function releaseShares(PackedMinersReleaseShares calldata packed)
 //        external returns(LibGenius.MinerStorage memory miner)
 //    {
@@ -1078,7 +1078,7 @@ contract Miners is GeniusCore {
 //        }
 //        minerStorage[packed.owner][packed.minerKey] = miner;
 //
-//        // Hmm, isn't the 
+//        // Hmm, isn't the
 //    }
 
 // TODO: if we absolutely need the contract byte space, removing this and having
