@@ -375,24 +375,27 @@ class BasicShareStorage extends ValidatedNumbers {
     }
 }
 
-
 class RewardSummary {
     constructor(rewards, premium, geniusPremium, rewardsPremium, premiumLevel) {
-        // Assuming the values are capped at uint88, we will ensure they don't exceed the limit
-        const MAX_UINT88 = BigInt("0xFFFFFFFFFFFFFFFFFFFF"); // Equivalent to 2^88 - 1
+        const MAX_UINT88 = BigNumber.from("0xFFFFFFFFFFFFFFFFFFFF"); // Equivalent to 2^88 - 1
 
-        this.rewards = BigInt(rewards);
-        this.premium = BigInt(premium);
-        this.geniusPremium = BigInt(geniusPremium);
-        this.rewardsPremium = BigInt(rewardsPremium);
-        this.premiumLevel = BigInt(premiumLevel);
+        this.rewards = BigNumber.from(rewards);
+        this.premium = BigNumber.from(premium);
+        this.geniusPremium = BigNumber.from(geniusPremium);
+        this.rewardsPremium = BigNumber.from(rewardsPremium);
+        this.premiumLevel = BigNumber.from(premiumLevel);
 
-        if (this.rewards > MAX_UINT88 || this.premium > MAX_UINT88 || this.geniusPremium > MAX_UINT88 || this.rewardsPremium > MAX_UINT88 || this.premiumLevel > MAX_UINT88) {
+        if (
+            this.rewards.gt(MAX_UINT88) ||
+            this.premium.gt(MAX_UINT88) ||
+            this.geniusPremium.gt(MAX_UINT88) ||
+            this.rewardsPremium.gt(MAX_UINT88) ||
+            this.premiumLevel.gt(MAX_UINT88)
+        ) {
             throw new Error("Value exceeds uint88 limit");
         }
     }
 }
-
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,

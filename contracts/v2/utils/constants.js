@@ -48,13 +48,15 @@ const GENIUS_RATIO = ethers.BigNumber.from('115251152511525115251152');
 const COLLATERAL_MINER_FLAGS = 49152;
 const BASIC_MINER_FLAGS = 32768;
 
+// see details on docs -- "State Flags" section
+// https://docs.google.com/document/d/1freJdjusk2fpa1wVX405mf8edE4fWYDlj45ggYdi5fQ/edit
 const MinerFlagsEnums = {
   State: Object.freeze({
-    ERA: 0,           // Bit 0: ERA state
+    ALIAS: 0,         // Bit 0: ALIAS state
     EXODUS: 1,        // Bit 1: EXODUS state
-    RESERVED: 2,      // Bit 2: Flag marking to allow access to reserved data
-    LEM_CLAIM: 3,     // Bit 3: LEM claim
-    NO_TX: 4,         // Bit 4: Flag marking "do not transfer"
+    ExtraData: 2,     // Bit 2: Flag marking to allow access to reserved data
+    RS_PREMIUM: 3,     // Bit 3: RsPremium
+    ALLOW_SUB_ACCOUNTS: 4,         // Bit 4:
     RU_ACCESS: 5,     // Bit 5: Flag marking to allow Registered User access
     AUCTION: 6,       // Bit 6: Auction state
     GUARANTEED: 7     // Bit 7: Guaranteed state
@@ -62,12 +64,12 @@ const MinerFlagsEnums = {
   Share: Object.freeze({
     RESERVED_A: 0,     // Bit 0: Reserved
     RESERVED_B: 1,     // Bit 1: Reserved
-    EEM: 2,           // Bit 2: The miner ended early
-    BENEFICIARY: 3,   // Bit 3: The rewards were sent to the miner's beneficiary, not the owner
-    CO_ACCESS: 4,     // Bit 4: Co-access
-    LEM_CLAIM: 5,     // Bit 5: LEM claim
-    CREDIT: 6,        // Bit 6: Credit
-    POLICY: 7         // Bit 7: Policy
+    EEM: 2,            // Bit 2: The miner ended early
+    BENEFICIARY: 3,    // Bit 3: The rewards were sent to the miner's beneficiary, not the owner
+    CO_ACCESS: 4,      // Bit 4: Co-access
+    RELEASED: 5,       // Bit 5: Released
+    CREDIT: 6,         // Bit 6: Credit
+    POLICY: 7          // Bit 7: Policy
   })
 };
 

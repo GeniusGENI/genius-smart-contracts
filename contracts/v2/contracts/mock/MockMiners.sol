@@ -49,25 +49,34 @@ import "../Miners.sol";
  ******************************************************************************/
 
 enum MinerStateFlags {
-    Alias,         // Bit 0: The Miner contains text to represent its name, ...
-    Exodus,        // Bit 1: EXODUS state
-    Reserved,      // Bit 2: Flag marking to allow access to reserved data
-    Premium,       // Bit 3: This Miner Owner has allowed approved contracts
-                   // to write extra information to the reserved storage bits.
-    LemClaim,      // Bit 3: LEM claim
-    NoTx,          // Bit 4: Flag marking "do not transfer"
-    RuAccess,      // Bit 5: Flag marking to allow Registered User access
-    Auction,       // Bit 6: Auction state
-    Guaranteed     // Bit 7: Guaranteed state
+    Alias,         // Bit 0: The Miner contains text to represent its name,
+                   // alias, comment, etc.
+    Exodus,        // Bit 1: EXODUS state. This miner has been sent to another
+                   // smart contract.  It cannot end and the user cannot collect
+                   // any more rewards.  The miner will remain in storage and
+                   // the shares are still active; however, this can only be
+                   // changed in the future with a Forced Shutdown.
+    ExtraData,     // Bit 2: This Miner Owner has allowed approved contracts to\
+                   // write extra information to the reserved storage bits.
+    RsPremium,     // Bit 3: The Miner’s Genius (Credit) incurred a premium
+                   // from the Release of Shares.
+    AllowSubAccounts,  // Bit 4: The miner may setup sub-accounts in the future.
+    RuAccess,      // Bit 5: The Account’s Registered User (RU) has special
+                   // access to this Miner.
+    Auction,       // Bit 6: The miner is currently in the Auction Pool, or
+                   // someone won this miner at auction.
+    Guaranteed     // Bit 7: The Miner’s “Promise Days” and ownership are
+                   // now guaranteed.  and tThe Miner cannot end early.
 }
 
 enum MinerShareLogFlags {
     ReservedA,     // Bit 0: Reserved
     ReservedB,     // Bit 1: Reserved
     EEM,           // Bit 2: The miner ended early
-    Beneficiary,   // Bit 3: Rewards were sent to miner's beneficiary, not owner
-    CoAccess,      // Bit 4: Co-access
-    LemClaim,      // Bit 5: LEM claim
+    Beneficiary,   // Bit 3: Share Rewards are paid to an account other than
+                   // the primary owner of these shares’ Miner.
+    CoAccess,      // Bit 4: There is a Co-Owner (CO) account that has special access.
+    Released,      // Bit 5: The Miner’s Shares have been released.
     Credit,        // Bit 6: Credit
     Policy         // Bit 7: Policy
 }
