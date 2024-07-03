@@ -1,0 +1,8 @@
+{
+  "name": "Genius Collectibles",
+  "description": "Genius Collectibles are obtained by using Genius AI, the smart contract ecosystem that manages $GENI token. You can obtain a Genius Collectible by interacting with the contracts: Create a Miner, End a Miner, Redeem $GENI for tokens from the AI Wallet, and more! You can even buy Booster Packs and Ultimate Packs, which contain 4 and 16 random GENFTs (Genius Edition NFTs), respectively. But be quick, because when a New Edition of Genius Collectibles is released, the prior Edition's NFTs can never be minted again! Read more about Genius AI at https://geni.to/whitepaper, and GENFTs at: https://geni.to/nft-guide",
+  "image": "ipfs://Qmd4d2Nhd8M7uhnuuEfaDrqW5nnDSBSbdtCsRtdhk8RURU/Genius-2160.png",
+  "external_link": "https://start.geni.app/genft",
+  "seller_fee_basis_points": 444,
+  "fee_recipient": "[post new Royalty Receiver address]"
+}
