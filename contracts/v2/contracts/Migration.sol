@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2023-2024. All Rights Reserved.
-pragma solidity 0.8.23;
+pragma solidity 0.8.26;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "./Core.sol";
 import "./LibGenius.sol";

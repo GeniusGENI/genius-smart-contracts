@@ -2,7 +2,7 @@
 // Genius is NOT LICENSED FOR COPYING.
 // This Genius Edition Abstract Contract is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2024. All Rights Reserved.
-pragma solidity 0.8.23;
+pragma solidity 0.8.26;
 import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
 import "@openzeppelin/contracts/utils/Strings.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
