@@ -92,7 +92,6 @@ describe("Vault Contract", function () {
         vault = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockVault.sol:MockVault', {signer: owner});
         vault = await vault.deploy(1098039216000);
         await vault.deployed();
-//        console.log(vault.address)
 
         await vault.connect(owner).beginCreditIssuance(dai.address, 1000000000000000);
 
@@ -155,7 +154,6 @@ describe("Vault Contract", function () {
 
         it("creditRate exists and is of type CreditRateStorage", async function () {
             const creditRate = await vault.creditRate(addr1.address);
-            console.log({creditRate})
 
             checkDataFitsClass(creditRate, CreditRateStorage);
         });
@@ -464,9 +462,6 @@ describe("Vault Contract", function () {
                 const block = await hre.ethers.provider.getBlock('latest');
                 const ts = block.timestamp;
 
-                console.log({mCreditRateStorageInit});
-                console.log({mCreditRateStorageFin});
-
                 expect(mCreditRateStorageInit.when.sub(ts).abs(), "initial when should be far away").to.be.at.least(1000);
 
                 // compare final 'when'
@@ -526,7 +521,6 @@ describe("Vault Contract", function () {
 /// review if this should be incrementing instead of assigning
         it("totalCredit updated correctly", async function () {
             const totalCredit =await vault.totalCredit();
-            console.log({totalCredit});
 
             expect(totalCredit.issued).to.be.equal(genius);
         });
@@ -1439,8 +1433,6 @@ describe("Vault Contract", function () {
                     ca.flags = VAULT_MASK_FLAGS;
                     col.when = calculateColWhen(ts, tc.autoResume, tc.autoPause, 0);
 
-                    console.log("when: ", col.when)
-
                     const token = dai.address;
 
                     // Call the function with GENIUS_CONTRACT_TOKEN
@@ -1533,11 +1525,125 @@ describe("Vault Contract", function () {
         }); // end "mock function direct access"
     }); // end "issueRate Function"
 
-// TODO -- come back to price function after writing other tests
     describe("price Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        it("token == GENIUS_CONTRACT_TOKEN, returns GENIUS_PRECISION", async function () {
+            const token = genius.address;
+            const value = await vault.price(token);
+
+            expect(value).to.be.equal(GENIUS_PRECISION);
         });
+
+        it("cas.issued == cas.settled, return issueRate", async function () {
+            const collateral = dai.address;
+
+            const myCreditAccountingStorage = new CreditAccountingStorage(
+                10000,10000,0,0)
+            await vault.updateCreditAccountingMock(collateral, myCreditAccountingStorage);
+
+            const issueRate = await vault.issueRate(collateral);
+            const price = await vault.price(collateral);
+
+            expect(price).to.be.equal(issueRate);
+        });
+
+        it("cas.issued != cas.settled, return redeemRate", async function () {
+            const collateral = dai.address;
+
+            const myCreditAccountingStorage = new CreditAccountingStorage(
+                10000,5000,0,0)
+            await vault.updateCreditAccountingMock(collateral, myCreditAccountingStorage);
+
+            const redeemRate = await vault.redeemRate(collateral);
+            const price = await vault.price(collateral);
+
+            expect(price).to.be.equal(redeemRate);
+        });
+
+// TODO -- this is an example test and should be reviewed
+        it("small difference in settled should mean small difference in price", async function () {
+            const collateral = dai.address;
+
+            let myCreditAccountingStorage = new CreditAccountingStorage(
+                10000,10000,0,0)
+            await vault.updateCreditAccountingMock(collateral, myCreditAccountingStorage);
+
+            const initPrice = await vault.price(collateral);
+
+            myCreditAccountingStorage = new CreditAccountingStorage(
+                10000,9999,0,0)
+            await vault.updateCreditAccountingMock(collateral, myCreditAccountingStorage);
+
+            const finPrice = await vault.price(collateral);
+
+            const perChange = finPrice.div(initPrice).mul(1000)
+
+            // expect under 1 % change
+            expect(perChange.lt(10)).to.be.true;
+        });
+
+// TODO -- this is an example test and should be reviewed
+// an potential issue here is the big price jump once issued = settled
+        it("price changes exponentially", async function () {
+            const issued = hre.ethers.BigNumber.from("1000000000");
+            const collateral = dai.address;
+            const chunkSize = issued.div(10);
+            const MULTIPLIER = hre.ethers.BigNumber.from("1000000");
+
+            // Initialize the initial state
+            let previousSettled = hre.ethers.BigNumber.from("0");
+            let previousPrice;
+
+            // Initial state: no settled credits
+            let myCreditAccountingStorage = new CreditAccountingStorage(
+                issued, previousSettled, 0, 0
+            );
+            await vault.updateCreditAccountingMock(collateral, myCreditAccountingStorage);
+            previousPrice = await vault.price(collateral);
+
+            let previousPerChange;
+
+            // Loop over settled from chunkSize to issued (inclusive), increments of chunkSize
+            for (let settled = chunkSize; settled.lte(issued); settled = settled.add(chunkSize)) {
+                const currentSettled = hre.ethers.BigNumber.from(settled);
+
+                // Update Credit Accounting for current settled value
+                myCreditAccountingStorage = new CreditAccountingStorage(
+                    issued, currentSettled, 0, 0
+                );
+                await vault.updateCreditAccountingMock(collateral, myCreditAccountingStorage);
+
+                // Get the current price
+                const currentPrice = await vault.price(collateral);
+
+                // Calculate the percentage change
+                const perChange = currentPrice.sub(previousPrice).mul(MULTIPLIER).div(previousPrice);
+
+                // Print the percentage change
+                console.log(`Settled: ${previousSettled.toString()} to ` +
+                    `${currentSettled.toString()}, Previous Price: ` +
+                    `${previousPrice.toString()}, Current Price: ` +
+                    `${currentPrice.toString()}, % Change: `+
+                    `${(perChange.toNumber() / 10000).toFixed(2)}%`);
+
+                // Assert that the percentage change is greater than or equal to the previous percentage change
+                if (previousPerChange) {
+                    expect(perChange, `Percentage change ${(perChange.toNumber() / 10000)
+                        .toFixed(2)}% should be greater than previous percentage`
+                         + ` change ${(previousPerChange.toNumber() / 10000)
+                        .toFixed(2)}%`).to.be.gt(previousPerChange);
+                }
+
+                // Update the previous state for the next iteration
+                previousSettled = currentSettled;
+                previousPrice = currentPrice;
+                previousPerChange = perChange;
+            }
+
+            // The expectation could be added based on the observed pattern if needed
+            expect(true, "Rate of change consistency check to be added").to.be.true;
+        });
+
+
     }); // end "price Function"
 
 // TODO -- set up actual expected price
@@ -1547,7 +1653,7 @@ describe("Vault Contract", function () {
 //{ geniusPer: BigNumber { value: "5555555555555555555555" } }
         it("token not in vault reverts with ", async function () {
             const geniusPer = await vault.geniusPer(addr1.address);
-//            console.log({geniusPer})
+
             await expect(vault.geniusPer(addr1.address))
                         .to.be.revertedWith("E???");
         });
@@ -1591,7 +1697,6 @@ describe("Vault Contract", function () {
                     it(`collateral: ${tokens[i]}, denomination: ${tokens[j]} `, async function () {
                         const token = tokens[i];
                         const denomination = tokens[j];
-                        console.log("Testing for token:", token);
 
                         const geniusPer = await vault.geniusPer(token);
                         const price = await vault.price(denomination);
@@ -1611,7 +1716,6 @@ describe("Vault Contract", function () {
         it("when token does not exist in vault, revert with E??? ", async function () {
             //ppt: BigNumber { value: "5555555555555555555555000000000000000000000000" }
             const ppt = await vault.pricePerToken(addr1.address, dai.address);
-            console.log({ppt})
 
             await expect(vault.pricePerToken(addr1.address, dai.address))
                         .to.be.revertedWith("E???");
@@ -1621,7 +1725,6 @@ describe("Vault Contract", function () {
         it("when denominations does not exist in vault, revert with E??? ", async function () {
             //ppt: BigNumber { value: "5555555555555555555555000000000000000000000000" }
             const ppt = await vault.pricePerToken(addr1.address, dai.address);
-            console.log({ppt})
 
             await expect(vault.pricePerToken(dai.address, addr1.address))
                         .to.be.revertedWith("E???");
@@ -1708,8 +1811,7 @@ describe("Vault Contract", function () {
 // TODO -- print more dai (we'd need to make a new function)? or adjust rate
 // But, as a note, this number is not specific to dai. all ERC20 tokens will require this HUGE balance -- or more.
 // this is the absolute minimum, where the multiplier (issued - settled) is 1
-                        console.log("dai amount to send");
-                        console.log({amountToSend});
+
                         await dai.transfer(vault.address, amountToSend);
                     }
                 }
@@ -1885,7 +1987,7 @@ describe("Vault Contract", function () {
             for (const { maxSupply, totalSettled, description } of testCases) {
                 const expected = maxSupply.mul(PHI_NPOW_1).div(PHI_PRECISION).add(totalSettled);
                 const result = await vault.creditCapacity(maxSupply, totalSettled);
-                console.log(`Testing creditCapacity ${description}`);
+
                 expect(result).to.be.equal(expected);
             }
         });
@@ -2053,15 +2155,57 @@ describe("Vault Contract", function () {
         });
     }); // end "_emitMiningCreditClear Function"
 
+    describe("_beginCreditIssuance Function", function () {
+        it("token gets pushed to vault array", async function () {
+            const token = addr1.address;
+            const initRate = hre.ethers.BigNumber.from("9999999999999");
 
-// TODO -- price function
-// price
-// _beginCreditIssuance // use mock
+            // Nothing should be in vault(3)
+            await expect(vault.vault(3), "vault(3) should be empty")
+                .to.be.reverted;
 
+            await vault.beginCreditIssuanceMock(token, initRate);
 
-// internal functions
-// TODO -- evaluate if we need mock function to access and test these:
+            const vaultToken3 = await vault.vault(3);
 
+            expect(vaultToken3, "vault var not updated").to.be.equal(token);
+        });
+
+// TODO -- REVIEW:  currently, we are able to push existing tokens on the vault stack
+// this doesn't fully reset creditAccounting of that token
+// but it does reset creditRate, erasing the data for the existing token
+        it("existing vault token can not be overwritten", async function () {
+            const vaultToken0 = await vault.vault(0);
+
+            await expect(vault.beginCreditIssuanceMock(vaultToken0, 25))
+                .to.be.reverted;
+        });
+
+        it("creditAccounting.flags set to VAULT_ACTIVE", async function () {
+            const token = addr1.address;
+            const initRate = hre.ethers.BigNumber.from("9999999999999");
+            await vault.beginCreditIssuanceMock(token, initRate);
+
+            const creditAccounting = await vault.creditAccounting(token);
+
+            expect(creditAccounting.flags).to.be.equal(VAULT_ACTIVE);
+        });
+
+        it("creditRate updated", async function () {
+            const token = addr1.address;
+            const initRate = hre.ethers.BigNumber.from("9999999999999");
+            await vault.beginCreditIssuanceMock(token, initRate);
+
+            // get timestamp for comparisons
+            const block = await hre.ethers.provider.getBlock('latest');
+            const ts = block.timestamp;
+
+            const expectedCr =  new CreditRateStorage(initRate, ts, 0);
+            const cr = new CreditRateStorage(... await vault.creditRate(token));
+
+            expect(cr).to.deep.equal(expectedCr);
+        });
+    }); // end "_beginCreditIssuance Function"
 }); // // end "Vault Contract"
 
 // Function List

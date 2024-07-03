@@ -310,6 +310,20 @@ contract MockVault is Vault {
             netGeniusCredit);
     }
 
+
+    /**
+     * @notice This is only internal so that the constructor can work with this
+     * function and get around the extra gas and limitations :)
+     *
+     * @dev The Initial Issue Rate for any ERC20 asset can be calculated as:
+     *
+     * Init Rate = FLOOR(GENI price in USD / TOKEN price in USD
+     *      * GENIUS_PRECISION * VAULT_PRECISION, 1)
+     */
+    function beginCreditIssuanceMock(address token, uint256 initRate) external {
+        _beginCreditIssuance(token, initRate);
+    }
+
     /***************************************************************************
      *
      *
