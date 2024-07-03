@@ -23,8 +23,13 @@ const commonSettings = {
   },
 };
 
-
 const compilers = [
+  {
+    version: "0.5.13",
+    settings: {
+      ...commonSettings,
+    },
+  },
   {
     version: "0.8.4",
     settings: {
@@ -39,13 +44,17 @@ const compilers = [
     },
   },
   {
-    version: "0.5.13",
+    version: "0.8.26",
     settings: {
-      ...commonSettings,
+      evmVersion: "cancun",
+      optimizer: {
+        enabled: true,
+        runs: 200,
+      },
+      viaIR: false,
     },
   },
 ];
-
 
 module.exports = {
   gasReporter: {
@@ -54,36 +63,7 @@ module.exports = {
     gasPrice: 100,
   },
   solidity: {
-    compilers: [
-      {
-        version: "0.8.4",
-        settings: {
-          optimizer: {
-            enabled: true,
-            runs: 200,
-          },
-        },
-      },
-      {
-        version: "0.8.26",
-        settings: {
-          evmVersion: "cancun",
-          optimizer: {
-            enabled: true,
-            runs: 200,
-          },
-        },
-      },
-      {
-        version: "0.5.13",
-        settings: {
-          optimizer: {
-            enabled: true,
-            runs: 200,
-          },
-        },
-      }
-    ]
+    compilers: compilers,
   },
   networks: {
     hardhat: {
@@ -115,4 +95,3 @@ module.exports = {
     only: ['^contracts\\/v2\\/.+\\.sol:[^\\/]+$']
   }
 };
-

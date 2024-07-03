@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2024. All Rights Reserved.
-pragma solidity 0.8.23;
+pragma solidity 0.8.26;
 
 import "../Miners.sol";
 
@@ -253,9 +253,12 @@ contract MockMiners is Miners {
             g_basicShare.amount = uint88(_g_basicShare);
     }
 
+// TODO -- currentEditionAddress was removed from INftControllerAccess
+// INftControllerAccess is what is used in core
     function delegateBurnMock(address owner, uint256 genftId) external {
-        IGenftAccess(_v2nftController.currentEditionAddress())
-            .burn(owner, genftId, 1);
+//IGenftController
+//        IGenftAccess(_v2nftController.currentEditionAddress())
+//            .burn(owner, genftId, 1);
     }
 
 
