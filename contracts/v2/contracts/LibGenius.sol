@@ -539,6 +539,7 @@ uint256 constant VAULT_PRECISION = 10 ** 18;
 // therefore, the extra precision will be 9.
 uint256 constant PPS_EXTRA_PRECISION = 10 ** 4;
 uint256 constant PPS_PRECISION = GENIUS_PRECISION * PPS_EXTRA_PRECISION;
+uint256 constant PPS_EXTRA_AND_SHARE_PRECISION = PPS_EXTRA_PRECISION * SHARE_PRECISION;
 
 /**
  * @dev PHI ratio numbers

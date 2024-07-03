@@ -376,7 +376,6 @@ class BasicShareStorage extends ValidatedNumbers {
     }
 }
 
-
 class RewardSummary {
     constructor(rewards, premium, geniusPremium, rewardsPremium, premiumLevel) {
         // Assuming the values are capped at uint88, we will ensure they don't exceed the limit
@@ -452,6 +451,17 @@ class RefundAccounting {
     }
 }
 
+class PpsCalculationParams {
+    constructor(policy = 0, dayIndex = 0, minted = 0, revenue = 0, advShares = 0, basicShares = 0) {
+        this.policy = policy;
+        this.dayIndex = dayIndex;
+        this.minted = minted;
+        this.revenue = revenue;
+        this.advShares = advShares;
+        this.basicShares = basicShares;
+    }
+}
+
 
 module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodayStorage, ERC1618Supply,
                    MinerAuctionStorage, OwnerCappedDistGenius, MinerAccountStorage, ShareSummary,
@@ -460,5 +470,5 @@ module.exports = { PackedNewGeniusMiner, PackedGiftRedeem, MinerStorage, TodaySt
                    MinerCollateralAuctionStorage, PackedMintNft, OwnerCappedDistCredit, MinerCredit,
                    MinerReservedStorage, RewardSummary, PackedSettleGeniusCredit, TotalCreditStorage,
                    RefundStorage, MinerCreditStorage, CreditAccountingStorage, CreditRateStorage,
-                   RefundAccounting
+                   RefundAccounting, PpsCalculationParams
                  };

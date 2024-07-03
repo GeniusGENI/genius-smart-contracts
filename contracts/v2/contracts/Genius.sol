@@ -676,6 +676,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         }
     }
 
+// TODO: remove this.  Batched actions will simply be their own privileged
+// (gated) contract function.
+
     /**
      * @dev Genius contract access to batch accounting entries.  Note: all
      * contracts that use this must emit their own ERC1618.Transfer logs.
