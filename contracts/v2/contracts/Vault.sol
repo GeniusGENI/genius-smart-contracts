@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2024. All Rights Reserved.
-pragma solidity 0.8.23;
+pragma solidity 0.8.26;
 // TODO: do we even want this IERC20 and/or SafeERC20 thing? o.O
 //import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -3885,13 +3885,13 @@ contract Vault is GeniusCore, WeightedByGenius {
         // STEP 4: register the beneficiary's chance to mint a Genius NFT.  Do
         // not attempt to mint if the beneficiary is the null account.
         if (packed.mintNft != 0 && packed.beneficiary != address(0)) {
-            _v2nftController.mintNft(packed.beneficiary, PackedMintNft({
+            _v2nftController.mintNft(PackedMintNft({
+                recipient: packed.beneficiary,
                 chances: uint96(PHI_NPOW_3),
 // TODO: all mode constants should already be 8 bit
                 mode: MODE_GENIUS,
                 weight: uint88(effectiveGenius),
-                salt: 50000,
-                unused: 0
+                salt: 50000
             }));
         }
 

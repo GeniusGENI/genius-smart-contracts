@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2024. All Rights Reserved.
-pragma solidity 0.8.23;
+pragma solidity 0.8.26;
 import "./LibGenius.sol";
 
 /*******************************************************************************
@@ -580,7 +580,7 @@ abstract contract WeightedByGenius {
     /**
      * @dev Retrieve the population of Miners for the Share OOM
      */
-    function _oomPopulation(uint256 _oom) private view returns(uint256 p) {
+    function _oomPopulation(uint256 _oom) internal view returns(uint256 p) {
         // Return the population by OOM for Genius amounts
 //        if (_figure == OomType.Genius) {
 
@@ -695,7 +695,7 @@ abstract contract WeightedByGenius {
      * @param _amount is the numerical value of the _figure
      * @return perc is a PERCENTILE_PRECISION scalar.
      */
-    function _percentile(uint256 _amount) private view returns(uint256 perc) {
+    function _percentile(uint256 _amount) internal view returns(uint256 perc) {
 // TODO: this function can still be simplified to save on gas.
         // Check to save us from having to calculate things unnecessarily :)
         if (totalPopulation != 0) {
@@ -822,7 +822,7 @@ abstract contract WeightedByGenius {
 // IDEA: have the "calendar" calculate these daily population ranges??? :D  These could
 // be the SUMMARIES :D percentages??? :D
 
-    function _weight(uint256 _perc) private pure returns(uint256 weight) {
+    function _weight(uint256 _perc) internal pure returns(uint256 weight) {
 // TODO: should _perc be from 0.00 to 100.00 ? for example, the number can also
 // be 50.26
 //

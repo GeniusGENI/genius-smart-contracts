@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2024. All Rights Reserved.
-pragma solidity 0.8.23;
+pragma solidity 0.8.26;
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
 import "./WeightedByShares.sol";
@@ -1155,12 +1155,12 @@ contract Calendar is GeniusCore, WeightedByShares {
                 if (packed.mintNft != 0) {
                     unchecked {
 // TODO: why not pack the summarizer in with the PackedMintNft data?
-                        _v2nftController.mintNft(packed.summarizer, PackedMintNft({
+                        _v2nftController.mintNft(PackedMintNft({
+                            recipient: packed.summarizer,
                             chances: uint96(PHI_PRECISION),
                             mode: 0,
                             weight: 0,
-                            salt: uint40(10000 + i),
-                            unused: 0
+                            salt: uint40(10000 + i)
                         }));
                     }
                 }

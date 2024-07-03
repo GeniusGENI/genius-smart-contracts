@@ -3,6 +3,7 @@ require("hardhat-prettier");
 require("hardhat-contract-sizer");
 require("hardhat-gas-reporter");
 require('dotenv').config();
+
 const { task } = require("hardhat/config");
 
 // Define the task
@@ -15,7 +16,43 @@ task("increment-days", "Increments the days")
     console.log(`------------------ incremented ${days} day(s) ------------------`);
   });
 
+const commonSettings = {
+  optimizer: {
+    enabled: true,
+    runs: 200,
+  },
+};
+
+
+const compilers = [
+  {
+    version: "0.8.4",
+    settings: {
+      ...commonSettings,
+    },
+  },
+  {
+    version: "0.8.23",
+    settings: {
+      ...commonSettings,
+      viaIR: false,
+    },
+  },
+  {
+    version: "0.5.13",
+    settings: {
+      ...commonSettings,
+    },
+  },
+];
+
+
 module.exports = {
+  gasReporter: {
+    enabled: true,
+    currency: 'USD',
+    gasPrice: 100,
+  },
   solidity: {
     compilers: [
       {
@@ -28,8 +65,9 @@ module.exports = {
         },
       },
       {
-        version: "0.8.23",
+        version: "0.8.26",
         settings: {
+          evmVersion: "cancun",
           optimizer: {
             enabled: true,
             runs: 200,

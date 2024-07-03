@@ -2,7 +2,7 @@
 // Genius is NOT LICENSED FOR COPYING.
 // This Royalty Receiver Contract is NOT LICENSED FOR COPYING.
 // (C) 2023. All Rights Reserved.
-pragma solidity 0.8.23;
+pragma solidity 0.8.26;
 import "../Core.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";

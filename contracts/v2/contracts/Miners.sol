@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2022-2024. All Rights Reserved.
-pragma solidity 0.8.23;
+pragma solidity 0.8.26;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "./Core.sol";
@@ -1035,7 +1035,7 @@ contract Miners is GeniusCore {
 //     * @dev Reverts if the `activeKey`
 //     */
 //// TODO: implement: since we cannot get around calling this contract twice (SINCE
-//// MINERS SPACE IS LIMITED), 
+//// MINERS SPACE IS LIMITED),
 //    function releaseShares(PackedMinersReleaseShares calldata packed)
 //        external returns(LibGenius.MinerStorage memory miner)
 //    {
@@ -1066,7 +1066,7 @@ contract Miners is GeniusCore {
 //        }
 //        minerStorage[packed.owner][packed.minerKey] = miner;
 //
-//        // Hmm, isn't the 
+//        // Hmm, isn't the
 //    }
 
 // TODO: if we absolutely need the contract byte space, removing this and having
@@ -1383,12 +1383,12 @@ contract Miners is GeniusCore {
                 }
             } // end if (basic miner) else (advanced miner)
 
-            _v2nftController.mintNft(meta.owner, PackedMintNft({
+            _v2nftController.mintNft(PackedMintNft({
+                recipient: owner,
                 chances: chances,
                 mode: MODE_SHARES,
                 weight: uint88(rewardShares),
-                salt: 1,
-                unused: 0
+                salt: 1
             }));
         } // end if Mint NFT flagged
     }
@@ -1517,8 +1517,7 @@ contract Miners is GeniusCore {
         // STEP 3: burn the user's latest edition GENFT.  All GENFTs allow
         // The Miners contract to have access.  GENFTs of the future may allow
         // other contracts to have access...
-        IGenftAccess(_v2nftController.currentEditionAddress())
-            .burn(msg.sender, genftId, 1);
+        _v2nftController.burnGenft(msg.sender, genftId);
 
         // TODO: test case for both of these should yield no problems.  Remember
         // that promiseDays is uint16.
@@ -1579,8 +1578,6 @@ contract Miners is GeniusCore {
         m = minerStorage[packed.owner][packed.key];
 
         // STEP 2: delete the miner -- call a function to delete the Miner.
-        // Because then we can guarantee that the "Oldest Miner Key" is set
-        // properly.
 // TODO: contract size
 // Is it better to just remove this function?
         _removeMinerStorage(true, packed.owner, packed.key, m);
@@ -1636,8 +1633,7 @@ contract Miners is GeniusCore {
         // STEP 1: load the pertinent data from the Miner's storage.
         m = minerStorage[packed.owner][packed.key];
 
-        // STEP 2: update miner's policy to Advanced and ensure that the minimum
-        // Promise Days are set.
+        // If the policy is NOT Basic Mining, then we may as well stop here.
         if (m.share & MINER_SHARE_POLICY != 0) {
             revert ENeedBasicShares();
         }
@@ -1650,6 +1646,8 @@ contract Miners is GeniusCore {
 // TODO: discuss
 // Switch the policy to "on" (Advanced, for now)
 
+        // STEP 2: update miner's policy to Advanced and ensure that the minimum
+        // Promise Days are set.
         m.share |= MINER_SHARE_POLICY;
         if (m.promiseDays < 90) {
             m.promiseDays = 90;
@@ -1800,7 +1798,7 @@ contract Miners is GeniusCore {
         }
 
         // STEP 3: burn the user's latest edition GENFT
-        _burnGenft(genftId);
+        _v2nftController.burnGenft(msg.sender, genftId);
 
         // TODO !!!!
         // Checklist of things to be sure this remains compatible...
@@ -2799,23 +2797,23 @@ contract Miners is GeniusCore {
                 //
                 // Alternative idea: maybe give a special "exodus" token? xD
                 if (mintNft) {
-                    _v2nftController.mintNft(msg.sender, PackedMintNft({
+                    _v2nftController.mintNft(PackedMintNft({
+                        recipient: msg.sender,
                         chances: uint96(PHI_PRECISION),
                         mode: MODE_GENIUS,
                         weight: uint88(miner.genius),
-                        salt: uint40(200000 + i),
-                        unused: 0
+                        salt: uint40(200000 + i)
                     }));
                 }
             }
             else if (mintNft)
             {
-                _v2nftController.mintNft(msg.sender, PackedMintNft({
+                _v2nftController.mintNft(PackedMintNft({
+                    recipient: msg.sender,
                     chances: uint96(PHI_DIV_10),
                     mode: MODE_GENIUS,
                     weight: uint88(miner.genius),
-                    salt: uint40(200000 + i),
-                    unused: 0
+                    salt: uint40(200000 + i)
                 }));
             }
 
@@ -3090,19 +3088,6 @@ contract Miners is GeniusCore {
         if (flags & MINER_SHARE_PACK16_BENEFICIARY != 0 && bene != address(0)) {
             minerBeneficiary[owner][account.nextMinerKey] = bene;
         }
-    }
-
-// TODO: yea, use this elsewhere... code be gettin' copied
-    function _burnGenft(uint256 genftId) internal {
-// TODO: WOW!!! this is a lot of extra contract address reading :(
-// maybe we should just call the NFT Controller instead? :(
-// The NFT Controller can do this shiz on its own...
-//
-// Good point: it's better to call the NFT Controller for this because,
-// ultimately, the controller is going to know the latest edition without spending
-// too much gas to check the new edition address cache.
-        IGenftAccess(_v2nftController.currentEditionAddress())
-            .burn(msg.sender, genftId, 1);
     }
 
     /**

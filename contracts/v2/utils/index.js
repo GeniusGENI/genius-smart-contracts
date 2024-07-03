@@ -6,7 +6,7 @@ const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GEN
         GENFT_READY_BLOCKS, SUMMARY_REWARD_1_DAY, SUMMARY_REWARD_10_DAYS, SUMMARY_REWARD_100_DAYS,
         SUMMARY_REWARD_1000_DAYS, SUMMARY_REWARD_TOTAL_MOD_10, SUMMARY_REWARD_TOTAL_MOD_100, CALENDAR_MAX_PPS,
         PPS_EXTRA_PRECISION, PHI_NPOW_3, SUMMARY_REWARD_TOTAL_MOD_1000, GENIUS_RATIO, MAX_DAILY_INFLATION,
-        PHI__TO__GENIUS_PRECISION }
+        PHI__TO__GENIUS_PRECISION, PREMIUM_PRECISION }
         = require("./constants.js");
 const { BigNumber } = require("ethers");
 const { OwnerCappedDistGenius } = require("./structures.js")
@@ -834,6 +834,176 @@ class VaultHelper {
 
 
 
+/**
+ * @notice Analyzes and prints event information from a list of events and contracts.
+ *           This is particularly useful to see where events are coming from and what they are
+ *          when they would have been not formatted into human-readable form due to cross-chain calls.
+ * @param {Object} contracts - An object containing contract instances keyed by their names.
+ * @param {Array} events - An array of events to analyze.
+ */
+function analyzeAndPrintEvents(contracts, events) {
+    // Helper function to get event name from topic
+    const getEventNameFromTopic = (contractAbis, topic) => {
+        for (const abi of contractAbis) {
+            const abiInterface = new ethers.utils.Interface(abi);
+            try {
+                const eventFragment = abiInterface.getEvent(topic);
+                return eventFragment.name;
+            } catch (error) {
+                // Continue if this ABI doesn't decode the topic
+                continue;
+            }
+        }
+        return undefined;
+    };
+
+    // Collect all ABIs from the contracts
+    const contractAbis = Object.values(contracts).map(contract => contract.interface.format(ethers.utils.FormatTypes.json));
+
+    // Initialize a map to keep track of event counts by contract and event name
+    const eventCounts = {};
+
+    // Process each event to categorize and count them
+    events.forEach((event) => {
+        const eventName = getEventNameFromTopic(contractAbis, event.topics[0]);
+        const eventAddress = event.address;
+
+        // Find the contract name from the address
+        let contractName = "Unknown Contract";
+        for (const [name, contract] of Object.entries(contracts)) {
+            if (contract.address === eventAddress) {
+                contractName = name;
+                break;
+            }
+        }
+
+        // Initialize nested structure if not already done
+        if (!eventCounts[contractName]) {
+            eventCounts[contractName] = {};
+        }
+        if (!eventCounts[contractName][eventName]) {
+            eventCounts[contractName][eventName] = 0;
+        }
+
+        // Increment the event count
+        eventCounts[contractName][eventName]++;
+    });
+
+    // Log the categorized event counts
+    console.log("Event Counts by Contract and Event Name:");
+    for (const contractName in eventCounts) {
+        console.log(`Contract: ${contractName}`);
+        for (const eventName in eventCounts[contractName]) {
+            console.log(`  Event: ${eventName || 'Unknown Event'}, Count: ${eventCounts[contractName][eventName]}`);
+        }
+    }
+
+    // Log the total number of events
+    console.log("number of events: ", events.length);
+}
+
+/**
+ * Extracts and returns all events of a specific type from a transaction receipt.
+ *
+ * @param {Contract} contract - An ethers.js contract instance.
+ * @param {TransactionReceipt} receipt - The transaction receipt containing logs.
+ * @param {string} eventName - The name of the event to filter for.
+ * @returns {Array} An array of event objects with decoded arguments.
+ */
+async function getEventsByName(contract, receipt, eventName) {
+    // Get the event topic hash from the event name
+    const eventTopic = contract.interface.getEventTopic(eventName);
+
+    // Filter the logs to find events with the matching topic
+    const eventLogs = receipt.logs.filter(log => log.topics[0] === eventTopic);
+    // Decode each log to get a readable event object
+    const events = eventLogs.map(log => contract.interface.parseLog(log));
+
+    // Extract the parsed event data
+    return events.map(event => ({
+        eventName: event.name,
+        args: event.args
+    }));
+}
+
+
+// WeightedByShares Functions
+const WbsFunctions = {
+    weight: (perc) => {
+        let x1, x2, y1, y2;
+
+        x1 = Math.floor(perc / 5) * 5;
+        x1 = x1 > 95 ? 95 : x1;
+        x2 = x1 + 5;
+
+        if (0 <= perc && perc < 5) {
+            y1 = 158436219;
+            y2 = 911051194;
+        } else if (5 <= perc && perc < 10) {
+            y1 = 911051194;
+            y2 = 5220125694;
+        } else if (10 <= perc && perc < 15) {
+            y1 = 5220125694;
+            y2 = 29312230751;
+        } else if (15 <= perc && perc < 20) {
+            y1 = 29312230751;
+            y2 = 148047198032;
+        } else if (20 <= perc && perc < 25) {
+            y1 = 148047198032;
+            y2 = 500000000000;
+        } else if (25 <= perc && perc < 30) {
+            y1 = 500000000000;
+            y2 = 851952801968;
+        } else if (30 <= perc && perc < 35) {
+            y1 = 851952801968;
+            y2 = 970687769249;
+        } else if (35 <= perc && perc < 40) {
+            y1 = 970687769249;
+            y2 = 994779874306;
+        } else if (40 <= perc && perc < 45) {
+            y1 = 994779874306;
+            y2 = 999088948806;
+        } else if (45 <= perc && perc < 50) {
+            y1 = 999088948806;
+            y2 = 1000000000000;
+        } else if (50 <= perc && perc < 55) {
+            y1 = 1000000000000;
+            y2 = 1358357398351;
+        } else if (55 <= perc && perc < 60) {
+            y1 = 1358357398351;
+            y2 = 1635148952387;
+        } else if (60 <= perc && perc < 65) {
+            y1 = 1635148952387;
+            y2 = 1809301070202;
+        } else if (65 <= perc && perc < 70) {
+            y1 = 1809301070202;
+            y2 = 1905148253645;
+        } else if (70 <= perc && perc < 75) {
+            y1 = 1905148253645;
+            y2 = 1954045260180;
+        } else if (75 <= perc && perc < 80) {
+            y1 = 1954045260180;
+            y2 = 1978026114739;
+        } else if (80 <= perc && perc < 85) {
+            y1 = 1978026114739;
+            y2 = 1989559748613;
+        } else if (85 <= perc && perc < 90) {
+            y1 = 1989559748613;
+            y2 = 1995054753687;
+        } else if (90 <= perc && perc < 95) {
+            y1 = 1995054753687;
+            y2 = 1997660979470;
+        } else {
+            y1 = 1997660979470;
+            y2 = 1998894442726;
+        }
+
+        return Math.floor((y1 + (y2 - y1) * (perc - x1) / (x2 - x1)) /
+                          (10**12 / PREMIUM_PRECISION));
+    }
+}
+
+
 
 module.exports = {
   format,
@@ -854,5 +1024,8 @@ module.exports = {
   VaultHelper,
   getSharesFlags,
   constructShareFlags,
-  CalendarDaySummarizer
+  CalendarDaySummarizer,
+  WbsFunctions,
+  analyzeAndPrintEvents,
+  getEventsByName
 };
