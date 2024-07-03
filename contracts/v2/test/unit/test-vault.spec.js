@@ -39,6 +39,7 @@ const VAULT_ACTIVE = 0x3;
 const VAULT_MASK_FLAGS = 0x3;
 const VAULT_REFUND_OVERAGE = 0xfc;
 
+const NATIVE_TOKEN_RATE = 1098039216000;
 
 describe("Vault Contract", function () {
     let Gift, Miners, Genius;
@@ -79,7 +80,7 @@ describe("Vault Contract", function () {
         dai = myContracts.v2.daiContract;
 //        miners = myContracts.v2.minersContractV2;
 //        auctions = myContracts.v2.auctionsContractV2;
-//        calendar = myContracts.v2.calendarContractV2;
+        calendar = myContracts.v2.calendarContractV2;
 //        rewards = myContracts.v2.rewardsContractV2;
 //        vault = myContracts.v2.vaultContractV2;
 
@@ -90,7 +91,7 @@ describe("Vault Contract", function () {
 
         // deploy mock miners
         vault = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockVault.sol:MockVault', {signer: owner});
-        vault = await vault.deploy(1098039216000);
+        vault = await vault.deploy(NATIVE_TOKEN_RATE);
         await vault.deployed();
 
         await vault.connect(owner).beginCreditIssuance(dai.address, 1000000000000000);
@@ -126,15 +127,28 @@ describe("Vault Contract", function () {
 
     describe("Basic Tests", function () {
         it("_v2calendar set correctly", async function () {
-            await expect(0, "not implemented").to.be.equal(1);
+            const v2Calendar = await vault.v2CalendarMock();
+            await expect(v2Calendar).to.be.equal(calendar.address);
         });
 
         it("_beginCreditIssuance ETH results...", async function () {
-            await expect(0, "not implemented").to.be.equal(1);
+            const vaultToken0 = await vault.vault(0);
+            await expect(vaultToken0, "nullAddress should be at vault(0)")
+                .to.be.equal(nullAddress);
+
+            const creditRate = await vault.creditRate(nullAddress);
+            await expect(creditRate.rate, "rate should be NATIVE_TOKEN_RATE")
+                .to.be.equal(NATIVE_TOKEN_RATE);
         });
 
         it("_beginCreditIssuance genius results...", async function () {
-            await expect(0, "not implemented").to.be.equal(1);
+            const vaultToken1 = await vault.vault(1);
+            await expect(vaultToken1, "genius should be at vault(1)")
+                .to.be.equal(genius.address);
+
+            const creditRate = await vault.creditRate(genius.address);
+            await expect(creditRate.rate, "rate should be GENIUS_PRECISION")
+                .to.be.equal(GENIUS_PRECISION);
         });
 
         it("totalCredit exists and is of type TotalCreditStorage", async function () {

@@ -209,6 +209,10 @@ contract MockVault is Vault {
      *
      **************************************************************************/
 
+    function v2CalendarMock() external view returns (address) {
+        return address(_v2calendar);
+    }
+
     function pauseCreditIssuanceMock(address token) external {
         _pauseCreditIssuance(token);
     }
