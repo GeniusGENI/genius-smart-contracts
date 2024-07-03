@@ -64,7 +64,7 @@ contract WeightedBySharesMock is WeightedByShares {
 //        return _weightAsm(perc);
 //    }
 
-    function weightX(uint256 perc) public returns(uint256 weight) {
+    function weightX(uint256 perc) public pure returns(uint256 weight) {
         return _weight(perc);
     }
 
