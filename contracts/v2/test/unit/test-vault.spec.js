@@ -214,7 +214,7 @@ describe("Vault Contract", function () {
             let balAfter = await dai.balanceOf(benAddress);
 
             await expect(balAfter.gt(balBefore), "dai should be greater").to.be.equal(true);
-// TODO
+// TODO -- exact calculations
 //            await expect(0, "not implemented -- exact amount check").to.be.equal(1);
         });
     }); // end "settleGeniusCredit function"
@@ -359,7 +359,6 @@ describe("Vault Contract", function () {
 ///            | VAULT_EXISTS;
         it("creditAccounting flags set to VAULT_EXISTS | VAULT_REFUND_OVERAGE, refund overage on", async function () {
             // set refund overage on
-            console.log("--------A");
             const myCreditAccountingInit = new CreditAccountingStorage(... await vault.creditAccounting(dai.address));
             const collateral = dai.address;
             const updatedFlags = myCreditAccountingInit.flags | VAULT_REFUND_OVERAGE;
@@ -540,7 +539,6 @@ describe("Vault Contract", function () {
         });
     }); // end "migrationAddMiner Function"
 
-
     describe("_processRefund Function", function () {
         beforeEach(async function () {
             const balBefore = await hre.ethers.provider.getBalance(owner.address);
@@ -611,7 +609,6 @@ describe("Vault Contract", function () {
             expect(balBefore).to.be.equal(balAfter);
         });
 
-
         it("refundStorage.amount returned correctly", async function () {
             // create non-null refund
             const user = addr1.address;
@@ -655,6 +652,9 @@ describe("Vault Contract", function () {
             });
         }); // end true/false sendRefund loop
 
+// TODO --  there is a unchecked: ra.refunds -= rs.amount
+// understanding how this values gets set will help confirm that
+// we want underflow and lead to exploit
         it("exploit test??", async function () {
             // create non-null refund
             const user = addr1.address;
@@ -839,7 +839,7 @@ describe("Vault Contract", function () {
                     expect(ra.refunds, "cached refund should equal full value")
                         .to.be.equal(fullValue);
                 });
-            }
+            } // end for loop
         }); // end "creditAccounting flags set correctly when refunds >= STORAGE_REFUNDS_SIZE"
     }); // end "_saveRefundAccounting Function"
 
@@ -893,7 +893,6 @@ describe("Vault Contract", function () {
             const refundAfter = new RefundStorage(... await vault.refund(user));
             expect(refundAfter).to.deep.equal(nullRefundStorage);
         });
-
     }); // end "claimRefund Function"
 
 // TODO -- do this test on the "situational tests" phase
@@ -1655,13 +1654,10 @@ describe("Vault Contract", function () {
             // The expectation could be added based on the observed pattern if needed
             expect(true, "Rate of change consistency check to be added").to.be.true;
         });
-
-
     }); // end "price Function"
 
 // TODO -- set up actual expected price
     describe("geniusPer Function", function () {
-
 // TODO -- this returned an actual value, which seems like a bad idea
 //{ geniusPer: BigNumber { value: "5555555555555555555555" } }
         it("token not in vault reverts with ", async function () {
@@ -1824,7 +1820,6 @@ describe("Vault Contract", function () {
 // TODO -- print more dai (we'd need to make a new function)? or adjust rate
 // But, as a note, this number is not specific to dai. all ERC20 tokens will require this HUGE balance -- or more.
 // this is the absolute minimum, where the multiplier (issued - settled) is 1
-
                         await dai.transfer(vault.address, amountToSend);
                     }
                 }
@@ -1876,7 +1871,6 @@ describe("Vault Contract", function () {
 
                 expect(rate, "calculations as expected").to.be.equal(expectedRate);
             });
-
         }); // end "non-genius token"
     }); // end "redeemRate Function"
 
@@ -2021,9 +2015,6 @@ describe("Vault Contract", function () {
             expect(0, "not implemented").to.be.equal(1);
         });
     }); // end "minerTransferCredit Function"
-
-
-// internal functions
 
     describe("_geniusMaxSupply Function", function () {
         it("_geniusMaxSupply matches genius.MaxSupply", async function () {
@@ -2219,47 +2210,3 @@ describe("Vault Contract", function () {
         });
     }); // end "_beginCreditIssuance Function"
 }); // // end "Vault Contract"
-
-// Function List
-//
-//External:
-//
-//getStabilityMetricsForRoyaltyReceiver
-//minerCollateralAuction
-//pauseCreditIssuance
-//resumeCreditIssuance
-//claimRefund
-//settleGeniusCreditWithTip
-//settleGeniusCredit
-//purgeVault
-//getMinerColAddress
-//unsettledCredit
-//expireRefund
-//expireOwnRefund
-//issueRate
-//redeemRate
-//Public:
-//
-//price
-//geniusPer
-//outstandingCredit
-//creditCapacity
-//Internal:
-//
-//_maxSystemDebtReplacement
-//_maxTxDebtReplacement
-//_beginCreditIssuance
-//_pauseCreditIssuance
-//_processRefund
-//_cacheRefundAccounting
-//_saveRefundAccounting
-//_moveAllCollateral
-//_moveCollateral
-//_geniusMaxSupply
-//_price
-//_saveCollateralCredit
-//_saveIssueCredit
-//_cacheTotalCredit
-//_saveTotalCredit
-//_emitNewRedeemRate
-
