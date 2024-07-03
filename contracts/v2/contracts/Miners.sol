@@ -1680,6 +1680,35 @@ contract Miners is GeniusCore {
         }
     }
 
+    /**
+     * @notice sets the Miner's comment
+     * @param packed Miner owner and key
+     * @param comment can be null to "erase" the comment
+     */
+    function setComment(
+        LibGenius.MinerOwnerKey calldata packed,
+        bytes32 comment
+    ) external genftAbility {
+        LibGenius.MinerStorage memory miner
+            = minerStorage[packed.owner][packed.key];
+
+        // STEP 1: ensure that this Miner is operational
+// TODO: security
+// User is able to set *any* comment information.  Could the user do this for
+// any nefarious reason?
+        if (miner.promiseDays == 0) {
+            revert EInvalidGeniusMiner();
+        }
+
+        // STEP 2: turn on the 'comment' flag if it is already off
+        if (miner.state & MINER_STATE_COMMENT == 0) {
+            miner.state |= MINER_STATE_COMMENT;
+            minerStorage[packed.owner][packed.key] = miner;
+        }
+
+        minerComment[packed.owner][packed.key] = comment;
+    }
+
     // TODO V2:
     // External function that will allow a user to set their miner as
     // "non-transferable".  Note: there will be NO WAY for the user to set
@@ -2938,31 +2967,6 @@ contract Miners is GeniusCore {
         // all checks pass, set new registered user and emit the event
         ma.registeredUser = accountUser;
         emit AccountUserReplaced(accountOwner, accountUser);
-    }
-
-    /**
-     * @notice sets the Miner's comment
-     * @param key of the user's Miner
-     * @param comment can be null to "erase" the comment
-     */
-    function setComment(uint256 key, bytes32 comment) external {
-        LibGenius.MinerStorage memory miner = minerStorage[msg.sender][key];
-
-        // STEP 1: ensure that this Miner is operational
-// TODO: security
-// User is able to set *any* comment information.  Could the user do this for
-// any nefarious reason?
-        if (miner.promiseDays == 0) {
-            revert EInvalidGeniusMiner();
-        }
-
-        // STEP 2: turn on the 'comment' flag if it is already off
-        if (miner.state & MINER_STATE_COMMENT == 0) {
-            miner.state |= MINER_STATE_COMMENT;
-            minerStorage[msg.sender][key] = miner;
-        }
-
-        minerComment[msg.sender][key] = comment;
     }
 
     /***************************************************************************

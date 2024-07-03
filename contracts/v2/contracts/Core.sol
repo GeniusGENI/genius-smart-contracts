@@ -322,6 +322,8 @@ interface IMinersAccess is IMinersPublic {
     function upgradeToAdvanced(LibGenius.MinerOwnerKey calldata packed)
         external returns(LibGenius.MinerStorage memory miner);
 
+    function setComment(LibGenius.MinerOwnerKey calldata packed) external;
+
     // Required for the Calendar contract
     function calendarSummarize(uint256 increase) external;
     function activatePendingShares() external;

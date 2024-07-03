@@ -1308,6 +1308,25 @@ contract NftController is GeniusCore, IERC1155Receiver {
      * @param minerKey of the owner's Miner
      * @param genftId to burn as ability cost
      */
+    function abilitySetComment(uint256 minerKey, uint256 genftId) external {
+        // STEP 1: phrase target and effect
+        _v2miners.setComment(
+            LibGenius.MinerOwnerKey({
+                owner: msg.sender,
+                key: uint24(minerKey),
+                unused: 0
+            })
+        );
+
+        // STEP 2: accept the ability cost
+        _burnGenft(msg.sender, genftId);
+    }
+
+    /**
+     * @notice Ability Template
+     * @param minerKey of the owner's Miner
+     * @param genftId to burn as ability cost
+     */
     function abilityTemplate(uint256 minerKey, uint256 genftId) external {
         // STEP 1: phrase target and effect
 
