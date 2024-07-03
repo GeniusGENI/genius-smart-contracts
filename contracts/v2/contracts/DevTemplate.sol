@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.23;
+// Genius (C) 2022-2024. All Rights Reserved.
+pragma solidity 0.8.26;
 import "./Core.sol";
 
 /*******************************************************************************

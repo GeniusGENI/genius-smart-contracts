@@ -2,7 +2,7 @@
 // Genius is NOT LICENSED FOR COPYING.
 // This Genius Edition Contract is NOT LICENSED FOR COPYING.
 // Genius (C) 2023. All Rights Reserved.
-pragma solidity 0.8.4;
+pragma solidity 0.8.26;
 
 import "./GeniusAccessor.sol";
 import "./StandardMint.sol";

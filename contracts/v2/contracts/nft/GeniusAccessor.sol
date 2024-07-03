@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2023. All Rights Reserved.
-pragma solidity 0.8.4;
+pragma solidity 0.8.26;
 
 interface ICalendar {
     function getCurrentGeniusDay() external view returns (uint256);
@@ -11,6 +11,8 @@ interface IGenius {
     function oaGrantor() external view returns (address);
 
     function reserveSupply() external view returns (uint256);
+
+    function entireSupply() external view returns (uint256);
 
     function endMiner(
         uint256 minerIndex,
@@ -24,6 +26,13 @@ interface IGenius {
     function VERSION() external view returns (uint8);
 
     function phase3() external view returns (bool);
+
+    function proofOfBenevolence(
+        uint256 tokenAmount,
+        address callbackContract,
+        uint256 params,
+        bool mintNft
+    ) external;
 }
 
 // A.K.A. the Stability Pool
@@ -45,6 +54,28 @@ interface IGenftController {
 
     // upgraded call
     function currentEditionAddress() external view returns (address);
+}
+
+interface IMiners {
+    // The locked contract version for POB.  For the unlocked version, use the
+    // dynamic calling method (function signature).
+    function proofOfBenevolence(
+        uint256 tokenAmount,
+        address callbackContract,
+        uint256 params,
+        bool mintNft
+    ) external;
+
+//    function minerStore(address owner, uint256 minerIndex)
+//        external view returns(Miner memory miner);
+
+    function getMiners(address owner, uint256 offset, uint256 length)
+        external view returns(MinerStorage[] memory);
+}
+
+interface IRewards {
+    function endMining(uint256 minerKey, bool benevolence, bool mintNft)
+        external;
 }
 
 /**
@@ -138,4 +169,64 @@ function geniusRandom(
         )
     );
     } // end unchecked
+}
+
+
+
+// Used with the Mining contract # New Genius Miner
+struct PackedNewGeniusMiner {
+    // Slot 1
+    // The `token` can be GENI, LGENI, GIFT, or any collateral token that is
+    // accepted into the Collateral Vault.
+    address token;
+    // The amount of the selected token.  This is hard-capped at uint96.
+    uint96 amount;
+
+    // Slot 2
+    address beneficiary;
+
+    /**
+     * @dev Combination of State and Share flags.  Flags can be:
+     *
+     * bits[7:0] --> Genius Miner State Flags
+     *       0: ERA Mining
+     *       1: Exodused Miner
+     *       2: Allow Reserved Data Access
+     *       3: LEM Reward Claimed
+     *       4: Non-Transferable Miner
+     *       5: Registered User Access Granted
+     *       6: Auction In Progress
+     *       7: Guaranteed to Commit
+     *
+     * bits[15:8] --> Genius Miner Share Flags
+     *       8: Reserved -- will be used for Mint NFT flag :)
+     *       9: Reserved for the share amount (can be used with parameters!)
+     *      10: Reserved for the share amount (can be used with parameters!)
+     *      11: Beneficiary for Rewards is another account
+     *      12: Co-Access Granted to another account
+     *      13: Released Shares
+     *      14: (Genius) Credit Mining
+     *      15: Policy -- 0 = basic, 1 = advanced
+     */
+    uint16 flags;
+    uint16 promiseDays;
+// TODO: gas optimization: do we save gas by having this here?  if not... let's
+// remove it!  Or have it as `reserved1` for future stuff.
+    uint64 unused1;
+
+    // slot 3
+    address coAccess;
+// TODO: gas optimization: do we save gas by having this here?  if not... let's
+// remove it!  Or have it as `reserved2` for future stuff.
+    uint96 unused2;
+}
+
+struct MinerStorage {
+    uint8 state;
+    uint64 genius;
+    uint16 promiseDays;
+    uint88 share;
+    uint24 startDay;
+    uint24 eraStart;
+    uint32 premiumStart;
 }

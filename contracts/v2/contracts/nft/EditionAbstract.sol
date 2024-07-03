@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
 // This Genius Edition Abstract Contract is NOT LICENSED FOR COPYING.
-// Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.4;
+// Genius (C) 2022-2024. All Rights Reserved.
+pragma solidity 0.8.26;
 import "@openzeppelin/contracts/utils/cryptography/draft-EIP712.sol";
 import "@openzeppelin/contracts/utils/Strings.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -16,6 +16,15 @@ import "./erc1155enu/token/ERC1155/base/ERC1155Base.sol";
 import "./erc1155enu/token/ERC1155/enumerable/ERC1155Enumerable.sol";
 import "./erc1155enu/token/ERC1155/metadata/ERC1155Metadata.sol";
 import {IERC165, ERC165, ERC165Storage} from "./erc1155enu/introspection/ERC165.sol";
+
+/**
+ * @notice DEPRECATED.
+ *
+ * This contract is deprecated because the Genius AI NFT Controller has an
+ * important change that breaks this Abstract!  For there to be another
+ * abstract, this abstract needs to be carefully re-considered and re-
+ * implemented.
+ */
 
 
 abstract contract EditionAbstract is
