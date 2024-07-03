@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.23;
+// Genius (C) 2022-2024. All Rights Reserved.
+pragma solidity 0.8.26;
 import "./Core.sol";
 
 /*******************************************************************************
@@ -45,8 +45,6 @@ import "./Core.sol";
  *
  ******************************************************************************/
 
-// TODO -- do we even need to have auctionStorage as an array?
-// -- how much gas savings is it compare to mapping? Offchain tracking, interaction w/ blockchain, may be a headache
 contract Auctions is GeniusCore {
 
     constructor() {
@@ -209,12 +207,6 @@ contract Auctions is GeniusCore {
      * @dev offers the msg.sender's miner for auction to the public
      */
     function offerMiner(uint256 _minerKey) external nonReentrant {
-// TODO: discuss
-// We must determine whether or not Miners are allowed to transfer when they have
-// a Registered User or Mining Co Access user.  Do we make it, instead, a 2-step
-// process where the RU/CO has time to interject and disallow an Auction?  If so,
-// the RU/CO's rejection should disallow the PO (Primary Owner) from doing another
-// transfer for at least...7 days?
         MinerAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(_minerKey);
@@ -228,30 +220,35 @@ contract Auctions is GeniusCore {
     }
 
     /**
-     * @dev Cancels the auction -- must have zero bids!  If this is a privileged
-     * Genius contract, then we may cancel the auction if there are no bids,
-     * regardless of the miner's owner.  By providing both the `owner` and the
-     * `minerKey`, we avoid a potential race condition where someone cancels the
-     * auction, resulting in the index being replaced by a different auction.
+     * @notice Cancels the auction -- must have zero bids!  If this is a
+     * privileged Genius contract, then we may cancel the auction if there are
+     * no bids, regardless of the miner's owner.  By providing both the `owner`
+     * and the `minerKey`, we avoid a potential race condition where someone
+     * cancels the auction, resulting in the index being replaced by a different
+     * auction.
      *
      * @param index should be provided by the UI prior to calling this function
      * @param owner of the miner being auctioned
      * @param minerKey of the miner being auctioned
+     * @return true when the auction was successfully canceled
      */
     function cancel(uint256 index, address owner, uint256 minerKey)
-        external nonReentrant prohibitFirstIndex(index)
+// TODO: pack these parameters!  (And do it in the Collateral Auction contract,
+// too!)
+// TODO: is it better on gas to return bool or uint256? ;(
+        external nonReentrant prohibitFirstIndex(index) returns(uint256)
     {
 // TODO: is there an easier way for the UI to cancel a miner's auction?  From
 // directly the UI where the UI is focused on the Miner details?  (Not from the
 // UI that lists all auctions...)
 
-        if (index > auctionStorage.length - 1){
-            revert ErrorNoAuction();
-        }
-
 // TODO: is this better as memory?  or a storage pointer?
         MinerAuctionStorage storage auction = auctionStorage[index];
         if (auction.minerKey != minerKey || auction.owner != owner) {
+            if (msg.sender == GENIUS_CONTRACT_REWARDS) {
+                // Inform the dev that their Auction specifications are WRONG
+                revert DevInvalidAuctionSpecs();
+            }
             revert EUnauthorized();
         }
 
@@ -273,25 +270,45 @@ contract Auctions is GeniusCore {
 // can this happen if the owner has 2 miners?
 
         // STEP 1: implement restrictions.  The Auction cannot be canceled if...
+        //
         // - The auction has bidders (`endingOn` will be greater than 0)
         //      NOTE: only `endingOn` and `owner` are read so that only 1 data
         //      slot is read.  This saves gas versus reading both data slots :)
-        // - The auction's owner is not the message sender
-        // TODO -- consider combining this "if", which reverts in EUnauthorized, with above "if"
-        if (auction.endingOn != 0 ||
-            (msg.sender != auction.owner && msg.sender != GENIUS_CONTRACT_REWARDS)
-        ) {
+        //
+        // OR...
+        //
+        // - The message sender is not the auction's owner or a permitted Genius
+        //      contract.
+
+        // But if the message sender is the Rewards contract and the auction
+        // already has bids, end this function without reverting.  The Rewards
+        // contract will be managing a Miner's Release Shares, and it should
+        // know what it is doing :)
+        if (msg.sender == GENIUS_CONTRACT_REWARDS && auction.endingOn != 0) {
+            // No auction will be canceled
+            return 0;
+        }
+
+        // Else if the auction already started *OR* the one requesting to cancel
+        // is not the owner of the Miner...
+        else if (auction.endingOn != 0 || msg.sender != auction.owner) {
             revert EUnauthorized();
         }
+// TODO: unit tests: ^-- verify that these conditions are satisfactory
 
         // STEP 2: remove the 'auction' flag from the Miner
 // TODO: at this point (and for the next section of this function) does it cost
 // less gas to access auction.owner instead of msg.sender?
-        _v2miners.auctionCancel(msg.sender, auction.minerKey);
+        if (msg.sender != GENIUS_CONTRACT_MINERS) {
+            // When the Rewards contract calls this function, the Rewards
+            // contract will handle the Miners data with the Miners contract.
+            _v2miners.auctionCancel(msg.sender, auction.minerKey);
+        }
 
-        // FINALLY:
-        emit MinerAuctionCancel(msg.sender, auction.minerKey);
+        // FINALLY: remove the auction data from storage
         _removeAuction(index, auctionStorage.length);
+        emit MinerAuctionCancel(msg.sender, auction.minerKey);
+        return 1;
     }
 
 // TODO -- this lacks the failsafes that cancel does -- doesn't corroborate minerKey
@@ -426,31 +443,6 @@ contract Auctions is GeniusCore {
 
             // STEP 2B: otherwise, extend the time remaining if there are less
             // than 5 minutes remaining for the auction.
-            // TODO -- Note: this underflows, but behavior should be the same;
-            // TODO -- consider adding conditions to prevent grief attack
-            // IE, someone infinitely extending auction
-            // Example: the auction only extends if totalBids < 10000
-// TODO: implement
-// The following will be implemented...
-//
-// Solution #1: after 24 hours, the owner may claim their $$$ any time.
-//      - any bid over their claim is additionally distributed when the winner
-//          claims their Miner.
-//      - for collateral auctions, the collateral is sent to the Vault if GENI
-//          is in Phase 3, otherwise it is sent to the RRC.
-//
-// Solution #2: require a minimum bid increase to prevent bid response attacks
-// that simply up the bid by 1 atomic unit.
-//      - Consider a rise of PHI/100 percent (1.618%) of the current bid.
-//
-// Solution #3: auction owners are allowed to bid on their own Auction as a
-// GENFT ability.
-//      - Owners really shouldn't be allowed to bid, as this artificially ups
-//          the bids.  However, the owner may also desire to actually change
-//          their mind and buy-back their Auction, which is just weird :)
-//      - Since owners may want to cancel, how about they must pay a fee to the
-//          bidders?  It may only be possible to pay the highest bidder :(
-//          But this can also be used to improve the Vault / Miner Revenue.
             else if (auction.endingOn - block.timestamp < 5 minutes) {
                 auction.endingOn = uint40(block.timestamp + 5 minutes);
             }
@@ -477,7 +469,7 @@ contract Auctions is GeniusCore {
 
             journal[0] = IERC1618.AccountingEntry({
                 account: priorBidder,
-                genius: int88(int(receiving)),
+                normal: int88(int(receiving)),
                 mining: 0,
                 exiled: -int88(int(receiving)),
                 none: 0
@@ -490,7 +482,7 @@ contract Auctions is GeniusCore {
 
             journal[1] = IERC1618.AccountingEntry({
                 account: msg.sender,
-                genius: -int88(int(_bid)),
+                normal: -int88(int(_bid)),
                 mining: 0,
                 exiled: int88(int(_bid)),
                 none: 0
@@ -624,7 +616,7 @@ contract Auctions is GeniusCore {
 
         journal[0] = IERC1618.AccountingEntry({
             account: auction.owner,
-            genius: int88(int(dist.owner)),
+            normal: int88(int(dist.owner)),
             mining: 0,
             exiled: -int88(int(dist.owner)),
             none: 0
@@ -641,7 +633,7 @@ contract Auctions is GeniusCore {
         address cachet = _treasuryCache(treasury);
         journal[1] = IERC1618.AccountingEntry({
             account: cachet,
-            genius: int88(int(dist.treasury)),
+            normal: int88(int(dist.treasury)),
             mining: 0,
             exiled: -int88(int(dist.treasury)),
             none: 0
@@ -666,12 +658,12 @@ contract Auctions is GeniusCore {
         // STEP 5: if `mintNft` was enabled and this function was called by
         // an EOA other than the miner's prior owner...
         if (mintNft && msg.sender != auction.owner) {
-            _v2nftController.mintNft(msg.sender, PackedMintNft({
+            _v2nftController.mintNft(PackedMintNft({
+                recipient: msg.sender,
                 chances: uint96(PHI_NPOW_5),
                 mode: MODE_GENIUS,
                 weight: auction.highestBid,
-                salt: 1,
-                unused: 0
+                salt: 1
             }));
         }
 
@@ -716,7 +708,7 @@ contract Auctions is GeniusCore {
      */
 // TODO: consider created Cache contracts such as Grantor Cache, Treasury Cache...
 // TODO: remove and use the Genius function built specifically for this :D
-    // TODO -- this does not always update treasury cache -- rename to updateTreasury? update always?
+// TODO -- this does not always update treasury cache -- rename to updateTreasury? update always?
     function updateTreasuryCache(address _treasury) public returns(address treasury) {
         // if this call is coming from the main Genius token contract, then we
         // allow the address to be changed to any address specified.
@@ -743,6 +735,7 @@ contract Auctions is GeniusCore {
      * @dev Breaks the amount into smaller parts for distribution within the
      * Genius economy.
      */
+// TODO: move to Lib Genius
     function _ownerCappedDistGenius(uint256 amount)
         internal pure returns(OwnerCappedDistGenius memory dist)
     {
@@ -756,6 +749,7 @@ contract Auctions is GeniusCore {
         // Overflow not possible since amount is capped in the calling function
         // (maxvalue = 2^104-1 * 10^27 = ~193 bits
         unchecked {
+// TODO -- REVIEW THIS, as phiNpow2  was previously phiNpow1
             uint256 phiNpow2 = amount * PHI_NPOW_2;
             uint256 phiNpow4 = amount * PHI_NPOW_4;
 
@@ -766,15 +760,15 @@ contract Auctions is GeniusCore {
                 // Prioritize `revenue` by giving it the remainder, which will
                 // be a number slightly larger than its proper share, due to
                 // non-floating numbers in solidity.
-                revenue: amount - (phiNpow2 * 2 + phiNpow4) / PHI_PRECISION
+                revenue: amount - (phiNpow2 << 1 + phiNpow4) / PHI_PRECISION
             });
         }
     }
 
-    // TODO -- confirm that whatever is tracking our index is being updated
-    // TODO -- consider an event that shows the indices exchanges for off-chain tracking
-    // for example, 'cancel' requires an index, and this means that any two cancels near each other are
-    // very likely to disrupt each other
+// TODO -- confirm that whatever is tracking our index is being updated
+// TODO -- consider an event that shows the indices exchanges for off-chain tracking
+// for example, 'cancel' requires an index, and this means that any two cancels near each other are
+// very likely to disrupt each other
     /**
      * @dev remove Miner from auction.  Cleanup and get the gas rebate!
      */
@@ -794,8 +788,8 @@ contract Auctions is GeniusCore {
     /**
      * @dev Checks the treasury account in cache.
      */
-    // TODO: remove this -- we don't wanna rely on it
-    // TODO -- consider having an external update for cacheTreasury, and not having it sent in with every transfer
+// TODO: remove this -- we don't wanna rely on it
+// TODO -- consider having an external update for cacheTreasury, and not having it sent in with every transfer
     function _treasuryCache(address _treasury) internal returns(address treasury) {
         // if already cached, do nothing but return argument
         if (_treasury == cacheTreasury) {
