@@ -157,6 +157,7 @@ error EMinerAlreadyStarted();
 error EBasicNotEligible();
 error ECancelNotEligible();
 error EOwnerExclusiveRequired();
+error EMustTotal2();
 
 // NFT Controller and Genius NFT Editions
 error EInvalidSalt();
@@ -2144,4 +2145,12 @@ function newShareRate(uint256 commitment, uint256 shares, uint256 payout)
     if (newRate > MAX_SHARE_RATE) {
         newRate = MAX_SHARE_RATE;
     }
+}
+
+/**
+ * @dev Unpacks only the "share flags" from the LibGenius.MinerStorage `share`.
+ * @param s is the `share` property in LibGenius.MinerStorage
+ */
+function unpackShareFlags(uint256 s) pure returns(uint8 shareFlags) {
+    shareFlags = uint8(s >> 80);
 }

@@ -124,6 +124,15 @@ contract NftController is GeniusCore, IERC1155Receiver {
     event AbilityMinerUpgraded(address indexed powner, uint24 minerKey,
         uint64 genius, uint88 shares);
 
+    event AbilityMinerCancel(
+        address indexed powner,
+        uint24 minerKey,
+        uint64 genius,
+        uint16 promiseDays,
+        uint8 shareFlags,
+        uint88 shares
+    );
+
     /***************************************************************************
      *
      *
@@ -889,8 +898,116 @@ contract NftController is GeniusCore, IERC1155Receiver {
      **************************************************************************/
 
     /**
-     * @dev Upgrades the caller's Basic Miner to an Advanced Miner.  Reverts if
-     * there is a problem.
+     * @notice Cancels a Miner
+     * @param minerKey of the owner's Miner
+     * @param genftIds must be <= 2 IDs
+     * @param amounts must be a sum of 2
+     */
+    function cancelMiner(
+        uint256 minerKey,
+        uint256[] calldata genftIds,
+        uint256[] calldata amounts
+    ) external {
+        // STEP 0: validate the amount of GENFTs being burn
+// TODO: test
+// Is the case handled where amounts sums to 2 but there are multiple GENFT IDs specified?
+// ...and the IDs and amounts arrays are not the same size?  Let's not assume that the
+// ERC1155 implementation handles this....let's also test it!
+        uint256 i;
+        uint256 total;
+        do {
+            unchecked {
+                total += amounts[i];
+                ++i;
+            }
+        } while(i < amounts.length);
+
+        if (total != 2) {
+            revert EMustTotal2();
+        }
+
+        // STEP 1: phrase target and effect
+        LibGenius.MinerStorage memory miner = _v2miners.cancelMiner(
+            LibGenius.MinerOwnerKey({
+                owner: msg.sender,
+                key: uint24(minerKey),
+                unused: 0
+            })
+        );
+
+        // STEP 2: Ability Rules
+        //
+        //  1. The miner must exist and have NOT been Proof of Exodus
+        //
+        if (miner.state & MINER_STATE_EXODUS != 0 || miner.promiseDays == 0) {
+            revert EMinerNotActive();
+        }
+
+        //  2. Miner cannot be in the auction pool.  This way, people who are
+        //      bidding on the auction do not get any surprises, such as having
+        //      placed a bid on a Miner that ends up getting canceled!
+        //
+        if (miner.state & MINER_STATE_AUCTION != 0) {
+            revert EAuctionNotAllowed();
+        }
+
+        //  3. The Miner's creation (or new state) should not have been Guaranteed
+        //      by the owner.  Remember: a guaranteed Miner is GUARANTEED to serve
+        //      its promise days, which means that it is guaranteed to not cancel
+        //      at any time.
+        //
+        //  4. The same is true for Credit Miners: Credit Miners cannot be canceled
+        //      because their creation involved putting up liquidity for the Genius
+        //      token.  It's too complicating to cancel it.  And we don't want to
+        //      do all of that programming work.
+        //
+        if (miner.share & MINER_SHARE_CREDIT != 0 ||
+            miner.state & MINER_STATE_GUARANTEED != 0
+        ) {
+            revert ECancelNotEligible();
+        }
+
+        //  5. The Miner has not started yet!
+        //
+        if (currentGeniusDay() >= miner.startDay) {
+            revert EMinerAlreadyStarted();
+        }
+
+        // STEP 3: accept the ability cost
+        if (amounts[0] == 2) {
+            IGenftAccess(_latestEdition).burn(msg.sender, genftIds[0], 2);
+        }
+        else {
+            _burnGenftBatch(msg.sender, genftIds, amounts);
+        }
+
+//        if (genftId1 == genftId2) {
+//            // save some gas :)
+//            IGenftAccess(_latestEdition).burn(msg.sender, genftId1, 2);
+//        }
+//        else {
+//// TODO: CCC policy
+//            uint256[] memory ids = new uint256[](2)[genftId1, genftId2
+//            uint256[] memory amounts = new uint256[](2)[genftId1, genftId2
+//            _burnGenftBatch(msg.sender, [genftId1, genftId2], [1, 1]);
+////            _burnGenft(msg.sender, genftId1);
+////            _burnGenft(msg.sender, genftId2);
+//        }
+
+        // FINALLY: log the ability result
+        emit AbilityMinerCancel(
+            msg.sender,
+            uint24(minerKey),
+            uint64(miner.genius),
+            uint16(miner.promiseDays),
+            unpackShareFlags(miner.share),
+            uint88(miner.share & MINER_SHARE_MASK_AMOUNT)
+        );
+    }
+
+    /**
+     * @notice Upgrades the caller's Basic Miner to an Advanced Miner.  Reverts
+     * if there is a problem.
      * @param minerKey of the owner's Miner
      * @param genftId to burn
      */
@@ -911,11 +1028,15 @@ contract NftController is GeniusCore, IERC1155Receiver {
 //        //  -> debtIssueRate?
 
         // STEP 1: phrase target and effect
-        LibGenius.MinerStorage memory miner
-            = _v2miners.upgradeToAdvanced(LibGenius.MinerOwnerKey({owner: msg.sender, key: uint24(minerKey), unused: 0}), genftId);
-            //msg.sender, minerKey, genftId);
+        LibGenius.MinerStorage memory miner = _v2miners.upgradeToAdvanced(
+            LibGenius.MinerOwnerKey({
+                owner: msg.sender,
+                key: uint24(minerKey),
+                unused: 0
+            })
+        );
 
-        // STEP 2: ability rules:
+        // STEP 2: Ability Rules
         //
         //  1. The Miner must exist
         //
@@ -956,9 +1077,21 @@ contract NftController is GeniusCore, IERC1155Receiver {
         );
     }
 
-    function cancelMiner(uint256 minerKey, uint256 genftId1, uint256 genftId2)
-        external
-    {
+    /**
+     * @notice Ability Template
+     * @param minerKey of the owner's Miner
+     * @param genftId to burn as ability cost
+     */
+    function abilityTemplate(uint256 minerKey, uint256 genftId) external {
+        // STEP 1: phrase target and effect
+
+        // STEP 2: Ability Rules
+        //
+        //  1.
+
+        // STEP 3: accept the ability cost
+
+        // FINALLY: log the ability result
     }
 
     /***************************************************************************
@@ -971,6 +1104,20 @@ contract NftController is GeniusCore, IERC1155Receiver {
 
     function _burnGenft(address account, uint256 id) internal {
         IGenftAccess(_latestEdition).burn(account, id, 1);
+    }
+
+    /**
+     * @dev Burns a batch of the latest edition's GENFTs
+     * @param account of the GENFT owner
+     * @param ids for all of the LATEST EDITION'S GENFT to burn
+     * @param amounts for each id that will be burned
+     */
+    function _burnGenftBatch(
+        address account,
+        uint256[] calldata ids,
+        uint256[] calldata amounts
+    ) internal {
+        IGenftAccess(_latestEdition).burnBatch(account, ids, amounts);
     }
 
     /**

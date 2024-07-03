@@ -210,15 +210,6 @@ contract Miners is GeniusCore {
         uint16 newPromiseDays
     );
 
-    event MinerCancel(
-        address indexed powner,
-        uint24 minerKey,
-        uint64 genius,
-        uint16 promiseDays,
-        uint8 shareFlags,
-        uint88 shares
-    );
-
 // TODO: consider removing for a "special" flag that prevents the miner from ending =X
     event MinerNonTransferable(address indexed powner, uint24 minerKey);
 
@@ -484,12 +475,10 @@ contract Miners is GeniusCore {
 //    }
 
     modifier genftAbility {
-        if (msg.sender == GENIUS_CONTRACT_NFT_CONTROLLER) {
-            _;
-        }
-        else {
+        if (msg.sender != GENIUS_CONTRACT_NFT_CONTROLLER) {
             revert EUnauthorized();
         }
+        _;
     }
 
     /***************************************************************************
@@ -1579,81 +1568,35 @@ contract Miners is GeniusCore {
 //
 // WELP!  Looks like it's settled: Collateral Miners cannot be canceled.
     /**
-     * @dev  Cancel Miner (if user made a mistake) -- requires burning 2 GENFTs
-     * @param  minerKey  Account's Miner ID
-     * @param  genftId1  The first GENFT to be burned.
-     * @param  genftId2  The second GENFT to be burned.
+     * @dev Cancel Miner (if user made a mistake) -- requires burning 2 GENFTs
+     * @param packed Miner owner and key
+     * @return m is the Miner Storage structure
      */
-    function cancelMiner(
-        uint256 minerKey,
-        uint256 genftId1,
-        uint256 genftId2
-    ) external {
+    function cancelMiner(LibGenius.MinerOwnerKey calldata packed)
+        external genftAbility returns(LibGenius.MinerStorage memory m)
+    {
         // STEP 1: load the pertinent data from the Miner's storage.
-        LibGenius.MinerStorage memory m = minerStorage[msg.sender][minerKey];
+        m = minerStorage[packed.owner][packed.key];
 
-        // STEP 2: upgrade rules and restrictions
-        //
-        // - The miner must exist and have NOT been Proof of Exodus
-        if (m.promiseDays == 0 || m.state & MINER_STATE_EXODUS != 0) {
-            revert EMinerNotActive();
-        }
-
-        // - Miner cannot be in the auction pool.  This way, people who are
-        //   bidding on the auction do not get any surprises, such as having
-        //   placed a bid on a Miner that ends up getting canceled!
-        if (m.state & MINER_STATE_AUCTION != 0) {
-            revert EAuctionNotAllowed();
-        }
-
-        // - The Miner's creation (or new state) should not have been Guaranteed
-        //   by the owner.  Remember: a guaranteed Miner is GUARANTEED to serve
-        //   its promise days, which means that it is guaranteed to not cancel
-        //   at any time.
-        //
-        // - The same is true for Credit Miners: Credit Miners cannot be canceled
-        //   because their creation involved putting up liquidity for the Genius
-        //   token.  It's too complicating to cancel it.  And we don't want to
-        //   do all of that programming work.
-        if (m.state & MINER_STATE_GUARANTEED != 0 ||
-            m.share & MINER_SHARE_CREDIT != 0
-        ) {
-            revert ECancelNotEligible();
-        }
-
-        // - The Miner has not started yet!
-        if (currentGeniusDay() >= m.startDay) {
-            revert EMinerAlreadyStarted();
-        }
-
-        // STEP 3: burn both GENFTs
-        if (genftId1 == genftId2) {
-            // save some gas :)
-            IGenftAccess(_v2nftController.currentEditionAddress())
-                .burn(msg.sender, genftId1, 2);
-        }
-        else {
-// TODO: CCC policy
-            _burnGenft(genftId1);
-            _burnGenft(genftId2);
-        }
-
-        // STEP 4: delete the miner -- call a function to delete the Miner.
+        // STEP 2: delete the miner -- call a function to delete the Miner.
         // Because then we can guarantee that the "Oldest Miner Key" is set
         // properly.
 // TODO: contract size
 // Is it better to just remove this function?
-        _removeMinerStorage(true, msg.sender, minerKey, m);
-
-        emit MinerCancel(
-            msg.sender,
-            uint24(minerKey),
-            uint64(m.genius),
-            uint16(m.promiseDays),
-            _unpackShareFlags(m.share),
-            uint88(m.share & MINER_SHARE_MASK_AMOUNT)
-        );
+        _removeMinerStorage(true, packed.owner, packed.key, m);
     }
+
+//    /**
+//     * @dev Ability Template
+//     * @param packed Miner owner and key
+//     * @return m is the Miner Storage structure
+//     */
+//    function abilityTemplate(LibGenius.MinerOwnerKey calldata packed)
+//        external genftAbility returns(LibGenius.MinerStorage memory m)
+//    {
+//        // STEP 1: load the pertinent data from the Miner's storage.
+//        m = minerStorage[packed.owner][packed.key];
+//    }
 
 // TODO V2:
     /**
@@ -1680,14 +1623,12 @@ contract Miners is GeniusCore {
 //        }
 
     /**
-     * @dev  Upgrades a Basic Miner to an Advanced Miner
+     * @dev Upgrades a Basic Miner to an Advanced Miner
      * @param packed Miner owner and key
-     * @param genftId is the GENFT being paid (burnt) for this functionality
      * @return m is the Miner Storage struct
      */
     function upgradeToAdvanced(
-        LibGenius.MinerOwnerKey calldata packed,
-        uint256 genftId
+        LibGenius.MinerOwnerKey calldata packed
     ) external genftAbility returns(LibGenius.MinerStorage memory m) {
 // TODO V2: should this be non-reentrant? o.O
 // my guess is YES because supply accounting is adjusted here...
@@ -1721,7 +1662,7 @@ contract Miners is GeniusCore {
 // TODO: gas optimization
         uint256 shareAmount = m.share & MINER_SHARE_MASK_AMOUNT;
         unchecked {
-            BasicShareStorage memory bs = g_basicShare;//_cacheBasicShare();
+            BasicShareStorage memory bs = g_basicShare;
 
             // No need to incredment the amount of Advanced Miner Genius that is
             // locked up because we derive it by subtracting the value of the
@@ -1729,7 +1670,6 @@ contract Miners is GeniusCore {
             bs.mining -= m.genius;
             bs.pending -= uint80(shareAmount);
             g_basicShare = bs;
-//            _saveBasicShare(bs);
 
 // TODO: maybe we don't need to cast this to uint96?  (since shareAmount uint88 < uint96)
 // let's see what the compiler says :)
@@ -3596,13 +3536,6 @@ contract Miners is GeniusCore {
             minerCount: uint24(account.minerCount),
             unused: uint24(account.unused)
         });
-    }
-
-    /**
-     * @dev Unpacks only the "share flags" from the LibGenius.MinerStorage `share`.
-     */
-    function _unpackShareFlags(uint256 s) internal pure returns(uint8 shareFlags) {
-        shareFlags = uint8(s >> 80);
     }
 
     /***************************************************************************
