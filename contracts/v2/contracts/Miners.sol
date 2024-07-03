@@ -1384,9 +1384,13 @@ contract Miners is GeniusCore {
             } // end if (basic miner) else (advanced miner)
 
             _v2nftController.mintNft(PackedMintNft({
-                recipient: owner,
+                recipient: meta.owner,
                 chances: chances,
                 mode: MODE_SHARES,
+// TODO: CCC policy
+// Isn't it possible to avoid calling the Calendar to get the share weight when
+// we are already calling the Calendar contract?  Yes, it is!  This should use
+// MODE_PRECALC and calculate this value.
                 weight: uint88(rewardShares),
                 salt: 1
             }));
