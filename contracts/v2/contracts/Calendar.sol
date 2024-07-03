@@ -848,72 +848,19 @@ contract Calendar is GeniusCore, WeightedByShares {
     }
 
     /**
-     * @notice Makes a Genius Summary with the Active Miner
-     *
-     * @dev Both packed parameters have a `mintNft` property.  Since this call
-     * is all about making summaries, the `mintNft` property for the Packed
-     * Calendar Summarize calldata will be used and `mintNft` for `miner` will
-     * be ignored.
-     *
-     * @param miner is the Packed Active Miner information -- must be active!
+     * @notice Makes a Genius Summary with the GENFT Ability
      * @param packed are the Calendar Summarize parameters
      * @return rewards is the amount of rewards granted for the Miner making the
      * summary calculations (via this call).
      */
     function makeGeniusSummary(
-        LibGenius.PackedActiveMiner calldata miner,
-// TODO: since the parameters to run a calendar summary require an 'active miner',
-// let's add the active miner data to PackedCalendarSummarize.
         LibGenius.PackedCalendarSummarize calldata packed
-    ) external returns(uint256 rewards) {
+// TODO: gas optimization
+// So far, `rewards` is not used.  Consider removing the return value.
+    ) external genftAbility returns(uint256 rewards) {
 // TODO: nonReentrant ???
 
-// TODO: as stated below...
-//      1 - only Miners can perform this function
-//      2 - if there is no Miner, than force them to have the latest edition of
-//          a GENFT.
-
-// TODO: implementation: new rule is that users must have a Miner to do these
-// things.  Perhaps the "active" revenue earned by miners should be recorded
-// Emitted for the user's information? ;x  For example, if they get GENI from
-// summarizing days (from creating a new miner) then it'll be kick ass to let
-// the end user know that they made EVEN MORE SHIZ from their Miner ;D  By
-// default, pick the "oldest miner"? ;x  Or the newest one? ;x  Probably the
-// 'oldest known miner' will be the best one to know about -.-  Newest will be
-// better (if that newest miner is still mining) because it shows the end user
-// as making far more revenue than they thought!!  And it's more truthful!
-//
-// I believe the Miners contract should do this -- but if that contract is
-// filled too much, than it makes sense. Having the Mining contract call this
-// allows Miners contract to quickly check if the end user has Miners ;x
-
-// TODO: gas optimization: we could possibly make another {active} function that
-// will also return information useful for summarizing...such as the Mining
-// supply :)
-
-        // STEP 1: ensure that the user's Miner is active
-// TODO: CCC policy
-// How can we determine that the miner passed via parameter is an active miner
-// while simultaneously calling the _v2miners contract?  Consider refactoring
-// this part.
-//
-// If packed.period != 1, then load the miner and determine whether it's active
-//
-// Else: have the _v2miners.shareSummary() accept parameters to see if the Miner
-// is active.  Hmmm, remember, we want to accomplish 2 things here:
-//      1. This call to consume as less gas as possible (only 1 CCC to Miners)
-//      2. The Miners contract size cannot go over the limitation!
-
-//        if (_v2miners.active(msg.sender, miner.activeKey) == 0) {
-// TODO: implement
-        if (false) {
-// TODO: research
-// If the Mining contract is calling this, then a Miner is definitely
-// performing this function -- and we need to verify that :)
-            revert EActiveMinerRequired();
-        }
-
-        // STEP 2: summarize the specified period
+        // STEP 1: see if there is any work to perform
         TodayStorage memory t = today;
 
         unchecked {
@@ -921,42 +868,27 @@ contract Calendar is GeniusCore, WeightedByShares {
 /// so we can likely remove it from the contract and our structure.
 // TODO: test that this works!
             if (currentGeniusDay() == t.daySummaries) {
-                revert ENoWorkAvailable();
+                // No rewards!
+                return 0;
+// TODO: consider removing this error (since we aren't going to use it anymore!)
+//                revert ENoWorkAvailable();
             }
+
 // TODO: CCC policy
+// TODO: implement
+// Increase the reward if it's % 10, % 100, and % 1,000.
             rewards = SUMMARY_REWARD_1_DAY * _summarizeGeniusDay(
                 t, packed, _v2miners.shareSummary()).numPeriods;
         } // end unchecked
 
-        // STEP 3: log an event that this Miner earned an Active reward
-
-// TODO: research: if it is possible for newPeriods to be 0, then implement an
-// if statement to stop the following, unnecessary gas expenditures!
-
-// TODO: discuss: should the user be able to just choose any miner they want to
-// get all of the active rewards?  Or should we just automatically have the
-// 'oldest miner key' in the Miner Account keep track of all of the rewards? =X
-// if we do this, we're going to want to call the _v2miners function at the
-// very end... AND we are going to definitely want to nonReentrant =X  I'm pretty
-// sure of it!
-//
-// TODO: JOHNATHAN: how does the ABI identify this event?  Since this event is
-// not GeniusCore, I feel that the event will simply be whatever ABI for whatever
-// contract emits it.  Therefore, any LibGenius events *may* want to become a part
-// of GeniusCore, should contract size permit...
-
-// TODO: discuss
-// Perhaps put this to Genius (where the rewards are actually paid out)
-// This will be easy if the miner.activeKey is available to the
-// {_updateSupplyBySummary} function.
-        emit LibGenius.MiningActiveReward(
-            msg.sender,
-//            GENIUS_CONTRACT_TOKEN,
-            uint24(miner.activeKey),
-            uint96(rewards),
-            ActiveRewards.SummaryCalculations
-//            AR_CALENDAR_SUMMARY
-        );
+//        emit LibGenius.MiningActiveReward(
+//            msg.sender,
+////            GENIUS_CONTRACT_TOKEN,
+//            uint24(miner.activeKey),
+//            uint96(rewards),
+//            ActiveRewards.SummaryCalculations
+////            AR_CALENDAR_SUMMARY
+//        );
     }
 
 // TODO: ^-- Summarize flow will be...
@@ -1120,6 +1052,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             // function, then grab them from the Genius contract directly, here.
 // TODO: rename to 'entire supply' since that's what we are calling it now...!
             if (packed.reserveSupply == 0) {
+// TODO: CCC policy?
                 IERC1618.SupplyAccounting memory s = _v2genius.supply();
                 packed.miningSupply = uint88(s.mining);
                 packed.reserveSupply = calculateReserveSupply(s);

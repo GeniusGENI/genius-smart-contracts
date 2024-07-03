@@ -948,15 +948,15 @@ library LibGenius {
         uint128 flag;
     }
 
-// TODO: remove this and embed `activeKey` into the packed calendar summarize struct
-    struct PackedActiveMiner {
-        address owner;
-        uint32 minerKey;
-        // This is the Message Sender's active Miner
-        uint32 activeKey;
-        // Boolean uint: 0 if false
-        uint32 mintNft;
-    }
+//// TODO: remove this and embed `activeKey` into the packed calendar summarize struct
+//    struct PackedActiveMiner {
+//        address owner;
+//        uint32 minerKey;
+//        // This is the Message Sender's active Miner
+//        uint32 activeKey;
+//        // Boolean uint: 0 if false
+//        uint32 mintNft;
+//    }
 
     struct PackedCalendarSummarize {
         // slot 1

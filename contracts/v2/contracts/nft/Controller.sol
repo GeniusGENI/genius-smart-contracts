@@ -1324,6 +1324,38 @@ contract NftController is GeniusCore, IERC1155Receiver {
 
     /**
      * @notice Ability Template
+     * @param genftId to burn as ability cost
+     */
+    function abilitySummarizeDay(uint256 genftId) external {
+        // STEP 1: phrase target and effect
+        _v2calendar.makeGeniusSummary(
+            LibGenius.PackedCalendarSummarize({
+                mintNft: 0,
+                summarizer: msg.sender,
+                // Set to zero to grab the supply automatically (1 CCC)
+                miningSupply: 0,
+                // Set to zero to do all of the work possible.  So the more work
+                // there is, the less GENFTs it will cost the user.  It only
+                // costs 1 GENFT to do alllll of the work :)
+                maxWork: 0,
+// TODO: `period` will be deprecated
+                period: 1,
+                // Set to zero to grab the supply automatically (1 CCC)
+                reserveSupply: 0
+            })
+        );
+
+        // STEP 2: accept the ability cost
+        _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+// TODO: Johnathan
+// Do we want an event?  I think we'd only want an event if we wanted to count
+// the number of GENFTs burned in attempt to summarize the day... >)
+    }
+
+    /**
+     * @notice Ability Template
      * @param minerKey of the owner's Miner
      * @param genftId to burn as ability cost
      */

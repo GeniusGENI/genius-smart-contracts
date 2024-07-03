@@ -100,6 +100,10 @@ interface ICalendarAccess is ICalendarPublic {
     // Required for the NFT Controller
     function shareWeight(uint256 shares) external returns(uint256 weight);
 
+    function makeGeniusSummary(
+        LibGenius.PackedCalendarSummarize calldata packed
+    ) external returns(uint256 rewards);
+
 // TODO -- review if this should be here
     function getCurrentGeniusDay() external view returns (uint256);
 }
@@ -312,7 +316,7 @@ interface IMinersAccess is IMinersPublic {
     function auctionMiningTransfer(address owner, uint256 key, address receiver)
         external returns(uint24 nextMinerKey);
 
-    // Required for Nft Controller contract
+    // Required for NFT Controller contract
 // TODO: discuss: we may not need this at all... if v2 can successfully work with RRC / Editions / Etc :(
     function delegateBurnGenft(address _account, uint256 _genftId) external;
 
@@ -909,6 +913,13 @@ abstract contract GeniusCore is ReentrancyGuard {
         // TODO -- _v2genius.grantor is no longer implemented
         /// implement _v2genius.grantor() or similar
         if (msg.sender != _v2genius.grantor()) {
+            revert EUnauthorized();
+        }
+        _;
+    }
+
+    modifier genftAbility {
+        if (msg.sender != GENIUS_CONTRACT_NFT_CONTROLLER) {
             revert EUnauthorized();
         }
         _;
