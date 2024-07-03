@@ -318,6 +318,18 @@ contract Vault is GeniusCore, WeightedByGenius {
     event CreditPaused();
     event CreditResumed();
 
+
+    // Events added that are emitted by connected contracts
+    event MinerNew(
+        address indexed powner,
+        uint24 minerKey,
+        uint24 startDay,
+        uint16 promiseDays,
+        uint64 genius,
+        uint8 shareFlags,
+        uint88 shares
+    );
+
     /***************************************************************************
      *
      *

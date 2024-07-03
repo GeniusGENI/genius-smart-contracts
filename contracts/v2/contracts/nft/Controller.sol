@@ -411,6 +411,16 @@ contract NftController is GeniusCore, IERC1155Receiver {
 // TODO: does this even need to be non-reentrant?
 // TODO: GENFTs only need to allow the NFT Controller to have access...ahh :D
         IGenftAccess(_latestEdition).burnBatch(account, ids, amounts);
+
+// TODO: security
+// Serious question: if someone "guessed" the vanity private key for any of the
+// Genius Contracts, can they execute this function?  That'd be a huge problem!
+// I know that EVMs will not allow contracts to execute functions as an EOA,
+// which greatly prevents security issues related to private key discovery;
+// however, does the gated function also know how to tell whether or not the
+// `msg.sender` is an EOA or a contract?
+//
+// https://www.rareskills.io/post/solidity-code-length
     }
 
     /**

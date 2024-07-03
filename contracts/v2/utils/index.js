@@ -6,7 +6,7 @@ const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GEN
         GENFT_READY_BLOCKS, SUMMARY_REWARD_1_DAY, SUMMARY_REWARD_10_DAYS, SUMMARY_REWARD_100_DAYS,
         SUMMARY_REWARD_1000_DAYS, SUMMARY_REWARD_TOTAL_MOD_10, SUMMARY_REWARD_TOTAL_MOD_100, CALENDAR_MAX_PPS,
         PPS_EXTRA_PRECISION, PHI_NPOW_3, SUMMARY_REWARD_TOTAL_MOD_1000, GENIUS_RATIO, MAX_DAILY_INFLATION,
-        PHI__TO__GENIUS_PRECISION }
+        PHI__TO__GENIUS_PRECISION, PREMIUM_PRECISION }
         = require("./constants.js");
 const { BigNumber } = require("ethers");
 const { OwnerCappedDistGenius } = require("./structures.js")
@@ -216,6 +216,7 @@ function _min(a, b) {
     return a.lt(b) ? a : b;
 }
 
+// TODO -- this should be phased out for use of the class GeniusCalculator
 // Calculate the commitment bonus
 const commitmentBonus = (genius, promiseDays) => {
     return _min(
@@ -224,6 +225,7 @@ const commitmentBonus = (genius, promiseDays) => {
     );
 }
 
+// TODO -- this should be phased out for use of the class GeniusCalculator
 // Calculate the genito size bonus
 const genitoSizeBonus = (genius) => {
     return genius
@@ -232,6 +234,7 @@ const genitoSizeBonus = (genius) => {
         .div(PHI_PRECISION);
 }
 
+// TODO -- this should be phased out for use of the class GeniusCalculator
 // Calculate the effective genius
 const calculateEffectiveGenius = (genius, promiseDays) => {
     // Ensure that the parameters are BigNumber instances
@@ -307,12 +310,13 @@ class GeniusCalculator {
 
     /**
      * Calculates the Genius amount based on the effective Genius and the number of promise days.
+     *  This is a simplified calculation that is not accurate but is used as a starting guess.
      *
      * @param {string|number|BigNumber} effectiveGenius - The effective Genius amount.
      * @param {string|number|BigNumber} promiseDays - The number of days for which the Genius is promised.
      * @returns {BigNumber} The calculated Genius amount.
      */
-    calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays) {
+    guessGeniusFromEffectiveGenius(effectiveGenius, promiseDays) {
         const effectiveGeniusBN = BigNumber.from(effectiveGenius);
         const promiseDaysBN = BigNumber.from(promiseDays);
 
@@ -340,6 +344,7 @@ class GeniusCalculator {
             .div(shareRate);
 
         // Assuming you want to return a uint88 value, you can mask the higher bits
+        // If you create a test problem that overflows, change the test numbers.
         const rewardSharesMasked = rewardShares.and(ethers.BigNumber.from("0xFFFFFFFFFFFFFFFFFFFF"));
         if (!rewardSharesMasked.eq(rewardShares)){
             console.log("OVERFLOW in class calculateRewardShares");
@@ -360,40 +365,47 @@ class GeniusCalculator {
     }
 
     /**
-     * Calculates the original genius amount from the reward shares, the number of promise days, and the share rate.
+     * Approximates the original genius amount from the reward shares, promise days, and share rate.
+     * This method provides starts with a guess and approximates the best answer over a loop.
      *
      * @param {BigNumber} rewardShares - The reward shares.
      * @param {BigNumber} promiseDays - The number of days for the promise.
      * @param {BigNumber} shareRate - The share rate.
-     * @returns {BigNumber} - The original genius amount.
+     * @returns {BigNumber} - The approximate original genius amount.
      */
-    calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRate, maxIterations=25, diffThreshold =ethers.BigNumber.from(1) ) {
-        const SHARE_PRECISION = ethers.BigNumber.from(10).pow(18);
-        promiseDays = ethers.BigNumber.from(promiseDays);
-        rewardShares = ethers.BigNumber.from(rewardShares);
-        shareRate = ethers.BigNumber.from(shareRate);
+    calculateGeniusFromRewardShares(rewardShares, promiseDays, shareRate) {
+        const effectiveGenius = this.rewardSharesToEffectiveGenius(rewardShares, shareRate); // rewardShares.div(shareRate);
+        return this.calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays);
+    }
 
-        // Convert reward shares to effective genius
-        const effectiveGenius = this.rewardSharesToEffectiveGenius(rewardShares, shareRate);
+    /**
+     * Approximates the original genius amount from the effective genius and the number of promise days.
+     * This method provides starts with a guess and approximates the best answer over a loop.
+     *
+     * @param {BigNumber} effectiveGenius - The effective genius amount.
+     * @param {BigNumber} promiseDays - The number of days for the promise.
+     * @param {number} [maxIterations=20] - The maximum number of iterations for the approximation.
+     * @param {BigNumber} [tolerance=BigNumber.from(1)] - The tolerance for the approximation.
+     * @returns {BigNumber} - The more accurately approximated original genius amount.
+     */
+    calculateGeniusFromEffectiveGenius(effectiveGenius, promiseDays, maxIterations = 20, tolerance = BigNumber.from(1)) {
+        let currentGuess = this.guessGeniusFromEffectiveGenius(effectiveGenius, promiseDays);
+        let iteration = 0;
 
-        // Estimate the original genius amount by subtracting a portion of the bonuses
-        let estimatedOriginalGenius = effectiveGenius.sub(this.commitmentBonus(effectiveGenius, promiseDays).div(2)).sub(this.genitoSizeBonus(effectiveGenius).div(2));
-
-        // Refine the estimate by iteratively adjusting for the bonuses
-        let iterations = 0;
-        while (iterations < maxIterations) {
-            let calculatedEffectiveGenius = this.calculateEffectiveGenius(estimatedOriginalGenius, promiseDays);
-            let difference = calculatedEffectiveGenius.sub(effectiveGenius);
-
-            if (difference.abs().lte(diffThreshold)) {
-                break;
+        while (iteration < maxIterations) {
+            const currentEffectiveGenius = this.calculateEffectiveGenius(currentGuess, promiseDays);
+            const difference = currentEffectiveGenius.sub(effectiveGenius);
+            if (difference.abs().lte(tolerance)) {
+                return currentGuess;
             }
 
-            estimatedOriginalGenius = estimatedOriginalGenius.sub(difference.div(2));
-            iterations++;
+            const derivative = this.calculateEffectiveGenius(currentGuess.add(tolerance), promiseDays).sub(currentEffectiveGenius);
+            currentGuess = currentGuess.sub(difference.mul(tolerance).div(derivative));
+
+            iteration++;
         }
 
-        return estimatedOriginalGenius;
+        return currentGuess;
     }
 } // end genius class
 
@@ -649,6 +661,350 @@ class CalendarDaySummarizer {
 
 }
 
+/**
+ * VaultHelper - A class to interact with a vault contract and perform various calculations.
+ *
+ * This class provides methods to retrieve the price per Dai for a target token, the amount of tokens
+ * equivalent to $1, and to calculate the rate and genius credit for a target token. It also handles
+ * the retrieval of token decimals for accurate calculations.
+ *
+ * @param {Contract} vaultContract - An instance of the vault contract with necessary methods.
+ * @param {string} daiAddress - The address of the Dai token.
+ *
+ * Usage:
+ * const vaultHelper = new VaultHelper(vaultContract, daiAddress);
+ * const { ratePerDai, decimals } = await vaultHelper.getPriceInDai(targetTokenAddress);
+ * const { dollarEquiv, decimals } = await vaultHelper.getDollarEquiv(targetTokenAddress);
+ * const { rate, geniusCredit, decimals } = await vaultHelper.getRateAndGeniusCredit(targetTokenAddress);
+ * const expectedShares = await vaultHelper.getExpectedShares(targetTokenAddress, promiseDays, shareRate);
+ */
+class VaultHelper {
+    /**
+     * Constructor for the VaultHelper class.
+     *
+     * @param {Contract} vaultContract - An instance of the vault contract with necessary methods.
+     * @param {string} daiAddress - The address of the Dai token.
+     */
+    constructor(vaultContract, daiAddress) {
+        this.vaultContract = vaultContract;
+        this.daiAddress = daiAddress;
+        this.geniusCalculator = new GeniusCalculator();
+        this.GENIUS_PRECISION = GENIUS_PRECISION; // Adjust this value as needed
+    }
+
+    /**
+     * Retrieves the price per Dai (dollar) for a given target token.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @returns {Promise<Object>} - An object containing the rate per dollar and the number of decimals for the Dai token.
+    */
+    async getPriceInDai(targetTokenAddress) {
+        const rateInDollar = await this.vaultContract.pricePerToken(targetTokenAddress, this.daiAddress);
+        const decimals = await this.getTokenDecimals(this.daiAddress);
+        return { rateInDollar, decimals };
+    }
+
+    /**
+     * Retrieves the amount of target tokens equivalent to $1.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @returns {Promise<Object>} - An object containing the dollar equivalent in target tokens and the number of decimals for the target token.
+    */
+    async getDollarEquiv(targetTokenAddress) {
+        const dollarEquiv = await this.vaultContract.pricePerToken(this.daiAddress, targetTokenAddress);
+        const decimals = await this.getTokenDecimals(targetTokenAddress);
+        return { dollarEquiv, decimals };
+    }
+
+    /**
+     * Calculates and returns the rate and genius credit for a target token.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @returns {Promise<Object>} - An object containing the rate, genius credit, and the number of decimals for the target token.
+    */
+    async getRateAndGeniusCredit(targetTokenAddress) {
+        // rate in Genius (10**9 atomic units)
+        const rate = await this.vaultContract.price(targetTokenAddress);
+        const { dollarEquiv, decimals } = await this.getDollarEquiv(targetTokenAddress);
+        const geniusCredit = dollarEquiv * this.GENIUS_PRECISION / rate;
+        return { rate, geniusCredit, decimals };
+    }
+
+    /**
+     * Retrieves the number of decimals for a given ERC20 target token.
+     * Assumes 18 decimals for the native blockchain coin if the target token is the null address.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @returns {Promise<number>} - The number of decimals for the target token.
+     */
+    async getTokenDecimals(targetTokenAddress) {
+        if (targetTokenAddress === '0x0000000000000000000000000000000000000000') {
+            return 18; // Assume 18 decimals for the native blockchain coin
+        }
+        const tokenContract = new ethers.Contract(targetTokenAddress, [
+            "function decimals() view returns (uint8)"
+        ], this.vaultContract.provider);
+        const decimals = await tokenContract.decimals();
+        return decimals;
+    }
+
+    /**
+     * Calculates and returns the expected shares based on the genius credit, promise days, and share rate.
+     *
+     * @param {string} targetTokenAddress - The address of the target token.
+     * @param {number} promiseDays - The number of days for the promise.
+     * @param {number} shareRate - The share rate.
+     * @returns {Promise<number>} - The expected shares.
+     */
+    async getExpectedShares(targetTokenAddress, promiseDays, shareRate) {
+        const { geniusCredit } = await this.getRateAndGeniusCredit(targetTokenAddress);
+        const expectedShares = this.geniusCalculator.calculateRewardShares(geniusCredit, promiseDays, shareRate);
+        return expectedShares;
+    }
+
+
+
+    /**
+     * Retrieves collateral details for a list of token addresses.
+     *
+     * @param {Array<string>} tokenAddresses - The list of token addresses.
+     * @param {number} promiseDays - The number of days for the promise.
+     * @param {number} shareRate - The share rate.
+     * @returns {Promise<Array<Object>>} - A sorted array of objects containing collateral details.
+     */
+    async getCollateralDetails(tokenAddresses, promiseDays, shareRate) {
+        const collateralDetails = await Promise.all(
+            tokenAddresses.map(async (tokenAddress) => {
+                const { dollarEquiv, decimals } = await this.getDollarEquiv(tokenAddress);
+                const dollarEquivalentAsDecimal = this.parse(dollarEquiv, decimals);
+                const rewardShares = await this.getExpectedShares(tokenAddress, promiseDays, shareRate);
+                return {
+                    tokenAddress,
+                    dollarEquivalent: dollarEquiv.toString(),
+                    dollarEquivalentAsDecimal,
+                    rewardShares: rewardShares.toString()
+                };
+            })
+        );
+
+        // Sort the array by rewardShares (increasing order) and then by dollarEquivalent (increasing order)
+        collateralDetails.sort((a, b) => {
+            if (a.rewardShares !== b.rewardShares) {
+                return a.rewardShares - b.rewardShares;
+            } else {
+                return a.dollarEquivalent - b.dollarEquivalent;
+            }
+        });
+
+        return collateralDetails;
+    }
+
+    /**
+     * Parses a value based on the number of decimals.
+     *
+     * @param {string|number|BigNumber} value - The value to parse.
+     * @param {number} decimals - The number of decimals.
+     * @returns {number} - The parsed value as a floating-point number.
+     */
+    parse(value, decimals) {
+        // Ensure decimals is a valid integer
+        if (!Number.isInteger(decimals) || decimals < 0) {
+            throw new Error(`Invalid decimals: ${decimals}`);
+        }
+
+        // Convert value to a decimal string if it's in scientific notation
+        let valueString;
+        if (typeof value === 'number' && value.toString().includes('e')) {
+            const [base, exponent] = value.toString().split('e');
+            const zerosToAdd = Math.abs(Number(exponent)) - (base.includes('.') ? base.split('.')[1].length : 0);
+            valueString = base.replace('.', '') + new Array(zerosToAdd + 1).join('0');
+        } else {
+            valueString = value.toString();
+        }
+
+        // Convert value to BigNumber
+        const bigValue = ethers.BigNumber.from(valueString);
+
+        // Use formatUnits to divide by 10**decimals and convert to a floating-point number
+        const formattedValue = ethers.utils.formatUnits(bigValue, decimals);
+
+        return parseFloat(formattedValue);
+    }
+}
+
+
+
+/**
+ * @notice Analyzes and prints event information from a list of events and contracts.
+ *           This is particularly useful to see where events are coming from and what they are
+ *          when they would have been not formatted into human-readable form due to cross-chain calls.
+ * @param {Object} contracts - An object containing contract instances keyed by their names.
+ * @param {Array} events - An array of events to analyze.
+ */
+function analyzeAndPrintEvents(contracts, events) {
+    // Helper function to get event name from topic
+    const getEventNameFromTopic = (contractAbis, topic) => {
+        for (const abi of contractAbis) {
+            const abiInterface = new ethers.utils.Interface(abi);
+            try {
+                const eventFragment = abiInterface.getEvent(topic);
+                return eventFragment.name;
+            } catch (error) {
+                // Continue if this ABI doesn't decode the topic
+                continue;
+            }
+        }
+        return undefined;
+    };
+
+    // Collect all ABIs from the contracts
+    const contractAbis = Object.values(contracts).map(contract => contract.interface.format(ethers.utils.FormatTypes.json));
+
+    // Initialize a map to keep track of event counts by contract and event name
+    const eventCounts = {};
+
+    // Process each event to categorize and count them
+    events.forEach((event) => {
+        const eventName = getEventNameFromTopic(contractAbis, event.topics[0]);
+        const eventAddress = event.address;
+
+        // Find the contract name from the address
+        let contractName = "Unknown Contract";
+        for (const [name, contract] of Object.entries(contracts)) {
+            if (contract.address === eventAddress) {
+                contractName = name;
+                break;
+            }
+        }
+
+        // Initialize nested structure if not already done
+        if (!eventCounts[contractName]) {
+            eventCounts[contractName] = {};
+        }
+        if (!eventCounts[contractName][eventName]) {
+            eventCounts[contractName][eventName] = 0;
+        }
+
+        // Increment the event count
+        eventCounts[contractName][eventName]++;
+    });
+
+    // Log the categorized event counts
+    console.log("Event Counts by Contract and Event Name:");
+    for (const contractName in eventCounts) {
+        console.log(`Contract: ${contractName}`);
+        for (const eventName in eventCounts[contractName]) {
+            console.log(`  Event: ${eventName || 'Unknown Event'}, Count: ${eventCounts[contractName][eventName]}`);
+        }
+    }
+
+    // Log the total number of events
+    console.log("number of events: ", events.length);
+}
+
+/**
+ * Extracts and returns all events of a specific type from a transaction receipt.
+ *
+ * @param {Contract} contract - An ethers.js contract instance.
+ * @param {TransactionReceipt} receipt - The transaction receipt containing logs.
+ * @param {string} eventName - The name of the event to filter for.
+ * @returns {Array} An array of event objects with decoded arguments.
+ */
+async function getEventsByName(contract, receipt, eventName) {
+    // Get the event topic hash from the event name
+    const eventTopic = contract.interface.getEventTopic(eventName);
+
+    // Filter the logs to find events with the matching topic
+    const eventLogs = receipt.logs.filter(log => log.topics[0] === eventTopic);
+    // Decode each log to get a readable event object
+    const events = eventLogs.map(log => contract.interface.parseLog(log));
+
+    // Extract the parsed event data
+    return events.map(event => ({
+        eventName: event.name,
+        args: event.args
+    }));
+}
+
+
+// WeightedByShares Functions
+const WbsFunctions = {
+    weight: (perc) => {
+        let x1, x2, y1, y2;
+
+        x1 = Math.floor(perc / 5) * 5;
+        x1 = x1 > 95 ? 95 : x1;
+        x2 = x1 + 5;
+
+        if (0 <= perc && perc < 5) {
+            y1 = 158436219;
+            y2 = 911051194;
+        } else if (5 <= perc && perc < 10) {
+            y1 = 911051194;
+            y2 = 5220125694;
+        } else if (10 <= perc && perc < 15) {
+            y1 = 5220125694;
+            y2 = 29312230751;
+        } else if (15 <= perc && perc < 20) {
+            y1 = 29312230751;
+            y2 = 148047198032;
+        } else if (20 <= perc && perc < 25) {
+            y1 = 148047198032;
+            y2 = 500000000000;
+        } else if (25 <= perc && perc < 30) {
+            y1 = 500000000000;
+            y2 = 851952801968;
+        } else if (30 <= perc && perc < 35) {
+            y1 = 851952801968;
+            y2 = 970687769249;
+        } else if (35 <= perc && perc < 40) {
+            y1 = 970687769249;
+            y2 = 994779874306;
+        } else if (40 <= perc && perc < 45) {
+            y1 = 994779874306;
+            y2 = 999088948806;
+        } else if (45 <= perc && perc < 50) {
+            y1 = 999088948806;
+            y2 = 1000000000000;
+        } else if (50 <= perc && perc < 55) {
+            y1 = 1000000000000;
+            y2 = 1358357398351;
+        } else if (55 <= perc && perc < 60) {
+            y1 = 1358357398351;
+            y2 = 1635148952387;
+        } else if (60 <= perc && perc < 65) {
+            y1 = 1635148952387;
+            y2 = 1809301070202;
+        } else if (65 <= perc && perc < 70) {
+            y1 = 1809301070202;
+            y2 = 1905148253645;
+        } else if (70 <= perc && perc < 75) {
+            y1 = 1905148253645;
+            y2 = 1954045260180;
+        } else if (75 <= perc && perc < 80) {
+            y1 = 1954045260180;
+            y2 = 1978026114739;
+        } else if (80 <= perc && perc < 85) {
+            y1 = 1978026114739;
+            y2 = 1989559748613;
+        } else if (85 <= perc && perc < 90) {
+            y1 = 1989559748613;
+            y2 = 1995054753687;
+        } else if (90 <= perc && perc < 95) {
+            y1 = 1995054753687;
+            y2 = 1997660979470;
+        } else {
+            y1 = 1997660979470;
+            y2 = 1998894442726;
+        }
+
+        return Math.floor((y1 + (y2 - y1) * (perc - x1) / (x2 - x1)) /
+                          (10**12 / PREMIUM_PRECISION));
+    }
+}
+
+
+
 module.exports = {
   format,
   parse,
@@ -665,7 +1021,11 @@ module.exports = {
   calculateRewardShares,
   calculateEffectiveGenius,
   GeniusCalculator,
+  VaultHelper,
   getSharesFlags,
   constructShareFlags,
-  CalendarDaySummarizer
+  CalendarDaySummarizer,
+  WbsFunctions,
+  analyzeAndPrintEvents,
+  getEventsByName
 };
