@@ -307,6 +307,9 @@ class OwnerCappedDistCredit {
     return this.owner.add(this.vault);
   }
 
+}
+
+
 class MinerCollateralAuctionStorage {
   constructor(highestBidder, highestBid, biddingFees, totalBids, endingOn, minerKey, owner, collateral) {
     this.highestBidder = highestBidder;
