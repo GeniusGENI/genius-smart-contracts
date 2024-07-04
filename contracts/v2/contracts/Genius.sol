@@ -208,7 +208,10 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      *
      **************************************************************************/
 
-    address private constant NULL_ACCOUNT = address(0);
+// TODO -- review use of NULL_ACCOUNT vs address(0)
+// As both are used and it is unclear what is wanted
+// Already declared in ERC1618:
+//    address private constant NULL_ACCOUNT = address(0);
 
     // Genius v2
 // TODO: we may need to have the oaGrantor and oaBeneficiary functions publicly
@@ -280,7 +283,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
                 s.exiled += miner.genius;
             }
             _saveSupply(s);
-            emit Transfer(MINING_ACCOUNT, EXILED_ACCOUNT, miner.genius);
+            emit Transfer(ERC1618_MINING_ACCOUNT, ERC1618_EXILED_ACCOUNT, miner.genius);
         }
     }
 
@@ -382,7 +385,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // Is it *really* required within the ecosystem that we do this? ;(  I guess so...
                 emit Transfer(
 // TODO: will be renamed to ERC1618_MINING_ACCOUNT
-                    MINING_ACCOUNT,
+                    ERC1618_MINING_ACCOUNT,
                     ERC1618_EXILED_ACCOUNT,
                     miner.genius
                 );
@@ -648,7 +651,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         }
 
         _saveSupply(s);
-        emit Transfer(MINING_ACCOUNT, EXILED_ACCOUNT, value);
+        emit Transfer(ERC1618_MINING_ACCOUNT, ERC1618_EXILED_ACCOUNT, value);
     }
 
     /**
@@ -899,7 +902,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // to do that here *before* the Transfer event logging the {beneficiary}'s pay!
 
             // Data used to log the Transfer event
-            txf.from = EXILED_ACCOUNT;
+            txf.from = ERC1618_EXILED_ACCOUNT;
             txf.to = beneficiary;
             txf.value = rsFee;
         }

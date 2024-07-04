@@ -98,6 +98,10 @@ contract ERC1618Mock is ERC1618 {
         _admit(to, value);
     }
 
+    function burnMining(uint256 amount) external {
+        _burnMining(amount);
+    }
+
 //
 //    function overageBits(SupplyAccounting memory s) external pure {
 //        return _overageBits(s);

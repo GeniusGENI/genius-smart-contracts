@@ -3024,9 +3024,9 @@ contract Miners is GeniusCore {
      * @notice get miner from private _minerStorage mapping
      */
     function getMiner(address _addy, uint256 _key)
-        external view returns(MinerStorage memory)
+        external view returns(LibGenius.MinerStorage memory)
     {
-        return _minerStorage[_addy][_key];
+        return minerStorage[_addy][_key];
     }
 
 

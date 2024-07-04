@@ -100,14 +100,15 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: can this exiled account be public?  like, if we make it public, does that give
 // external contracts the ability to read this constant? :D  We want external contracts
 // to be able to read this value.
-    address public constant ERC1618_EXILED_ACCOUNT =
-        0x11ED000000000000000000000000000000000000;
+//    address public constant ERC1618_EXILED_ACCOUNT =
+//        0x11ED000000000000000000000000000000000000;
     // The account that will hold all "mining" supply.  THIS MUST BE SET AND CANNOT BE NULL_ACCOUNT !!!
 // TODO: consider giving these the ERC1618_ prefix.
 // TODO: definitely do this --^
-    address public constant MINING_ACCOUNT = GENIUS_CONTRACT_MINERS;
+//    address public constant MINING_ACCOUNT = GENIUS_CONTRACT_MINERS;
 // TODO: will we really want the NULL_ACCOUNT to be public? o.O  maybe another implementation of ERC1618 desires to have
 // this functionality be public.....
+// TODO -- review if we want this here or in Genius.sol (or elsewhere)
     address public constant NULL_ACCOUNT = address(0);
 // ^-- note!  The code may not need to distinguish address(0) from the NULL_ACCOUNT ...
 // at times, address 0 is not allowed *AND* there are times when the "null account" is considered
@@ -1252,7 +1253,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
         // STEP 1: handle the 'normal' supply change
         if (entry.normal != 0) {
-            if (entry.account == address(0) || entry.account == MINING_ACCOUNT ||
+            if (entry.account == address(0) || entry.account == ERC1618_MINING_ACCOUNT ||
                 entry.account == ERC1618_EXILED_ACCOUNT)
             {
                 revert ERC1618EntryNormalRequiresAccount();
@@ -1756,7 +1757,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: needs test cases
         // Check if any account overflows its overage bit size
         if (
-            s.genius > MAX_NORMAL_SUPPLY ||
+            s.normal > MAX_NORMAL_SUPPLY ||
             s.mining > MAX_MINING_SUPPLY ||
             s.exiled > MAX_EXILED_SUPPLY
         ) {
@@ -1764,17 +1765,17 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         // STEP 1: is Genius supply over the max?
-        if (s.genius > MAX_SUPPLY_BITS) {
+        if (s.normal > MAX_SUPPLY_BITS) {
             // PART A: get the bits for the amount over
             // PART B: zero all bits above 5 bits.
             // PART C: put the bits into position 1-5 of overage
             // NOTE: 2^5 - 1 = 31 (OVERAGE_MASK_GENIUS)
 // TODO: check that OVERAGE_MASK_GENIUS is the same as 0x001f
-// TODO: also check that these order of operations is the same as (s.genius >> 80) & OVERAGE_MASK_GENIUS
-// If it's the same as s.genius >> 80 & OVERAGE_MASK_GENIUS, then don't use the extra parenthesis...
+// TODO: also check that these order of operations is the same as (s.normal >> 80) & OVERAGE_MASK_GENIUS
+// If it's the same as s.normal >> 80 & OVERAGE_MASK_GENIUS, then don't use the extra parenthesis...
 // instead: LEARN THIS!!!!! :)
             overage |=
-                uint16((s.genius >> OVERAGE_BITS) & OVERAGE_MASK_GENIUS);
+                uint16((s.normal >> OVERAGE_BITS) & OVERAGE_MASK_GENIUS);
         }
 
         // STEP 2: is Mining supply over the max?

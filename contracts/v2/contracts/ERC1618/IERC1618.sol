@@ -234,7 +234,7 @@ interface IERC1618 {
      */
     function mintMining(uint256 value) external;
 
-    function burnMining(uint256 value) external;
+//    function burnMining(uint256 value) external;
 
     /**
      * @dev Returns the remaining number of tokens that `spender` will be
