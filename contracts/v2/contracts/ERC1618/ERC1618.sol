@@ -1141,8 +1141,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         SupplyAccounting memory s = supply();
 
         if (account != address(0)) {
-            // Overflow not possible: value <= accountBalance <= geniusSupply.
-        if (account != NULL_ACCOUNT) {
             // Overflow not possible: value <= accountBalance <= normalSupply.
             unchecked {
                 _balances[account] = accountBalance - value;
@@ -1255,7 +1253,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // STEP 1: handle the 'normal' supply change
         if (entry.normal != 0) {
             if (entry.account == address(0) || entry.account == MINING_ACCOUNT ||
-                entry.account == EXILED_ACCOUNT)
+                entry.account == ERC1618_EXILED_ACCOUNT)
             {
                 revert ERC1618EntryNormalRequiresAccount();
             }
@@ -1758,7 +1756,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: needs test cases
         // Check if any account overflows its overage bit size
         if (
-            s.genius > MAX_GENIUS_SUPPLY ||
+            s.genius > MAX_NORMAL_SUPPLY ||
             s.mining > MAX_MINING_SUPPLY ||
             s.exiled > MAX_EXILED_SUPPLY
         ) {
