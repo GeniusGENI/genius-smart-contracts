@@ -55,7 +55,7 @@ describe("Genius Contract", function () {
 
         // GENIUS_CONTRACT_COLLATERAL_AUCTIONS added because of bug
         const modifications = [
-//            { contractName: 'GENIUS_CONTRACT_TOKEN', address: "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f" },
+            { contractName: 'GENIUS_CONTRACT_TOKEN', address: "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f" },
 //            { contractName: 'GENIUS_CONTRACT_COLLATERAL_AUCTIONS', address: "0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1" },
         ];
         const pathToAllContracts = path.resolve(__dirname, '../../contracts/AllContracts.sol');
@@ -66,7 +66,7 @@ describe("Genius Contract", function () {
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
         myContracts = await deployAll(false);
-        genius = myContracts.v2.geniusContractV2;
+//        genius = myContracts.v2.geniusContractV2;
         dai = myContracts.v2.daiContract;
         miners = myContracts.v2.minersContractV2;
 //        auctions = myContracts.v2.auctionsContractV2;
@@ -77,13 +77,11 @@ describe("Genius Contract", function () {
 
 // TODO -- was unable to deploy mock genius. The issue was in:
 // "await vaultContractV2.connect(geniusOAWallet).beginCreditIssuance(daiContract.address, 1000000000000000)"
-
-
         // deploy mock genius
-//        genius = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockGenius.sol:MockGenius', {signer: owner});
-//        genius = await genius.deploy(GENIUS_OA, GENIUS_OA); // Grantor address as parameters for grantor, treasury
-//        await genius.deployed();
-//        console.log(genius.address);
+        genius = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockGenius.sol:MockGenius', {signer: owner});
+        genius = await genius.deploy(GENIUS_OA, GENIUS_OA); // Grantor address as parameters for grantor, treasury
+        await genius.deployed();
+        console.log(genius.address);
 
         // mint free genius
         await genius.connect(owner).mintFree();
