@@ -65,7 +65,7 @@ describe("Genius Contract", function () {
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
-        myContracts = await deployAll(false);
+        myContracts = await deployAll(false,  false);
 //        genius = myContracts.v2.geniusContractV2;
         dai = myContracts.v2.daiContract;
         miners = myContracts.v2.minersContractV2;
@@ -81,15 +81,15 @@ describe("Genius Contract", function () {
         genius = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockGenius.sol:MockGenius', {signer: owner});
         genius = await genius.deploy(GENIUS_OA, GENIUS_OA); // Grantor address as parameters for grantor, treasury
         await genius.deployed();
-        console.log(genius.address);
+//        console.log(genius.address);
+
+        // issue credit here because mockGenius is defined after regular contracts
+        await vault.connect(geniusOAWallet).beginCreditIssuance(dai.address, 1000000000000000);
 
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
         await genius.connect(addr2).mintFree();
-
-
-//        await genius.connect(owner).beginCreditIssuance(dai.address, 1000000000000000);
 
         const daiBal = await dai.balanceOf(owner.address);
         await dai.transfer(addr1.address, daiBal.div(4));

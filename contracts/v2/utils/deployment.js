@@ -214,7 +214,7 @@ const deploy = async (verbose = false) => {
 };
 
 // working
-const deployAll = async (verbose = false) => {
+const deployAll = async (verbose = false, issueCredit = true) => {
 
   let daiContract;
 
@@ -334,8 +334,11 @@ const deployAll = async (verbose = false) => {
     vaultContractV2 = await vaultContractV2.deploy(1098039216000);
     await vaultContractV2.deployed();
 
-    const grantor = await geniusContractV2.grantor();
-    await vaultContractV2.connect(geniusOAWallet).beginCreditIssuance(daiContract.address, 1000000000000000);
+    // This was created to more easily have mock contracts. We will have to issue credit later
+    if(issueCredit){
+//        const grantor = await geniusContractV2.grantor();
+        await vaultContractV2.connect(geniusOAWallet).beginCreditIssuance(daiContract.address, 1000000000000000);
+    }
 
     calendarContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Calendar.sol:Calendar', {signer: GENIUS_CONTRACT_CALENDAR});
     calendarContractV2 = await calendarContractV2.deploy();
