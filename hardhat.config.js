@@ -48,7 +48,7 @@ const compilers = [
     settings: {
       evmVersion: "cancun",
       optimizer: {
-        enabled: false,
+        enabled: true,
         runs: 200,
       },
       viaIR: false,
