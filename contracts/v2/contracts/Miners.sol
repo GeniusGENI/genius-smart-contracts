@@ -1013,7 +1013,7 @@ contract Miners is GeniusCore {
         uint256 minerKey,
         uint256 extraDays,
         uint256 genftId
-    ) external {
+    ) external genftAbility {
 // TODO: non reentrant?
 
 // TODO: discuss
