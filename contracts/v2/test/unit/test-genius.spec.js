@@ -36,7 +36,7 @@ const GENIUS_OA = geniusOAWallet.address;
 describe("Genius Contract", function () {
     let Gift, Miners, Genius;
 //    let gift, miners, genius, calendar, auctions;
-    let genius, dai, vault, calendar, myContracts;
+    let genius, dai, vault, calendar, miners, myContracts;
     let owner, addr1, addr2, addrs;
     let snapshotId, amountForMiner, packedNewGeniusMiner;
     let shareRate, rewardShares, shareSummary;
@@ -68,7 +68,7 @@ describe("Genius Contract", function () {
         myContracts = await deployAll(false);
         genius = myContracts.v2.geniusContractV2;
         dai = myContracts.v2.daiContract;
-//        miners = myContracts.v2.minersContractV2;
+        miners = myContracts.v2.minersContractV2;
 //        auctions = myContracts.v2.auctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
 //        rewards = myContracts.v2.rewardsContractV2;
@@ -156,7 +156,7 @@ describe("Genius Contract", function () {
 
         it("claimed is of type bool", async function () {
             const claimed = await genius.claimed(addr1.address);
-            expect(claimed).to.be.type(bool);
+            expect(typeof claimed).to.equal('boolean', "claimed is not a boolean");
         });
 
     }); // end "Basic Tests"
@@ -196,63 +196,450 @@ describe("Genius Contract", function () {
         });
     }); // end "exodus Function"
 
-
 // TODO -- Situational Test
-    describe("changeTreasury Function", function () {
+    describe("mint Function", function () {
         it("test1", async function () {
             this.skip();
             expect(0, "not implemented").to.be.equal(1);
         });
+    }); // end "mint Function"
+
+// TODO -- Situational Test
+    describe("burn Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "burn Function"
+
+
+// TODO -- Situational Test
+    describe("exile Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "exile Function"
+
+// TODO -- Situational Test
+    describe("miningToExiled Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "miningToExiled Function"
+
+
+// TODO -- Situational Test
+    describe("vaultRelease Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "vaultRelease Function"
+
+
+// TODO -- Situational Test
+    describe("batch Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "batch Function"
+
+
+// TODO -- Situational Test
+    describe("admit Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "admit Function"
+
+
+// TODO -- Situational Test
+    describe("mintShareToken Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "mintShareToken Function"
+
+
+// TODO -- Situational Test
+    describe("transferToTreasury Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "transferToTreasury Function"
+
+// TODO -- Situational Test
+    describe("updateSupplyBySummary Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "updateSupplyBySummary Function"
+
+
+// TODO -- Situational Test
+    describe("admitBySummary Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "admitBySummary Function"
+
+
+// TODO -- Situational Test
+    describe("releaseSharesAccounting Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "releaseSharesAccounting Function"
+
+
+// TODO -- Situational Test
+    describe("eePayout Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "eePayout Function"
+
+// TODO -- Situational Test
+    describe("eraPayout Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "eraPayout Function"
+
+// TODO -- Situational Test
+    describe("nePayout Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "nePayout Function"
+
+// TODO -- Situational Test
+    describe("lePayout Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "lePayout Function"
+
+// TODO -- Situational Test
+    describe("neCreditPayout Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "neCreditPayout Function"
+
+// TODO -- Situational Test
+    describe("leCreditPayout Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "leCreditPayout Function"
+
+
+    // Unit Tests
+    describe("changeTreasury Function", function () {
+
+        it("should revert if not grantor with correct error", async function () {
+            await expect(
+                genius.connect(addr1).changeTreasury(addr2.address)
+            ).to.be.revertedWith("EUnauthorized");
+        });
+
+        it("should revert if treasury is address(0) with correct error", async function () {
+            await expect(
+                genius.connect(owner).changeTreasury(NULL_ADDRESS)
+            ).to.be.revertedWith("ENullAddress");
+        });
+
+        it("should set treasury correctly", async function () {
+            await genius.connect(owner).changeTreasury(addr1.address);
+            const newTreasury = await genius.treasury();
+            expect(newTreasury).to.equal(addr1.address);
+        });
+
+        it("should emit NewTreasury event correctly", async function () {
+            await expect(
+                genius.connect(owner).changeTreasury(addr1.address)
+            ).to.emit(genius, 'NewTreasury').withArgs(addr1.address);
+        });
+
     }); // end "changeTreasury Function"
 
+    describe("changeGrantor Function", function () {
 
-// Unit Tests
+        it("should revert if not grantor with correct error", async function () {
+            await expect(
+                genius.connect(addr1).changeGrantor(addr2.address)
+            ).to.be.revertedWith("EUnauthorized");
+        });
 
-    describe("Function1 Function", function () {
+        it("should revert if new grantor is address(0) with correct error", async function () {
+            await expect(
+                genius.connect(owner).changeGrantor(NULL_ADDRESS)
+            ).to.be.revertedWith("ENullAddress");
+        });
+
+        it("should set grantor correctly", async function () {
+            await genius.connect(owner).changeGrantor(addr1.address);
+            const newGrantor = await genius.grantor();
+            expect(newGrantor).to.equal(addr1.address);
+        });
+
+        it("should emit NewGrantor event correctly", async function () {
+            await expect(
+                genius.connect(owner).changeGrantor(addr1.address)
+            ).to.emit(genius, 'NewGrantor').withArgs(addr1.address);
+        });
+
+    }); // end "changeGrantor Function"
+
+    describe("price Function", function () {
+
+// TODO -- this is what the contract does, but I believe it is wrong and should GENIUS_PRECISION
+        it("should return 1 for GENIUS_CONTRACT_TOKEN", async function () {
+            const price = await genius.price(genius.address);
+            expect(price).to.equal(1);
+        });
+
+        it("should return the price from vault.price(token) for genius", async function () {
+            const vaultPrice = await vault.price(genius.address);
+            const price = await genius.price(genius.address);
+            expect(price).to.equal(vaultPrice);
+        });
+
+        it("should return the price from vault.price(token) for dai.address", async function () {
+            const vaultPrice = await vault.price(dai.address);
+            const price = await genius.price(dai.address);
+            expect(price).to.equal(vaultPrice);
+        });
+
+        it("should return the price from vault.price(token) for NULL_ADDRESS (ETH)", async function () {
+            const vaultPrice = await vault.price(NULL_ADDRESS);
+            const price = await genius.price(NULL_ADDRESS);
+            expect(price).to.equal(vaultPrice);
+        });
+
+// TODO -- review and decide upon wanted behavior
+        it("should revert when getting price for addr1.address (a wallet)", async function () {
+            await expect(genius.price(addr1.address)).to.be.reverted;
+        });
+
+    }); // end "price Function"
+
+    describe("marketcap Function", function () {
+        let tokens = new Array(3);
+
+        before(async function () {
+            tokens = [NULL_ADDRESS, genius.address, dai.address];
+        });
+
+        for (let i = 0; i < tokens.length; i++) {
+            it(`should return correct marketcap for tokens[${i}]`, async function () {
+                const token = tokens[i];
+                const tokenPrice = await genius.price(token);
+                const tokenTotalSupply = await genius.totalSupply();
+                const expectedMarketCap = tokenPrice.mul(tokenTotalSupply);
+                const marketCap = await genius.marketcap(token);
+                expect(marketCap).to.equal(expectedMarketCap);
+            });
+        }
+
+        it("should not overflow", async function () {
+            for (let i = 0; i < tokens.length; i++) {
+                const token = tokens[i];
+                const tokenPrice = await genius.price(token);
+                const tokenTotalSupply = await genius.totalSupply();
+                const marketCap = await genius.marketcap(token);
+
+                // Check for overflow by ensuring the marketCap is not less than the multipliers individually
+                expect(marketCap.gte(tokenPrice), " marketcap >= tokenPrice").to.be.true;
+                expect(marketCap.gte(tokenTotalSupply), "marketcap >= tokenTotalSupply").to.be.true;
+            }
+        });
+    }); // end "marketcap Function"
+
+    describe("fdmc Function", function () {
+        let tokens = new Array(3);
+
+        before(async function () {
+            tokens = [NULL_ADDRESS, genius.address, dai.address];
+        });
+
+        for (let i = 0; i < tokens.length; i++) {
+            it(`should return correct fdmc for tokens[${i}]`, async function () {
+                const token = tokens[i];
+                const tokenPrice = await genius.price(token);
+                const tokenMaxSupply = await genius.maxSupply();
+                const expectedFdmc = tokenPrice.mul(tokenMaxSupply);
+                const fdmc = await genius.fdmc(token);
+                expect(fdmc, `fdmc mismatch for token ${i}`).to.equal(expectedFdmc);
+            });
+        }
+
+        it("should not overflow", async function () {
+            for (let i = 0; i < tokens.length; i++) {
+                const token = tokens[i];
+                const tokenPrice = await genius.price(token);
+                const tokenMaxSupply = await genius.maxSupply();
+                const fdmc = await genius.fdmc(token);
+
+                // Check for overflow by ensuring the fdmc is not less than the multipliers individually
+                expect(fdmc.gte(tokenPrice), `fdmc < price for token ${i}`).to.be.true;
+                expect(fdmc.gte(tokenMaxSupply), `fdmc < maxSupply for token ${i}`).to.be.true;
+            }
+        });
+    }); // end "fdmc Function"
+
+    describe("tvl Function", function () {
+        let tokens = new Array(3);
+
+        beforeEach(async function () {
+            tokens = [NULL_ADDRESS, genius.address, dai.address];
+
+            // send tokens to mining address
+            const myBal = await genius.balanceOf(owner.address);
+            await genius.connect(owner).transfer(miners.address, myBal);
+        });
+
+        for (let i = 0; i < tokens.length; i++) {
+            it(`should return correct tvl for tokens[${i}]`, async function () {
+                const token = tokens[i];
+                const tokenPrice = await genius.price(token);
+                const tokenMiningSupply = (await genius.supply()).mining;
+                const expectedTvl = tokenPrice.mul(tokenMiningSupply);
+                const tvl = await genius.tvl(token);
+                expect(tvl, `tvl mismatch for token ${i}`).to.equal(expectedTvl);
+            });
+        }
+
+        it("should not overflow", async function () {
+            for (let i = 0; i < tokens.length; i++) {
+                const token = tokens[i];
+                const tokenPrice = await genius.price(token);
+                const supply = (await genius.supply());
+                const tokenMiningSupply = (await genius.supply()).mining;
+                const tvl = await genius.tvl(token);
+
+                // Check for overflow by ensuring the tvl is not less than the multipliers individually
+                expect(tvl.gte(tokenPrice), `tvl < price for token ${i}`).to.be.true;
+                expect(tvl.gte(tokenMiningSupply), `tvl < miningSupply for token ${i}`).to.be.true;
+            }
+        });
+    }); // end "tvl Function"
+
+    describe("virtualSupply Function", function () {
+        it("should return correct virtual supply", async function () {
+            const expectedVirtualSupply = (await vault.totalCredit()).issued;
+            const virtualSupply = await genius.virtualSupply();
+            expect(virtualSupply, "virtualSupply mismatch").to.equal(expectedVirtualSupply);
+        });
+    }); // end "virtualSupply Function"
+
+    describe("phase3 Function", function () {
+        it("should return correct phase3 status", async function () {
+            const s = await genius.supply();
+            const outstandingCredit = await vault.outstandingCredit();
+            const expectedPhase3 = s.normal.lt(outstandingCredit);
+
+            const phase3Status = await genius.phase3();
+            expect(phase3Status, "phase3 status mismatch").to.equal(expectedPhase3);
+        });
+    }); // end "phase3 Function"
+
+    describe("claimGenius Function", function () {
         it("test1", async function () {
             expect(0, "not implemented").to.be.equal(1);
         });
-    }); // end "Function1 Function"
+    }); // end "claimGenius Function"
 
+    describe("proofOfBenevolence Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "proofOfBenevolence Function"
 
+    describe("canClaim Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "canClaim Function"
+
+    describe("addRevenue Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "addRevenue Function"
 }); // // end "Genius Contract"
 
 
-// * Gated Functions
-//forceShutdownNoPremium
-//distributeFsReward
-//permittedTransfer
-//exodus
-//changeTreasury
-//changeGrantor
-//mint
-//burn
-//exile
-//miningToExiled
-//vaultRelease
-//batch
-//admit
-//mintShareToken
-//transferToTreasury
-//updateSupplyBySummary
-//admitBySummary
-//releaseSharesAccounting
-//eePayout
-//eraPayout
-//nePayout
-//lePayout
-//neCreditPayout
-//leCreditPayout
+/************************************************************************************
+ *                                  GATED FUNCTIONS                                 *
+ ************************************************************************************/
 
-// * Ungated Functions
-//mintFree
-//claimGenius
-//proofOfBenevolence
-//price
-//marketcap
-//fdmc
-//tvl
-//virtualSupply
-//phase3
-//canClaim
-//addRevenue
+// 1.   forceShutdownNoPremium
+// 2.   distributeFsReward
+// 3.   permittedTransfer
+// 4.   exodus
+// 5.   mint
+// 6.   burn
+// 7.   exile
+// 8.   miningToExiled
+// 9.   vaultRelease
+// 10.  batch
+// 11.  admit
+// 12.  mintShareToken
+// 13.  transferToTreasury
+// 14.  updateSupplyBySummary
+// 15.  admitBySummary
+// 16.  releaseSharesAccounting
+// 17.  eePayout
+// 18.  eraPayout
+// 19.  nePayout
+// 20.  lePayout
+// 21.  neCreditPayout
+// 22.  leCreditPayout
+
+/************************************************************************************
+ *                                GRANTOR FUNCTIONS                                 *
+ ************************************************************************************/
+
+// 1.   changeTreasury
+// 2.   changeGrantor
+
+/************************************************************************************
+ *                                UNGATED FUNCTIONS                                 *
+ ************************************************************************************/
+
+// 1.   mintFree
+// 2.   claimGenius
+// 3.   proofOfBenevolence
+// 4.   price
+// 5.   marketcap
+// 6.   fdmc
+// 7.   tvl
+// 8.   virtualSupply
+// 9.   phase3
+// 10.  canClaim
+// 11.  addRevenue
+
+/************************************************************************************
+ *                               INTERNAL FUNCTIONS                                 *
+ ************************************************************************************/
+
+// 1.   _updateSupplyBySummary
+// 2.   _admitBySummary
+// 3.   _proofOfBenevolence
