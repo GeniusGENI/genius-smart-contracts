@@ -220,8 +220,12 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
 // TODO: consider putting this into an NFT Controller interface?  That could be
 // passed around as public code...
 
-    event AbilityMinerUpgraded(address indexed powner, uint24 minerKey,
-        uint64 genius, uint88 shares);
+    event AbilityExtendMiner(
+        address indexed powner,
+        uint24 minerKey,
+        uint16 originalPromise,
+        uint16 newPromise
+    );
 
     event AbilityMinerCancel(
         address indexed powner,
@@ -231,6 +235,9 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         uint8 shareFlags,
         uint88 shares
     );
+
+    event AbilityMinerUpgraded(address indexed powner, uint24 minerKey,
+        uint64 genius, uint88 shares);
 
     /***************************************************************************
      *
@@ -700,16 +707,134 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
      * @param minerKey of the owner's Miner
      * @param genftId to burn as ability cost
      */
+// TODO: REMOVE THIS FUNCTION before deployment
     function abilityTemplate(uint256 minerKey, uint256 genftId) external {
         // STEP 1: phrase target and effect
+        // e.g. _v2miners.function();
 
         // STEP 2: Ability Rules
         //
         //  1.
+        // e.g. if (miner.state & FLAG == 0) {
 
         // STEP 3: accept the ability cost
+        //
+        // e.g. _burnGenft(msg.sender, genftId);
 
         // FINALLY: log the ability result
+        // e.g. emit Ability...
+    }
+
+    /**
+     * @notice Extend the Advanced Miner's Promise beyond the blackout period
+     * @param param is a struct of the Ability's parameters
+     * @param genftId to burn as ability cost
+     */
+    function abilityExtendMiner(
+        LibGenius.PackedAbilityExtendMiner memory param,
+        uint256 genftId
+    ) external {
+// TODO: nonreentrant?
+// TODO: also consider these values to be a constant for LibGenius
+
+// TODO: discuss
+//
+// How about having a callback and params? a GENFT project could call
+// this and have some cool things happen...  Soooo how about having any
+// GENFT Edition contract be able to implement the function (optionally)
+//  extendMinerPromiseResponse ?  We can have a try/catch to prevent
+// anything from crashing.
+//
+// ANOTHER DISCUSSION:
+//
+// How about for any contract that can be 'upgraded' (GAN / GENFTs) we
+// have all of their function calls (from Genius) wrap the function call
+// in a try/catch?  This would have allowed everyone to "exodus" their
+// Miners even though there was that issue >.<
+
+// TODO: discussion.  Should the miner NOT be allowed to be transfered
+// after this?  Auctions may be a little misleading...  For example,
+// someone could try to make their Miner seem more valuable since it has
+// been running for so long... maybe that's not a problem.  The idea is:
+// do we disable the miner's ability to be transferable after someone
+// extends the promise?
+//
+// ANSWER: No, do not make miner non-transferable.
+// (keep this answer until end of upgrades.)
+
+        // STEP 1: phrase target and effect
+        param.owner = msg.sender;
+        (LibGenius.MinerStorage memory miner, uint256 originalPromise)
+            = _v2miners.extendMiner(param);
+
+        // STEP 2: Ability Rules
+        //
+        //  1. Since the blackout period is for the first 180 days of Mining,
+        //      and because the minimum extra days cannot be less than 30 days,
+        //      the `newDays` amount cannot be less than 180 + 30 (210) days.
+        //
+        if (param.newDays < 210 || param.newDays < miner.promiseDays + 30 ||
+            param.newDays > 4444
+        ) {
+            revert EPromiseDays();
+        }
+
+// TODO: alert the UI devs of this --v
+//
+// NOTE: if the miner was created on the very first day for 4,444 promise days,
+// their Miner was actually coded to have 4,445 days.  This was necessary since
+// "Day 0" had no earnings.  Logically, this was a complicated decision for
+// implementation; however, it was deemed best.
+//
+// Therefore, Miners with 4,445 days will be able to end 1 day early (and maybe
+// they can be incentivized to do so?  That will be so exciting!) -- but they
+// miss the extra day of revenue :(  BUT!  They don't get potentially a massive
+// loss penalty for mission out on 1 day xD
+//
+// Ultimately, the end user needs to be informed!
+
+        //  2. The miner must exist, still have its shares, and have NOT been
+        //      Proof of Exodus.
+        if (miner.promiseDays == 0 ||
+// TODO: gas optimization
+// It's less gas to do GT(x, 0) versus NOT(ISZERO), right?  Does the solidity compiler already do this?
+// It's hard to tell...
+// TODO: ^-- consider adding that to gas policies
+            miner.state & MINER_SHARE_RELEASED != 0 ||
+            miner.state & MINER_STATE_EXODUS != 0
+        ) {
+// TODO: consider putting ALL ERRORS into LibGenius
+// ...in another commit :)  a single commit so the scope is well defined for review.
+            revert EMinerNotActive();
+        }
+
+        //  3. Miner cannot be in the auction pool.  This way, people who are
+        //      bidding on the auction do not get any surprises, such as a
+        //      longer Promise Period than they have expected!
+        if (miner.state & MINER_STATE_AUCTION != 0) {
+            revert EAuctionNotAllowed();
+        }
+
+        //  4. Policy must be Advanced!  Basic miners may try to "game" their
+        //      Promise Period so that they can get their miner outside of the
+        //      Blackout Period, which prevents them from ending early.
+        if (miner.share & MINER_SHARE_POLICY == 0) {
+            revert EBasicNotEligible();
+        }
+
+        // STEP 3: accept the ability cost
+        _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+        emit AbilityExtendMiner(
+            msg.sender,
+            param.key,
+// TODO: discuss
+// Do we really need the extra gas to know the original promise?  PROBABLY!  Good data
+// for others to know...
+            uint16(originalPromise),
+            miner.promiseDays
+        );
     }
 
     /**

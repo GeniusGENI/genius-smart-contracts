@@ -965,6 +965,22 @@ library LibGenius {
         uint128 flag;
     }
 
+    struct PackedAbilityExtendMiner {
+        address owner;
+        uint24 key;
+        uint16 newDays;
+// TODO: implement
+// Enforce that the genftIds can only be 128 bits.  Sorry "unlimited" peeps!  This supports
+// like 1 trillion people on earth having more than a quintillion GENFTs!!! xD
+//
+// TODO: implement
+// Packs and shit (special NFTs with special functionality) will be in the "lower IDs"
+// ...then there will be an offset for the randos.
+//        uint128 genftId;
+        // TODO:
+        // Available bits: 56
+    }
+
 //// TODO: remove this and embed `activeKey` into the packed calendar summarize struct
 //    struct PackedActiveMiner {
 //        address owner;

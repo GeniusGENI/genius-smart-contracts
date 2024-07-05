@@ -1005,110 +1005,20 @@ contract Miners is GeniusCore {
      * @dev GENFT Ability to extend the length of a Miner's promise.  Note that
      * the end user will not be allowed to extend their Miner's promise if their
      * shares were released ;(
-     * @param minerKey is the user's miner index to locate the Miner to extend
-     * @param extraDays the number of days to the Miner's Promise Days
-     * @param genftId to burn for payment of this action
+     * @param param is the Ability parameters
      */
-    function extendMinerPromise(
-        uint256 minerKey,
-        uint256 extraDays,
-        uint256 genftId
-    ) external genftAbility {
-// TODO: non reentrant?
-
-// TODO: discuss
-//
-// How about having a callback and params? a GENFT project could call
-// this and have some cool things happen...  Soooo how about having any
-// GENFT Edition contract be able to implement the function (optionally)
-//  extendMinerPromiseResponse ?  We can have a try/catch to prevent
-// anything from crashing.
-//
-// ANOTHER DISCUSSION:
-//
-// How about for any contract that can be 'upgraded' (GAN / GENFTs) we
-// have all of their function calls (from Genius) wrap the function call
-// in a try/catch?  This would have allowed everyone to "exodus" their
-// Miners even though there was that issue >.<
-
-        // Checking for extraDays > 4444 prevents an overflow
-        if (extraDays < 30 || extraDays > 4444) {
-// TODO: instead of failing, how about just like, set the days to
-// the minimum? (30)  Or max 4444 when extraDays is beyond 4444?
-// Discuss...
-            revert EPromiseDays();
-        }
-
+    function extendMiner(
+        LibGenius.PackedAbilityExtendMiner calldata param
+    ) external genftAbility returns(
+        LibGenius.MinerStorage memory miner,
+        uint256 originalPromise
+    ) {
         // STEP 1: load the miner
-        LibGenius.MinerStorage memory m = minerStorage[msg.sender][minerKey];
+        miner = minerStorage[param.owner][param.key];
+        originalPromise = miner.promiseDays;
 
-        // STEP 2:
-        //
-        // - The miner must exist, still have its shares, and have NOT been
-        //   Proof of Exodus.
-        if (m.promiseDays == 0 || m.state & MINER_SHARE_RELEASED != 0 ||
-            m.state & MINER_STATE_EXODUS != 0
-        ) {
-            revert EMinerNotActive();
-        }
-
-        // - Miner cannot be in the auction pool.  This way, people who are
-        //   bidding on the auction do not get any surprises, such as a longer
-        //   Promise Period than they have expected!
-        if (m.state & MINER_STATE_AUCTION != 0) {
-            revert EAuctionNotAllowed();
-        }
-
-        // - Policy must be Advanced!  Basic miners may try to "game" their
-        //   Promise Period so that they can get their miner outside of the
-        //   Blackout Period, which prevents them from ending early.
-        if (m.share & MINER_SHARE_POLICY == 0) {
-            revert EBasicNotEligible();
-        }
-
-        // STEP 3: burn the user's latest edition GENFT.  All GENFTs allow
-        // The Miners contract to have access.  GENFTs of the future may allow
-        // other contracts to have access...
-        _v2nftController.burnGenft(msg.sender, genftId);
-
-        // TODO: test case for both of these should yield no problems.  Remember
-        // that promiseDays is uint16.
-        //
-        // STEP 4: change the number of days.  NOTE: end users will waste gas if
-        // they run this function on a miner that is already at the maximum of
-        // 4,444 days.
-        unchecked {
-            // Overflow not possible since extraDay's value was checked at the
-            // beginning of this function's implementation.
-            if (m.promiseDays + extraDays > 4444) {
-                // ^-- TODO V2: ensure that setting extraDays to 2^256-1 will fail:)
-                // Follow-up: well, if it fails, then the person needs to not input
-                // weird shit...
-
-                // NOTE: if the miner was created on the very first day for 4,444
-                // promise days, then this will switch their 4,445 days to 4,444.
-                // They may not want to use this function if they already have the
-                // max days!
-                minerStorage[msg.sender][minerKey].promiseDays = 4444;
-                emit MiningExtension(msg.sender, uint24(minerKey), 4444);
-            }
-            else {
-                minerStorage[msg.sender][minerKey].promiseDays
-                    = uint16(m.promiseDays + extraDays);
-                emit MiningExtension(msg.sender, uint24(minerKey),
-                    uint16(m.promiseDays + extraDays));
-            }
-        }
-
-        // TODO: discussion.  Should the miner NOT be allowed to be transfered
-        // after this?  Auctions may be a little misleading...  For example,
-        // someone could try to make their Miner seem more valuable since it has
-        // been running for so long... maybe that's not a problem.  The idea is:
-        // do we disable the miner's ability to be transferable after someone
-        // extends the promise?
-        //
-        // ANSWER: No, do not make miner non-transferable.
-        // (keep this answer until end of upgrades.)
+        // STEP 2: alter the necessary miner data :)
+        minerStorage[param.owner][param.key].promiseDays = param.newDays;
     }
 
 // TODO V2: cancel Miner:)

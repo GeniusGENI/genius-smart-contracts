@@ -324,6 +324,12 @@ interface IMinersAccess is IMinersPublic {
 
     function unlockRegistration(address _owner) external;
 
+    function extendMiner(LibGenius.PackedAbilityExtendMiner calldata param)
+        external returns(
+            LibGenius.MinerStorage memory miner,
+            uint256 originalPromise
+        );
+
     function cancelMiner(LibGenius.MinerOwnerKey calldata packed)
         external returns(LibGenius.MinerStorage memory miner);
 
