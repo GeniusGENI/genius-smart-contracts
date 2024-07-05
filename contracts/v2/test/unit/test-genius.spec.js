@@ -36,7 +36,7 @@ const GENIUS_OA = geniusOAWallet.address;
 describe("Genius Contract", function () {
     let Gift, Miners, Genius;
 //    let gift, miners, genius, calendar, auctions;
-    let genius, dai, vault;
+    let genius, dai, vault, calendar, myContracts;
     let owner, addr1, addr2, addrs;
     let snapshotId, amountForMiner, packedNewGeniusMiner;
     let shareRate, rewardShares, shareSummary;
@@ -65,7 +65,7 @@ describe("Genius Contract", function () {
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
-        const myContracts = await deployAll(false);
+        myContracts = await deployAll(false);
         genius = myContracts.v2.geniusContractV2;
         dai = myContracts.v2.daiContract;
 //        miners = myContracts.v2.minersContractV2;
@@ -122,12 +122,91 @@ describe("Genius Contract", function () {
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
     });
 
-
     describe("Basic Tests", function () {
-        it("test1", async function () {
+        it("_v1genius assigned correctly", async function () {
+            const expected = myContracts.v1.geniusContractV1.address;
+
             expect(0, "not implemented").to.be.equal(1);
         });
+
+// TODO -- we take this as parameter but ignore it
+        it("grantor assigned IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaGrantor()", async function () {
+            const v1grantor = await myContracts.v1.geniusContractV1.oaGrantor();
+            const grantor = await genius.grantor();
+            expect(grantor).to.be.equal(v1grantor);
+        });
+
+// TODO -- we take this as parameter but ignore it
+        it("treasury assigned IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaBeneficiary()", async function () {
+            const v1treasury = await myContracts.v1.geniusContractV1.oaBeneficiary();
+            const treasury = await genius.treasury();
+            expect(treasury).to.be.equal(v1treasury);
+        });
+
+// TODO -- we take this as parameter but ignore it
+        it("_v2vault assigned correctly", async function () {
+            const expected = vault.address;
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("_v2calendar assigned correctly", async function () {
+            const expected = calendar.address;
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("claimed is of type bool", async function () {
+            const claimed = await genius.claimed(addr1.address);
+            expect(claimed).to.be.type(bool);
+        });
+
     }); // end "Basic Tests"
+
+// "Situational" Tests -- do later
+
+// TODO -- Situational Test
+    describe("forceShutdownNoPremium Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "forceShutdownNoPremium Function"
+
+// TODO -- Situational Test
+    describe("distributeFsReward Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "distributeFsReward Function"
+
+// TODO -- Situational Test
+    describe("permittedTransfer Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "permittedTransfer Function"
+
+
+// TODO -- Situational Test
+    describe("exodus Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "exodus Function"
+
+
+// TODO -- Situational Test
+    describe("changeTreasury Function", function () {
+        it("test1", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "changeTreasury Function"
+
+
+// Unit Tests
 
     describe("Function1 Function", function () {
         it("test1", async function () {
@@ -139,4 +218,41 @@ describe("Genius Contract", function () {
 }); // // end "Genius Contract"
 
 
+// * Gated Functions
+//forceShutdownNoPremium
+//distributeFsReward
+//permittedTransfer
+//exodus
+//changeTreasury
+//changeGrantor
+//mint
+//burn
+//exile
+//miningToExiled
+//vaultRelease
+//batch
+//admit
+//mintShareToken
+//transferToTreasury
+//updateSupplyBySummary
+//admitBySummary
+//releaseSharesAccounting
+//eePayout
+//eraPayout
+//nePayout
+//lePayout
+//neCreditPayout
+//leCreditPayout
 
+// * Ungated Functions
+//mintFree
+//claimGenius
+//proofOfBenevolence
+//price
+//marketcap
+//fdmc
+//tvl
+//virtualSupply
+//phase3
+//canClaim
+//addRevenue
