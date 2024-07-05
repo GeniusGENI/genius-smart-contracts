@@ -133,7 +133,7 @@ error EMinerNotActive();
 error ENoDaysServed();
 error ESubscriptionRequiresGenfts();
 // Neither sub account can be the Mining primary owner
-error EInvalidSubAccount();
+error EInvalidTrustee();
 
 error EAlreadyAuctioned();
 error EAlreadyExodused();
@@ -818,6 +818,23 @@ uint256 constant MINER_SHARE_PACK16_CREDIT = 2**14;
 uint256 constant MINER_SHARE_PACK16_POLICY = 2**15;
 
 /**
+ * @dev Miner Account -- Trustee Registration Statuses
+ */
+
+// TODO: gas optimization
+// Will it be more optimal for the end user if we implement this using enum?
+uint8 constant MINER_TRUSTEE_REG_OPEN = 0;
+// The Miner Account RU is locked and cannot be assigned, accepted, or replaced.
+// A basic Genius NFT must be burned to unlock setting the RU.
+uint8 constant MINER_TRUSTEE_REG_LOCKED = 1;
+// With this status, the account owner can still re-assign the registered user,
+// i.e. the "trustee".
+uint8 constant MINER_TRUSTEE_REG_ASSIGNED = 2;
+// This is the ony status where the trustee can Transfer the Miner.
+uint8 constant MINER_TRUSTEE_REG_ACCEPTED = 3;
+uint8 constant MINER_TRUSTEE_REG_REPLACED = 4;
+
+/**
  * @dev The different types of Active Reward contexts for LibGenius'
  * MiningActiveReward.  The naming convention used is:
  * AR_{Contract}_{Function}
@@ -1107,6 +1124,9 @@ library LibGenius {
 // of backwards compatibility with RRC.  If RRC is turned into a v2, then yes,
 // we can even remove LegacyMiner :)
 
+// TODO: consider removing all cached structures -- unless they actually help
+// with a meaningful amount of gas for the end user!
+
     // Fundamental data for Miners created by the existing Dapp UI.  This data will
     // not help developers become aware of more complicated states for the Genius
     // Miner, because the Transfer Flags only communicate whether or not the Miner
@@ -1231,18 +1251,6 @@ library LibGenius {
         address collateral;
         // Maximum value of 96 bits
         uint256 creditIssueRate;
-    }
-
-    struct MinerAccount {
-        address registeredUser;
-        // The miner keys, and miner count, are at a maximum of a 24-bit value.
-        uint256 nextMinerKey;
-        uint256 oldestMinerKey;
-        uint256 minerCount;
-        // 24 bits of data that is currently unused
-// TODO: 'unused' information should not be cached.  Instead, omit caching this
-// value when loading/saving to disk.
-        uint256 unused;
     }
 
     /**

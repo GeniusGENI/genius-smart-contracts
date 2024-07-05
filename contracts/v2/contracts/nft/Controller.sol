@@ -3,6 +3,7 @@
 // Genius (C) 2022-2024. All Rights Reserved.
 pragma solidity 0.8.26;
 import "../Core.sol";
+import "../vendors/solady/ERC721.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 
@@ -61,7 +62,10 @@ uint40 constant NFT_001_EDITION_LAUNCH = 1691900147;
  *
  ******************************************************************************/
 
-contract NftController is GeniusCore, IERC1155Receiver {
+// TODO: research
+// Why does this need to be a "receiver"?  As far as I am concerned, this NFT
+// controller uses no ERC1155 functionality.
+contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
         _v2vault = IVaultPublic(GENIUS_CONTRACT_VAULT);
@@ -72,6 +76,84 @@ contract NftController is GeniusCore, IERC1155Receiver {
             startTime: NFT_001_EDITION_LAUNCH,
             reserved: 0
         });
+    }
+
+    /***************************************************************************
+     *
+     *
+     * ERC-721 Abstract
+     *
+     *
+     **************************************************************************/
+
+    function name() public view override returns (string memory) {
+        return "Genius AI Controller Key";
+    }
+
+    function symbol() public view override returns (string memory) {
+        return "GKEY";
+    }
+
+    function tokenURI(uint256 id) public view override returns (string memory) {
+// TODO:
+    }
+
+    /**
+     * @notice Locks to prevent a Genius Trustee from being registered
+     * @param _receiver (if not null) will automatically receive the NFT key :)
+     */
+    function abilityLockRegistration(address _receiver) external {
+        // STEP 1: Lock trustee registration!  Call will revert if trustee
+        // registration is NOT already open.
+        _v2miners.lockRegistration(msg.sender);
+
+//        // STEP 2: verify that the account is not already locked
+//// TODO: cannot we just attempt to mint?  Won't the mint fail if the token ID already exists?
+//        if (account.status != MINER_ACCOUNT_LOCKED) {
+//            revert EUnauthorized();
+//        }
+
+        // STEP 2: mint the Genius AI Key NFT so the user can later unlock!
+        //
+        // If the `_receiver` is blank, then the account owner receives the key.
+        // The account owner is going to want to transfer this to some other
+        // account right away!  In the case that their account becomes
+        // compromised, they definitely do not want the hacker to have access to
+        // this key!
+        _mint(
+            _receiver == address(0) ? msg.sender : _receiver,
+            uint256(uint160(msg.sender))
+        );
+
+        // FINALLY: let the world know!
+        emit AbilityLockRegistration(msg.sender, _receiver);
+    }
+
+    event AbilityLockRegistration(address indexed account, address receiver);
+    event AbilityUnlockRegistration(address indexed account, address caller);
+
+    /**
+     * @notice Unlocks the ability for Genius Trustees to be registered
+     * @param _keyId is the ID of the key (NFT) that unlocks the account
+     */
+    function abilityUnlockRegistration(uint256 _keyId) external {
+        // STEP 1: ensure that this user is the owner of the account key
+        if (_ownerOf(_keyId) != msg.sender) {
+            revert EUnauthorized();
+        }
+
+        // STEP 2: Unlock trustee registration! :)  Call will revert if trustee
+        // registration is NOT already locked.
+// TODO: gas optimization
+// Is it better on gas to simply save _keyId as address owner?  We won't have to
+// do this twice: uint256 -> uint160 -> address
+        _v2miners.unlockRegistration(address(uint160(_keyId)));
+
+        // STEP 3: burn the key so it cannot be used again :D
+        _burn(_keyId);
+
+        // FINALLY: let the world know!
+        emit AbilityUnlockRegistration(address(uint160(_keyId)), msg.sender);
     }
 
     /***************************************************************************
@@ -1036,71 +1118,75 @@ contract NftController is GeniusCore, IERC1155Receiver {
         // No event will be logged if no GENFTs were minted
     }
 
-    /**
-     * @dev Handles the receipt of a single ERC1155 token type. This function is
-     * called at the end of a `safeTransferFrom` after the balance has been updated.
-     *
-     * NOTE: To accept the transfer, this must return
-     * `bytes4(keccak256("onERC1155Received(address,address,uint256,uint256,bytes)"))`
-     * (i.e. 0xf23a6e61, or its own function selector).
-     *
-     * @param operator The address which initiated the transfer (i.e. msg.sender)
-     * @param from The address which previously owned the token
-     * @param id The ID of the token being transferred
-     * @param value The amount of tokens being transferred
-     * @param data Additional data with no specified format
-     * @return `bytes4(keccak256("onERC1155Received(address,address,uint256,uint256,bytes)"))` if transfer is allowed
-     */
-    function onERC1155Received(
-// TODO: this gives compiler warnings.  What are we to do about them?
-        address operator,
-        address from,
-        uint256 id,
-        uint256 value,
-        bytes calldata data
-    ) external pure override returns(bytes4) {
-        return IERC1155Receiver.onERC1155Received.selector;
-    }
+// TODO: research
+// The following functions were commented out because it is believed that they
+// are not necessary.  Is this true?
 
-    /**
-     * @dev Handles the receipt of a multiple ERC1155 token types. This function
-     * is called at the end of a `safeBatchTransferFrom` after the balances have
-     * been updated.
-     *
-     * NOTE: To accept the transfer(s), this must return
-     * `bytes4(keccak256("onERC1155BatchReceived(address,address,uint256[],uint256[],bytes)"))`
-     * (i.e. 0xbc197c81, or its own function selector).
-     *
-     * @param operator The address which initiated the batch transfer (i.e. msg.sender)
-     * @param from The address which previously owned the token
-     * @param ids An array containing ids of each token being transferred (order and length must match values array)
-     * @param values An array containing amounts of each token being transferred (order and length must match ids array)
-     * @param data Additional data with no specified format
-     * @return `bytes4(keccak256("onERC1155BatchReceived(address,address,uint256[],uint256[],bytes)"))` if transfer is allowed
-     */
-    function onERC1155BatchReceived(
-// TODO: this gives compiler warnings.  What are we to do about them?
-        address operator,
-        address from,
-        uint256[] calldata ids,
-        uint256[] calldata values,
-        bytes calldata data
-    ) external pure override returns(bytes4) {
-        return IERC1155Receiver.onERC1155BatchReceived.selector;
-    }
+//    /**
+//     * @dev Handles the receipt of a single ERC1155 token type. This function is
+//     * called at the end of a `safeTransferFrom` after the balance has been updated.
+//     *
+//     * NOTE: To accept the transfer, this must return
+//     * `bytes4(keccak256("onERC1155Received(address,address,uint256,uint256,bytes)"))`
+//     * (i.e. 0xf23a6e61, or its own function selector).
+//     *
+//     * @param operator The address which initiated the transfer (i.e. msg.sender)
+//     * @param from The address which previously owned the token
+//     * @param id The ID of the token being transferred
+//     * @param value The amount of tokens being transferred
+//     * @param data Additional data with no specified format
+//     * @return `bytes4(keccak256("onERC1155Received(address,address,uint256,uint256,bytes)"))` if transfer is allowed
+//     */
+//    function onERC1155Received(
+//// TODO: this gives compiler warnings.  What are we to do about them?
+//        address operator,
+//        address from,
+//        uint256 id,
+//        uint256 value,
+//        bytes calldata data
+//    ) external pure override returns(bytes4) {
+//        return IERC1155Receiver.onERC1155Received.selector;
+//    }
 
-    /**
-     * @dev See {IERC165-supportsInterface}.
-     */
-    function supportsInterface(bytes4 interfaceId)
-        public
-        view
-        virtual
-        override
-        returns(bool)
-    {
-        return interfaceId == type(IERC1155).interfaceId;
-    }
+//    /**
+//     * @dev Handles the receipt of a multiple ERC1155 token types. This function
+//     * is called at the end of a `safeBatchTransferFrom` after the balances have
+//     * been updated.
+//     *
+//     * NOTE: To accept the transfer(s), this must return
+//     * `bytes4(keccak256("onERC1155BatchReceived(address,address,uint256[],uint256[],bytes)"))`
+//     * (i.e. 0xbc197c81, or its own function selector).
+//     *
+//     * @param operator The address which initiated the batch transfer (i.e. msg.sender)
+//     * @param from The address which previously owned the token
+//     * @param ids An array containing ids of each token being transferred (order and length must match values array)
+//     * @param values An array containing amounts of each token being transferred (order and length must match ids array)
+//     * @param data Additional data with no specified format
+//     * @return `bytes4(keccak256("onERC1155BatchReceived(address,address,uint256[],uint256[],bytes)"))` if transfer is allowed
+//     */
+//    function onERC1155BatchReceived(
+//// TODO: this gives compiler warnings.  What are we to do about them?
+//        address operator,
+//        address from,
+//        uint256[] calldata ids,
+//        uint256[] calldata values,
+//        bytes calldata data
+//    ) external pure override returns(bytes4) {
+//        return IERC1155Receiver.onERC1155BatchReceived.selector;
+//    }
+
+//    /**
+//     * @dev See {IERC165-supportsInterface}.
+//     */
+//    function supportsInterface(bytes4 interfaceId)
+//        public
+//        view
+//        virtual
+//        override
+//        returns(bool)
+//    {
+//        return interfaceId == type(IERC1155).interfaceId;
+//    }
 
     /***************************************************************************
      *
