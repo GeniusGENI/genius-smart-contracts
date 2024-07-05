@@ -177,8 +177,13 @@ contract Miners is GeniusCore {
 
     // V2 Genius
 // TODO: implement main interface for primary account registering Users
-    event AccountUserRegistration(address indexed account, address indexed registeredUser);
-    event AccountUserReplaced(address indexed account, address indexed newRegisteredUser);
+//    event AccountUserLocked(address indexed account, address indexed registeredUser);
+//    event AccountUserUnlocked(address indexed account, address indexed registeredUser);
+    event TrusteeAssigned(address indexed account, address indexed trustee);
+    event TrusteeAccepted(address indexed account, address indexed trustee);
+    event TrusteeDeclined(address indexed account, address indexed trustee);
+    event TrusteeReplaced(address indexed account, address indexed trustee);
+    event TrusteeResigned(address indexed account, address indexed trustee);
 
     // A non-auction transfer -- Transfer to the Registered User or Co-Owner
 // TODO: implement
@@ -291,7 +296,13 @@ contract Miners is GeniusCore {
     // When ending a miner, you may avoid reading this from storage by looking
     // at the Miner State Flag for `ruAccess`.
     struct MinerAccountStorage {
-        address registeredUser;
+        address trustee;
+        // The Registered User's status
+        uint8 status;
+//        // As long as lockId is not 0, the status will remain unlocked until the
+//        // owner burns the NFT to unlock it.
+//        uint40 lockId;
+
 // TODO:
 // NOTE: these should be 20 bit numbers.........
 // max is ~1 million miners per account.
@@ -307,12 +318,14 @@ contract Miners is GeniusCore {
 // miner value is POSITIVE, then the oldest miner key is known =X
 //
 // TODO: remove the value if a solution isn't found ;(
+// TODO: consider changing this to the "unlock key" ? ;x
         uint24 oldestMinerKey;
         uint24 minerCount;
 // TODO: program access for GAN
 // TODO: may need to update the specs on the new size of `unused` and the
 // `oldestMinerKey` addition.
-        uint24 unused;
+
+//        uint24 unused;
     }
 
     // Avoid reading this from storage by inspecting the Miner State Flag for
@@ -491,107 +504,6 @@ contract Miners is GeniusCore {
             revert EUnauthorized();
         }
         _updateShares(increase);
-    }
-
-    /**
-     * @dev gas-optimized procedure to update the Shares accounting and increase
-     * the rate of buying Genius Shares with GENI token.
-     * @param _rateIncrease is the amount that the share rate will increase
-     */
-// TODO: ensure that no calling functions are calling this internal function
-// with _rateIncrease = 0.
-    function _updateShares(uint256 _rateIncrease) internal {
-        // STEP 1A: update advanced share accounting
-        AdvShareStorage memory shareData = g_share;
-// TODO: gas optimization
-// Is there any way to get rid of storing _rate into memory? =X
-        uint256 _rate;
-        if (shareData.pending != 0) {
-            unchecked {
-                shareData.amount += shareData.pending;
-            }
-            shareData.pending = 0;
-
-            // SETP 1B: Save the `_rate` so we can signal to the code to update
-            // the Share Rate even if there were no pending advanced shares.
-            _rate = shareData.rate;
-
-            // STEP 1C: increase the share rate
-            if (_rate != MAX_SHARE_RATE) {
-                // If the rate has not yet hit the maximum, then increase the
-                // share rate and ENSURE THAT IT DOES NOT GO BEYOND THE MAXIMUM
-                // ALLOWABLE VALUE :)
-                unchecked {
-                    shareData.rate += uint64(_rateIncrease);
-                }
-
-                if (shareData.rate > MAX_SHARE_RATE) {
-// TODO: gas optimization
-// Does this need to be unchecked?  I doubt it since they are the same sizes...
-                    shareData.rate = MAX_SHARE_RATE;
-                    emit NewShareRate(
-                        uint24(currentGeniusDay()),
-                        MAX_SHARE_RATE
-                    );
-                }
-                else {
-                    emit NewShareRate(
-                        uint24(currentGeniusDay()),
-                        shareData.rate
-                    );
-                }
-            }
-
-            // Save the share data to storage
-            g_share = shareData;
-        }
-
-        // STEP 2A: update basic share accounting
-// TODO: is it more gas efficient to load g_basicShare to memory, alter that
-// memory slot, and then save it?
-        BasicShareStorage memory basicData = g_basicShare;
-        if (basicData.pending != 0) {
-            unchecked {
-                basicData.amount += basicData.pending;
-            }
-            basicData.amount = 0;
-            // Save the BASIC data to storage
-// TODO: gas optimization
-// Surely, somewhere the new accounting amount for basic shares is NOT being
-// saved....right?  Or too many reads are going on.  Research this and
-// find a way to optimize for gas.
-            g_basicShare = basicData;
-        }
-
-        // STEP 3: if the Share Rate was not already increased, then perform the
-        // increase here.
-        if (_rate == 0) {
-            _rate = g_share.rate;
-
-            // But do not increase the rate if it is already at the maximum
-            // value permitted.
-            if (_rate != MAX_SHARE_RATE) {
-                unchecked {
-                    _rate += _rateIncrease;
-                }
-
-                // FINALLY: save the new share rate to storage
-                if (_rate > MAX_SHARE_RATE) {
-                    g_share.rate = MAX_SHARE_RATE;
-                    emit NewShareRate(
-                        uint24(currentGeniusDay()),
-                        MAX_SHARE_RATE
-                    );
-                }
-                else {
-                    g_share.rate = uint64(_rate);
-                    emit NewShareRate(
-                        uint24(currentGeniusDay()),
-                        uint64(_rate)
-                    );
-                }
-            }
-        }
     }
 
     /**
@@ -979,89 +891,6 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
-//    /**
-//     * @dev Returns 1 if the Miner has started serving days.  Miners are only
-//     * considered active when the current Genius day is their Start Day and the
-//     * current Genius day is before the promised end day.
-//     */
-//    function active(LibGenius.MinerStorage memory miner)
-//        public view returns(uint8 act)
-//    {
-//        unchecked {
-//            // The miner is active if the Current Genius Day is less than the
-//            // Miner's "end day" (start day + promise days).  Note that if the
-//            // Miner does not exist, it will not be possible for the CGD to be
-//            // < the end day.
-//            act = currentGeniusDay() < miner.startDay + miner.promiseDays ? 1 : 0;
-//        }
-//    }
-
-//    /**
-//     * @dev Retrieves Miner information, but reverts if the owner does not have
-//     * an active Miner.
-//     */
-//    function activeGetMiner(PackedMinersActiveGetMiner calldata packed)
-//        external view returns(LibGenius.MinerStorage memory miner)
-//    {
-//        miner = minerStorage[packed.owner][packed.minerKey];
-//        if (isMining(miner) == 0) {
-//            revert EActiveMinerRequired();
-//        }
-//    }
-
-//    function rewardsUpdateMiner(
-//        LibGenius.PackedMinerId calldata miner,
-//        LibGenius.MinerStorage calldata minerData
-//    ) external {
-//// TODO: nonReentrant?
-//        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
-//            revert EUnauthorized();
-//        }
-//
-//        // STEP 1: write the core miner data
-//        minerStorage[miner.owner][miner.key] = minerData;
-//
-//        // STEP 2: write the RS Premium information
-//    }
-
-//    /**
-//     * @dev Reverts if the `activeKey`
-//     */
-//// TODO: implement: since we cannot get around calling this contract twice (SINCE
-//// MINERS SPACE IS LIMITED),
-//    function releaseShares(PackedMinersReleaseShares calldata packed)
-//        external returns(LibGenius.MinerStorage memory miner)
-//    {
-//        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
-//            revert EUnauthorized();
-//        }
-//
-//        // STEP 1: revert if the account calling this function does not have an
-//        // active Miner.
-//        if (isMining(packed.activeOwner, packed.activeKey) == 0) {
-//            revert EActiveMinerRequired();
-//        }
-//
-//        // STEP 2: read the original Miner data that the Rewards contract needs
-//        // to finish its job of verifying and releasing Miner shares...
-//        miner = minerStorage[packed.owner][packed.minerKey];
-//
-//        // STEP 3: update Miner storage.  Note that this will not write if the
-//        // Rewards contract reverts.  The Rewards contract's responsibility is
-//        // to verify that this is a valid Miner that can have its shares
-//        // released.
-//        miner.share |= MINER_SHARE_RELEASED;
-//
-//        // If the Miner is over 7 days late, there will be an RS Premium :(
-//// TODO: verify this is how we determine if a miner is late...
-//        if (currentGeniusDay() > miner.startDay + miner.promiseDays + 6) {
-//            miner.state |= MINER_STATE_RSPREMIUM;
-//        }
-//        minerStorage[packed.owner][packed.minerKey] = miner;
-//
-//        // Hmm, isn't the
-//    }
-
 // TODO: if we absolutely need the contract byte space, removing this and having
 // all other Contracts call `g_share().rate` will save 53 bytes :(
     function shareRate() external view returns(uint64 rate) {
@@ -1085,14 +914,82 @@ contract Miners is GeniusCore {
      *      -> Unlocked Features
      *          -> Genius
      *              -> Sub-Accounts
-     * @param user is the EOA/contract that will have RU permission
+     * @param trustee is the EOA/contract that will have RT permission
      */
-    function registerUserAccount(address user) external {
-        LibGenius.MinerAccount memory account = _cacheMinerAccount(msg.sender);
-        if (user != address(0) && account.registeredUser == address(0)) {
-            // NOTE: user may only once specify an additional user
-            minerAccount[msg.sender].registeredUser = user;
+// TODO: pack these
+    function registerTrustee(address trustee, bool autoAccept) external {
+        // STEP 1: ensure that the input trustee is valid
+        if (trustee == address(0) || msg.sender == trustee) {
+            revert EInvalidTrustee();
         }
+
+        // STEP 2: ensure that a registered trustee can now be added by the
+        // account owner.
+        MinerAccountStorage memory account = minerAccount[msg.sender];
+        if (account.status == MINER_TRUSTEE_REG_OPEN ||
+            account.status == MINER_TRUSTEE_REG_ASSIGNED
+        ) {
+            // STEP 3: register the new trustee
+            account.trustee = trustee;
+            account.status = MINER_TRUSTEE_REG_ASSIGNED;
+            minerAccount[msg.sender] = account;
+            emit TrusteeAssigned(msg.sender, trustee);
+
+            // FINALLY: if the trustee is a contract, attempt to auto accept the
+            // assignment.  Or else the end user will have to do this themselves
+            // with the contract's interface!
+            if (autoAccept) {
+// TODO: WAIT!!!!! should we be non-reentrant now?
+// TODO: implement
+//            try
+            }
+        }
+// TODO: gas optimization
+// To save gas, let's not even revert.  cause yea... how much gas can we save?
+// Err, how much byte space can we save? ;)
+        else {
+            revert EUnauthorized();
+        }
+    }
+
+    /**
+     * @dev Lock Trustee Registration
+     * @param owner of the Mining Account
+     */
+    function lockRegistration(address owner) external genftAbility {
+        // STEP 1: enforce that the account trustee status is NONE, i.e. open
+        // for registration.
+// TODO: gas optimization
+// From looking at EVM codes, it appears that doing > (since we can for flow statuses)
+// is a pip of gas better than doing !=.  Thoughts?
+// https://www.evm.codes/
+        if (minerAccount[owner].status > MINER_TRUSTEE_REG_OPEN) {
+            revert EUnauthorized();
+        }
+
+        // STEP 2: lock registration
+        minerAccount[owner].status = MINER_TRUSTEE_REG_LOCKED;
+    }
+
+    /**
+     * @dev Unlock Trustee Registration
+     * @param owner of the Mining Account
+     */
+    function unlockRegistration(address owner) external genftAbility {
+        // STEP 1: enforce that the account trustee status is NONE, i.e. open
+        // for registration.
+// TODO: gas optimization
+// From looking at EVM codes, it appears that doing > (since we can for flow statuses)
+// is a pip of gas better than doing !=.  Thoughts?
+// https://www.evm.codes/
+        if (minerAccount[owner].status > MINER_TRUSTEE_REG_LOCKED) {
+            revert EUnauthorized();
+        }
+        // The status could be < LOCKED (therefore NONE), and sure, fine, why
+        // not allow execution to continue?
+
+        // STEP 2: unlock registration
+        minerAccount[owner].status = MINER_TRUSTEE_REG_OPEN;
     }
 
     /**
@@ -1261,11 +1158,11 @@ contract Miners is GeniusCore {
         }
 
         // STEP 2: Load the Miners account and manage Registered/Co-Access user
-        LibGenius.MinerAccount memory ma = _cacheMinerAccount(meta.owner);
+        MinerAccountStorage memory ma = minerAccount[meta.owner];
         if (_coAccess(params.flags)) {
             // NOTE: when the end user wants to register a user to manage the
-            // Miner, this function sets ma.registeredUser so that it will be
-            // saved to storage during {_newGeniusMiner}.
+            // Miner, this function sets ma.trustee so that it will be saved to
+            // storage during {_newGeniusMiner}.
             _setupAccountAccess(ma, meta.owner, params.flags, params.coAccess,
                 params.beneficiary);
         }
@@ -1303,7 +1200,7 @@ contract Miners is GeniusCore {
             // STEP 4: Update account information
             ++ma.minerCount;
         } // end unchecked
-        _saveMinerAccount(meta.owner, ma);
+        minerAccount[meta.owner] = ma;
 
         // STEP 3: if the Miner has a comment, save it!
         if (params.flags & MINER_STATE_COMMENT != 0 && comment != bytes32(0)) {
@@ -2883,16 +2780,16 @@ contract Miners is GeniusCore {
         emit ProofOfExodus(callbackContract, msg.sender, balance, exodusMiners.length);
     }
 
-    /**
-     * @dev  proof of benevolence with permit.
-     * @param  tokenAmount  the amount of tokens from the user's wallet that
-     *         will be used benevolently.
-     * @param  callbackContract  callback contract, pass address(0) if there is
-     *         no callback.
-     * @param  params  extra parameters that the caller wants to send to the
-     *         callback contract--the receiver.
-     * @param  mintNft  If true, the end user has a chance of minting an NFT.
-     */
+//    /**
+//     * @dev  proof of benevolence with permit.
+//     * @param  tokenAmount  the amount of tokens from the user's wallet that
+//     *         will be used benevolently.
+//     * @param  callbackContract  callback contract, pass address(0) if there is
+//     *         no callback.
+//     * @param  params  extra parameters that the caller wants to send to the
+//     *         callback contract--the receiver.
+//     * @param  mintNft  If true, the end user has a chance of minting an NFT.
+//     */
 // TODO: no permits :)  because the Genius contracts should be permitted anyways!
 // NOTE: make a separate "permit for Grantor" function...
 
@@ -2929,38 +2826,39 @@ contract Miners is GeniusCore {
 //        }
 //    }
 
-    /**
-     * @notice Replaces the account's registered user -- the Miner's RU will
-     * use this function to resign and specify a new RU.
-     * @dev TODO: the new RU should run a transaction (before this function is
-     * authorized) to approve their appointment as the new RU.
-     * @param accountOwner owner of the mining account
-     * @param accountUser registered user for the mining account
-     */
-    function accountUserReplace(address accountOwner, address accountUser) external {
-        // STEP 1: the account user cannot be changed to the NULL account
-        if (accountUser == address(0)) {
-            revert ENullAddress();
-        }
-
-        // STEP 2: the account's registered user cannot be the same "user" as
-        // the account owner themselves.
-        if (accountUser == accountOwner) {
-            revert EUnauthorized();
-        }
-
-        // STEP 3: the message sender must be the current registered user.  Note
-        // that if accountOwner == address(0), then message sender will not be
-        // the default address of an empty record :)  (address 0)
-        MinerAccountStorage storage ma = minerAccount[accountOwner];
-        if (msg.sender != ma.registeredUser) {
-            revert EUnauthorized();
-        }
-
-        // all checks pass, set new registered user and emit the event
-        ma.registeredUser = accountUser;
-        emit AccountUserReplaced(accountOwner, accountUser);
-    }
+//    /**
+//     * @notice Replaces the account's registered user -- the Miner's RU will
+//     * use this function to resign and specify a new RU.
+//     * @dev TODO: the new RU should run a transaction (before this function is
+//     * authorized) to approve their appointment as the new RU.
+//     * @param accountOwner owner of the mining account
+//     * @param accountUser registered user for the mining account
+//     */
+//    function replaceTrustee(address accountOwner, address accountUser) external {
+//// TODO: finish implementing this :(
+//        // STEP 1: the account user cannot be changed to the NULL account
+//        if (accountUser == address(0)) {
+//            revert ENullAddress();
+//        }
+//
+//        // STEP 2: the account's registered user cannot be the same "user" as
+//        // the account owner themselves.
+//        if (accountUser == accountOwner) {
+//            revert EUnauthorized();
+//        }
+//
+//        // STEP 3: the message sender must be the current registered user.  Note
+//        // that if accountOwner == address(0), then message sender will not be
+//        // the default address of an empty record :)  (address 0)
+//        MinerAccountStorage storage ma = minerAccount[accountOwner];
+//        if (msg.sender != ma.registeredUser) {
+//            revert EUnauthorized();
+//        }
+//
+//        // all checks pass, set new registered user and emit the event
+//        ma.registeredUser = accountUser;
+////        emit AccountUserReplaced(accountOwner, accountUser);
+//    }
 
     /***************************************************************************
      *
@@ -2993,31 +2891,31 @@ contract Miners is GeniusCore {
 // or will this possibly make the library too big, causing all other contracts
 // too be too big? :(
 
-    /**
-     * @notice Assigns a user who is registered to transfer ownership of an
-     * owner's Miner at any time.
-     * @dev TODO shouldn't this also be used to replace an RU? ;x  or allow the
-     * RU to resign?
-     * @param accountUser registered user for this miner
-     */
-    function accountUserRegistration(address accountUser) external {
-        if (accountUser == address(0)) {
-            revert ENullAddress();
-        }
-
-        MinerAccountStorage storage ma = minerAccount[msg.sender];
-        if (ma.registeredUser == address(0)) {
-            ma.registeredUser = accountUser;
-            emit AccountUserRegistration(msg.sender, accountUser);
-        }
-        else {
-            // The account owner is not authorized to replace the current
-            // registered user.  Only the registered user can replace them-
-            // selves as the Miner account's registered user.
-            // See: {accountUserReplace}
-            revert EUnauthorized();
-        }
-    }
+//    /**
+//     * @notice Assigns a user who is registered to transfer ownership of an
+//     * owner's Miner at any time.
+//     * @dev TODO shouldn't this also be used to replace an RU? ;x  or allow the
+//     * RU to resign?
+//     * @param accountUser registered user for this miner
+//     */
+//    function accountUserRegistration(address accountUser) external {
+//        if (accountUser == address(0)) {
+//            revert ENullAddress();
+//        }
+//
+//        MinerAccountStorage storage ma = minerAccount[msg.sender];
+//        if (ma.registeredUser == address(0)) {
+//            ma.registeredUser = accountUser;
+//            emit AccountUserRegistration(msg.sender, accountUser);
+//        }
+//        else {
+//            // The account owner is not authorized to replace the current
+//            // registered user.  Only the registered user can replace them-
+//            // selves as the Miner account's registered user.
+//            // See: {accountUserReplace}
+//            revert EUnauthorized();
+//        }
+//    }
 
     /***************************************************************************
      *
@@ -3026,6 +2924,107 @@ contract Miners is GeniusCore {
      *
      *
      **************************************************************************/
+
+    /**
+     * @dev gas-optimized procedure to update the Shares accounting and increase
+     * the rate of buying Genius Shares with GENI token.
+     * @param _rateIncrease is the amount that the share rate will increase
+     */
+// TODO: ensure that no calling functions are calling this internal function
+// with _rateIncrease = 0.
+    function _updateShares(uint256 _rateIncrease) internal {
+        // STEP 1A: update advanced share accounting
+        AdvShareStorage memory shareData = g_share;
+// TODO: gas optimization
+// Is there any way to get rid of storing _rate into memory? =X
+        uint256 _rate;
+        if (shareData.pending != 0) {
+            unchecked {
+                shareData.amount += shareData.pending;
+            }
+            shareData.pending = 0;
+
+            // SETP 1B: Save the `_rate` so we can signal to the code to update
+            // the Share Rate even if there were no pending advanced shares.
+            _rate = shareData.rate;
+
+            // STEP 1C: increase the share rate
+            if (_rate != MAX_SHARE_RATE) {
+                // If the rate has not yet hit the maximum, then increase the
+                // share rate and ENSURE THAT IT DOES NOT GO BEYOND THE MAXIMUM
+                // ALLOWABLE VALUE :)
+                unchecked {
+                    shareData.rate += uint64(_rateIncrease);
+                }
+
+                if (shareData.rate > MAX_SHARE_RATE) {
+// TODO: gas optimization
+// Does this need to be unchecked?  I doubt it since they are the same sizes...
+                    shareData.rate = MAX_SHARE_RATE;
+                    emit NewShareRate(
+                        uint24(currentGeniusDay()),
+                        MAX_SHARE_RATE
+                    );
+                }
+                else {
+                    emit NewShareRate(
+                        uint24(currentGeniusDay()),
+                        shareData.rate
+                    );
+                }
+            }
+
+            // Save the share data to storage
+            g_share = shareData;
+        }
+
+        // STEP 2A: update basic share accounting
+// TODO: is it more gas efficient to load g_basicShare to memory, alter that
+// memory slot, and then save it?
+        BasicShareStorage memory basicData = g_basicShare;
+        if (basicData.pending != 0) {
+            unchecked {
+                basicData.amount += basicData.pending;
+            }
+            basicData.amount = 0;
+            // Save the BASIC data to storage
+// TODO: gas optimization
+// Surely, somewhere the new accounting amount for basic shares is NOT being
+// saved....right?  Or too many reads are going on.  Research this and
+// find a way to optimize for gas.
+            g_basicShare = basicData;
+        }
+
+        // STEP 3: if the Share Rate was not already increased, then perform the
+        // increase here.
+        if (_rate == 0) {
+            _rate = g_share.rate;
+
+            // But do not increase the rate if it is already at the maximum
+            // value permitted.
+            if (_rate != MAX_SHARE_RATE) {
+                unchecked {
+                    _rate += _rateIncrease;
+                }
+
+                // FINALLY: save the new share rate to storage
+                if (_rate > MAX_SHARE_RATE) {
+                    g_share.rate = MAX_SHARE_RATE;
+                    emit NewShareRate(
+                        uint24(currentGeniusDay()),
+                        MAX_SHARE_RATE
+                    );
+                }
+                else {
+                    g_share.rate = uint64(_rate);
+                    emit NewShareRate(
+                        uint24(currentGeniusDay()),
+                        uint64(_rate)
+                    );
+                }
+            }
+        }
+    }
 
     /**
      * @dev Determines by New Genius Miner parameters if this Miner will have
@@ -3044,9 +3043,8 @@ contract Miners is GeniusCore {
     }
 
     /**
-     * @dev Setup the Miner's shared account access for the NEXT Miner.  This
-     * should only be called while creating a new Genius Miner.
-     *
+     * @dev Setup the Miner's shared account access for new Miners.  This should
+     * only be called while creating a new Genius Miner.
      * @param flags is the Miner's State and Share flags packed into 16 bits
      * @param user is the account address that will have co-access, whether it
      * is a new (and only) Registered User or a per-miner user with access to
@@ -3054,29 +3052,36 @@ contract Miners is GeniusCore {
      * @param bene is short for the Beneficiary of the Miner's rewards
      */
     function _setupAccountAccess(
+// TODO: also consider forcing the user to setup trust access first... :|
 // TODO: review: have we Emitted the proper sub-account items?
 // This way accounts know what accounts they have access to... ;x
-        LibGenius.MinerAccount memory account,
+        MinerAccountStorage memory account,
         address owner,
         uint16 flags,
         address user,
         address bene
     ) internal {
+// TODO: redo this
         if (owner == user || owner == bene) {
-            revert EInvalidSubAccount();
+            revert EInvalidTrustee();
         }
 
         // If the setup will be for a Registered User, and no Registered User is
         // set yet... then set it!
+// TODO: clean up this logic!!
         if (
             flags & MINER_STATE_RUACCESS != 0 &&
             user != address(0) &&
-            account.registeredUser == address(0)
+            (account.status == MINER_TRUSTEE_REG_OPEN || account.status == MINER_TRUSTEE_REG_ASSIGNED)
         ) {
 // TODO: this could just call an internal function ... and suppress any revert? ;x
             // NOTE: the parent function that called this function will be
-            // responsible for updating the `registeredUser` value in storage.
-            account.registeredUser = user;
+            // responsible for updating the `trustee` value in storage.
+            account.trustee = user;
+// TODO: emit event letting the trustee know that we are waiting for them to accept!
+
+// TODO: implement the "auto accept" feature (this calls the trustee contract
+// to have it automatically accept!
         }
 
         // Else if we will setup access by a secondary user just for this Miner
@@ -3483,46 +3488,6 @@ contract Miners is GeniusCore {
 //// TODO: log that they got da bonus!  Let that mawfawkuh know they got the bonus
 ////        emit MintHexodusMiner(msg.sender);//, miner);
 //    }
-
-    /**
-     * @notice Miner Account cache information
-     */
-// TODO: Consider removing these...they're expensive and are bloating up the contract to its upper
-// deployment size limit!
-    function _cacheMinerAccount(address owner) internal view returns(LibGenius.MinerAccount memory account) {
-        MinerAccountStorage memory mas = minerAccount[owner];
-        account = LibGenius.MinerAccount({
-            registeredUser: mas.registeredUser,
-            nextMinerKey: mas.nextMinerKey,
-            oldestMinerKey: mas.oldestMinerKey,
-            minerCount: mas.minerCount,
-            unused: mas.unused
-        });
-    }
-
-// TODO: remove all of these save / cache / etc functions.
-// We are no-longer using the bloated "cached" Miner data, *and* we need remove for more
-// Sub-account things.  Sub-Account stuff should be in another contract that Miners inherits!!!
-// Furthermore, to save more contract space, the Core.sol should be trimmer ;x
-// ...and PHI doesn't need to be in there...
-
-    function _saveMinerAccount(address owner, LibGenius.MinerAccount memory account)
-        internal
-    {
-        if (account.nextMinerKey == MAX_MINER_KEY) {
-            // Eek!  This account is not permitted to add any more miners.
-            // Dayum, they created >16.7 million Miners???
-            revert EInvalidMinerKey();
-        }
-
-        minerAccount[owner] = MinerAccountStorage({
-            registeredUser: account.registeredUser,
-            nextMinerKey: uint24(account.nextMinerKey),
-            oldestMinerKey: uint24(account.oldestMinerKey),
-            minerCount: uint24(account.minerCount),
-            unused: uint24(account.unused)
-        });
-    }
 
     /***************************************************************************
      *
