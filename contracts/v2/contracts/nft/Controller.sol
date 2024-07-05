@@ -86,15 +86,15 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
      *
      **************************************************************************/
 
-    function name() public view override returns (string memory) {
+    function name() public pure override returns (string memory) {
         return "Genius AI Controller Key";
     }
 
-    function symbol() public view override returns (string memory) {
+    function symbol() public pure override returns (string memory) {
         return "GKEY";
     }
 
-    function tokenURI(uint256 id) public view override returns (string memory) {
+    function tokenURI(uint256 id) public pure override returns (string memory) {
 // TODO:
     }
 
@@ -210,6 +210,8 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
      * idea for people to use our events...?  Could it mess with our UIs
      *
      **************************************************************************/
+// TODO: consider putting this into an NFT Controller interface?  That could be
+// passed around as public code...
 
     event AbilityMinerUpgraded(address indexed powner, uint24 minerKey,
         uint64 genius, uint88 shares);
@@ -406,14 +408,6 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         _;
     }
 
-    /***************************************************************************
-     *
-     *
-     * GRANTOR OR CONTRACT PRIVILEGE FUNCTIONALITY
-     *
-     *
-     **************************************************************************/
-
 // TODO: also, instead of using this, can also gate *only* the contracts that
 // call these functions -- if contract byte size permits.
     modifier onlyGeniusContracts {
@@ -444,6 +438,22 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
             revert EUnauthorized();
         }
     }
+
+    /***************************************************************************
+     *
+     *
+     * GRANTOR(S) PRIVILEGE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * ECOSYSTEM CONTRACT PRIVILEGE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
 
     /**
      * @dev Privileged function for Genius contracts that need to burn a GENFT.
@@ -1215,7 +1225,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
      * @param genftIds must be <= 2 IDs
      * @param amounts must be a sum of 2
      */
-    function cancelMiner(
+    function abilityCancelMiner(
         uint256 minerKey,
         uint256[] calldata genftIds,
         uint256[] calldata amounts
@@ -1323,7 +1333,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
      * @param minerKey of the owner's Miner
      * @param genftId to burn
      */
-    function upgradeToAdvanced(uint256 minerKey, uint256 genftId) external {
+    function abilityUpgradeToAdvanced(uint256 minerKey, uint256 genftId) external {
 // TODO !!!!
 // Checklist of things to be sure this remains compatible...
 //        //  -> Exodus
@@ -1456,6 +1466,14 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
 
         // FINALLY: log the ability result
     }
+
+    /***************************************************************************
+     *
+     *
+     * PUBLIC ACCESS FUNCTIONALITY for the user and this contract
+     *
+     *
+     **************************************************************************/
 
     /***************************************************************************
      *

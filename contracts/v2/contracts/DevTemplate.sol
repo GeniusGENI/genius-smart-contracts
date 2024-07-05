@@ -71,6 +71,17 @@ contract DevTemplate is GeniusCore {
     /***************************************************************************
      *
      *
+     * [ERC/EIP Name] Abstract
+     * TODO: remove this comment after you have read this note!  The purpose of
+     * this section is to implement anything SPECIFIC (or overriding) in regard
+     * to the abstract that the contract implements.
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
      * GENIUS CONTRACTS
      * TODO: remove this comment line after reading: append name with v1/v2
      *
@@ -89,7 +100,7 @@ contract DevTemplate is GeniusCore {
     /***************************************************************************
      *
      *
-     * Event Logging
+     * eVENT lOGGING
      *
      * TODO: is it possible to put events into the Genius Library?  This will
      * allow us to publicize all events.  Then again, maybe that's not a good
@@ -100,7 +111,7 @@ contract DevTemplate is GeniusCore {
     /***************************************************************************
      *
      *
-     * Storage Data Structures
+     * STORAGE DATA STRUCTURES
      *
      *
      **************************************************************************/
@@ -108,7 +119,7 @@ contract DevTemplate is GeniusCore {
     /***************************************************************************
      *
      *
-     * Memory Data Structures
+     * MEMORY DATA STRUCTURES
      *
      *
      **************************************************************************/
@@ -188,7 +199,15 @@ contract DevTemplate is GeniusCore {
     /***************************************************************************
      *
      *
-     * GRANTOR OR CONTRACT-PRIVILEGED EXTERNAL FUNCTIONALITY
+     * GRANTOR(S) PRIVILEGE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * ECOSYSTEM CONTRACT PRIVILEGE FUNCTIONALITY
      *
      *
      **************************************************************************/
@@ -212,7 +231,7 @@ contract DevTemplate is GeniusCore {
     /***************************************************************************
      *
      *
-     * PUBLIC AND INTERNAL ACCESS FUNCTIONALITY for the user and this contract
+     * PUBLIC ACCESS FUNCTIONALITY for the user and this contract
      *
      *
      **************************************************************************/
