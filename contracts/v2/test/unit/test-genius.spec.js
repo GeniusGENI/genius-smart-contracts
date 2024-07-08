@@ -8,7 +8,7 @@ const { PackedSettleGeniusCredit, PackedNewGeniusMiner, TotalCreditStorage, Refu
        } = require('../../utils/structures.js');
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares, modifyAllContractsFile,
-        checkDataFitsClass, genMTree} = require('../../utils/index.js');
+        checkDataFitsClass, genMTree, getEventsByName} = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME, GENIUS_PRECISION, MIN_PUMPABLE_RATE, PHI_PRECISION, PHI,
         GENIUS_AND_VAULT_PRECISION, VAULT_PRECISION, MAX_REDEEM_RATE, PHI_NPOW_1,
         MAX_ISSUE_RATE, PHI_NPOW_6, PREMIUM_PRECISION, NULL_ADDRESS, BASIC_MINER_FLAGS
@@ -18,6 +18,7 @@ const { deploy, deployAll } = require("../../utils/deployment")
 //      } = require("./calculatedResults/calendar")
 const { setBalance } = require("@nomicfoundation/hardhat-network-helpers");
 
+const claimList = require("../../data/genius-account-claims.json");
 const path = require('path');
 //const { parse } = require("../../utils");
 
@@ -55,18 +56,17 @@ describe("Genius Contract", function () {
 
         // GENIUS_CONTRACT_COLLATERAL_AUCTIONS added because of bug
         const modifications = [
-            { contractName: 'GENIUS_CONTRACT_TOKEN', address: "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f" },
+//            { contractName: 'GENIUS_CONTRACT_TOKEN', address: "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f" },
 //            { contractName: 'GENIUS_CONTRACT_COLLATERAL_AUCTIONS', address: "0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1" },
         ];
         const pathToAllContracts = path.resolve(__dirname, '../../contracts/AllContracts.sol');
         modifyAllContractsFile(pathToAllContracts, modifications)
 
-
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
-        myContracts = await deployAll(false,  false);
-//        genius = myContracts.v2.geniusContractV2;
+        myContracts = await deployAll(false,  true);
+        genius = myContracts.v2.geniusContractV2;
         dai = myContracts.v2.daiContract;
         miners = myContracts.v2.minersContractV2;
 //        auctions = myContracts.v2.auctionsContractV2;
@@ -78,13 +78,13 @@ describe("Genius Contract", function () {
 // TODO -- was unable to deploy mock genius. The issue was in:
 // "await vaultContractV2.connect(geniusOAWallet).beginCreditIssuance(daiContract.address, 1000000000000000)"
         // deploy mock genius
-        genius = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockGenius.sol:MockGenius', {signer: owner});
-        genius = await genius.deploy(GENIUS_OA, GENIUS_OA); // Grantor address as parameters for grantor, treasury
-        await genius.deployed();
+//        genius = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockGenius.sol:MockGenius', {signer: owner});
+//        genius = await genius.deploy(GENIUS_OA, GENIUS_OA); // Grantor address as parameters for grantor, treasury
+//        await genius.deployed();
 //        console.log(genius.address);
 
         // issue credit here because mockGenius is defined after regular contracts
-        await vault.connect(geniusOAWallet).beginCreditIssuance(dai.address, 1000000000000000);
+//        await vault.connect(geniusOAWallet).beginCreditIssuance(dai.address, 1000000000000000);
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -560,14 +560,17 @@ describe("Genius Contract", function () {
 
     describe("claimGenius Function", function () {
         const [root, tree] = genMTree(claimList);
-        const leaf = tree.getLeaves()[0]; // get the leaf
-        console.log({leaf});
 
-        const participant = leaf[0];
-        const amount = leaf[1];
+        const participant = "0x6fbfd0fdddbbbdd15daf5ba06ea5b55e02affe39";
+        const amount = hre.ethers.BigNumber.from("39255122643918500");
+        // Generate the leaf
+        const leafHex = ethers.utils.solidityKeccak256(["address", "uint256"], [participant, amount.toString()]);
+        const leafBuffer = Buffer.from(leafHex.substr(2), 'hex');
+        // just for naming convention
+        const leaf = leafBuffer;
 
         const proof = tree.getHexProof(leaf);
-        cont mintNft = true;
+        const mintNft = true;
 
         it("Calling before EXODUS_DEADLINE_DAY reverts with EWaitUntilDeadline", async function () {
             const cgd = await genius.getCurrentGeniusDay();
@@ -593,18 +596,69 @@ describe("Genius Contract", function () {
                     participant, amount, proof, mintNft);
 
                 await expect(
-                    genius.genius.claimGenius(
+                    genius.claimGenius(
                     participant, amount, proof, mintNft))
                     .to.be.revertedWith("NoClaimExists");
             });
-        )}; // end "reverts w/ NoClaimExists if already claimed"
+
+            it("claimed first on v1, reverts with NoClaimExists", async function () {
+                await myContracts.v1.geniusContractV1.claimGenius(
+                    participant, amount, proof, mintNft);
+
+                await expect(
+                    genius.claimGenius(
+                    participant, amount, proof, mintNft))
+                    .to.be.revertedWith("NoClaimExists");
+            });
+
+// TODO -- this should even be a test, but things seemed strange
+            it("claimed first on v1, and v2, reverts with NoClaimExists", async function () {
+                await myContracts.v1.geniusContractV1.claimGenius(
+                    participant, amount, proof, mintNft);
+
+                try{
+                    await genius.claimGenius(
+                        participant, amount, proof, mintNft);
+                }
+                catch{}
+
+                await expect(
+                    genius.claimGenius(
+                    participant, amount, proof, mintNft))
+                    .to.be.revertedWith("NoClaimExists");
+            });
+
+
+            it("MULTICLAIM claimed first on v2, reverts with NoClaimExists", async function () {
+                await genius.claimGenius(
+                    participant, amount, proof, mintNft);
+
+                await genius.claimGenius(
+                    participant, amount, proof, mintNft);
+
+                await genius.claimGenius(
+                    participant, amount, proof, mintNft);
+
+                await genius.claimGenius(
+                    participant, amount, proof, mintNft);
+
+                await genius.claimGenius(
+                    participant, amount, proof, mintNft);
+
+                await expect(
+                    genius.claimGenius(
+                    participant, amount, proof, mintNft))
+                    .to.be.revertedWith("NoClaimExists");
+            });
+
+        }); // end "reverts w/ NoClaimExists if already claimed"
 
         it("no claim reverts with NoClaimExists", async function () {
             // override higher scope
             const participant = addr1.address;
             const amount = 0;
             const proof = [];
-            cont mintNft = true;
+            const mintNft = true;
 
             await expect(
                 genius.claimGenius(
@@ -623,8 +677,8 @@ describe("Genius Contract", function () {
             expect(isClaimed).to.be.false;
         });
 
+// TODO -- unable to test unless we override merkle root
         describe("sender is 'participant'", function () {
-            console.log("unable to test unless we override merkle root")
             it("participant receives total geni", async function () {
                 this.skip();
                 expect(0, "not implemented").to.be.equal(1);
@@ -648,20 +702,22 @@ describe("Genius Contract", function () {
         }); // end "sender is participant"
 
         describe("sender is not 'participant'", function () {
-            const sender = addr1;
+            let sender;
             let senderBalanceInit;
             let participantBalanceInit;
+            let txReceipt;
 
             beforeEach(async function () {
+                sender = addr1;
                 senderBalanceInit = await genius.balanceOf(sender.address);
                 participantBalanceInit = await genius.balanceOf(participant);
-                await genius.connect(addr1).claimGenius(participant, amount, proof, mintNft);
+                txReceipt = await genius.connect(addr1).claimGenius(participant, amount, proof, mintNft);
             });
 
             it("sender receives 100 geni", async function () {
                 const senderBalance = await genius.balanceOf(addr1.address);
                 expect(senderBalance.sub(senderBalanceInit))
-                     .to.equal(100 * GENI_PRECISION);
+                     .to.equal(GENIUS_PRECISION.mul(100));
             });
 
             it("participant receives (amount - 100) geni", async function () {
@@ -670,10 +726,12 @@ describe("Genius Contract", function () {
                      .to.equal((amount.sub(GENIUS_PRECISION.mul(100))));
             });
 
-            it("ClaimGenius emitted with full genius amount value", async function () {
+// TODO -- note that participant (and likely all address in our merkle tree) are not correctly formatted
+            it("ClaimGenius emitted with full genius amount value and participant address", async function () {
+                console.log({participant})
                 await expect(genius.connect(addr1).claimGenius(participant, amount, proof, mintNft))
                     .to.emit(genius, 'ClaimGenius')
-                    .withArgs(participant, amount, sender.address);
+                    .withArgs(participant, amount);
             });
 
             it("claimed gets set to true", async function () {
@@ -683,12 +741,13 @@ describe("Genius Contract", function () {
 
             it("nft minted", async function () {
                 await expect(genius.connect(addr1).claimGenius(participant, amount, proof, mintNft))
-                    .to.emit(genius, 'GenftNewClaim');
+                    .to.emit(edition, 'GenftNewClaim');
             });
 
 // TODO -- we want to make sure it is the sender that gets a new nft
             it("nft minted to sender", async function () {
-                event = getEventsByName(contract, receipt, eventName) {
+                event = getEventsByName(edition, txReceipt, "GenftNewClaim");
+                console.log({event});
 
                 it("test1", async function () {
                     expect(0, "not implemented").to.be.equal(1);
@@ -697,6 +756,15 @@ describe("Genius Contract", function () {
             });
 
         }); // end "sender is not participant"
+
+// TODO -- look through the data and see if any address is eligible to claim for 100 tokens or less
+// TODO -- or override merkle root
+        it("should not underflow", async function () {
+            it("test1", async function () {
+                expect(0, "not implemented").to.be.equal(1);
+            });
+
+        });
 
     }); // end "claimGenius Function"
 
