@@ -46,7 +46,6 @@ class TodayStorage {
   }
 }
 
-
 class ERC1618Supply {
   constructor(genius, mining, exiled) {
     this.genius = BigNumber.from(genius);
