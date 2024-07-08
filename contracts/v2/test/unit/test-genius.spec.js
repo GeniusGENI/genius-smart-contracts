@@ -904,8 +904,8 @@ describe("Genius Contract", function () {
         });
 
         it("After claiming, base case returns false ", async function () {
-            genius.claimGenius(
-                participant, amount, proof, true))
+            await genius.claimGenius(
+                participant, amount, proof, true)
             const result = await genius.canClaim(NULL_ADDRESS, amount, proof);
             expect(result).to.be.false;
         });
@@ -946,10 +946,10 @@ describe("Genius Contract", function () {
             const leaf = leafBuffer;
             const proofX = tree.getHexProof(leaf);
 
-            const result = await genius.canClaim(participantX, amountX, proofX);
+            // use correct participant and amount but wrong proof (wrong for this participant)
+            const result = await genius.canClaim(participant, amount, proofX);
             expect(result).to.be.false;
         });
-
 
     }); // end "canClaim Function"
 
