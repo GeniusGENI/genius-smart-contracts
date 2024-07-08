@@ -338,6 +338,8 @@ interface IMinersAccess is IMinersPublic {
 
     function setComment(LibGenius.MinerOwnerKey calldata packed) external;
 
+    function setTrust(LibGenius.PackedAbilitySetTrust calldata param) external;
+
     // Required for the Calendar contract
     function calendarSummarize(uint256 increase) external;
     function activatePendingShares() external;

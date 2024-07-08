@@ -119,6 +119,9 @@ error ECannotForceShutdown();
 // ERA Mining
 // TODO: this could be used for any Miner that is "ineligible" for the function
 error EIneligibleMiner();
+// TODO: ^-- rename
+error EMinerNotEligible();
+
 // The owner has already collected all of the Miner's available rewards
 error ENoRewards();
 
@@ -702,18 +705,12 @@ address constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
  * @dev Miner State Logs - State Flags (8 bits)
  */
 
-// TODO: discuss
-// Do we even need the ERA flag?  We can simply determine if the Miner has ERA
-// by checking whether the Miner data `eraStart` is non zero.
 uint8 constant MINER_STATE_COMMENT = 2**0;
 uint8 constant MINER_STATE_EXODUS = 2**1;
 // Flag marking to allow access to reserved data
 uint8 constant MINER_STATE_RESERVED = 2**2;
 uint8 constant MINER_STATE_RSPREMIUM = 2**3;
-// Flag marking "do not transfer"
-// TODO: discuss
-// This may not even be necessary
-uint8 constant MINER_STATE_NOTX = 2**4;
+uint8 constant MINER_STATE_WAIT_TRUST = 2**4;
 // Flag marking to allow Registered User access
 uint8 constant MINER_STATE_RUACCESS = 2**5;
 uint8 constant MINER_STATE_AUCTION = 2**6;
@@ -981,6 +978,22 @@ library LibGenius {
         // Available bits: 56
     }
 
+    struct PackedAbilitySetTrust {
+        // SLOT 1
+        address owner;
+        // Miner Key
+        uint24 key;
+        // Flag set to True if we are turning on RU Access
+        uint8 ruAccess;
+        uint64 unused;
+
+        // SLOT 2: set to non-zero address to set the CO Access Trustee
+        address trustee;
+
+        // SLOT 3: set to non-zero address to set the Beneficiary
+        address beneficiary;
+    }
+
 //// TODO: remove this and embed `activeKey` into the packed calendar summarize struct
 //    struct PackedActiveMiner {
 //        address owner;
@@ -991,6 +1004,9 @@ library LibGenius {
 //        uint32 mintNft;
 //    }
 
+// TODO: rename
+// Should also just be Packed Ability?  This is gunna require some minor
+// refactoring since things have changed with Summarizing...
     struct PackedCalendarSummarize {
         // slot 1
         uint8 mintNft;

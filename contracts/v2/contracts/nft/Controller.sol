@@ -239,6 +239,21 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
     event AbilityMinerUpgraded(address indexed powner, uint24 minerKey,
         uint64 genius, uint88 shares);
 
+// TODO: we have no event for SetComment; should there be one?
+    event AbilitySetTrust(
+        address indexed powner,
+// TODO: gas optimization
+// When indexed, this will take up all 256 bits, right?
+// That is the reasining for `minerKey` and `ruAccess` being placed at the end
+        // 64 bits unused???
+// TODO: consider making all addresses here 'indexed' so that they can be easily
+// discovered by the other account!
+        address trustee,
+        address beneficiary,
+        uint24 minerKey,
+        uint8 ruAccess
+    );
+
     /***************************************************************************
      *
      *
@@ -703,29 +718,6 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
      **************************************************************************/
 
     /**
-     * @notice Ability Template
-     * @param minerKey of the owner's Miner
-     * @param genftId to burn as ability cost
-     */
-// TODO: REMOVE THIS FUNCTION before deployment
-    function abilityTemplate(uint256 minerKey, uint256 genftId) external {
-        // STEP 1: phrase target and effect
-        // e.g. _v2miners.function();
-
-        // STEP 2: Ability Rules
-        //
-        //  1.
-        // e.g. if (miner.state & FLAG == 0) {
-
-        // STEP 3: accept the ability cost
-        //
-        // e.g. _burnGenft(msg.sender, genftId);
-
-        // FINALLY: log the ability result
-        // e.g. emit Ability...
-    }
-
-    /**
      * @notice Extend the Advanced Miner's Promise beyond the blackout period
      * @param param is a struct of the Ability's parameters
      * @param genftId to burn as ability cost
@@ -1034,6 +1026,73 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
 
         // STEP 2: accept the ability cost
         _burnGenft(msg.sender, genftId);
+    }
+
+    /**
+     * @notice Set Trust
+     * @param param with Trustee information
+     * @param genftId to burn as ability cost
+     */
+// TODO: REMOVE THIS FUNCTION before deployment
+    function setTrust(
+        LibGenius.PackedAbilitySetTrust calldata param,
+        uint256 genftId
+    ) external {
+        // NOTE: This Ability is going out of the usual steps by necessity
+
+        // STEP 1: Ability Rules
+        //
+        //  1. The Message Sender must be the owner
+        //
+        if (msg.sender == param.owner) {
+            //  2. The Trustee and Beneficiary cannot be the owner!
+            //
+            if (msg.sender == param.trustee || msg.sender == param.beneficiary)
+            {
+                revert EInvalidTrustee();
+            }
+        }
+        else {
+            revert EUnauthorized();
+        }
+
+        // STEP 2: phrase target and effect
+        _v2miners.setTrust(param);
+
+        // STEP 3: accept the ability cost
+        //
+        _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+// TODO: WAIT!  Isn't the UI going to look for other things to know that a Trust
+// is activated?  For example, if someone will be the Beneficiary, they're going
+// to want to know.  Also, if someone is going to have Trust access, they want
+// to know, too!
+        emit AbilitySetTrust(msg.sender, param.trustee, param.beneficiary,
+            param.key, param.ruAccess);
+    }
+
+    /**
+     * @notice Ability Template
+     * @param minerKey of the owner's Miner
+     * @param genftId to burn as ability cost
+     */
+// TODO: REMOVE THIS FUNCTION before deployment
+    function abilityTemplate(uint256 minerKey, uint256 genftId) external {
+        // STEP 1: phrase target and effect
+        // e.g. _v2miners.function();
+
+        // STEP 2: Ability Rules
+        //
+        //  1.
+        // e.g. if (miner.state & FLAG == 0) {
+
+        // STEP 3: accept the ability cost
+        //
+        // e.g. _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+        // e.g. emit Ability...
     }
 
     /**

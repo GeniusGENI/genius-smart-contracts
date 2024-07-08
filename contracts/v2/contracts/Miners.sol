@@ -558,7 +558,7 @@ contract Miners is GeniusCore {
             // state.auction: NOT PERMITTED, the Miner is already in the pool!
             // state.guaranteed: NOT PERMITTED
             miner.state & MINER_STATE_EXODUS != 0 ||
-            miner.state & MINER_STATE_NOTX != 0 ||
+            miner.state & MINER_STATE_WAIT_TRUST != 0 ||
             miner.state & MINER_STATE_AUCTION != 0 ||
             miner.state & MINER_STATE_GUARANTEED != 0 ||
 
@@ -1167,27 +1167,27 @@ contract Miners is GeniusCore {
         minerComment[packed.owner][packed.key] = comment;
     }
 
-    // TODO V2:
-    // External function that will allow a user to set their miner as
-    // "non-transferable".  Note: there will be NO WAY for the user to set
-    // the miner back to being transferable!  This is a 1-way function that is
-    // used to make an "existing" miner nonTransferable for special future
-    // purposes...such as Project Autonomous Nations (PAN).
-    //
-    // Non Transferable Miner?  Sure, you're wasting gas tho...
-    // Exodus?  Sure, you're wasting gas tho...
-
-    /**
-     * @dev  Sets the Miner nonTransferable attribute to True.
-     * @param  minerKey  the end user's miner ID.
-     * @param  genftId  the GENFT being paid (burnt) for this functionality
-     */
-// TODO: upgrade this to use v2 miner data
-// TODO: Can this AND Guaranteed be combined?
-    function setNonTransferable(uint256 minerKey, uint256 genftId) external {
-        _genftChangeFlag(minerKey, genftId, MINER_STATE_NOTX);
-        emit MinerNonTransferable(msg.sender, uint24(minerKey));
-    }
+//    // TODO V2:
+//    // External function that will allow a user to set their miner as
+//    // "non-transferable".  Note: there will be NO WAY for the user to set
+//    // the miner back to being transferable!  This is a 1-way function that is
+//    // used to make an "existing" miner nonTransferable for special future
+//    // purposes...such as Project Autonomous Nations (PAN).
+//    //
+//    // Non Transferable Miner?  Sure, you're wasting gas tho...
+//    // Exodus?  Sure, you're wasting gas tho...
+//
+//    /**
+//     * @dev  Sets the Miner nonTransferable attribute to True.
+//     * @param  minerKey  the end user's miner ID.
+//     * @param  genftId  the GENFT being paid (burnt) for this functionality
+//     */
+//// TODO: upgrade this to use v2 miner data
+//// TODO: Can this AND Guaranteed be combined?
+//    function setNonTransferable(uint256 minerKey, uint256 genftId) external {
+//        _genftChangeFlag(minerKey, genftId, MINER_STATE_NOTX);
+//        emit MinerNonTransferable(msg.sender, uint24(minerKey));
+//    }
 
 // TODO: upgrade this to use v2 miner data
     /**
@@ -1221,6 +1221,59 @@ contract Miners is GeniusCore {
 
     /***************************************************************************
      *
+     *
+     * GENIUS TRUST / TRUSTEE
+     *
+     * EXTERNAL FUNCTIONALITY for the user interface
+     *
+     *
+     **************************************************************************/
+
+    function setTrust(LibGenius.PackedAbilitySetTrust calldata param)
+        external genftAbility
+    {
+        LibGenius.MinerStorage memory miner
+            = minerStorage[param.owner][param.key];
+
+        // STEP 1: only Miners with WAIT_TRUST are allowed
+        if (miner.state & MINER_STATE_WAIT_TRUST == 0) {
+            revert EMinerNotEligible();
+        }
+
+        // STEP 2: Modify Miner information and setup trust accounts
+
+        // Remove the WAIT_TRUST flag
+        miner.state ^= MINER_STATE_WAIT_TRUST;
+
+        // When the RU is not specified, we may add a CO ACCESS Trust
+// TODO: gas optimization
+// Is it a pip of gas less if we do == MINER_STATE_FLAG when we check flags? ;x
+//
+// Is it also a pip of gas less if we do > 0 instead of != 0 ?
+// I BELIEVE IT IS, and therefore I am doing "> 0" from now on, starting here.
+        if (param.ruAccess > 0) {
+            // Nothing to do
+            miner.state |= MINER_STATE_RUACCESS;
+        }
+
+        // NOTE: Owners are allowed (now) to add both an RU and CO.
+// TODO: gas optimization
+// The uint256 pack16s will turn into uint16
+        if (param.trustee != address(0)) {
+            miner.share |= MINER_SHARE_COACCESS;
+            minerCoAccess[param.owner][param.key] = param.trustee;
+        }
+
+        if (param.beneficiary != address(0)) {
+            miner.share |= MINER_SHARE_BENEFICIARY;
+            minerBeneficiary[param.owner][param.key] = param.beneficiary;
+        }
+    }
+
+    /***************************************************************************
+     *
+     *
+     * GENIUS MINING
      *
      * EXTERNAL FUNCTIONALITY for the user's interface
      *
@@ -3289,7 +3342,8 @@ contract Miners is GeniusCore {
 // Guaranteed to not end early?
 // Guaranteed that no Miner data will ever be permitted to changed?  (Except
 // the miner ending... shares being released... forced shutdown, etc.)
-        if (flag != MINER_STATE_NOTX && flag != MINER_STATE_GUARANTEED) {
+//        if (flag != MINER_STATE_NOTX && flag != MINER_STATE_GUARANTEED) {
+        if (flag != MINER_STATE_GUARANTEED) {
             revert EUnauthorized();
         }
 
