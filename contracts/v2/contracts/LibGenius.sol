@@ -121,6 +121,7 @@ error ECannotForceShutdown();
 error EIneligibleMiner();
 // TODO: ^-- rename
 error EMinerNotEligible();
+error EMinerNotPermitted();
 
 // The owner has already collected all of the Miner's available rewards
 error ENoRewards();
@@ -197,6 +198,10 @@ error EClaimExpired();
  * Genius Library.
  *
  ******************************************************************************/
+
+//interface IGeniusTrustAbstract {
+//    function requestPermit(LibGenius.MinerOwnerKey calldata param) external;
+//}
 
 // TODO: upgrade all interfaces to have external/public functions in here for the public to use <3
 // TODO: abc-order these babies!
@@ -445,6 +450,12 @@ interface IMinersPublic {
 
     function minerStorage(address owner, uint256 key)
         external view returns(LibGenius.MinerStorage memory);
+
+    function minerAccount(address owner)
+        external view returns(LibGenius.MinerAccountStorage memory);
+
+    function minerCoAccess(address owner, uint256 minerKey)
+        external view returns(LibGenius.MinerTrusteeStorage memory);
 
     function newGeniusMiner(
         LibGenius.PackedNewGeniusMiner calldata params,
@@ -705,6 +716,7 @@ address constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
  * @dev Miner State Logs - State Flags (8 bits)
  */
 
+// TODO: go through code and ensure that all usage of these constants does not need uint8()
 uint8 constant MINER_STATE_COMMENT = 2**0;
 uint8 constant MINER_STATE_EXODUS = 2**1;
 // Flag marking to allow access to reserved data
@@ -820,16 +832,16 @@ uint256 constant MINER_SHARE_PACK16_POLICY = 2**15;
 
 // TODO: gas optimization
 // Will it be more optimal for the end user if we implement this using enum?
-uint8 constant MINER_TRUSTEE_REG_OPEN = 0;
+uint8 constant MINER_TRUSTEE_OPEN = 0;
 // The Miner Account RU is locked and cannot be assigned, accepted, or replaced.
 // A basic Genius NFT must be burned to unlock setting the RU.
-uint8 constant MINER_TRUSTEE_REG_LOCKED = 1;
+uint8 constant MINER_TRUSTEE_LOCKED = 1;
 // With this status, the account owner can still re-assign the registered user,
 // i.e. the "trustee".
-uint8 constant MINER_TRUSTEE_REG_ASSIGNED = 2;
+uint8 constant MINER_TRUSTEE_ASSIGNED = 2;
 // This is the ony status where the trustee can Transfer the Miner.
-uint8 constant MINER_TRUSTEE_REG_ACCEPTED = 3;
-uint8 constant MINER_TRUSTEE_REG_REPLACED = 4;
+uint8 constant MINER_TRUSTEE_ACCEPTED = 3;
+uint8 constant MINER_TRUSTEE_REPLACED = 4;
 
 /**
  * @dev The different types of Active Reward contexts for LibGenius'
@@ -943,7 +955,7 @@ library LibGenius {
     struct MinerOwnerKey {
         address owner;
         uint24 key;
-        uint72 unused;
+        uint72 reserved;
     }
 
     struct PackedClaimNft {
@@ -1390,6 +1402,59 @@ library LibGenius {
         uint24 eraStart;
         uint32 premiumStart;
     }
+
+// TODO: discuss
+// If it is determined that this can be a struct inside of MinerAccountStorage
+// and keep its small 168-bit size, then embed this into the MinerAccountStorage
+// data structure :)  Wooohoo!  I hope we save data :D
+    struct MinerTrusteeStorage {
+        address trustee;
+        // The Registered User's status
+        uint8 status;
+// TODO: what about the remaining 64 bits?
+    }
+
+    // When creating miners, you will have to grab the Next Miner Key from here.
+    // When ending a miner, you may avoid reading this from storage by looking
+    // at the Miner State Flag for `ruAccess`.
+    struct MinerAccountStorage {
+        address trustee;
+        // The Registered User's status
+        uint8 status;
+//        // As long as lockId is not 0, the status will remain unlocked until the
+//        // owner burns the NFT to unlock it.
+//        uint40 lockId;
+
+// TODO:
+// NOTE: these should be 20 bit numbers.........
+// max is ~1 million miners per account.
+// Fits great into uint64 bit, but 4 bits unused -- could be part of "reserved" bits???
+//  ... that gives 28 reserved bits.
+        uint24 nextMinerKey;
+
+// TODO: it may not be feasible to store the oldest miner :(  in this case, perhaps the
+// UI should keep an account of this value?  The best this contract can do is just check
+// whether or not a miner is the first one :|  or store whether the oldest miner key
+// is known or not... for example, the value is 0 if the oldest miner is 'unknown' (and
+// the interface should start checking the oldest miner from zero), and if the oldest
+// miner value is POSITIVE, then the oldest miner key is known =X
+//
+// TODO: remove the value if a solution isn't found ;(
+// TODO: consider changing this to the "unlock key" ? ;x
+        uint24 oldestMinerKey;
+        uint24 minerCount;
+// TODO: program access for GAN
+// TODO: may need to update the specs on the new size of `unused` and the
+// `oldestMinerKey` addition.
+
+//        uint24 unused;
+    }
+
+//    struct MinerCoAccessStorage {
+//        address trustee;
+//        // The Registered User's status
+//        uint96 status;
+//    }
 
 // TODO: clean up the many unused items within Lib Genius
 

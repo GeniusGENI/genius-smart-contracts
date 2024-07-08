@@ -292,42 +292,6 @@ contract Miners is GeniusCore {
 // Is there a way to save gas here?  Or are we doomed for the first Miner
 // created to cost more? :(
 
-    // When creating miners, you will have to grab the Next Miner Key from here.
-    // When ending a miner, you may avoid reading this from storage by looking
-    // at the Miner State Flag for `ruAccess`.
-    struct MinerAccountStorage {
-        address trustee;
-        // The Registered User's status
-        uint8 status;
-//        // As long as lockId is not 0, the status will remain unlocked until the
-//        // owner burns the NFT to unlock it.
-//        uint40 lockId;
-
-// TODO:
-// NOTE: these should be 20 bit numbers.........
-// max is ~1 million miners per account.
-// Fits great into uint64 bit, but 4 bits unused -- could be part of "reserved" bits???
-//  ... that gives 28 reserved bits.
-        uint24 nextMinerKey;
-
-// TODO: it may not be feasible to store the oldest miner :(  in this case, perhaps the
-// UI should keep an account of this value?  The best this contract can do is just check
-// whether or not a miner is the first one :|  or store whether the oldest miner key
-// is known or not... for example, the value is 0 if the oldest miner is 'unknown' (and
-// the interface should start checking the oldest miner from zero), and if the oldest
-// miner value is POSITIVE, then the oldest miner key is known =X
-//
-// TODO: remove the value if a solution isn't found ;(
-// TODO: consider changing this to the "unlock key" ? ;x
-        uint24 oldestMinerKey;
-        uint24 minerCount;
-// TODO: program access for GAN
-// TODO: may need to update the specs on the new size of `unused` and the
-// `oldestMinerKey` addition.
-
-//        uint24 unused;
-    }
-
     // Avoid reading this from storage by inspecting the Miner State Flag for
     // `reserved` and `lemClaimed`.
 // TODO: need function to read and set the Reserved data.
@@ -421,12 +385,13 @@ contract Miners is GeniusCore {
      **************************************************************************/
 
 // TODO: consider making 'public' since there's no complex packing
-    mapping(address => MinerAccountStorage) public minerAccount;
+    mapping(address => LibGenius.MinerAccountStorage) public minerAccount;
 
     // Does the Miner have a co-owner account that can receive Miner ownership?
     // To avoid unnecessarily reading this mapping, inspect the Miner Storage
     // Share Flags to see if the coOwner flag is set.
-    mapping(address => mapping(uint256 => address)) public minerCoAccess;
+    mapping(address => mapping(uint256 => LibGenius.MinerTrusteeStorage))
+        public minerCoAccess;
 
     // Does the Miner have a beneficiary account to where all rewards are sent?
     // To avoid this check, inspect the Miner Storage Share Flags to see if the
@@ -500,6 +465,12 @@ contract Miners is GeniusCore {
      * that the Calendar can do only 1 CCC instead of 2.
      */
     function calendarSummarize(uint256 increase) external {
+// TODO: gas optimization
+// CCC Policy: well, we can do an option where:
+//      1. UI sends the information to avoid reverting
+//          but this could fail many times once 'high traffic' happens on the Share info data
+//      2. just does 2 CCCs to prevent reverting for the user :(
+//      3. If this is a GENFT Ability, can we limit CCCs for Miners contract?
         if (msg.sender != GENIUS_CONTRACT_CALENDAR) {
             revert EUnauthorized();
         }
@@ -510,9 +481,11 @@ contract Miners is GeniusCore {
      * @dev Offers a Miner to be Auctioned
      */
     function auctionOfferMiner(
-        address _owner,
-        uint256 _key,
-        address _token
+        PackedAuctionOfferMiner calldata param
+//        address _owner,
+//        uint256 _key,
+//        address _token,
+//        uint40 trustPermitExpiration
 // NOTE: keep the 'firstBid' as uint256 -- because Collateral auctions will need
 // to cast to a larger size.
     ) external returns(uint256 firstBid) {
@@ -533,17 +506,35 @@ contract Miners is GeniusCore {
             revert EUnauthorized();
         }
 
-        if (_key > MAX_MINER_KEY) {
-            revert EInvalidMinerKey();
+        // STEP 1: verify that this Miner may be offered for auction
+        LibGenius.MinerStorage memory miner
+            = minerStorage[param.owner][param.key];
+
+        // STEP 2: if there is a Trustee, then we need to ask that Trustee for
+        // permission to Auction this Miner!  Their permission is only valid for
+        // 24 hours.
+        if (miner.state & MINER_STATE_RUACCESS > 0) {
+            LibGenius.MinerAccountStorage memory trustee = minerAccount[param.owner];
+            if (trustee.status == MINER_TRUSTEE_ACCEPTED &&
+                block.timestamp > param.permitExpiration)
+            {
+                // The user is not allowed to auction this Miner until
+                // they are given permission :(
+                revert EMinerNotPermitted();
+            }
         }
 
-        // STEP 1: verify that this Miner may be offered for auction
-// TODO: perhaps this can be a 'view' in LibGenius.  CollateralAuction.sol could
-// really use this!
-        LibGenius.MinerStorage memory miner = minerStorage[_owner][_key];
-
-// TODO: consider NOTX being "credit auction"?  We have no real use for NOTX,
-// except GUARANTEED doesn't allow any modifications ;x
+        if (miner.state & MINER_SHARE_COACCESS > 0) {
+            LibGenius.MinerTrusteeStorage memory trustee
+                = minerCoAccess[param.owner][param.key];
+            if (trustee.status == MINER_TRUSTEE_ACCEPTED &&
+                block.timestamp > param.permitExpiration)
+            {
+                // The user is not allowed to auction this Miner until
+                // they are given permission :(
+                revert EMinerNotPermitted();
+            }
+        }
 
         unchecked {
         if (
@@ -578,14 +569,14 @@ contract Miners is GeniusCore {
             revert EInvalidMinerForAuction();
         }
 
-        // STEP 2: update the Miner's data to signal an auction is offered
-        minerStorage[_owner][_key].state |= uint8(MINER_STATE_AUCTION);
+        // STEP 3: update the Miner's data to signal an auction is offered
+        minerStorage[param.owner][param.key].state |= MINER_STATE_AUCTION;
 
-        // STEP 3: all the contract needs to know is the amount of Genius to use
+        // STEP 4: all the contract needs to know is the amount of Genius to use
         // as the first bid.  A Collateral Auction should convert the Genius to
         // the approximate collateral amount on the first bid, and if the amount
         // cannot be determined, than allow the suggestion from the bidder.
-        if (_token == GENIUS_CONTRACT_TOKEN) {
+        if (param.token == GENIUS_CONTRACT_TOKEN) {
             // Overflow is not possible since the maximum Miner Genius is 4.444
             // Billion GENI.
             // | 1 to force minimum of 1
@@ -595,10 +586,12 @@ contract Miners is GeniusCore {
             // Collateral Auctions - this will revert if the auction is not
             // accepted by the Vault.
             // | 1 to force minimum of 1
-            firstBid = (miner.genius * _v2vault.minerCollateralAuction(_token)
-                * PHI_NPOW_5 / PHI_PRECISION) | 1;
+            firstBid = miner.genius
+                * _v2vault.minerCollateralAuction(param.token)
+                * PHI_NPOW_5
+                / PHI_PRECISION;
+            firstBid |= 1;
         }
-
         } // end unchecked
     }
 
@@ -606,6 +599,7 @@ contract Miners is GeniusCore {
      * @dev Sets a Miner's `state` to be rid of the Auction flag
      */
     function auctionCancel(address _owner, uint256 _key) external {
+// TODO: update these parameters to use the MinerOwnerKey
         if (
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS
@@ -916,12 +910,12 @@ contract Miners is GeniusCore {
 // From looking at EVM codes, it appears that doing > (since we can for flow statuses)
 // is a pip of gas better than doing !=.  Thoughts?
 // https://www.evm.codes/
-        if (minerAccount[owner].status > MINER_TRUSTEE_REG_OPEN) {
+        if (minerAccount[owner].status > MINER_TRUSTEE_OPEN) {
             revert EUnauthorized();
         }
 
         // STEP 2: lock registration
-        minerAccount[owner].status = MINER_TRUSTEE_REG_LOCKED;
+        minerAccount[owner].status = MINER_TRUSTEE_LOCKED;
     }
 
     /**
@@ -935,14 +929,14 @@ contract Miners is GeniusCore {
 // From looking at EVM codes, it appears that doing > (since we can for flow statuses)
 // is a pip of gas better than doing !=.  Thoughts?
 // https://www.evm.codes/
-        if (minerAccount[owner].status > MINER_TRUSTEE_REG_LOCKED) {
+        if (minerAccount[owner].status > MINER_TRUSTEE_LOCKED) {
             revert EUnauthorized();
         }
         // The status could be < LOCKED (therefore NONE), and sure, fine, why
         // not allow execution to continue?
 
         // STEP 2: unlock registration
-        minerAccount[owner].status = MINER_TRUSTEE_REG_OPEN;
+        minerAccount[owner].status = MINER_TRUSTEE_OPEN;
     }
 
 // TODO: allow a "delegated" call to come from Genius NFTs?  This way, GENFTs can be used to make miners.  Yay!
@@ -1261,7 +1255,15 @@ contract Miners is GeniusCore {
 // The uint256 pack16s will turn into uint16
         if (param.trustee != address(0)) {
             miner.share |= MINER_SHARE_COACCESS;
-            minerCoAccess[param.owner][param.key] = param.trustee;
+            LibGenius.MinerTrusteeStorage memory trust;
+            trust.trustee = param.trustee;
+            trust.status = MINER_TRUSTEE_ASSIGNED;
+            minerCoAccess[param.owner][param.key]
+                = LibGenius.MinerTrusteeStorage({
+                    trustee: param.trustee,
+                    status: MINER_TRUSTEE_ASSIGNED
+                });
+// TODO: emit log that this was ASSIGNED!!!
         }
 
         if (param.beneficiary != address(0)) {
@@ -1297,7 +1299,7 @@ contract Miners is GeniusCore {
 //    }
 
     /**
-     * @dev Registers another user account to be able to manage access for any
+     * @dev Assigns another user account to be able to manage access for any
      * Genius Miner with RU Access permission.  For more information on RUs,
      * visit https://geni.to/upgrades
      *      -> Unlocked Features
@@ -1306,7 +1308,7 @@ contract Miners is GeniusCore {
      * @param trustee is the EOA/contract that will have RT permission
      */
 // TODO: pack these
-    function registerTrustee(address trustee, bool autoAccept) external {
+    function assignTrustee(address trustee, bool autoAccept) external {
         // STEP 1: ensure that the input trustee is valid
         if (trustee == address(0) || msg.sender == trustee) {
             revert EInvalidTrustee();
@@ -1314,13 +1316,13 @@ contract Miners is GeniusCore {
 
         // STEP 2: ensure that a registered trustee can now be added by the
         // account owner.
-        MinerAccountStorage memory account = minerAccount[msg.sender];
-        if (account.status == MINER_TRUSTEE_REG_OPEN ||
-            account.status == MINER_TRUSTEE_REG_ASSIGNED
+        LibGenius.MinerAccountStorage memory account = minerAccount[msg.sender];
+        if (account.status == MINER_TRUSTEE_OPEN ||
+            account.status == MINER_TRUSTEE_ASSIGNED
         ) {
             // STEP 3: register the new trustee
             account.trustee = trustee;
-            account.status = MINER_TRUSTEE_REG_ASSIGNED;
+            account.status = MINER_TRUSTEE_ASSIGNED;
             minerAccount[msg.sender] = account;
             emit TrusteeAssigned(msg.sender, trustee);
 
@@ -1507,7 +1509,7 @@ contract Miners is GeniusCore {
         }
 
         // STEP 2: Load the Miners account and manage Registered/Co-Access user
-        MinerAccountStorage memory ma = minerAccount[meta.owner];
+        LibGenius.MinerAccountStorage memory ma = minerAccount[meta.owner];
         if (_coAccess(params.flags)) {
             // NOTE: when the end user wants to register a user to manage the
             // Miner, this function sets ma.trustee so that it will be saved to
@@ -2944,7 +2946,7 @@ contract Miners is GeniusCore {
 // TODO: also consider forcing the user to setup trust access first... :|
 // TODO: review: have we Emitted the proper sub-account items?
 // This way accounts know what accounts they have access to... ;x
-        MinerAccountStorage memory account,
+        LibGenius.MinerAccountStorage memory account,
         address owner,
         uint16 flags,
         address user,
@@ -2961,7 +2963,7 @@ contract Miners is GeniusCore {
         if (
             flags & MINER_STATE_RUACCESS != 0 &&
             user != address(0) &&
-            (account.status == MINER_TRUSTEE_REG_OPEN || account.status == MINER_TRUSTEE_REG_ASSIGNED)
+            (account.status == MINER_TRUSTEE_OPEN || account.status == MINER_TRUSTEE_ASSIGNED)
         ) {
 // TODO: this could just call an internal function ... and suppress any revert? ;x
             // NOTE: the parent function that called this function will be
@@ -2976,7 +2978,11 @@ contract Miners is GeniusCore {
         // Else if we will setup access by a secondary user just for this Miner
         else if (flags & MINER_SHARE_PACK16_COACCESS != 0 && user != address(0)) {
             // Hopefully the user/interface intended to set the Co-Access user!
-            minerCoAccess[owner][account.nextMinerKey] = user;
+            minerCoAccess[owner][account.nextMinerKey]
+                = LibGenius.MinerTrusteeStorage({
+                    trustee: user,
+                    status: MINER_TRUSTEE_ASSIGNED
+                });
         }
 
         // Will this Miner have a beneficiary to the Mining rewards?

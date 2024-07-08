@@ -308,10 +308,22 @@ interface IGiftAccess is IGiftPublic {
         external returns(uint88 genius);
 }
 
+struct PackedAuctionOfferMiner {
+    // Slot 1
+    address owner;
+    uint24 key;
+    uint72 permitExpiration;
+    // Slot 2
+    address token;
+}
+
 interface IMinersAccess is IMinersPublic {
     // Required for (Collateral) Auction
-    function auctionOfferMiner(address owner, uint256 key, address collateral)
+    function auctionOfferMiner(PackedAuctionOfferMiner calldata param)
         external returns(uint256 firstBid);
+//    function auctionOfferMiner(address owner, uint256 key, address collateral)
+//        external returns(uint256 firstBid);
+
     function auctionCancel(address owner, uint256 key) external;
     function auctionMiningTransfer(address owner, uint256 key, address receiver)
         external returns(uint24 nextMinerKey);

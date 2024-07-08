@@ -863,7 +863,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
             LibGenius.MinerOwnerKey({
                 owner: msg.sender,
                 key: uint24(minerKey),
-                unused: 0
+                reserved: 0
             })
         );
 
@@ -964,7 +964,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
             LibGenius.MinerOwnerKey({
                 owner: msg.sender,
                 key: uint24(minerKey),
-                unused: 0
+                reserved: 0
             })
         );
 
@@ -1020,7 +1020,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
             LibGenius.MinerOwnerKey({
                 owner: msg.sender,
                 key: uint24(minerKey),
-                unused: 0
+                reserved: 0
             })
         );
 
