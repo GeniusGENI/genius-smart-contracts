@@ -112,7 +112,12 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
     function abilityLockRegistration(address _receiver) external {
         // STEP 1: Lock trustee registration!  Call will revert if trustee
         // registration is NOT already open.
-        _v2miners.lockRegistration(msg.sender);
+//        _v2miners.lockRegistration(msg.sender);
+        _v2miners.assignmentLock(LibGenius.MinerOwnerKey({
+            owner: msg.sender,
+            key: MINER_TRUSTEE_LOCKED,
+            reserved: MINER_TRUSTEE_OPEN
+        }));
 
 //        // STEP 2: verify that the account is not already locked
 //// TODO: cannot we just attempt to mint?  Won't the mint fail if the token ID already exists?
@@ -136,9 +141,6 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         emit AbilityLockRegistration(msg.sender, _receiver);
     }
 
-    event AbilityLockRegistration(address indexed account, address receiver);
-    event AbilityUnlockRegistration(address indexed account, address caller);
-
     /**
      * @notice Unlocks the ability for Genius Trustees to be registered
      * @param _keyId is the ID of the key (NFT) that unlocks the account
@@ -154,7 +156,12 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
 // TODO: gas optimization
 // Is it better on gas to simply save _keyId as address owner?  We won't have to
 // do this twice: uint256 -> uint160 -> address
-        _v2miners.unlockRegistration(address(uint160(_keyId)));
+//        _v2miners.unlockRegistration(address(uint160(_keyId)));
+        _v2miners.assignmentLock(LibGenius.MinerOwnerKey({
+            owner: address(uint160(_keyId)),
+            key: MINER_TRUSTEE_OPEN,
+            reserved: MINER_TRUSTEE_LOCKED
+        }));
 
         // STEP 3: burn the key so it cannot be used again :D
         _burn(_keyId);
@@ -220,6 +227,9 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
 // TODO: consider putting this into an NFT Controller interface?  That could be
 // passed around as public code...
 
+    event AbilityLockRegistration(address indexed account, address receiver);
+    event AbilityUnlockRegistration(address indexed account, address caller);
+
     event AbilityExtendMiner(
         address indexed powner,
         uint24 minerKey,
@@ -253,6 +263,8 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         uint24 minerKey,
         uint8 ruAccess
     );
+
+    event AbilityMinerGuaranteed(address indexed powner, uint24 minerKey);
 
     /***************************************************************************
      *
@@ -1033,7 +1045,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
      * @param param with Trustee information
      * @param genftId to burn as ability cost
      */
-// TODO: REMOVE THIS FUNCTION before deployment
+// TODO: rename {setTrustee}
     function setTrust(
         LibGenius.PackedAbilitySetTrust calldata param,
         uint256 genftId
@@ -1073,6 +1085,69 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
     }
 
     /**
+     * @notice Allows the user to change their Miner to a Guaranteed Miner
+     * @param minerKey of the owner's Miner
+     * @param genftId to burn as ability cost
+     */
+    function setGuaranteed(uint256 minerKey, uint256 genftId) external {
+
+        // TODO !!!!
+        // Checklist of things to be sure this remains compatible...
+//        //  -> Exodus
+//        //  -> Non Transferable
+//        //  -> Policy?
+//        //  -> Auctioned?
+//        //  -> startDay?
+//        //  -> promiseDays?
+//        //  -> rsPremiumDay? -- -- -- not possible for rsPremiumDay to be set!
+//        //  -> rewardShares?
+//        //  -> penaltyDelta?
+//        //  -> ended? -- -- -- not possible for 'ended' to be set!
+//        //  -> principal?
+//        //  -> debtIssueRate?
+
+        // STEP 1: phrase target and effect
+        LibGenius.MinerStorage memory miner
+            = _v2miners.setGuaranteed(LibGenius.MinerOwnerKey({
+                owner: msg.sender,
+                key: uint24(minerKey),
+                reserved: 0
+            }));
+
+        // STEP 2: Ability Rules
+        //
+        //  1. Miner must exist
+        //
+        if (miner.promiseDays == 0) {
+            revert EMinerNotActive();
+        }
+
+        //  2. Miner cannot be in the auction pool.  Auctioned Miners are never
+        //      allowed to have any of their properties changed.
+        //
+        if (miner.state & MINER_STATE_AUCTION != 0) {
+            revert EAuctionNotAllowed();
+        }
+
+        //  3. Miners with a Registered User or a Co-Owner are disallowed to use
+        //      the Guaranteed flag because that will allow them to prevent
+        //      transfers.  Guaranteed Miners are guaranteed to remain under the
+        //      same account and not end early!
+        //
+        if (miner.state & MINER_STATE_RUACCESS != 0 ||
+            miner.share & MINER_SHARE_COACCESS != 0
+        ) {
+            revert EOwnerExclusiveRequired();
+        }
+
+        // STEP 3: accept the ability cost
+        _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+        emit AbilityMinerGuaranteed(msg.sender, uint24(minerKey));
+    }
+
+    /**
      * @notice Ability Template
      * @param minerKey of the owner's Miner
      * @param genftId to burn as ability cost
@@ -1085,10 +1160,10 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         // STEP 2: Ability Rules
         //
         //  1.
+        //
         // e.g. if (miner.state & FLAG == 0) {
 
         // STEP 3: accept the ability cost
-        //
         // e.g. _burnGenft(msg.sender, genftId);
 
         // FINALLY: log the ability result

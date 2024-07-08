@@ -205,23 +205,6 @@ contract Miners is GeniusCore {
         uint88 shares
     );
 
-// TODO: consider moving the "miner GENFT ability" stuff into a new contract? :(
-// this will include the share tokenization stuff... then there will be cross-
-// contract calls and extra costs ;(
-
-    event MiningExtension(
-        address indexed powner,
-        uint24 minerKey,
-        uint16 newPromiseDays
-    );
-
-// TODO: consider removing for a "special" flag that prevents the miner from ending =X
-    event MinerNonTransferable(address indexed powner, uint24 minerKey);
-
-    // Previously, the Miner was not guaranteed.  And now the Miner will be
-    // guaranteed!
-    event MiningNowGuaranteed(address indexed powner, uint24 minerKey);
-
     /**
      * @dev Non-Miner related events.  These have to do with the overall Genius
      * economy and are mostly here to reduce the number of CCCs.
@@ -900,49 +883,21 @@ contract Miners is GeniusCore {
      **************************************************************************/
 
     /**
-     * @dev Lock Trustee Registration
-     * @param owner of the Mining Account
+     * @dev Lock or Unlock Trustee Assignment
+     * @param param of the Miner's Owner / Key.  Since `param.key` is not
+     * necessary, this will be the lock status to set to, and `param.reserved`
+     * will be the treshold for the account status until revert.
      */
-    function lockRegistration(address owner) external genftAbility {
-        // STEP 1: enforce that the account trustee status is NONE, i.e. open
-        // for registration.
-// TODO: gas optimization
-// From looking at EVM codes, it appears that doing > (since we can for flow statuses)
-// is a pip of gas better than doing !=.  Thoughts?
-// https://www.evm.codes/
-        if (minerAccount[owner].status > MINER_TRUSTEE_OPEN) {
+    function assignmentLock(LibGenius.MinerOwnerKey calldata param)
+        external genftAbility
+    {
+        if (minerAccount[param.owner].status > param.reserved) {
             revert EUnauthorized();
         }
-
-        // STEP 2: lock registration
-        minerAccount[owner].status = MINER_TRUSTEE_LOCKED;
-    }
-
-    /**
-     * @dev Unlock Trustee Registration
-     * @param owner of the Mining Account
-     */
-    function unlockRegistration(address owner) external genftAbility {
-        // STEP 1: enforce that the account trustee status is NONE, i.e. open
-        // for registration.
-// TODO: gas optimization
-// From looking at EVM codes, it appears that doing > (since we can for flow statuses)
-// is a pip of gas better than doing !=.  Thoughts?
-// https://www.evm.codes/
-        if (minerAccount[owner].status > MINER_TRUSTEE_LOCKED) {
-            revert EUnauthorized();
-        }
-        // The status could be < LOCKED (therefore NONE), and sure, fine, why
-        // not allow execution to continue?
-
-        // STEP 2: unlock registration
-        minerAccount[owner].status = MINER_TRUSTEE_OPEN;
+        minerAccount[param.owner].status = uint8(param.key);
     }
 
 // TODO: allow a "delegated" call to come from Genius NFTs?  This way, GENFTs can be used to make miners.  Yay!
-
-
-// TODO V2: function to EXTEND a miner.
 
     // Implementation thoughts: Consider implementing this into GENFT First
     // Edition v2.  Here are the pros and cons to doing that:
@@ -1161,50 +1116,23 @@ contract Miners is GeniusCore {
         minerComment[packed.owner][packed.key] = comment;
     }
 
-//    // TODO V2:
-//    // External function that will allow a user to set their miner as
-//    // "non-transferable".  Note: there will be NO WAY for the user to set
-//    // the miner back to being transferable!  This is a 1-way function that is
-//    // used to make an "existing" miner nonTransferable for special future
-//    // purposes...such as Project Autonomous Nations (PAN).
-//    //
-//    // Non Transferable Miner?  Sure, you're wasting gas tho...
-//    // Exodus?  Sure, you're wasting gas tho...
-//
-//    /**
-//     * @dev  Sets the Miner nonTransferable attribute to True.
-//     * @param  minerKey  the end user's miner ID.
-//     * @param  genftId  the GENFT being paid (burnt) for this functionality
-//     */
-//// TODO: upgrade this to use v2 miner data
-//// TODO: Can this AND Guaranteed be combined?
-//    function setNonTransferable(uint256 minerKey, uint256 genftId) external {
-//        _genftChangeFlag(minerKey, genftId, MINER_STATE_NOTX);
-//        emit MinerNonTransferable(msg.sender, uint24(minerKey));
-//    }
-
-// TODO: upgrade this to use v2 miner data
     /**
-     * @dev  Sets the Miner's Guaranteed state flag, which means that the miner
+     * @dev Sets the Miner's Guaranteed state flag, which means that the miner
      * becomes both non-transferable and unable to end until all promise days
      * are served.
-     * @param  minerKey  the end user's miner ID.
-     * @param  genftId  the current edition's GENFT token ID.
+     * @param param with the Miner's owner and key
+     * @return miner storage data
      */
-// TODO: upgrade this to use v2 miner data
-// TODO: may be able to shave some contract byte space by combining this with
-// {setNonTransferable}...
-//
-// TODO: how about this feature does not burn a GENFT, BUT it will guarantee that
-// you get a GENFT if the miner weight is >1.  But eh, they probably should not
-// get this because they can do ERA mining and get a free GENFT >.<  Ok so maybe
-// not.
-    function setGuaranteed(uint256 minerKey, uint256 genftId) external {
-        _genftChangeFlag(minerKey, genftId, MINER_STATE_GUARANTEED);
-        emit MiningNowGuaranteed(msg.sender, uint24(minerKey));
-    }
+    function setGuaranteed(LibGenius.MinerOwnerKey calldata param)
+        external genftAbility returns(LibGenius.MinerStorage memory miner)
+    {
+        // STEP 1: alter miner's Guaranteed flag
+        miner = minerStorage[param.owner][param.key];
+        miner.state |= MINER_STATE_GUARANTEED;
+        minerStorage[param.owner][param.key] = miner;
 
-// ^-- TODO V2: end code
+        // Done!  The NFT Controller will perform all logic
+    }
 
 // TODO: suggestion!  Also have GENFT abilities to START ERA MINING.  As in,
 // The end user must burn 1 GENFT to turn on this feature...
@@ -1270,6 +1198,9 @@ contract Miners is GeniusCore {
             miner.share |= MINER_SHARE_BENEFICIARY;
             minerBeneficiary[param.owner][param.key] = param.beneficiary;
         }
+
+        // FINALLY: save the Miner information
+        minerStorage[param.owner][param.key] = miner;
     }
 
     /***************************************************************************
@@ -1308,6 +1239,7 @@ contract Miners is GeniusCore {
      * @param trustee is the EOA/contract that will have RT permission
      */
 // TODO: pack these
+// TODO: consider removing this function or simplifying it to work with the setTrustee ability
     function assignTrustee(address trustee, bool autoAccept) external {
         // STEP 1: ensure that the input trustee is valid
         if (trustee == address(0) || msg.sender == trustee) {
@@ -2284,6 +2216,7 @@ contract Miners is GeniusCore {
      * @param length is the number of Miner records to return
      * @return LibGenius.MinerStorage[]
      */
+// TODO: consider removing/ simplifying this :(  need halp with code byte size
     function getMiners(address owner, uint256 offset, uint256 length)
         external view returns(LibGenius.MinerStorage[] memory)
     {
@@ -2415,6 +2348,7 @@ contract Miners is GeniusCore {
 
 // TODO: we may be able to remove the public function for this to save contract space.
 // Why do we even need the internal one?
+// TODO: consider removing/ simplifying this :(  need halp with code byte size
     function _getMiners(address owner, uint256 offset, uint256 length)
         internal view returns(LibGenius.MinerStorage[] memory)
     {
@@ -2716,6 +2650,8 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
+// TODO: consider removing this function :|
+// Any function that uses it should just grab g_share and g_shareBasic, k? ;(
     function shareSummary()
         public view returns(LibGenius.ShareSummary memory shares)
     {
@@ -2926,6 +2862,7 @@ contract Miners is GeniusCore {
      * flags.  Miner State = bits 0-7, Miner Share = bits 8-15.
      * @return whether or not we need to setup additional Miner Account access
      */
+// TODO: consider removing this function :|
     function _coAccess(uint16 minerFlags) internal pure returns(bool) {
         return
             minerFlags & MINER_STATE_RUACCESS != 0 ||
@@ -2942,6 +2879,7 @@ contract Miners is GeniusCore {
      * take control of the Miner.
      * @param bene is short for the Beneficiary of the Miner's rewards
      */
+// TODO: consider removing this function :|
     function _setupAccountAccess(
 // TODO: also consider forcing the user to setup trust access first... :|
 // TODO: review: have we Emitted the proper sub-account items?
@@ -3327,102 +3265,6 @@ contract Miners is GeniusCore {
         } // end unchecked
 
 // TODO: Emit an ActiveReward for this Miner key? ;x
-    }
-
-    /**
-     * @dev Allows a GENFT to set a miner's flag after a Miner has been created.
-     * Here are the flags that can be set after Miner creation by GENFTs...
-     *
-     *  - NOTX (sets the miner as non-transferable)
-     *  - GUARANTEED (sets the miner as guaranteed)
-     */
-    function _genftChangeFlag(uint256 minerKey, uint256 genftId, uint256 flag)
-// TODO: discuss
-// This function name states that a flag is *CHANGED*, however, upon inspection,
-// the flag is simply "added".  Therefore, we need to change the function name
-// and ensure that all functionality which calls this is intending on adding the
-// flag to the Miner state.
-        internal
-    {
-// TODO: discuss with development... WHAT IS GUARANTEED?
-// Guaranteed to not end early?
-// Guaranteed that no Miner data will ever be permitted to changed?  (Except
-// the miner ending... shares being released... forced shutdown, etc.)
-//        if (flag != MINER_STATE_NOTX && flag != MINER_STATE_GUARANTEED) {
-        if (flag != MINER_STATE_GUARANTEED) {
-            revert EUnauthorized();
-        }
-
-        // STEP 1: load pertinent miner information
-        LibGenius.MinerStorage memory m = minerStorage[msg.sender][minerKey];
-
-        // STEP 2: upgrade rules and restrictions
-        //
-        // - The miner must exist.
-        if (m.promiseDays == 0) {
-            // If they are upgrading an Exodus'd miner, then that's cool!  This
-            // will net more benefit to the entire Genius economy.
-            revert EMinerNotActive();
-        }
-
-        // - Miner cannot be in the auction pool.  Auctioned Miners are never
-        //   allowed to have any of their properties changed.
-        if (m.state & MINER_STATE_AUCTION != 0) {
-            revert EAuctionNotAllowed();
-        }
-
-        // - Miners with a Registered User or a Co-Owner are disallowed to
-        //   prevent transfers.
-// TODO: JOHNATHAN: let's discuss this.  Users MAY want to know that if there's an
-// account that can transfer user access, then they will not be able to do an
-// auction.  However, this can be quite a problem that we should discuss.  The purpose
-// of RU/CO access is to improve security, should an account get hacked or the main
-// owner loses access to their miner.  However, in the event that the Miner account
-// does get compromised, the hacker can simply send the Miner to auction.
-//
-// Perhaps a solution is to allow an auction *if* the RU/CO also approves of the
-// Miner going to auction?
-//
-// Or the end user will want to know that doing this to a Miner will not permit
-// it to ever go to auction...
-
-        // - Cannot be accessible by the Registered User or Co-Owner
-        // - Miners with a Registered User or a Co-Owner are disallowed to
-        //   prevent transfers, and a Guaranteed Miner is one that is guaranteed
-        //   to remain under the same account and not end early.
-// TODO: perhaps a Guaranteed Miner should not extend its days?  For example,
-// the GAN protocol may need a Miner to guarantee that they also will not mine
-// beyond the reasonable period...
-        if (m.state & MINER_STATE_RUACCESS != 0 ||
-            m.share & MINER_SHARE_COACCESS != 0
-        ) {
-            revert EOwnerExclusiveRequired();
-        }
-
-        // STEP 3: burn the user's latest edition GENFT
-        _v2nftController.burnGenft(msg.sender, genftId);
-
-        // TODO !!!!
-        // Checklist of things to be sure this remains compatible...
-//        //  -> Exodus
-//        //  -> Non Transferable
-//        //  -> Policy?
-//        //  -> Auctioned?
-//        //  -> startDay?
-//        //  -> promiseDays?
-//        //  -> rsPremiumDay? -- -- -- not possible for rsPremiumDay to be set!
-//        //  -> rewardShares?
-//        //  -> penaltyDelta?
-//        //  -> ended? -- -- -- not possible for 'ended' to be set!
-//        //  -> principal?
-//        //  -> debtIssueRate?
-
-        // FINALLY: Set the Miner's flag, and we are done!
-// TODO: we could probably be more DRY and just return 'true' as to whether this
-// flag can be set or not.
-//        miner.state |= flag;
-        minerStorage[msg.sender][minerKey].state = uint8(m.state | flag);
-//        emit MiningNowGuaranteed(msg.sender, uint24(minerKey));
     }
 
 // TODO: refactor and re-plan Exodus :(

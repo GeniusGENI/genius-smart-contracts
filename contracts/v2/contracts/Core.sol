@@ -332,9 +332,7 @@ interface IMinersAccess is IMinersPublic {
 // TODO: discuss: we may not need this at all... if v2 can successfully work with RRC / Editions / Etc :(
     function delegateBurnGenft(address _account, uint256 _genftId) external;
 
-    function lockRegistration(address _owner) external;
-
-    function unlockRegistration(address _owner) external;
+    function assignmentLock(LibGenius.MinerOwnerKey calldata param) external;
 
     function extendMiner(LibGenius.PackedAbilityExtendMiner calldata param)
         external returns(
@@ -351,6 +349,9 @@ interface IMinersAccess is IMinersPublic {
     function setComment(LibGenius.MinerOwnerKey calldata packed) external;
 
     function setTrust(LibGenius.PackedAbilitySetTrust calldata param) external;
+
+    function setGuaranteed(LibGenius.MinerOwnerKey calldata param)
+        external returns(LibGenius.MinerStorage memory miner);
 
     // Required for the Calendar contract
     function calendarSummarize(uint256 increase) external;
