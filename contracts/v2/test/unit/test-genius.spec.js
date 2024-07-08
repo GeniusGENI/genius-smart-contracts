@@ -953,10 +953,45 @@ describe("Genius Contract", function () {
 
     }); // end "canClaim Function"
 
+
+
+//    /**
+//     * @dev Adds the entirety of GENI from the account to be extra revenue for
+//     * Advanced Miners.
+//     */
+//    function addRevenue(uint256 amount) external nonReentrant {
+//// TODO: do we even need to worry about reentrancy?
+//        // Exile the tokens so miners can extract them
+//        _exile(msg.sender, amount);
+//        _v2calendar.increaseRevenue(amount);
+//    }
+// TODO -- solidity Nat Spec (comments) on what the function does is wrong. Update.
     describe("addRevenue Function", function () {
-        it("test1", async function () {
+        let initBalance;
+
+        beforeEach(async function () {
+            const initBalance = await genius.balanceOf(addr1.address);
+        });
+
+        it("exile more than balance results in ERC1618InsufficientBalance", async function () {
+            await expect(
+                genius.addRevenue(
+                initBalance.mul(2))
+            ).to.be.revertedWith("ERC1618InsufficientBalance");
+        });
+
+        it("x sent to exile", async function () {
             expect(0, "not implemented").to.be.equal(1);
         });
+
+        it("sender balance reduced by x", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
+        it("calendar revenue increased by x", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
     }); // end "addRevenue Function"
 }); // // end "Genius Contract"
 
