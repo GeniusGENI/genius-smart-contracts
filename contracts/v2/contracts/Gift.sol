@@ -326,7 +326,7 @@ contract Gift is GeniusCore, AssemblyERC20 {
         unchecked {
             _mint(
                 _to,
-                _baseGenius(_genius, _v2miners.shareRate()) * SHARE_PRECISION
+                _baseGenius(_genius, _v2miners.g_share().rate) * SHARE_PRECISION
                     / INITIAL_SHARE_RATE
             );
         }

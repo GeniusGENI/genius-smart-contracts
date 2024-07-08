@@ -129,6 +129,7 @@ contract Miners is GeniusCore {
 //        _legacyGenius = IERC20(GENIUS_CONTRACT_LEGACY);
 
         // Genius contracts
+        _v2auctions = IAuctionsAccess(GENIUS_CONTRACT_AUCTIONS);
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
         _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
 // TODO: calling a function by using _v2gift will add 40 bytes of contract byte code
@@ -158,7 +159,6 @@ contract Miners is GeniusCore {
 // the QA phrase is complete, these contracts will become internal again.
     IAuctionsAccess internal immutable _v2auctions;
     ICalendarAccess internal immutable _v2calendar;
-    ICollateralAuctionsAccess internal immutable _v2collateralAuctions;
     IVaultAccess internal immutable _v2vault;
 //    IGiftPublic internal immutable _v2gift;
 
@@ -219,44 +219,6 @@ contract Miners is GeniusCore {
      *
      *
      **************************************************************************/
-
-    // This Share structure will always be read, and it specifically holds only
-    // information on advanced shares and the actual share rate.
-    struct AdvShareStorage {
-// So what will the total amount of shares be? :(
-// For advanced shares, this will be ~2^86.556
-// I propose that we have a max Basic Locked supply!!!
-// As for Advanced Shares, we are already at ~2^86.4, which is almost 100% capacity!
-// Don't chance it by lowering the storage size for advanced shares...
-        uint96 amount;
-        uint96 pending;
-        // The rate that shares can be acquired in GENI tokens, with Genius
-        // decimal precision.  This is the same regardless of the Miner Policy.
-        uint64 rate;
-    }
-
-    // Since Basic Miners are limited, make them do the extra read!  Fuckers.
-    struct BasicShareStorage {
-// TODO: implement a system-wide max of uint88 basic shares
-        uint88 amount;
-
-// TODO: implement a max of uint80 basic shares per day being added to the
-// system.  Therefore, the Mining contract will check this variable when adding
-// Basic shares to the system.  If the amount of shares goes over, then the
-// function needs to revert with a message stating so *AND* supply the amount of
-// basic mining shares REMAINING that may be allotted.
-        uint80 pending;
-
-// TODO: the max BASIC locked up in 1,000 years will be ~2^82.35
-// For advanced supply locked, since this number can include Genius Credit that
-// is locked up, that will be (in 1,000 years) ~2^83.05
-//
-// Therefore, this number should not be... uint88
-//
-// TODO: since there is a cap on Basic Miner shares, then the amount locked may
-// be lesser than uint88... research needed!
-        uint88 mining;
-    }
 
 // TODO: we need to find a way to restrict ERA mining -- like, allow the
 // Miner's Share beneficiary to also call the ERA mining function?
@@ -342,12 +304,6 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
-    struct AdvShare {
-        uint256 amount;
-        uint256 pending;
-        uint256 rate;
-    }
-
     /***************************************************************************
      *
      * LEGACY
@@ -393,8 +349,8 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
-    AdvShareStorage public g_share;
-    BasicShareStorage public g_basicShare;
+    LibGenius.AdvShareStorage public g_share;
+    LibGenius.BasicShareStorage public g_basicShare;
 
     // Maps the Owner (address) and Miner Key (uint256) to the MinerStorage struct
 // TODO: gas optimization -- use arrays? :D  what are the trade-offs?
@@ -1071,7 +1027,7 @@ contract Miners is GeniusCore {
 // TODO: gas optimization
         uint256 shareAmount = m.share & MINER_SHARE_MASK_AMOUNT;
         unchecked {
-            BasicShareStorage memory bs = g_basicShare;
+            LibGenius.BasicShareStorage memory bs = g_basicShare;
 
             // No need to incredment the amount of Advanced Miner Genius that is
             // locked up because we derive it by subtracting the value of the
@@ -1212,22 +1168,6 @@ contract Miners is GeniusCore {
      *
      *
      **************************************************************************/
-
-// TODO: if we absolutely need the contract byte space, removing this and having
-// all other Contracts call `g_share().rate` will save 53 bytes :(
-    function shareRate() external view returns(uint64 rate) {
-        return g_share.rate;
-    }
-
-// TODO: search for functions that call shareRate() and fetch g_share.rate instead :(
-
-//    /**
-//     * @dev Breaks down the supply of Miners that are dedicated to advanced,
-//     * basic, and credit :)
-//     */
-//    function lockedSupply() external view {
-// TODO: implement
-//    }
 
     /**
      * @dev Assigns another user account to be able to manage access for any
@@ -1741,15 +1681,20 @@ contract Miners is GeniusCore {
             }
 
             // STEP 4: attempt to cancel the Genius auction
-            if (packed.auctionType == AuctionType.Genius) {
-                auctionCanceled = _v2auctions.cancel(
-                    packed.auctionIndex, packed.owner, packed.minerKey);
-            }
-            // Else the Auction Type must be Collateral
-            else {
-                auctionCanceled = _v2collateralAuctions.cancel(
-                    packed.auctionIndex, packed.owner, packed.minerKey);
-            }
+// TODO: implement
+// Auction + Collateral Auction contracts should be combined!!
+            auctionCanceled = _v2auctions.cancel(
+                packed.auctionIndex, packed.owner, packed.minerKey);
+
+//            if (packed.auctionType == AuctionType.Genius) {
+//                auctionCanceled = _v2auctions.cancel(
+//                    packed.auctionIndex, packed.owner, packed.minerKey);
+//            }
+//            // Else the Auction Type must be Collateral
+//            else {
+//                auctionCanceled = _v2collateralAuctions.cancel(
+//                    packed.auctionIndex, packed.owner, packed.minerKey);
+//            }
 
             // If the auction was successfully canceled, then remove the flag on
             // behalf of the Miners contract.
@@ -2730,7 +2675,7 @@ contract Miners is GeniusCore {
             unchecked {
 // TODO: gas optimization: is this the most optimal way to update the data?
 // Perhaps we can do something like ( , , ) = ( , , ) ?
-                BasicShareStorage memory bs = g_basicShare;
+                LibGenius.BasicShareStorage memory bs = g_basicShare;
                 bs.amount -= uint88(amount);
                 bs.mining -= uint88(mining);
                 g_basicShare = bs;
@@ -2741,7 +2686,7 @@ contract Miners is GeniusCore {
 
         // Else: Advanced Mining
         else {
-            AdvShareStorage memory shareData = g_share;
+            LibGenius.AdvShareStorage memory shareData = g_share;
             csr = shareData.rate;
             // Overflow not possible: for the same reason above.
             unchecked {
@@ -2761,7 +2706,7 @@ contract Miners is GeniusCore {
 // with _rateIncrease = 0.
     function _updateShares(uint256 _rateIncrease) internal {
         // STEP 1A: update advanced share accounting
-        AdvShareStorage memory shareData = g_share;
+        LibGenius.AdvShareStorage memory shareData = g_share;
 // TODO: gas optimization
 // Is there any way to get rid of storing _rate into memory? =X
         uint256 _rate;
@@ -2808,7 +2753,7 @@ contract Miners is GeniusCore {
         // STEP 2A: update basic share accounting
 // TODO: is it more gas efficient to load g_basicShare to memory, alter that
 // memory slot, and then save it?
-        BasicShareStorage memory basicData = g_basicShare;
+        LibGenius.BasicShareStorage memory basicData = g_basicShare;
         if (basicData.pending != 0) {
             unchecked {
                 basicData.amount += basicData.pending;
@@ -3203,7 +3148,7 @@ contract Miners is GeniusCore {
         else {
 // TODO: check if we are even saving gas by using the cached structure
 // (use the gas policy sheet for Miner Struct)
-            BasicShareStorage memory bs = g_basicShare;
+            LibGenius.BasicShareStorage memory bs = g_basicShare;
             unchecked {
                 // Enforce limitation on the number of Basic Shares allowed
                 // within the Genius economy.

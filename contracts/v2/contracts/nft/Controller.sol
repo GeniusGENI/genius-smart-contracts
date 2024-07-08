@@ -1334,13 +1334,15 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         // or Shares weight.
         if (_packed.weight != 0) {
             if (_packed.mode == MODE_GENIUS) {
-                // Step 1: Get the Share Rate (cached)
-                DayShare memory ds = _dayShare;
-                if (currentGeniusDay() > ds.day) {
-                    ds.day = uint24(currentGeniusDay());
-                    ds.shareRate = _v2miners.shareRate();
-                    _dayShare = ds;
-                }
+//                // Step 1: Get the Share Rate (cached)
+// TODO: research
+// I DO NOT BELIEVE THIS IS NECESSARY!  Remove it if that is the case :)
+//                DayShare memory ds = _dayShare;
+//                if (currentGeniusDay() > ds.day) {
+//                    ds.day = uint24(currentGeniusDay());
+//                    ds.shareRate = _v2miners.shareRate();
+//                    _dayShare = ds;
+//                }
 
                 // Step 2: Convert the Genius amount to Shares.  Of course, this
                 // is merely an estimate, and that is OK.  The Shares amount
