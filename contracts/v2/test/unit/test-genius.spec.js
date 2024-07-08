@@ -8,7 +8,7 @@ const { PackedSettleGeniusCredit, PackedNewGeniusMiner, TotalCreditStorage, Refu
        } = require('../../utils/structures.js');
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares, modifyAllContractsFile,
-        checkDataFitsClass} = require('../../utils/index.js');
+        checkDataFitsClass, genMTree} = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME, GENIUS_PRECISION, MIN_PUMPABLE_RATE, PHI_PRECISION, PHI,
         GENIUS_AND_VAULT_PRECISION, VAULT_PRECISION, MAX_REDEEM_RATE, PHI_NPOW_1,
         MAX_ISSUE_RATE, PHI_NPOW_6, PREMIUM_PRECISION, NULL_ADDRESS, BASIC_MINER_FLAGS
@@ -559,9 +559,145 @@ describe("Genius Contract", function () {
     }); // end "phase3 Function"
 
     describe("claimGenius Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        const [root, tree] = genMTree(claimList);
+        const leaf = tree.getLeaves()[0]; // get the leaf
+        console.log({leaf});
+
+        const participant = leaf[0];
+        const amount = leaf[1];
+
+        const proof = tree.getHexProof(leaf);
+        cont mintNft = true;
+
+        it("Calling before EXODUS_DEADLINE_DAY reverts with EWaitUntilDeadline", async function () {
+            const cgd = await genius.getCurrentGeniusDay();
+            expect(cgd > EXODUS_DEADLINE_DAY, "cgd > edd").to.be.true;
+
+            genius.claimGenius(addr1.address, 0, [], false)
+                .to.be.revertedWith("EWaitUntilDeadline");
         });
+
+        describe("reverts w/ NoClaimExists if already claimed", function () {
+            it("claimed first on v1, reverts with NoClaimExists", async function () {
+                await myContracts.v1.geniusContractV1.claimGenius(
+                    participant, amount, proof, mintNft);
+
+                await expect(
+                    genius.claimGenius(
+                    participant, amount, proof, mintNft))
+                    .to.be.revertedWith("NoClaimExists");
+            });
+
+            it("claimed first on v2, reverts with NoClaimExists", async function () {
+                await genius.claimGenius(
+                    participant, amount, proof, mintNft);
+
+                await expect(
+                    genius.genius.claimGenius(
+                    participant, amount, proof, mintNft))
+                    .to.be.revertedWith("NoClaimExists");
+            });
+        )}; // end "reverts w/ NoClaimExists if already claimed"
+
+        it("no claim reverts with NoClaimExists", async function () {
+            // override higher scope
+            const participant = addr1.address;
+            const amount = 0;
+            const proof = [];
+            cont mintNft = true;
+
+            await expect(
+                genius.claimGenius(
+                participant, amount, proof, mintNft))
+                .to.be.revertedWith("NoClaimExists");
+
+            await expect(
+                genius.claimGenius(
+                NULL_ADDRESS, amount, proof, mintNft))
+                .to.be.revertedWith("NoClaimExists");
+
+        });
+
+        it("not claimed, initially", async function () {
+            const isClaimed = await genius.claimed(participant);
+            expect(isClaimed).to.be.false;
+        });
+
+        describe("sender is 'participant'", function () {
+            console.log("unable to test unless we override merkle root")
+            it("participant receives total geni", async function () {
+                this.skip();
+                expect(0, "not implemented").to.be.equal(1);
+            });
+
+            it("ClaimGenius emitted with full genius value", async function () {
+                this.skip();
+                expect(0, "not implemented").to.be.equal(1);
+            });
+
+            it("claimed gets set to true", async function () {
+                this.skip();
+                expect(0, "not implemented").to.be.equal(1);
+            });
+
+            it("nft minted", async function () {
+                this.skip();
+                expect(0, "not implemented").to.be.equal(1);
+            });
+
+        }); // end "sender is participant"
+
+        describe("sender is not 'participant'", function () {
+            const sender = addr1;
+            let senderBalanceInit;
+            let participantBalanceInit;
+
+            beforeEach(async function () {
+                senderBalanceInit = await genius.balanceOf(sender.address);
+                participantBalanceInit = await genius.balanceOf(participant);
+                await genius.connect(addr1).claimGenius(participant, amount, proof, mintNft);
+            });
+
+            it("sender receives 100 geni", async function () {
+                const senderBalance = await genius.balanceOf(addr1.address);
+                expect(senderBalance.sub(senderBalanceInit))
+                     .to.equal(100 * GENI_PRECISION);
+            });
+
+            it("participant receives (amount - 100) geni", async function () {
+                const participantBalance = await genius.balanceOf(participant);
+                expect(participantBalance.sub(participantBalanceInit))
+                     .to.equal((amount.sub(GENIUS_PRECISION.mul(100))));
+            });
+
+            it("ClaimGenius emitted with full genius amount value", async function () {
+                await expect(genius.connect(addr1).claimGenius(participant, amount, proof, mintNft))
+                    .to.emit(genius, 'ClaimGenius')
+                    .withArgs(participant, amount, sender.address);
+            });
+
+            it("claimed gets set to true", async function () {
+                const isClaimed = await genius.claimed(participant);
+                expect(isClaimed).to.be.true;
+            });
+
+            it("nft minted", async function () {
+                await expect(genius.connect(addr1).claimGenius(participant, amount, proof, mintNft))
+                    .to.emit(genius, 'GenftNewClaim');
+            });
+
+// TODO -- we want to make sure it is the sender that gets a new nft
+            it("nft minted to sender", async function () {
+                event = getEventsByName(contract, receipt, eventName) {
+
+                it("test1", async function () {
+                    expect(0, "not implemented").to.be.equal(1);
+                });
+
+            });
+
+        }); // end "sender is not participant"
+
     }); // end "claimGenius Function"
 
     describe("proofOfBenevolence Function", function () {
