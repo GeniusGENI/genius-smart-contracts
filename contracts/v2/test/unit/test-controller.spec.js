@@ -322,6 +322,22 @@ describe("Controller Contract", function () {
                 .to.be.revertedWith("ENullAddress");
         });
 
+// TODO --  removing first item in editions results in infinite loop
+        it("expelling editions(0) works", async function () {
+            // Get the current length of editions
+            const editionsLength = await controller.editionLengthMock();
+            expect(editionsLength, "editionsLength should not be empty")
+                .to.not.equal(0);
+
+            const editionToExpel = await controller.editions(0);
+            await controller.connect(owner).expelEdition(editionToExpel);
+
+            // Ensure there are no editions left
+            const finalEditionsLength = await controller.editionLengthMock();
+            expect(finalEditionsLength - editionsLength, "length-=1")
+                .to.equal(1);
+        });
+
         it("does not revert if there are no editions", async function () {
             // Get the current length of editions
             const editionsLength = await controller.editionLengthMock();
@@ -367,6 +383,7 @@ describe("Controller Contract", function () {
                 await controller.connect(owner).newEdition(newEdition, reserved);
             });
 
+// TODO -- review this and whole describe
             it("deletes editionStorage[_edition]", async function () {
                 await controller.connect(owner).expelEdition(edition);
                 const editionStorage = await controller.editionStorage(edition);
