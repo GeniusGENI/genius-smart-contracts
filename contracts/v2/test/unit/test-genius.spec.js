@@ -123,11 +123,6 @@ describe("Genius Contract", function () {
     });
 
     describe("Basic Tests", function () {
-        it("_v1genius assigned correctly", async function () {
-            const expected = myContracts.v1.geniusContractV1.address;
-
-            expect(0, "not implemented").to.be.equal(1);
-        });
 
 // TODO -- we take this as parameter but ignore it
         it("grantor assigned IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaGrantor()", async function () {
@@ -143,12 +138,21 @@ describe("Genius Contract", function () {
             expect(treasury).to.be.equal(v1treasury);
         });
 
+// TODO -- implement in mock
+        it("_v1genius assigned correctly", async function () {
+            const expected = myContracts.v1.geniusContractV1.address;
+
+            expect(0, "not implemented").to.be.equal(1);
+        });
+
 // TODO -- we take this as parameter but ignore it
+// TODO -- implement in mock
         it("_v2vault assigned correctly", async function () {
             const expected = vault.address;
             expect(0, "not implemented").to.be.equal(1);
         });
 
+// TODO -- implement in mock
         it("_v2calendar assigned correctly", async function () {
             const expected = calendar.address;
             expect(0, "not implemented").to.be.equal(1);
@@ -967,33 +971,61 @@ describe("Genius Contract", function () {
 //    }
 // TODO -- solidity Nat Spec (comments) on what the function does is wrong. Update.
     describe("addRevenue Function", function () {
-        let initBalance;
+        let balInit, supplyBefore, amount, todayBefore;
 
         beforeEach(async function () {
-            const initBalance = await genius.balanceOf(addr1.address);
+            balInit = await genius.balanceOf(addr1.address);
+            supplyBefore = new ERC1618Supply(... await genius.supply());
+            todayBefore = new TodayStorage(... await calendar.today());
+
+            amount = balInit;
         });
 
         it("exile more than balance results in ERC1618InsufficientBalance", async function () {
             await expect(
-                genius.addRevenue(
-                initBalance.mul(2))
+                genius.connect(addr1).addRevenue(
+                balInit.mul(2))
             ).to.be.revertedWith("ERC1618InsufficientBalance");
         });
 
-        it("x sent to exile", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        it("amount sent to exile", async function () {
+            await genius.connect(addr1).addRevenue(amount);
+            supplyAfter = new ERC1618Supply(... await genius.supply());
+
+            expect(supplyBefore.exiled.add(amount))
+                 .to.be.equal(supplyAfter.exiled);
         });
 
-        it("sender balance reduced by x", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        it("sender balance reduced by amount", async function () {
+            await genius.connect(addr1).addRevenue(amount);
+            const balFinal = await genius.balanceOf(addr1.address);
+
+            expect(balFinal).to.be.equal(balInit.sub(amount));
         });
 
-        it("calendar revenue increased by x", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        it("calendar revenue increased by amount", async function () {
+            await genius.connect(addr1).addRevenue(amount);
+            const todayAfter = new TodayStorage(... await calendar.today());
+
+            expect(todayAfter.revenue.sub(todayBefore.revenue)).to.be.equal(amount);
         });
 
     }); // end "addRevenue Function"
 }); // // end "Genius Contract"
+
+// TODO -- test with Mock Contract
+    describe("_updateSupplyBySummary Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "_updateSupplyBySummary Function"
+
+// TODO -- test with Mock Contract
+    describe("_admitBySummary Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "_admitBySummary Function"
 
 
 /************************************************************************************
