@@ -169,7 +169,7 @@ describe("Controller Contract", function () {
 
         it("editions(0) has V1_GENIUS_CONTRACT_NFT_001_EDITION", async function () {
             const myAddress = await controller.editions(0);
-            expect(0)
+            expect(myAddress)
                 .to.be.equal(V1_GENIUS_CONTRACT_NFT_001_EDITION);
         });
 
@@ -190,14 +190,18 @@ describe("Controller Contract", function () {
             });
 
             it("claimStorage", async function () {
-                const myCs = await controller.claimStorage(addr1.address, 0);
+                // add a claimStorage, otherwise we get reverts and errors
+                const nullCs = new ClaimStorage();
+                await controller.pushClaimStorageMock(addr1.address, nullCs);
+
+                const myCs = await controller.getClaimStorageMock(addr1.address, 0);
                 const fits = checkDataFitsClass(myCs, ClaimStorage)
                 expect(fits).to.be.true;
             });
 
             it("lastClaimBlock", async function () {
                 const myLcb = await controller.lastClaimBlock(addr1.address);
-                expect(myLcb).to.be.a('BigNumber', 'lastClaimBlock should be a BigNumber');
+                expect(hre.ethers.BigNumber.isBigNumber(myLcb)).to.be.true;
             });
 
             it("editionStorage", async function () {
@@ -219,22 +223,189 @@ describe("Controller Contract", function () {
                 expect(fits).to.be.true;
             });
 
-        });
-
+        }); // end "Correct Data Types"
 
     }); // end "Basic Tests"
 
     describe("newEdition Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        let newEdition, reserved;
+
+        before(async function () {
+// TODO -- update to edition.address once edition is deploying
+            newEdition = dai.address;
+            reserved = 25;
         });
+
+        it("call w/o grantor reverts with EUnauthorized", async function () {
+            await expect(controller.connect(addr1).newEdition(newEdition, reserved))
+                .to.be.revertedWith("EUnauthorized");
+        });
+
+        it("non-edition nft as newEdition reverts w/ E???", async function () {
+            await expect(controller.connect(addr1).newEdition(newEdition, reserved))
+                .to.be.revertedWith("E???");
+        });
+
+        it("if newEdition == null, reverts with ENullAddress", async function () {
+            await expect(controller.connect(owner).newEdition(NULL_ADDRESS, reserved))
+                .to.be.revertedWith("ENullAddress");
+        });
+
+        it("if edition already exists, reverts with EEditionAlreadyExists", async function () {
+            await controller.connect(owner).newEdition(newEdition, reserved);
+            await expect(controller.connect(owner).newEdition(newEdition, reserved))
+                .to.be.revertedWith("EEditionAlreadyExists");
+        });
+
+        describe("after success", function () {
+            let eIndex, txReceipt;
+
+            beforeEach(async function () {
+                eIndex = await controller.editionLengthMock();
+                txReceipt = await controller.connect(owner).newEdition(newEdition, reserved);
+            });
+
+            it("latest editions is newEdition", async function () {
+                const edition = await controller.editions(eIndex);
+                expect(edition).to.equal(newEdition);
+            });
+
+            it("editionStorage[newEdition] created w/ correct values", async function () {
+                const editionStorage = await controller.editionStorage(newEdition);
+                const block = await ethers.provider.getBlock("latest");
+                const currentTime = block.timestamp;
+                const startTime = editionStorage.startTime;
+
+                expect(Math.abs(startTime - currentTime)).to.be.lessThan(30,
+                    "startTime is not within 30 seconds of the current block timestamp");
+                expect(editionStorage.reserved).to.equal(reserved,
+                    "reserved value mismatch");
+            });
+
+            it("_latestEdition = newEdition", async function () {
+                const latestEdition = await controller.latestEditionMock();
+                console.log({latestEdition})
+                expect(latestEdition).to.equal(newEdition);
+            });
+
+            it("NewEdition event emitted w/ correct values", async function () {
+                await expect(txReceipt)
+                    .to.emit(controller, "NewEdition")
+                    .withArgs(newEdition);
+            });
+
+        }); // end "after success"
+
     }); // end "newEdition Function"
 
     describe("expelEdition Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        let edition;
+        let newEdition;
+        let reserved;
+
+        beforeEach(async function () {
+            newEdition = dai.address;
+            reserved = 25;
+
+            // Add a new edition first to ensure there is an edition to expel
+            await controller.connect(owner).newEdition(newEdition, reserved);
+            edition = newEdition; // We will use this edition for expelEdition tests
         });
+
+        it("call w/o grantor reverts with EUnauthorized", async function () {
+            await expect(controller.connect(addr1).expelEdition(edition))
+                .to.be.revertedWith("EUnauthorized");
+        });
+
+        it("reverts w/ ENullAddress if edition == NULL", async function () {
+            await expect(controller.connect(owner).expelEdition(NULL_ADDRESS))
+                .to.be.revertedWith("ENullAddress");
+        });
+
+        it("does not revert if there are no editions", async function () {
+            // Get the current length of editions
+            const editionsLength = await controller.editionLengthMock();
+
+            console.log({editionsLength})
+
+            // Loop through and expel all editions
+            for (let i = 0; i < editionsLength; i++) {
+                console.log("reverting i: ", i)
+                const editionToExpel = await controller.editions(0);
+                console.log({editionToExpel});
+                await controller.connect(owner).expelEdition(editionToExpel);
+            }
+
+            // Ensure there are no editions left
+            const finalEditionsLength = await controller.editionLengthMock();
+            expect(finalEditionsLength, "Editions array should be empty").to.equal(0);
+
+            // Attempt to expel an edition when there are no editions left should not revert
+            await expect(controller.connect(owner).expelEdition(newEdition))
+                .to.not.be.reverted;
+        });
+
+        it("reverts w/ EEditionNotFound if edition not in editions", async function () {
+            const nonExistentEdition = ethers.Wallet.createRandom().address;
+            await expect(controller.connect(owner).expelEdition(nonExistentEdition))
+                .to.be.revertedWith("EEditionNotFound");
+        });
+
+        it("removing end edition, _lastEdition becomes null", async function () {
+            const editionsLength = await controller.editionLengthMock();
+            const editionToExpel = await controller.editions(editionsLength - 1);
+            await controller.connect(owner).expelEdition(editionToExpel);
+
+            const latestEdition = await controller.latestEditionMock();
+            expect(latestEdition).to.equal(NULL_ADDRESS);
+        });
+
+        describe("after success", function () {
+
+            beforeEach(async function () {
+                // Ensure the edition is added before each successful test
+                await controller.connect(owner).newEdition(newEdition, reserved);
+            });
+
+            it("deletes editionStorage[_edition]", async function () {
+                await controller.connect(owner).expelEdition(edition);
+                const editionStorage = await controller.editionStorage(edition);
+                expect(editionStorage.startTime).to.equal(0);
+                expect(editionStorage.reserved).to.equal(0);
+            });
+
+            it("emits EditionExpelled with correct vals", async function () {
+                await expect(controller.connect(owner).expelEdition(edition))
+                    .to.emit(controller, 'EditionExpelled')
+                    .withArgs(edition);
+            });
+
+            it("reduces editions.length by 1", async function () {
+                const initialLength = await controller.editionLengthMock();
+                await controller.connect(owner).expelEdition(edition);
+                const finalLength = await controller.editionLengthMock();
+                expect(finalLength).to.equal(initialLength - 1);
+            });
+
+            it("keeps all other editions in editions", async function () {
+                // Assuming we need to add more editions for this test
+                const edition1 = ethers.Wallet.createRandom().address;
+                const edition2 = ethers.Wallet.createRandom().address;
+                await controller.connect(owner).newEdition(edition1, reserved);
+                await controller.connect(owner).newEdition(edition2, reserved);
+
+                await controller.connect(owner).expelEdition(edition1);
+                const remainingEditions = await controller.editions();
+
+                expect(remainingEditions).to.include(newEdition);
+                expect(remainingEditions).to.include(edition2);
+                expect(remainingEditions).to.not.include(edition1);
+            });
+
+        }); // end "after success"
+
     }); // end "expelEdition Function"
+
 
     describe("setReserved Function", function () {
         it("test1", async function () {

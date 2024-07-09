@@ -217,6 +217,16 @@ contract MockController is NftController {
         return _dayShare;
     }
 
+    function getClaimStorageMock(address _address, uint256 _index) external view returns (ClaimStorage memory) {
+        return claimStorage[_address][_index];
+    }
+
+    function editionLengthMock() external view returns (uint256) {
+        return editions.length;
+    }
+
+
+
     /***************************************************************************
      *
      *
@@ -224,6 +234,14 @@ contract MockController is NftController {
      *
      *
      **************************************************************************/
+
+    // Function to load a ClaimStorage element
+    function pushClaimStorageMock(
+        address _address,
+        ClaimStorage memory newClaimStorage
+    ) external {
+        claimStorage[_address].push(newClaimStorage);
+    }
 
     /***************************************************************************
      *
