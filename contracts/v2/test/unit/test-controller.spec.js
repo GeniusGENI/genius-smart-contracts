@@ -5,7 +5,8 @@
 
 const { PackedSettleGeniusCredit, PackedNewGeniusMiner, TotalCreditStorage, RefundStorage,
         MinerCreditStorage, CreditAccountingStorage, CreditRateStorage, RefundAccounting,
-        TodayStorage, ERC1618Supply, CalendarResults } = require('../../utils/structures.js');
+        TodayStorage, ERC1618Supply, CalendarResults, EditionStorage,
+        ClaimStorage, DayShare } = require('../../utils/structures.js');
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares, modifyAllContractsFile,
         checkDataFitsClass, genMTree, getEventsByName} = require('../../utils/index.js');
@@ -13,7 +14,8 @@ const { GENIUS_LAUNCH_TIME, GENIUS_PRECISION, MIN_PUMPABLE_RATE, PHI_PRECISION, 
         GENIUS_AND_VAULT_PRECISION, VAULT_PRECISION, MAX_REDEEM_RATE, PHI_NPOW_1,
         MAX_ISSUE_RATE, PHI_NPOW_6, PREMIUM_PRECISION, NULL_ADDRESS, BASIC_MINER_FLAGS,
         PHI_NPOW_3, SUMMARY_REWARD_1_DAY, SUMMARY_REWARD_10_DAYS, SUMMARY_REWARD_100_DAYS,
-        SUMMARY_REWARD_1000_DAYS, EXODUS_DEADLINE_DAY} = require('../../utils/constants.js');
+        SUMMARY_REWARD_1000_DAYS, EXODUS_DEADLINE_DAY, V1_GENIUS_CONTRACT_NFT_001_EDITION,
+        NFT_001_EDITION_LAUNCH} = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 //const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
 //      } = require("./calculatedResults/calendar")
@@ -57,7 +59,7 @@ describe("Controller Contract", function () {
 
         // GENIUS_CONTRACT_COLLATERAL_AUCTIONS added because of bug
         const modifications = [
-//            { contractName: 'GENIUS_CONTRACT_NFT_CONTROLLER', address: "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44" },
+            { contractName: 'GENIUS_CONTRACT_NFT_CONTROLLER', address: "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f" },
 //            { contractName: 'GENIUS_CONTRACT_COLLATERAL_AUCTIONS', address: "0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1" },
         ];
         const pathToAllContracts = path.resolve(__dirname, '../../contracts/AllContracts.sol');
@@ -155,9 +157,71 @@ describe("Controller Contract", function () {
  *******************************************************************************/
 
     describe("Basic Tests", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        it("_v2calendar is correct", async function () {
+            const myAddress = await controller.v2calendarMock();
+            expect(myAddress).to.be.equal(calendar.address);
         });
+
+        it("_v2vault is correct", async function () {
+            const myAddress = await controller.v2vaultMock();
+            expect(myAddress).to.be.equal(vault.address);
+        });
+
+        it("editions(0) has V1_GENIUS_CONTRACT_NFT_001_EDITION", async function () {
+            const myAddress = await controller.editions(0);
+            expect(0)
+                .to.be.equal(V1_GENIUS_CONTRACT_NFT_001_EDITION);
+        });
+
+        it("editionStorage set correctly", async function () {
+            const myEditionStorage = new EditionStorage(... await
+                controller.editionStorage(V1_GENIUS_CONTRACT_NFT_001_EDITION));
+            const expected = new EditionStorage(NFT_001_EDITION_LAUNCH, 0);
+
+            expect(myEditionStorage).to.deep.equal(expected);
+        });
+
+        describe("Correct Data types", function () {
+            it("editions(0)", async function () {
+                const myAddress = await controller.editions(0);
+
+                expect(ethers.utils.isAddress(myAddress),
+                    "not a valid Ethereum address").to.be.true;
+            });
+
+            it("claimStorage", async function () {
+                const myCs = await controller.claimStorage(addr1.address, 0);
+                const fits = checkDataFitsClass(myCs, ClaimStorage)
+                expect(fits).to.be.true;
+            });
+
+            it("lastClaimBlock", async function () {
+                const myLcb = await controller.lastClaimBlock(addr1.address);
+                expect(myLcb).to.be.a('BigNumber', 'lastClaimBlock should be a BigNumber');
+            });
+
+            it("editionStorage", async function () {
+                const myEs = await controller.editionStorage(addr1.address);
+                const fits = checkDataFitsClass(myEs, EditionStorage)
+                expect(fits).to.be.true;
+            });
+
+            it("_latestEdition", async function () {
+                const myAddress = await controller.latestEditionMock();
+
+                expect(ethers.utils.isAddress(myAddress),
+                    "not a valid Ethereum address").to.be.true;
+            });
+
+            it("_dayShare", async function () {
+                const myDs = await controller.dayShareMock();
+                const fits = checkDataFitsClass(myDs, DayShare)
+                expect(fits).to.be.true;
+            });
+
+        });
+
+
     }); // end "Basic Tests"
 
     describe("newEdition Function", function () {

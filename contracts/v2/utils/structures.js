@@ -400,6 +400,34 @@ class PpsCalculationParams {
   }
 }
 
+class EditionStorage {
+    constructor(startTime = 0, reserved = 0) {
+        this.startTime = startTime;
+        this.reserved = BigNumber.from(reserved);
+    }
+}
+
+class ClaimStorage {
+    constructor(
+        readyBlock = 0,
+        chances = 0,
+        weight = 0,
+        salt = 0
+    ) {
+        this.readyBlock = readyBlock;
+        this.chances = BigNumber.from(chances);
+        this.weight = weight;
+        this.salt = salt;
+    }
+}
+
+class DayShare {
+    constructor(day = 0, shareRate = 0, unused = 0) {
+        this.day = day;
+        this.shareRate = BigNumber.from(shareRate);
+        this.unused = BigNumber.from(unused);
+    }
+}
 
 module.exports = {
   PackedNewGeniusMiner,
@@ -428,4 +456,7 @@ module.exports = {
   BasicShareStorage,
   RewardSummary,
   PpsCalculationParams,
+  EditionStorage,
+  ClaimStorage,
+  DayShare,
 };

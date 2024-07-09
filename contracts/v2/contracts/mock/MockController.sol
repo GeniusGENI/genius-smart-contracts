@@ -201,6 +201,22 @@ contract MockController is NftController {
      *
      **************************************************************************/
 
+    function v2calendarMock() external view returns(address) {
+        return address(_v2calendar);
+    }
+
+    function v2vaultMock() external view returns(address) {
+        return address(_v2vault);
+    }
+
+    function latestEditionMock() external view returns(address) {
+        return _latestEdition;
+    }
+
+    function dayShareMock() external view returns(DayShare memory) {
+        return _dayShare;
+    }
+
     /***************************************************************************
      *
      *
