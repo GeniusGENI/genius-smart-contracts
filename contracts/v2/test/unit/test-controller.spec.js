@@ -120,28 +120,135 @@ describe("Controller Contract", function () {
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
     });
 
-    describe("Basic Tests", function () {
 
-
-    }); // end "Basic Tests"
-
-// "Situational" Tests -- do later
+/*******************************************************************************
+ *                                SITUATIONAL TESTS                            *
+ *******************************************************************************/
 
 // TODO -- Situational Test
-    describe("test1 Function", function () {
-        it("test1", async function () {
+    describe("burnGenft Function", function () {
+        it("burnGenft", async function () {
             this.skip();
             expect(0, "not implemented").to.be.equal(1);
         });
-    }); // end "test1 Function"
+    }); // end "burnGenft Function"
 
-    // Unit Tests
-    describe("Function1 Function", function () {
+// TODO -- Situational Test
+    describe("burnGenftBatch Function", function () {
+        it("burnGenftBatch", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "burnGenftBatch Function"
+
+// TODO -- Situational Test
+    describe("mintNft Function", function () {
+        it("mintNft", async function () {
+            this.skip();
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "mintNft Function"
+
+
+/*******************************************************************************
+ *                                UNIT TESTS                                   *
+ *******************************************************************************/
+
+    describe("Basic Tests", function () {
         it("test1", async function () {
             expect(0, "not implemented").to.be.equal(1);
         });
-    }); // end "Function1 Function"
+    }); // end "Basic Tests"
 
+    describe("newEdition Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "newEdition Function"
+
+    describe("expelEdition Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "expelEdition Function"
+
+    describe("setReserved Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "setReserved Function"
+
+    describe("gasRebateLatestEdition Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "gasRebateLatestEdition Function"
+
+    describe("gasRebatePriorEdition Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "gasRebatePriorEdition Function"
+
+    describe("claimNft Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "claimNft Function"
+
+    describe("claimNftBatch Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "claimNftBatch Function"
+
+    describe("onERC1155Received Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "onERC1155Received Function"
+
+    describe("onERC1155BatchReceived Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "onERC1155BatchReceived Function"
+
+    describe("supportsInterface Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "supportsInterface Function"
+
+    describe("_deleteClaims Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "_deleteClaims Function"
+
+    describe("_validateClaim Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "_validateClaim Function"
+
+    describe("_processClaimToMint Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "_processClaimToMint Function"
+
+    describe("_rand Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "_rand Function"
+
+    describe("_probability Function", function () {
+        it("test1", async function () {
+            expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "_probability Function"
 
 
 }); // // end "Controller Contract"
