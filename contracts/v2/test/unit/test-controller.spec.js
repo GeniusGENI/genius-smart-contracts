@@ -146,61 +146,40 @@ describe("Controller Contract", function () {
 
 }); // // end "Controller Contract"
 
+/*******************************************************************************
+ *                                GRANTOR FUNCTIONS                            *
+ *******************************************************************************/
 
-/************************************************************************************
- *                                  GATED FUNCTIONS                                 *
- ************************************************************************************/
+// 1. newEdition
+// 2. expelEdition
+// 3. setReserved
 
-// 1.   forceShutdownNoPremium
-// 2.   distributeFsReward
-// 3.   permittedTransfer
-// 4.   exodus
-// 5.   mint
-// 6.   burn
-// 7.   exile
-// 8.   miningToExiled
-// 9.   vaultRelease
-// 10.  batch
-// 11.  admit
-// 12.  mintShareToken
-// 13.  transferToTreasury
-// 14.  updateSupplyBySummary
-// 15.  admitBySummary
-// 16.  releaseSharesAccounting
-// 17.  eePayout
-// 18.  eraPayout
-// 19.  nePayout
-// 20.  lePayout
-// 21.  neCreditPayout
-// 22.  leCreditPayout
+/*******************************************************************************
+ *                                CONTRACT GATED FUNCTIONS                     *
+ *******************************************************************************/
 
-/************************************************************************************
- *                                GRANTOR FUNCTIONS                                 *
- ************************************************************************************/
+// 1. burnGenft
+// 2. burnGenftBatch
+// 3. mintNft
 
-// 1.   changeTreasury
-// 2.   changeGrantor
+/*******************************************************************************
+ *                                UNGATED FUNCTIONS                            *
+ *******************************************************************************/
 
-/************************************************************************************
- *                                UNGATED FUNCTIONS                                 *
- ************************************************************************************/
+// 1. gasRebateLatestEdition
+// 2. gasRebatePriorEdition
+// 3. claimNft
+// 4. claimNftBatch
+// 5. onERC1155Received
+// 6. onERC1155BatchReceived
+// 7. supportsInterface
 
-// 1.   mintFree
-// 2.   claimGenius
-// 3.   proofOfBenevolence
-// 4.   price
-// 5.   marketcap
-// 6.   fdmc
-// 7.   tvl
-// 8.   virtualSupply
-// 9.   phase3
-// 10.  canClaim
-// 11.  addRevenue
+/*******************************************************************************
+ *                                INTERNAL FUNCTIONS                           *
+ *******************************************************************************/
 
-/************************************************************************************
- *                               INTERNAL FUNCTIONS                                 *
- ************************************************************************************/
-
-// 1.   _updateSupplyBySummary
-// 2.   _admitBySummary
-// 3.   _proofOfBenevolence
+// 1. _deleteClaims
+// 2. _validateClaim
+// 3. _processClaimToMint
+// 4. _rand
+// 5. _probability
