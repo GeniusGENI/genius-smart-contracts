@@ -209,6 +209,39 @@ contract MockGenius is Genius {
      *
      **************************************************************************/
 
+    function v1geniusMock() external view returns(address) {
+        return address(_v1genius);
+    }
+
+    function v2vaultMock() external view returns(address) {
+        return address(_v2vault);
+    }
+
+    function v2calendarMock() external view returns(address) {
+        return address(_v2calendar);
+    }
+
+    function updateSupplyBySummaryMock(
+        address beneficiary,
+        uint256 period,
+        CalendarResults memory results
+    ) external {
+        _updateSupplyBySummary(beneficiary, period, results);
+    }
+
+    function admitBySummaryMock(
+        address beneficiary,
+        uint256 period,
+        uint256 numPeriods
+    ) external {
+        _admitBySummary(beneficiary, period, numPeriods);
+    }
+
+    function getCurrentGeniusDayMock() external view returns (uint256){
+        return currentGeniusDay();
+    }
+
+
     /***************************************************************************
      *
      *

@@ -5,14 +5,15 @@
 
 const { PackedSettleGeniusCredit, PackedNewGeniusMiner, TotalCreditStorage, RefundStorage,
         MinerCreditStorage, CreditAccountingStorage, CreditRateStorage, RefundAccounting,
-        TodayStorage, ERC1618Supply } = require('../../utils/structures.js');
+        TodayStorage, ERC1618Supply, CalendarResults } = require('../../utils/structures.js');
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares, modifyAllContractsFile,
         checkDataFitsClass, genMTree, getEventsByName} = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME, GENIUS_PRECISION, MIN_PUMPABLE_RATE, PHI_PRECISION, PHI,
         GENIUS_AND_VAULT_PRECISION, VAULT_PRECISION, MAX_REDEEM_RATE, PHI_NPOW_1,
         MAX_ISSUE_RATE, PHI_NPOW_6, PREMIUM_PRECISION, NULL_ADDRESS, BASIC_MINER_FLAGS,
-        PHI_NPOW_3 } = require('../../utils/constants.js');
+        PHI_NPOW_3, SUMMARY_REWARD_1_DAY, SUMMARY_REWARD_10_DAYS, SUMMARY_REWARD_100_DAYS,
+        SUMMARY_REWARD_1000_DAYS, EXODUS_DEADLINE_DAY} = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 //const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
 //      } = require("./calculatedResults/calendar")
@@ -57,7 +58,7 @@ describe("Genius Contract", function () {
 
         // GENIUS_CONTRACT_COLLATERAL_AUCTIONS added because of bug
         const modifications = [
-//            { contractName: 'GENIUS_CONTRACT_TOKEN', address: "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f" },
+            { contractName: 'GENIUS_CONTRACT_TOKEN', address: "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44" },
 //            { contractName: 'GENIUS_CONTRACT_COLLATERAL_AUCTIONS', address: "0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1" },
         ];
         const pathToAllContracts = path.resolve(__dirname, '../../contracts/AllContracts.sol');
@@ -66,7 +67,7 @@ describe("Genius Contract", function () {
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
-        myContracts = await deployAll(false,  true);
+        myContracts = await deployAll(false,  false);
         genius = myContracts.v2.geniusContractV2;
         dai = myContracts.v2.daiContract;
         miners = myContracts.v2.minersContractV2;
@@ -80,13 +81,13 @@ describe("Genius Contract", function () {
 // TODO -- was unable to deploy mock genius. The issue was in:
 // "await vaultContractV2.connect(geniusOAWallet).beginCreditIssuance(daiContract.address, 1000000000000000)"
         // deploy mock genius
-//        genius = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockGenius.sol:MockGenius', {signer: owner});
-//        genius = await genius.deploy(GENIUS_OA, GENIUS_OA); // Grantor address as parameters for grantor, treasury
-//        await genius.deployed();
+        genius = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockGenius.sol:MockGenius', {signer: owner});
+        genius = await genius.deploy(GENIUS_OA, GENIUS_OA); // Grantor address as parameters for grantor, treasury
+        await genius.deployed();
 //        console.log(genius.address);
 
         // issue credit here because mockGenius is defined after regular contracts
-//        await vault.connect(geniusOAWallet).beginCreditIssuance(dai.address, 1000000000000000);
+        await vault.connect(geniusOAWallet).beginCreditIssuance(dai.address, 1000000000000000);
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -138,24 +139,25 @@ describe("Genius Contract", function () {
             expect(treasury).to.be.equal(v1treasury);
         });
 
-// TODO -- implement in mock
         it("_v1genius assigned correctly", async function () {
             const expected = myContracts.v1.geniusContractV1.address;
+            const myGenius = await genius.v1geniusMock();
 
-            expect(0, "not implemented").to.be.equal(1);
+            expect(myGenius).to.be.equal(expected);
         });
 
-// TODO -- we take this as parameter but ignore it
-// TODO -- implement in mock
         it("_v2vault assigned correctly", async function () {
             const expected = vault.address;
-            expect(0, "not implemented").to.be.equal(1);
+            const myVault = await genius.v2vaultMock();
+
+            expect(myVault).to.be.equal(expected);
         });
 
-// TODO -- implement in mock
         it("_v2calendar assigned correctly", async function () {
             const expected = calendar.address;
-            expect(0, "not implemented").to.be.equal(1);
+            const myCalendar = await genius.v2calendarMock();
+
+            expect(myCalendar).to.be.equal(expected);
         });
 
         it("claimed is of type bool", async function () {
@@ -579,229 +581,234 @@ describe("Genius Contract", function () {
         const mintNft = true;
 
         it("Calling before EXODUS_DEADLINE_DAY reverts with EWaitUntilDeadline", async function () {
-            const cgd = await genius.getCurrentGeniusDay();
-            expect(cgd > EXODUS_DEADLINE_DAY, "cgd > edd").to.be.true;
+            const cgd = await genius.getCurrentGeniusDayMock();
 
-            genius.claimGenius(addr1.address, 0, [], false)
+            await expect(
+                cgd < EXODUS_DEADLINE_DAY, "cgd should be < edd").to.be.true;
+
+            await expect(
+                genius.claimGenius(addr1.address, 0, [], false))
                 .to.be.revertedWith("EWaitUntilDeadline");
         });
 
+        describe("after EXODUS_DEADLINE_DAY", function () {
+            beforeEach(async function () {
+                await advanceBlockchainTime(ethers.provider, EXODUS_DEADLINE_DAY*24*3600);
+            });
 
-        it("claim[participant]==false reverts with NoClaimExists", async function () {
-            // override higher scope
-            const participant = addr1.address;
-            const amount = 0;
-            const proof = [];
-            const mintNft = true;
-
-            await expect(
-                genius.claimGenius(
-                participant, amount, proof, mintNft))
-                .to.be.revertedWith("NoClaimExists");
-
-            await expect(
-                genius.claimGenius(
-                NULL_ADDRESS, amount, proof, mintNft))
-                .to.be.revertedWith("NoClaimExists");
-
-        });
-
-        it("not claimed, initially", async function () {
-            const isClaimed = await genius.claimed(participant);
-            expect(isClaimed).to.be.false;
-        });
-
-// TODO -- WARNING -- The logic in the solidity code looks wrong and should be reviewed
-/// it seems like the potential for infinite claims due to
-        describe("reverts w/ NoClaimExists if already claimed", function () {
-            it("claimed first on v1, reverts with NoClaimExists", async function () {
-                await myContracts.v1.geniusContractV1.claimGenius(
-                    participant, amount, proof, mintNft);
+            it("claim[participant]==false reverts with NoClaimExists", async function () {
+                // override higher scope
+                const participant = addr1.address;
+                const amount = 0;
+                const proof = [];
+                const mintNft = true;
 
                 await expect(
                     genius.claimGenius(
                     participant, amount, proof, mintNft))
                     .to.be.revertedWith("NoClaimExists");
-            });
-
-            it("claimed first on v2, reverts with NoClaimExists", async function () {
-                await genius.claimGenius(
-                    participant, amount, proof, mintNft);
 
                 await expect(
                     genius.claimGenius(
-                    participant, amount, proof, mintNft))
+                    NULL_ADDRESS, amount, proof, mintNft))
                     .to.be.revertedWith("NoClaimExists");
+
             });
 
-            it("claimed first on v1, reverts with NoClaimExists", async function () {
-                await myContracts.v1.geniusContractV1.claimGenius(
-                    participant, amount, proof, mintNft);
-
-                await expect(
-                    genius.claimGenius(
-                    participant, amount, proof, mintNft))
-                    .to.be.revertedWith("NoClaimExists");
+            it("not claimed, initially", async function () {
+                const isClaimed = await genius.claimed(participant);
+                expect(isClaimed).to.be.false;
             });
 
-// TODO -- this should not even be a test, but things seemed strange
-            it("claimed first on v1, and v2, reverts with NoClaimExists", async function () {
-                await myContracts.v1.geniusContractV1.claimGenius(
-                    participant, amount, proof, mintNft);
+    // TODO -- WARNING -- The logic in the solidity code looks wrong and should be reviewed
+    /// it seems like the potential for infinite claims due to
+            describe("reverts w/ NoClaimExists if already claimed", function () {
+                it("claimed first on v1, reverts with NoClaimExists", async function () {
+                    await myContracts.v1.geniusContractV1.claimGenius(
+                        participant, amount, proof, mintNft);
 
-                try{
+                    await expect(
+                        genius.claimGenius(
+                        participant, amount, proof, mintNft))
+                        .to.be.revertedWith("NoClaimExists");
+                });
+
+                it("claimed first on v2, reverts with NoClaimExists", async function () {
                     await genius.claimGenius(
                         participant, amount, proof, mintNft);
-                }
-                catch{}
 
-                await expect(
-                    genius.claimGenius(
-                    participant, amount, proof, mintNft))
-                    .to.be.revertedWith("NoClaimExists");
-            });
+                    await expect(
+                        genius.claimGenius(
+                        participant, amount, proof, mintNft))
+                        .to.be.revertedWith("NoClaimExists");
+                });
 
-            it("MULTICLAIM claimed first on v2, reverts with NoClaimExists", async function () {
-                await genius.claimGenius(
-                    participant, amount, proof, mintNft);
+                it("claimed first on v1, reverts with NoClaimExists", async function () {
+                    await myContracts.v1.geniusContractV1.claimGenius(
+                        participant, amount, proof, mintNft);
 
-                await genius.claimGenius(
-                    participant, amount, proof, mintNft);
+                    await expect(
+                        genius.claimGenius(
+                        participant, amount, proof, mintNft))
+                        .to.be.revertedWith("NoClaimExists");
+                });
 
-                await genius.claimGenius(
-                    participant, amount, proof, mintNft);
+    // TODO -- this should not even be a test, but things seemed strange
+                it("claimed first on v1, and v2, reverts with NoClaimExists", async function () {
+                    await myContracts.v1.geniusContractV1.claimGenius(
+                        participant, amount, proof, mintNft);
 
-                await genius.claimGenius(
-                    participant, amount, proof, mintNft);
+                    try{
+                        await genius.claimGenius(
+                            participant, amount, proof, mintNft);
+                    }
+                    catch{}
 
-                await genius.claimGenius(
-                    participant, amount, proof, mintNft);
+                    await expect(
+                        genius.claimGenius(
+                        participant, amount, proof, mintNft))
+                        .to.be.revertedWith("NoClaimExists");
+                });
 
-                await expect(
-                    genius.claimGenius(
-                    participant, amount, proof, mintNft))
-                    .to.be.revertedWith("NoClaimExists");
-            });
+                it("MULTICLAIM claimed first on v2, reverts with NoClaimExists", async function () {
+                    await genius.claimGenius(
+                        participant, amount, proof, mintNft);
 
-        }); // end "reverts w/ NoClaimExists if already claimed"
+                    await genius.claimGenius(
+                        participant, amount, proof, mintNft);
 
-// TODO -- unable to test unless we override merkle root
-        describe("sender is 'participant'", function () {
-            it("participant receives total geni", async function () {
-                this.skip();
-                expect(0, "not implemented").to.be.equal(1);
-            });
+                    await genius.claimGenius(
+                        participant, amount, proof, mintNft);
 
-            it("ClaimGenius emitted with full genius value", async function () {
-                this.skip();
-                expect(0, "not implemented").to.be.equal(1);
-            });
+                    await genius.claimGenius(
+                        participant, amount, proof, mintNft);
 
-            it("claimed gets set to true", async function () {
-                this.skip();
-                expect(0, "not implemented").to.be.equal(1);
-            });
+                    await genius.claimGenius(
+                        participant, amount, proof, mintNft);
 
-            it("nft minted", async function () {
-                this.skip();
-                expect(0, "not implemented").to.be.equal(1);
-            });
+                    await expect(
+                        genius.claimGenius(
+                        participant, amount, proof, mintNft))
+                        .to.be.revertedWith("NoClaimExists");
+                });
 
-        }); // end "sender is participant"
+            }); // end "reverts w/ NoClaimExists if already claimed"
 
-        describe("sender is not 'participant'", function () {
-            let sender;
-            let senderBalanceInit;
-            let participantBalanceInit;
-            let txReceipt;
-
-            beforeEach(async function () {
-                sender = addr1;
-                senderBalanceInit = await genius.balanceOf(sender.address);
-                participantBalanceInit = await genius.balanceOf(participant);
-                txReceipt = await genius.connect(addr1).claimGenius(participant, amount, proof, mintNft);
-            });
-
-            it("sender receives 100 geni", async function () {
-                const senderBalance = await genius.balanceOf(addr1.address);
-                expect(senderBalance.sub(senderBalanceInit))
-                     .to.equal(GENIUS_PRECISION.mul(100));
-            });
-
-            it("participant receives (amount - 100) geni", async function () {
-                const participantBalance = await genius.balanceOf(participant);
-                expect(participantBalance.sub(participantBalanceInit))
-                     .to.equal((amount.sub(GENIUS_PRECISION.mul(100))));
-            });
-
-            it("can not claimGenius w/ same participant and get more tokens", async function () {
-                await genius.connect(addr1).claimGenius(participant, amount, proof, mintNft);
-                const senderBalance = await genius.balanceOf(addr1.address);
-                const participantBalance = await genius.balanceOf(participant);
-
-                expect(senderBalance.sub(senderBalanceInit))
-                     .to.equal(GENIUS_PRECISION.mul(100));
-                expect(participantBalance.sub(participantBalanceInit))
-                     .to.equal((amount.sub(GENIUS_PRECISION.mul(100))));
-            });
-
-
-// TODO -- note that participant (and likely all address in our merkle tree) are not correctly formatted
-            it("ClaimGenius emitted with full genius amount value and participant address", async function () {
-                console.log({participant});
-                await expect(txReceipt)
-                    .to.emit(genius, 'ClaimGenius')
-                    .withArgs(participant, amount);
-            });
-
-
-            it("claimed gets set to true", async function () {
-                const isClaimed = await genius.claimed(participant);
-                expect(isClaimed).to.be.true;
-            });
-
-            it("nft minted", async function () {
-                await expect(genius.connect(addr1).claimGenius(participant, amount, proof, mintNft))
-                    .to.emit(edition, 'GenftNewClaim');
-            });
-
-// TODO -- we want to make sure it is the sender that gets a new nft
-            it("nft minted to sender", async function () {
-                event = getEventsByName(edition, txReceipt, "GenftNewClaim");
-                console.log({event});
-
-                it("test1", async function () {
+    // TODO -- unable to test unless we override merkle root
+            describe("sender is 'participant'", function () {
+                it("participant receives total geni", async function () {
+                    this.skip();
                     expect(0, "not implemented").to.be.equal(1);
                 });
 
-            });
+                it("ClaimGenius emitted with full genius value", async function () {
+                    this.skip();
+                    expect(0, "not implemented").to.be.equal(1);
+                });
 
-        }); // end "sender is not participant"
+                it("claimed gets set to true", async function () {
+                    this.skip();
+                    expect(0, "not implemented").to.be.equal(1);
+                });
 
-// TODO -- look through the data and see if any address is eligible to claim for 100 tokens or less
-// TODO -- or override merkle root
-// Currently using the smallest one
-        it("should not underflow", async function () {
-            it("test1", async function () {
-                // shadows non-local
-                const participantX = "0xc6f6d39abba940bb1d86cb3d448aa470670c0975";
-                const amountX = hre.ethers.BigNumber.from("245739991493");
-                // Generate the leaf
-                const leafHex = ethers.utils.solidityKeccak256(["address", "uint256"], [participantX, amountX.toString()]);
-                const leafBuffer = Buffer.from(leafHex.substr(2), 'hex');
-                // just for naming convention
-                const leaf = leafBuffer;
-                const proofX = tree.getHexProof(leaf);
+                it("nft minted", async function () {
+                    this.skip();
+                    expect(0, "not implemented").to.be.equal(1);
+                });
 
-                await genius.connect(addr1).claimGenius(participantX, amountX, proofX, true)
+            }); // end "sender is participant"
 
-                const participantBalance = await genius.balanceOf(participant);
+            describe("sender is not 'participant'", function () {
+                let sender;
+                let senderBalanceInit;
+                let participantBalanceInit;
+                let txReceipt;
 
-                expect(participantBalance.sub(participantBalanceInit))
-                     .to.equal((amount.sub(GENIUS_PRECISION.mul(100))));
-            });
+                beforeEach(async function () {
+                    sender = addr1;
+                    senderBalanceInit = await genius.balanceOf(sender.address);
+                    participantBalanceInit = await genius.balanceOf(participant);
+                    txReceipt = await genius.connect(addr1).claimGenius(participant, amount, proof, mintNft);
+                });
 
-        });
+                it("sender receives 100 geni", async function () {
+                    const senderBalance = await genius.balanceOf(addr1.address);
+                    expect(senderBalance.sub(senderBalanceInit))
+                         .to.equal(GENIUS_PRECISION.mul(100));
+                });
+
+                it("participant receives (amount - 100) geni", async function () {
+                    const participantBalance = await genius.balanceOf(participant);
+                    expect(participantBalance.sub(participantBalanceInit))
+                         .to.equal((amount.sub(GENIUS_PRECISION.mul(100))));
+                });
+
+                it("can not claimGenius w/ same participant and get more tokens", async function () {
+                    await genius.connect(addr1).claimGenius(participant, amount, proof, mintNft);
+                    const senderBalance = await genius.balanceOf(addr1.address);
+                    const participantBalance = await genius.balanceOf(participant);
+
+                    expect(senderBalance.sub(senderBalanceInit))
+                         .to.equal(GENIUS_PRECISION.mul(100));
+                    expect(participantBalance.sub(participantBalanceInit))
+                         .to.equal((amount.sub(GENIUS_PRECISION.mul(100))));
+                });
+
+
+    // TODO -- note that participant (and likely all address in our merkle tree) are not correctly formatted
+                it("ClaimGenius emitted with full genius amount value and participant address", async function () {
+                    console.log({participant});
+                    await expect(txReceipt)
+                        .to.emit(genius, 'ClaimGenius')
+                        .withArgs(participant, amount);
+                });
+
+
+                it("claimed gets set to true", async function () {
+                    const isClaimed = await genius.claimed(participant);
+                    expect(isClaimed).to.be.true;
+                });
+
+                it("nft minted", async function () {
+                    await expect(genius.connect(addr1).claimGenius(participant, amount, proof, mintNft))
+                        .to.emit(edition, 'GenftNewClaim');
+                });
+
+    // TODO -- we want to make sure it is the sender that gets a new nft
+                it("nft minted to sender", async function () {
+                    event = getEventsByName(edition, txReceipt, "GenftNewClaim");
+
+                    it("test1", async function () {
+                        expect(0, "not implemented").to.be.equal(1);
+                    });
+
+                });
+
+
+                it("should not underflow", async function () {
+                    // shadows non-local
+                    // This is the leaf with the smallest amount of Genius
+                    // We could create our own, but we are not permitted to update the merkle root
+                    const participantX = "0xc6f6d39abba940bb1d86cb3d448aa470670c0975";
+                    const amountX = hre.ethers.BigNumber.from("245739991493");
+                    // Generate the leaf
+                    const leafHex = ethers.utils.solidityKeccak256(["address", "uint256"], [participantX, amountX.toString()]);
+                    const leafBuffer = Buffer.from(leafHex.substr(2), 'hex');
+                    // just for naming convention
+                    const leaf = leafBuffer;
+                    const proofX = tree.getHexProof(leaf);
+
+                    await genius.connect(addr1).claimGenius(participantX, amountX, proofX, true)
+
+                    const participantBalance = await genius.balanceOf(participant);
+
+                    expect(participantBalance.sub(participantBalanceInit))
+                         .to.equal((amount.sub(GENIUS_PRECISION.mul(100))));
+                });
+
+            }); // end "sender is not participant"
+
+        }); // end "after EXODUS_DEADLINE_DAY"
 
     }); // end "claimGenius Function"
 
@@ -846,7 +853,6 @@ describe("Genius Contract", function () {
 // TODO -- option to test for more details on all nfts minted
             it("nft minted to sender", async function () {
                 event = getEventsByName(edition, txReceipt, "GenftNewClaim");
-                console.log({event});
 
                 it("test1", async function () {
                     expect(0, "not implemented").to.be.equal(1);
@@ -957,18 +963,6 @@ describe("Genius Contract", function () {
 
     }); // end "canClaim Function"
 
-
-
-//    /**
-//     * @dev Adds the entirety of GENI from the account to be extra revenue for
-//     * Advanced Miners.
-//     */
-//    function addRevenue(uint256 amount) external nonReentrant {
-//// TODO: do we even need to worry about reentrancy?
-//        // Exile the tokens so miners can extract them
-//        _exile(msg.sender, amount);
-//        _v2calendar.increaseRevenue(amount);
-//    }
 // TODO -- solidity Nat Spec (comments) on what the function does is wrong. Update.
     describe("addRevenue Function", function () {
         let balInit, supplyBefore, amount, todayBefore;
@@ -1011,21 +1005,98 @@ describe("Genius Contract", function () {
         });
 
     }); // end "addRevenue Function"
-}); // // end "Genius Contract"
 
-// TODO -- test with Mock Contract
+
+// TODO -- Write nat spec on these 2 solidity functions (external,internal)
     describe("_updateSupplyBySummary Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        let beneficiary, period, calendarResults, supplyBefore;
+
+        beforeEach(async function () {
+            beneficiary = addr1.address;
+            period = 1;
+            calendarResults = new CalendarResults(100000, 25, 10, 0);
+            supplyBefore = new ERC1618Supply(... await genius.supply());
+
         });
+
+        it("period not 1 reverts with DevInvalidPeriod", async function () {
+            const periods = [1, 10, 100, 1000];
+            for (const period of periods) {
+                if (period !== 1) {
+                    await expect(
+                        genius.updateSupplyBySummaryMock(beneficiary, period, calendarResults)
+                    ).to.be.revertedWith("DevInvalidPeriod");
+                }
+            }
+        });
+
+        it("exiledSupply += calendarResults.minted - numPeriods*SUMMARY_REWARD_1_DAY", async function () {
+            await genius.updateSupplyBySummaryMock(beneficiary, period, calendarResults)
+            const supplyAfter = new ERC1618Supply(... await genius.supply());
+
+            const expectedExiled = supplyBefore.exiled.add(calendarResults.minted)
+                .sub(calendarResults.numPeriods*SUMMARY_REWARD_1_DAY);
+
+            expect(supplyAfter.exiled).to.be.equal(
+                expectedExiled);
+        });
+
+        it("beneficiary receives numPeriods * SUMMARY_REWARD_1_DAY", async function () {
+            const myBalBefore = await genius.balanceOf(beneficiary);
+            await genius.updateSupplyBySummaryMock(beneficiary, period, calendarResults)
+            const myBalAfter = await genius.balanceOf(beneficiary);
+            const expectedBal = myBalBefore.add(calendarResults.numPeriods *
+                  SUMMARY_REWARD_1_DAY);
+
+            expect(myBalAfter).to.be.equal(expectedBal);
+        });
+
     }); // end "_updateSupplyBySummary Function"
 
-// TODO -- test with Mock Contract
     describe("_admitBySummary Function", function () {
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        let beneficiary, supplyBefore, balBefore;
+
+        beforeEach(async function () {
+            beneficiary = addr1.address;
+            supplyBefore = new ERC1618Supply(... await genius.supply());
+            balBefore = await genius.balanceOf(beneficiary);
+        });
+
+        it("period = 1 reverts with DevInvalidPeriod", async function () {
+            await expect(
+                genius.connect(owner).admitBySummaryMock(beneficiary, 1, 10)
+            ).to.be.revertedWith("DevInvalidPeriod(1)");
+        });
+
+        const periods = [10, 100, 1000];
+        const rewards = [SUMMARY_REWARD_10_DAYS, SUMMARY_REWARD_100_DAYS, SUMMARY_REWARD_1000_DAYS];
+
+        periods.forEach((period, index) => {
+            it(`period = ${period} updates beneficiary balance correctly`, async function () {
+                const numPeriods = 5; // example number of periods
+                const expectedRewards = rewards[index] * numPeriods;
+
+                await genius.connect(owner).admitBySummaryMock(beneficiary, period, numPeriods);
+
+                const balAfter = await genius.balanceOf(beneficiary);
+                expect(balAfter.sub(balBefore).toString(), "incorrect mining rewards")
+                    .to.equal(expectedRewards.toString());
+            });
+
+            it(`period = ${period} updates exiled supply correctly`, async function () {
+                const numPeriods = 5; // example number of periods
+                const expectedRewards = rewards[index] * numPeriods;
+
+                await genius.connect(owner).admitBySummaryMock(beneficiary, period, numPeriods);
+
+                const supplyAfter = new ERC1618Supply(... await genius.supply());
+                expect(supplyBefore.exiled.sub(supplyAfter.exiled).toString(), "exiled supply not reduced correctly")
+                    .to.equal(expectedRewards.toString());
+            });
         });
     }); // end "_admitBySummary Function"
+
+}); // // end "Genius Contract"
 
 
 /************************************************************************************

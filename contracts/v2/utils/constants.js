@@ -45,6 +45,7 @@ const PPS_EXTRA_PRECISION = ethers.BigNumber.from('10000');
 const CALENDAR_MAX_PPS = ethers.BigNumber.from('2').pow(128).sub(1);
 const MAX_DAILY_INFLATION = ethers.BigNumber.from('2').pow(64).sub(1);
 const GENIUS_RATIO = ethers.BigNumber.from('115251152511525115251152');
+const EXODUS_DEADLINE_DAY = 554;
 
 // TODO -- make a better description of the type of miner. Implement more.
 const COLLATERAL_MINER_FLAGS = 49152;
@@ -111,5 +112,6 @@ module.exports = {
     MAX_DAILY_INFLATION,
     PHI__TO__GENIUS_PRECISION,
     LGENI_GENI_DIFF_PRECISION,
-    MINER_MAX_LEGACY
+    MINER_MAX_LEGACY,
+    EXODUS_DEADLINE_DAY
 };
