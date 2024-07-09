@@ -77,9 +77,6 @@ describe("Genius Contract", function () {
         vault = myContracts.v2.vaultContractV2;
         edition = myContracts.v2.editionContractV2;
 
-
-// TODO -- was unable to deploy mock genius. The issue was in:
-// "await vaultContractV2.connect(geniusOAWallet).beginCreditIssuance(daiContract.address, 1000000000000000)"
         // deploy mock genius
         genius = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockGenius.sol:MockGenius', {signer: owner});
         genius = await genius.deploy(GENIUS_OA, GENIUS_OA); // Grantor address as parameters for grantor, treasury
@@ -125,14 +122,14 @@ describe("Genius Contract", function () {
 
     describe("Basic Tests", function () {
 
-// TODO -- we take this as parameter but ignore it
+// TODO -- we take grantor as parameter but ignore it
         it("grantor assigned IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaGrantor()", async function () {
             const v1grantor = await myContracts.v1.geniusContractV1.oaGrantor();
             const grantor = await genius.grantor();
             expect(grantor).to.be.equal(v1grantor);
         });
 
-// TODO -- we take this as parameter but ignore it
+// TODO -- we take treasury as parameter but ignore it
         it("treasury assigned IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaBeneficiary()", async function () {
             const v1treasury = await myContracts.v1.geniusContractV1.oaBeneficiary();
             const treasury = await genius.treasury();
@@ -620,8 +617,8 @@ describe("Genius Contract", function () {
                 expect(isClaimed).to.be.false;
             });
 
-    // TODO -- WARNING -- The logic in the solidity code looks wrong and should be reviewed
-    /// it seems like the potential for infinite claims due to
+// TODO -- WARNING -- The logic in the solidity code looks wrong and should be reviewed
+/// it seems like the potential for infinite claims due to
             describe("reverts w/ NoClaimExists if already claimed", function () {
                 it("claimed first on v1, reverts with NoClaimExists", async function () {
                     await myContracts.v1.geniusContractV1.claimGenius(
@@ -755,7 +752,7 @@ describe("Genius Contract", function () {
                 });
 
 
-    // TODO -- note that participant (and likely all address in our merkle tree) are not correctly formatted
+// TODO -- note that participant (and likely all address in our merkle tree) are not equal due to checksum mismatch
                 it("ClaimGenius emitted with full genius amount value and participant address", async function () {
                     console.log({participant});
                     await expect(txReceipt)
@@ -774,15 +771,18 @@ describe("Genius Contract", function () {
                         .to.emit(edition, 'GenftNewClaim');
                 });
 
-    // TODO -- we want to make sure it is the sender that gets a new nft
                 it("nft minted to sender", async function () {
-                    event = getEventsByName(edition, txReceipt, "GenftNewClaim");
+                    const event = getEventsByName(genius, txReceipt, "GenftNewClaim");
 
-                    it("test1", async function () {
-                        expect(0, "not implemented").to.be.equal(1);
-                    });
+                    // Check that the event was emitted
+                    expect(event.length, "event not emitted").to.be.greaterThan(0);
 
+                    // Check that the sender address matches
+                    const emittedEvent = event[0];
+                    expect(emittedEvent.args.account, "sender mismatch")
+                        .to.equal(sender.address);
                 });
+
 
 
                 it("should not underflow", async function () {
@@ -850,7 +850,8 @@ describe("Genius Contract", function () {
                     tokenAmount, callbackContract, mintNft);
             });
 
-// TODO -- option to test for more details on all nfts minted
+// TODO -- option to test for more details on all nfts minted (ie,
+ // none of the nft minting has been finely tested for values)
             it("nft minted to sender", async function () {
                 event = getEventsByName(edition, txReceipt, "GenftNewClaim");
 
@@ -887,7 +888,7 @@ describe("Genius Contract", function () {
                     .withArgs(addr1.address, tokenAmount);
             });
 
-// TODO -- not implemented
+// TODO -- adjust after callback funcitonality has been implemented in smart contract
             it("callback function works as intended", async function () {
                 this.skip();
                 expect(0, "not implemented").to.be.equal(1);
