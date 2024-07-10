@@ -361,12 +361,12 @@ const deployAll = async (verbose = false) => {
     royaltyReceiverContractV2 = await royaltyReceiverContractV2.deploy();
     await royaltyReceiverContractV2.deployed();
 
-    editionContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/nft/Edition001-2023q3.sol:Edition001V2', {signer: GENIUS_CONTRACT_NFT_EDITION});
-    editionContractV2 = await editionContractV2.deploy(geniusContractV2.address, genftContractV2.address, genftContractV2.address, minersContractV2.address, royaltyReceiverContractV2.address, "ipfs://QmREBr7uRAL1bCRnSVRv4mGfMHV2b4YaEX7gAuLYdvzxwF/");
-    await editionContractV2.deployed();
-
-    const tx = await genftContractV2.connect(geniusOAWallet).newEdition(editionContractV2.address, 0);
-    await tx.wait();
+//    editionContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/nft/Edition001-2023q3.sol:Edition001V2', {signer: GENIUS_CONTRACT_NFT_EDITION});
+//    editionContractV2 = await editionContractV2.deploy(geniusContractV2.address, genftContractV2.address, genftContractV2.address, minersContractV2.address, royaltyReceiverContractV2.address, "ipfs://QmREBr7uRAL1bCRnSVRv4mGfMHV2b4YaEX7gAuLYdvzxwF/");
+//    await editionContractV2.deployed();
+//
+//    const tx = await genftContractV2.connect(geniusOAWallet).newEdition(editionContractV2.address, 0);
+//    await tx.wait();
 
     migrationContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Migration.sol:Migration', {signer: GENIUS_CONTRACT_MIGRATION});
     migrationContractV2 = await migrationContractV2.deploy();
