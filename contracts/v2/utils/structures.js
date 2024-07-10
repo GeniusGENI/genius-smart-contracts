@@ -74,16 +74,51 @@ class MinerAuctionStorage {
   }
 }
 
+// TODO -- consider using assertValues() in constructor for this and similar
 class OwnerCappedDistGenius {
-  constructor(owner, exile, treasury, revenue) {
-    this.owner = owner;
-    this.exile = exile;
-    this.treasury = treasury;
-    this.revenue = revenue;
+  constructor(owner = "0", exile = "0", treasury = "0", revenue = "0") {
+    this.owner = BigNumber.from(owner);
+    this.exile = BigNumber.from(exile);
+    this.treasury = BigNumber.from(treasury);
+    this.revenue = BigNumber.from(revenue);
+  }
+
+  static fromObject(obj) {
+    return new OwnerCappedDistGenius(obj.owner, obj.exile, obj.treasury, obj.revenue);
   }
 
   total() {
     return this.owner.add(this.exile).add(this.treasury).add(this.revenue);
+  }
+
+  updateFromTotal(amount) {
+    const expectedOwner = amount.mul(PHI_NPOW_2).div(PHI_PRECISION);
+    const expectedExile = amount.mul(PHI_NPOW_2).div(PHI_PRECISION);
+    const expectedTreasury = amount.mul(PHI_NPOW_4).div(PHI_PRECISION);
+    const expectedRevenue = amount.mul(PHI_NPOW_5).div(PHI_PRECISION);
+
+    this.owner = expectedOwner;
+    this.exile = expectedExile;
+    this.treasury = expectedTreasury;
+    this.revenue = expectedRevenue;
+  }
+
+  assertValues() {
+    const amount = this.total();
+
+    const expectedOwner = amount.mul(PHI_NPOW_2).div(PHI_PRECISION);
+    const expectedExile = amount.mul(PHI_NPOW_2).div(PHI_PRECISION);
+    const expectedTreasury = amount.mul(PHI_NPOW_4).div(PHI_PRECISION);
+    const expectedRevenue = amount.mul(PHI_NPOW_5).div(PHI_PRECISION);
+
+    expect(this.owner).to.equal(expectedOwner,
+        "Owner amount is incorrect");
+    expect(this.exile).to.equal(expectedExile,
+        "Exile amount is incorrect");
+    expect(this.treasury).to.equal(expectedTreasury,
+        "Treasury amount is incorrect");
+    expect(this.revenue).to.equal(expectedRevenue,
+        "Revenue amount is incorrect");
   }
 }
 
@@ -444,11 +479,11 @@ class ExtraRevenueDist {
         return new ExtraRevenueDist(obj.revenue, obj.exile, obj.treasury);
     }
 
-    sum() {
+    total() {
         return this.revenue.add(this.exile).add(this.treasury);
     }
 
-    updateFromSum(amount) {
+    updateFromTotal(amount) {
         amount = BigNumber.from(amount);
         const expectedTreasury = amount.mul(PHI_NPOW_4).div(PHI_PRECISION);
         const expectedExile = amount.mul(PHI_NPOW_3).div(PHI_PRECISION);
@@ -460,7 +495,7 @@ class ExtraRevenueDist {
     }
 
     assertValues() {
-        const amount = this.sum();
+        const amount = this.total();
 
         const expectedTreasury = amount.mul(PHI_NPOW_4).div(PHI_PRECISION);
         const expectedExile = amount.mul(PHI_NPOW_3).div(PHI_PRECISION);
@@ -484,11 +519,11 @@ class RewardsDist {
         return new RewardsDist(obj.reward, obj.revenue, obj.exile, obj.treasury);
     }
 
-    sum() {
+    total() {
         return this.reward.add(this.revenue).add(this.exile).add(this.treasury);
     }
 
-    updateFromSum(amount) {
+    updateFromTotal(amount) {
         amount = BigNumber.from(amount);
 
         const expectedTreasury = amount.mul(PHI_NPOW_6).div(PHI_PRECISION);
@@ -503,7 +538,7 @@ class RewardsDist {
     }
 
     assertValues() {
-        const amount = this.sum();
+        const amount = this.total();
 
         const expectedTreasury = amount.mul(PHI_NPOW_6).div(PHI_PRECISION);
         const expectedExile = amount.mul(PHI_NPOW_5).div(PHI_PRECISION);
@@ -521,6 +556,48 @@ class RewardsDist {
             "Reward amount is incorrect");
     }
 }
+
+class OwnerRewardsDist {
+  constructor(beneficiary = "0", exile = "0", revenue = "0") {
+    this.beneficiary = BigNumber.from(beneficiary);
+    this.exile = BigNumber.from(exile);
+    this.revenue = BigNumber.from(revenue);
+  }
+
+  static fromObject(obj) {
+    return new OwnerRewardsDist(obj.beneficiary, obj.exile, obj.revenue);
+  }
+
+  total() {
+    return this.beneficiary.add(this.exile).add(this.revenue);
+  }
+
+  updateFromTotal(amount) {
+    const expectedBeneficiary = amount.mul(PHI_NPOW_1).div(PHI_PRECISION);
+    const expectedExile = amount.mul(PHI_NPOW_3).div(PHI_PRECISION);
+    const expectedRevenue = amount.mul(PHI_NPOW_4).div(PHI_PRECISION);
+
+    this.beneficiary = expectedBeneficiary;
+    this.exile = expectedExile;
+    this.revenue = expectedRevenue;
+  }
+
+  assertValues() {
+    const amount = this.total();
+
+    const expectedBeneficiary = amount.mul(PHI_NPOW_1).div(PHI_PRECISION);
+    const expectedExile = amount.mul(PHI_NPOW_3).div(PHI_PRECISION);
+    const expectedRevenue = amount.mul(PHI_NPOW_4).div(PHI_PRECISION);
+
+    expect(this.beneficiary).to.equal(expectedBeneficiary,
+        "Beneficiary amount is incorrect");
+    expect(this.exile).to.equal(expectedExile,
+        "Exile amount is incorrect");
+    expect(this.revenue).to.equal(expectedRevenue,
+        "Revenue amount is incorrect");
+  }
+}
+
 
 module.exports = {
   PackedNewGeniusMiner,

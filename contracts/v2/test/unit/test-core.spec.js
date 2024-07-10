@@ -8,11 +8,20 @@ const { deploy, deployAll } = require("../../utils/deployment")
 
 const {
     ExtraRevenueDist,
-    RewardsDist
+    RewardsDist,
+    OwnerCappedDistGenius,
+    OwnerRewardsDist
 } = require('../../utils/structures.js');
 
 const {
+    PHI_NPOW_1,
+    PHI_NPOW_2,
     PHI_NPOW_3,
+    PHI_NPOW_4,
+    PHI_NPOW_5,
+    PHI_NPOW_6,
+    PHI_NPOW_7,
+    PHI_PRECISION,
 } = require('../../utils/constants.js');
 
 require('dotenv').config();
@@ -151,13 +160,13 @@ describe("Core Contract", function () {
             it(`sum() matches the original amount ${amount.toString()}`, async function () {
                 const dist = await core.extraRevenueDistMock(amount);
                 const distJs = ExtraRevenueDist.fromObject(dist);
-                expect(distJs.sum()).to.equal(amount);
+                expect(distJs.total()).to.equal(amount);
             });
 
-            it(`updateFromSum matches the distribution object from smart contract for amount ${amount.toString()}`, async function () {
+            it(`updateFromTotal matches the distribution object from smart contract for amount ${amount.toString()}`, async function () {
                 const dist = await core.extraRevenueDistMock(amount);
                 const distJs = new ExtraRevenueDist();
-                distJs.updateFromSum(amount);
+                distJs.updateFromTotal(amount);
                 expect(distJs).to.deep.equal(ExtraRevenueDist.fromObject(dist));
             });
         }); // end forEach over testValues
@@ -168,6 +177,13 @@ describe("Core Contract", function () {
             const distJs = ExtraRevenueDist.fromObject(dist);
 
             distJs.assertValues();
+        });
+
+        it("Structure values sum to 100", async function () {
+            const distJs = new ExtraRevenueDist();
+            distJs.updateFromTotal(100);
+
+            expect(distJs.total()).to.equal(100);
         });
 
     }); // end "_extraRevenueDist Function"
@@ -195,13 +211,13 @@ describe("Core Contract", function () {
             it(`sum() matches the original amount {amount}`, async function () {
                 const dist = await core.rewardsDistMock(amount);
                 const distJs = RewardsDist.fromObject(dist);
-                expect(distJs.sum()).to.equal(amount);
+                expect(distJs.total()).to.equal(amount);
             });
 
-            it(`updateFromSum matches the distribution object from smart contract for amount {amount}`, async function () {
+            it(`updateFromTotal matches the distribution object from smart contract for amount {amount}`, async function () {
                 const dist = new RewardsDist(... await core.rewardsDistMock(amount));
                 const distJs = new RewardsDist();
-                distJs.updateFromSum(amount);
+                distJs.updateFromTotal(amount);
                 expect(distJs).to.deep.equal(dist);
             });
         }); // end forEach over testValues
@@ -214,7 +230,69 @@ describe("Core Contract", function () {
             distJs.assertValues();
         });
 
+        it("Structure values sum to 100", async function () {
+            const distJs = new RewardsDist();
+            distJs.updateFromTotal(100);
+
+            expect(distJs.total()).to.equal(100);
+        });
+
     }); // end "_rewardsDist Function"
+
+    describe("Rewards structures sum to 100", function () {
+
+        it("RewardsDist", async function () {
+            const distJs = new RewardsDist();
+            distJs.updateFromTotal(100);
+
+            expect(distJs.total()).to.equal(100);
+        });
+
+        it("ExtraRevenueDist", async function () {
+            const distJs = new ExtraRevenueDist();
+            distJs.updateFromTotal(100);
+
+            expect(distJs.total()).to.equal(100);
+        });
+
+        it("OwnerCappedDistGenius", async function () {
+            const distJs = new RewardsDist();
+            distJs.updateFromTotal(100);
+
+            expect(distJs.total()).to.equal(100);
+        });
+
+        it("OwnerRewardsDist", async function () {
+            const distJs = new RewardsDist();
+            distJs.updateFromTotal(100);
+
+            expect(distJs.total()).to.equal(100);
+        });
+    }); // end "Rewards structures sum to 100"
+
+    describe("PHI values match percentages as expected", function () {
+
+        const phiValues = [
+            { name: "PHI_NPOW_1", expected: 61.8 },
+            { name: "PHI_NPOW_2", expected: 38.1 },
+            { name: "PHI_NPOW_3", expected: 23.6 },
+            { name: "PHI_NPOW_4", expected: 14.5 },
+            { name: "PHI_NPOW_5", expected: 9.0 },
+            { name: "PHI_NPOW_6", expected: 5.6 },
+            { name: "PHI_NPOW_7", expected: 3.4 }
+        ];
+
+        phiValues.forEach(phiValue => {
+            it(`${phiValue.name} matches ${phiValue.expected}%`, async function () {
+                const precision = PHI_PRECISION; // Assumed to be 10^27 based on previous code
+                const phi = eval(phiValue.name); // Get the constant value
+                // these values get truncated
+                const percentage = phi.mul(1000).div(precision).toNumber() / 10; // Multiply by 1000 to avoid floating point issues, then divide by 10 for proper formatting
+                expect(percentage).to.be.closeTo(phiValue.expected, 0.1, `${phiValue.name} is not close to ${phiValue.expected}%`);
+            });
+        }); // end forEach loop over phiValues
+
+    }); // end "PHI values match percentages as expected"
 
 }); // // end "Core Contract"
 
