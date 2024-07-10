@@ -304,12 +304,11 @@ describe("Core Contract", function () {
             precision.div(phi).div(phi).div(phi).div(phi).div(phi).div(phi).div(phi), // PHI^-7
         ];
 
-        // Print out the phiNegativePowers
-        phiNegativePowers.forEach((value, index) => {
-            console.log(`PHI^-(${index + 1}): ${value.toFixed(27)}`);
-        });
-        console.log({phiValues});
-
+//        // Print out the phiNegativePowers
+//        phiNegativePowers.forEach((value, index) => {
+//            console.log(`PHI^-(${index + 1}): ${value.toFixed(27)}`);
+//        });
+//        console.log({phiValues});
 
         phiValues.forEach((phiValue, index) => {
             it(`${phiValue.name} matches the expected value`, function () {
