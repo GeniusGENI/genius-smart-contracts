@@ -1,46 +1,26 @@
-// Test via: npx hardhat test contracts/v2/test/unit/test-genius.spec.js
-// or npx hardhat test contracts/v2/test/unit/testGift.js --network localhost
+// Test via: npx hardhat test contracts/v2/test/unit/test-core.spec.js
+// or npx hardhat test contracts/v2/test/unit/test-core.spec.js --network localhost
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
-const { PackedSettleGeniusCredit, PackedNewGeniusMiner, TotalCreditStorage, RefundStorage,
-        MinerCreditStorage, CreditAccountingStorage, CreditRateStorage, RefundAccounting,
-        TodayStorage, ERC1618Supply, CalendarResults, EditionStorage,
-        ClaimStorage, DayShare } = require('../../utils/structures.js');
 const { expect } = require("chai");
-const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares, modifyAllContractsFile,
-        checkDataFitsClass, genMTree, getEventsByName} = require('../../utils/index.js');
-const { GENIUS_LAUNCH_TIME, GENIUS_PRECISION, MIN_PUMPABLE_RATE, PHI_PRECISION, PHI,
-        GENIUS_AND_VAULT_PRECISION, VAULT_PRECISION, MAX_REDEEM_RATE, PHI_NPOW_1,
-        MAX_ISSUE_RATE, PHI_NPOW_6, PREMIUM_PRECISION, NULL_ADDRESS, BASIC_MINER_FLAGS,
-        PHI_NPOW_3, SUMMARY_REWARD_1_DAY, SUMMARY_REWARD_10_DAYS, SUMMARY_REWARD_100_DAYS,
-        SUMMARY_REWARD_1000_DAYS, EXODUS_DEADLINE_DAY, V1_GENIUS_CONTRACT_NFT_001_EDITION,
-        NFT_001_EDITION_LAUNCH} = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
-//const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
-//      } = require("./calculatedResults/calendar")
-const { setBalance } = require("@nomicfoundation/hardhat-network-helpers");
 
-const claimList = require("../../data/genius-account-claims.json");
-const path = require('path');
-//const { parse } = require("../../utils");
+const {
+    ExtraRevenueDist,
+    RewardsDist
+} = require('../../utils/structures.js');
+
+const {
+    PHI_NPOW_3,
+} = require('../../utils/constants.js');
 
 require('dotenv').config();
 
-var geniusContractGiftTokenAddress = process.env.GENIUS_CONTRACT_GIFT_TOKEN;
-var geniusContractMinersAddress = process.env.GENIUS_CONTRACT_MINERS;
-var geniusContractGeniusTokenAddress = process.env.GENIUS_CONTRACT_TOKEN;
-
-const publicKey = new hre.ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
-const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
-const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.provider);
-const GENIUS_OA = geniusOAWallet.address;
-
 describe("Core Contract", function () {
     let Gift, Miners, Genius;
-//    let gift, miners, genius, calendar, auctions;
     let genius, dai, vault, calendar, miners, myContracts,
-        edition;
+        edition, genftContract;
     let owner, addr1, addr2, addrs;
     let snapshotId, amountForMiner, packedNewGeniusMiner;
     let shareRate, rewardShares, shareSummary;
@@ -50,24 +30,9 @@ describe("Core Contract", function () {
         [owner, addr1, addr2, ...addrs] = await hre.ethers.getSigners();
 
         ////////////////////////////////////////
-        // Adjust AllContracts.sol
-        ////////////////////////////////////////
-
-        // In order to do mocks, we must adjust AllContracts.sol
-        // But in order to know the address, we must already have deployed the contract (when done in this way) -- order matters
-        // The easiest way to do this, given the current setup, is to run this once and then hardcode the address in
-
-        // GENIUS_CONTRACT_COLLATERAL_AUCTIONS added because of bug
-        const modifications = [
-//            { contractName: 'GENIUS_CONTRACT_NFT_CONTROLLER', address: "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f" },
-//            { contractName: 'GENIUS_CONTRACT_COLLATERAL_AUCTIONS', address: "0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1" },
-        ];
-        const pathToAllContracts = path.resolve(__dirname, '../../contracts/AllContracts.sol');
-        modifyAllContractsFile(pathToAllContracts, modifications)
-
-        ////////////////////////////////////////
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
+
         myContracts = await deployAll(false);
         genius = myContracts.v2.geniusContractV2;
         dai = myContracts.v2.daiContract;
@@ -77,41 +42,12 @@ describe("Core Contract", function () {
 //        rewards = myContracts.v2.rewardsContractV2;
         vault = myContracts.v2.vaultContractV2;
         edition = myContracts.v2.editionContractV2;
+        genftContract  = myContracts.v2.genftContractV2;
 
         // deploy mock genius
-//        controller = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockController.sol:MockController', {signer: owner});
-//        controller = await controller.deploy(); // Grantor address as parameters for grantor, treasury
-//        await controller.deployed();
-//        console.log("controller address.")
-//        console.log(controller.address);
-
-        // issue credit here because mockGenius is defined after regular contracts
-//        await vault.connect(geniusOAWallet).beginCreditIssuance(dai.address, 1000000000000000);
-
-        // mint free genius
-        await genius.connect(owner).mintFree();
-        await genius.connect(addr1).mintFree();
-        await genius.connect(addr2).mintFree();
-
-        const daiBal = await dai.balanceOf(owner.address);
-        await dai.transfer(addr1.address, daiBal.div(4));
-        await dai.transfer(addr2.address, daiBal.div(4));
-
-        const bal = await dai.balanceOf(addr1.address);
-        amountForMiner = bal.div(10000);
-        packedNewGeniusMiner = new PackedNewGeniusMiner(
-            genius.address, // token address
-            amountForMiner,            // amount (uint96)
-            addr1.address,  // beneficiary address
-            BASIC_MINER_FLAGS,                // flags (uint16) auctions: 32768; cAuctions: 49152
-            4444,              // promiseDays (uint16)
-            0,                // unused1 (uint64)
-            NULL_ADDRESS,     // coAccess address
-            0                 // unused2 (uint96)
-        );
-
-//        await dai.approve(vault.address, amountForMiner);
-//        await vault.connect(owner).issueGeniusCredit(packedNewGeniusMiner);
+        core = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockCore.sol:MockCore', {signer: owner});
+        core = await core.deploy();
+        await core.deployed();
 
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
     }); // end before
@@ -134,31 +70,151 @@ describe("Core Contract", function () {
 
     describe("Basic Tests", function () {
 
-        it("test1", async function () {
-            expect(0, "not implemented").to.be.equal(1);
+        it("_v2genius is correct", async function () {
+            const myAddress = await core.v2geniusMock();
+            expect(myAddress).to.be.equal(genius.address);
         });
 
-        describe("Correct Data types", function () {
-//            it("editions(0)", async function () {
-//                const myAddress = await controller.editions(0);
-//
-//                expect(ethers.utils.isAddress(myAddress),
-//                    "not a valid Ethereum address").to.be.true;
-//            });
-//
-//            it("claimStorage", async function () {
-//                // add a claimStorage, otherwise we get reverts and errors
-//                const nullCs = new ClaimStorage();
-//                await controller.pushClaimStorageMock(addr1.address, nullCs);
-//
-//                const myCs = await controller.getClaimStorageMock(addr1.address, 0);
-//                const fits = checkDataFitsClass(myCs, ClaimStorage)
-//                expect(fits).to.be.true;
-//            });
+        it("_v2miners is correct", async function () {
+            const myAddress = await core.v2minersMock();
+            expect(myAddress).to.be.equal(miners.address);
+        });
 
-        }); // end "Correct Data Types"
+        it("_v2nftController is correct", async function () {
+            const myAddress = await core.v2nftControllerMock();
+            expect(myAddress).to.be.equal(genftContract.address);
+        });
 
     }); // end "Basic Tests"
+
+    describe("Modifier Tests", function () {
+
+        describe("DEVELOPMENT_ONLY Modifier", function () {
+
+            // When ready for production
+            it("DEVELOPMENT_MODE should be false", async function () {
+                // Assuming there is a function to turn off DEVELOPMENT_MODE in the contract for testing
+                await expect(core.DEVELOPMENT_ONLYMock())
+                    .to.be.revertedWith("MustRemoveDevelopmentMode");
+            });
+        }); // end "DEVELOPMENT_MODE should be false"
+
+        // can not use this on view/pure functions
+        describe("onlyGrantor Modifier", function () {
+            it("should revert when called by non-grantor", async function () {
+                await expect(core.connect(addr1).onlyGrantorMock())
+                    .to.be.revertedWith("EUnauthorized");
+            });
+
+            it("should allow call when called by grantor", async function () {
+                // no test needed, since it will revert if not grantor
+                const result = await core.onlyGrantorMock();
+            });
+        }); // end "onlyGrantor Modifier"
+
+        // only prohibits index==0
+        describe("prohibitFirstIndex Modifier", function () {
+            it("should revert when index is 0", async function () {
+                await expect(core.prohibitFirstIndexMock(0))
+                    .to.be.revertedWith("EFirstIndexProhibited");
+            });
+
+            it("should allow call when index is not 0", async function () {
+                const result = await core.prohibitFirstIndexMock(1);
+                expect(result).to.equal(1);
+            });
+        }); // end "prohibitFirstIndex Modifier"
+
+    }); // End "Modifier Tests"
+
+    describe("_extraRevenueDist Function", function () {
+
+        const MAX_VAL = ethers.BigNumber.from(2).pow(256).sub(1).div(PHI_NPOW_3);
+
+        const testValues = [
+            100, // small amount
+            999999999999999, // medium amount
+            ethers.utils.parseEther("1000000"), // large amount
+            MAX_VAL, // largest viable amount (because we multiply by PH_NPOW_3
+            ethers.BigNumber.from(0), // zero test
+        ];
+
+        testValues.forEach(amount => {
+
+            it(`correctly distributes the amount ${amount.toString()} according to specified percentages`, async function () {
+                const dist = await core.extraRevenueDistMock(amount);
+                const distJs = ExtraRevenueDist.fromObject(dist);
+
+                distJs.assertValues();
+            });
+
+            it(`sum() matches the original amount ${amount.toString()}`, async function () {
+                const dist = await core.extraRevenueDistMock(amount);
+                const distJs = ExtraRevenueDist.fromObject(dist);
+                expect(distJs.sum()).to.equal(amount);
+            });
+
+            it(`updateFromSum matches the distribution object from smart contract for amount ${amount.toString()}`, async function () {
+                const dist = await core.extraRevenueDistMock(amount);
+                const distJs = new ExtraRevenueDist();
+                distJs.updateFromSum(amount);
+                expect(distJs).to.deep.equal(ExtraRevenueDist.fromObject(dist));
+            });
+        }); // end forEach over testValues
+
+// TODO -- decide if we accept this and make note of it in solidity file
+        it(`correctly distributes MAX_VAL+1 according to specified percentages`, async function () {
+            const dist = await core.extraRevenueDistMock(MAX_VAL.add(1));
+            const distJs = ExtraRevenueDist.fromObject(dist);
+
+            distJs.assertValues();
+        });
+
+    }); // end "_extraRevenueDist Function"
+
+    describe("_rewardsDist Function", function () {
+
+        const MAX_VAL = ethers.BigNumber.from(2).pow(256).sub(1).div(PHI_NPOW_3);
+
+        const testValues = [
+            ethers.BigNumber.from(100), // small amount
+            ethers.BigNumber.from(999999999999999), // medium amount
+            ethers.utils.parseEther("1000000"), // large amount
+            MAX_VAL, // largest viable amount
+            ethers.BigNumber.from(0), // zero test
+        ];
+
+        testValues.forEach(amount => {
+            it(`correctly distributes the amount ${amount.toString()} according to specified percentages`, async function () {
+                const dist = await core.rewardsDistMock(amount);
+                const distJs = RewardsDist.fromObject(dist);
+
+                distJs.assertValues();
+            });
+
+            it(`sum() matches the original amount {amount}`, async function () {
+                const dist = await core.rewardsDistMock(amount);
+                const distJs = RewardsDist.fromObject(dist);
+                expect(distJs.sum()).to.equal(amount);
+            });
+
+            it(`updateFromSum matches the distribution object from smart contract for amount {amount}`, async function () {
+                const dist = new RewardsDist(... await core.rewardsDistMock(amount));
+                const distJs = new RewardsDist();
+                distJs.updateFromSum(amount);
+                expect(distJs).to.deep.equal(dist);
+            });
+        }); // end forEach over testValues
+
+// TODO -- decide if we accept this and make note of it in solidity file
+        it(`correctly distributes MAX_VAL+1 according to specified percentages`, async function () {
+            const dist = await core.rewardsDistMock(MAX_VAL.add(1));
+            const distJs = RewardsDist.fromObject(dist);
+
+            distJs.assertValues();
+        });
+
+    }); // end "_rewardsDist Function"
 
 }); // // end "Core Contract"
 
@@ -178,4 +234,6 @@ describe("Core Contract", function () {
 /*******************************************************************************
  *                                INTERNAL FUNCTIONS                           *
  *******************************************************************************/
+//function _extraRevenueDist(uint256 amount)
+//function _rewardsDist(uint256 amount) pure returns(RewardsDist memory dist)
 

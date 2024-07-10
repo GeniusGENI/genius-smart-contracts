@@ -1,4 +1,8 @@
 const {BigNumber} = require('ethers');
+const { PHI_PRECISION, PHI_NPOW_1, PHI_NPOW_3, PHI_NPOW_4, PHI_NPOW_5,
+        PHI_NPOW_6 }
+        = require("./constants.js");
+const { expect } = require("chai");
 
 class PackedNewGeniusMiner {
   constructor(token, amount, beneficiary, flags, promiseDays, unused1, coAccess, unused2) {
@@ -429,6 +433,95 @@ class DayShare {
     }
 }
 
+class ExtraRevenueDist {
+    constructor(revenue = "0", exile = "0", treasury = "0") {
+        this.revenue = BigNumber.from(revenue);
+        this.exile = BigNumber.from(exile);
+        this.treasury = BigNumber.from(treasury);
+    }
+
+    static fromObject(obj) {
+        return new ExtraRevenueDist(obj.revenue, obj.exile, obj.treasury);
+    }
+
+    sum() {
+        return this.revenue.add(this.exile).add(this.treasury);
+    }
+
+    updateFromSum(amount) {
+        amount = BigNumber.from(amount);
+        const expectedTreasury = amount.mul(PHI_NPOW_4).div(PHI_PRECISION);
+        const expectedExile = amount.mul(PHI_NPOW_3).div(PHI_PRECISION);
+        const expectedRevenue = amount.sub(expectedTreasury).sub(expectedExile);
+
+        this.treasury = expectedTreasury;
+        this.exile = expectedExile;
+        this.revenue = expectedRevenue;
+    }
+
+    assertValues() {
+        const amount = this.sum();
+
+        const expectedTreasury = amount.mul(PHI_NPOW_4).div(PHI_PRECISION);
+        const expectedExile = amount.mul(PHI_NPOW_3).div(PHI_PRECISION);
+        const expectedRevenue = amount.sub(expectedTreasury).sub(expectedExile);
+
+        expect(this.treasury).to.equal(expectedTreasury, "Treasury amount is incorrect");
+        expect(this.exile).to.equal(expectedExile, "Exile amount is incorrect");
+        expect(this.revenue).to.equal(expectedRevenue, "Revenue amount is incorrect");
+    }
+}
+
+class RewardsDist {
+    constructor(reward = "0", revenue = "0", exile = "0", treasury = "0") {
+        this.reward = BigNumber.from(reward);
+        this.revenue = BigNumber.from(revenue);
+        this.exile = BigNumber.from(exile);
+        this.treasury = BigNumber.from(treasury);
+    }
+
+    static fromObject(obj) {
+        return new RewardsDist(obj.reward, obj.revenue, obj.exile, obj.treasury);
+    }
+
+    sum() {
+        return this.reward.add(this.revenue).add(this.exile).add(this.treasury);
+    }
+
+    updateFromSum(amount) {
+        amount = BigNumber.from(amount);
+
+        const expectedTreasury = amount.mul(PHI_NPOW_6).div(PHI_PRECISION);
+        const expectedExile = amount.mul(PHI_NPOW_5).div(PHI_PRECISION);
+        const expectedRevenue = amount.mul(PHI_NPOW_3).div(PHI_PRECISION);
+        const expectedReward = amount.sub(expectedTreasury).sub(expectedExile).sub(expectedRevenue);
+
+        this.treasury = expectedTreasury;
+        this.exile = expectedExile;
+        this.revenue = expectedRevenue;
+        this.reward = expectedReward;
+    }
+
+    assertValues() {
+        const amount = this.sum();
+
+        const expectedTreasury = amount.mul(PHI_NPOW_6).div(PHI_PRECISION);
+        const expectedExile = amount.mul(PHI_NPOW_5).div(PHI_PRECISION);
+        const expectedRevenue = amount.mul(PHI_NPOW_3).div(PHI_PRECISION);
+        const expectedReward = amount.sub(expectedTreasury).sub(expectedExile)
+            .sub(expectedRevenue);
+
+        expect(this.treasury).to.equal(expectedTreasury,
+            "Treasury amount is incorrect");
+        expect(this.exile).to.equal(expectedExile,
+            "Exile amount is incorrect");
+        expect(this.revenue).to.equal(expectedRevenue,
+            "Revenue amount is incorrect");
+        expect(this.reward).to.equal(expectedReward,
+            "Reward amount is incorrect");
+    }
+}
+
 module.exports = {
   PackedNewGeniusMiner,
   PackedGiftRedeem,
@@ -459,4 +552,6 @@ module.exports = {
   EditionStorage,
   ClaimStorage,
   DayShare,
+  ExtraRevenueDist,
+  RewardsDist
 };
