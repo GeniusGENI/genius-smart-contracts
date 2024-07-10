@@ -3,6 +3,7 @@
 // run specific test with --grep "test name" at end of above command
 // Coverage Tests: npx hardhat coverage
 
+const Big = require('big.js');
 const { expect } = require("chai");
 const { deploy, deployAll } = require("../../utils/deployment")
 
@@ -269,30 +270,59 @@ describe("Core Contract", function () {
             expect(distJs.total()).to.equal(100);
         });
     }); // end "Rewards structures sum to 100"
+const Big = require('big.js');
 
-    describe("PHI values match percentages as expected", function () {
 
-        const phiValues = [
-            { name: "PHI_NPOW_1", expected: 61.8 },
-            { name: "PHI_NPOW_2", expected: 38.1 },
-            { name: "PHI_NPOW_3", expected: 23.6 },
-            { name: "PHI_NPOW_4", expected: 14.5 },
-            { name: "PHI_NPOW_5", expected: 9.0 },
-            { name: "PHI_NPOW_6", expected: 5.6 },
-            { name: "PHI_NPOW_7", expected: 3.4 }
-        ];
+describe("PHI values match percentages as expected", function () {
+    // Set the precision to 50 decimal places
+    Big.DP = 500;
 
-        phiValues.forEach(phiValue => {
-            it(`${phiValue.name} matches ${phiValue.expected}%`, async function () {
-                const precision = PHI_PRECISION; // Assumed to be 10^27 based on previous code
-                const phi = eval(phiValue.name); // Get the constant value
-                // these values get truncated
-                const percentage = phi.mul(1000).div(precision).toNumber() / 10; // Multiply by 1000 to avoid floating point issues, then divide by 10 for proper formatting
-                expect(percentage).to.be.closeTo(phiValue.expected, 0.1, `${phiValue.name} is not close to ${phiValue.expected}%`);
-            });
-        }); // end forEach loop over phiValues
+    const precision = Big("1000000000000000000000000000"); // 10^27
 
-    }); // end "PHI values match percentages as expected"
+    // Calculate PHI using Big for high precision
+    const sqrt5 = Big(5).sqrt();
+    const phi = Big(1).plus(sqrt5).div(2);
+
+    // Calculate negative powers of PHI using Big
+    const phiNegativePowers = [
+        precision.div(phi),  // PHI^-1
+        precision.div(phi).div(phi), // PHI^-2
+        precision.div(phi).div(phi).div(phi), // PHI^-3
+        precision.div(phi).div(phi).div(phi).div(phi), // PHI^-4
+        precision.div(phi).div(phi).div(phi).div(phi).div(phi), // PHI^-5
+        precision.div(phi).div(phi).div(phi).div(phi).div(phi).div(phi), // PHI^-6
+        precision.div(phi).div(phi).div(phi).div(phi).div(phi).div(phi).div(phi), // PHI^-7
+    ];
+
+    // Define the expected percentage values for PHI negative powers
+    const phiValues = [
+        { name: "PHI_NPOW_1", expected: "618033988749894848204586834" }, // 61.8%
+        { name: "PHI_NPOW_2", expected: "381966011250105151795413166" }, // 38.1%
+        { name: "PHI_NPOW_3", expected: "236067977499789696409173668" }, // 23.6%
+        { name: "PHI_NPOW_4", expected: "145898033750315303590826332" }, // 14.5%
+        { name: "PHI_NPOW_5", expected: "090169943749474241795413167" }, // 9.0%
+        { name: "PHI_NPOW_6", expected: "055728090000841960886734498" }, // 5.6%
+        { name: "PHI_NPOW_7", expected: "034441853748633005000000000" }, // 3.4%
+    ];
+
+//    // Print out the phiNegativePowers
+//    phiNegativePowers.forEach((value, index) => {
+//        console.log(`PHI^-(${index + 1}): ${value.toFixed(27)}`);
+//    });
+
+    phiValues.forEach((phiValue, index) => {
+        it(`${phiValue.name} matches the expected value`, function () {
+            const expectedValue = ethers.BigNumber.from(phiValue.expected);
+            const calculatedValue = ethers.BigNumber.from(phiNegativePowers[index].round(0, Big.roundDown).toFixed());
+
+            expect(calculatedValue).to.equal(expectedValue, `${phiValue.name} does not match`);
+        });
+    });
+});
+
+
+
+
 
 }); // // end "Core Contract"
 

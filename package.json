@@ -67,6 +67,7 @@
   },
   "dependencies": {
     "@openzeppelin/contracts": "4.6.0",
+    "big.js": "^6.2.1",
     "dotenv": "^16.0.2",
     "hardhat-prettier": "^0.0.1",
     "keccak256": "^1.0.6",
