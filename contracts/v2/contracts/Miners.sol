@@ -1159,16 +1159,6 @@ contract Miners is GeniusCore {
         minerStorage[param.owner][param.key] = miner;
     }
 
-    /***************************************************************************
-     *
-     *
-     * GENIUS MINING
-     *
-     * EXTERNAL FUNCTIONALITY for the user's interface
-     *
-     *
-     **************************************************************************/
-
     /**
      * @dev Assigns another user account to be able to manage access for any
      * Genius Miner with RU Access permission.  For more information on RUs,
@@ -1214,6 +1204,16 @@ contract Miners is GeniusCore {
             revert EUnauthorized();
         }
     }
+
+    /***************************************************************************
+     *
+     *
+     * GENIUS MINING
+     *
+     * EXTERNAL FUNCTIONALITY for the user's interface
+     *
+     *
+     **************************************************************************/
 
     /**
      * @dev Initiates a new Genius Miner
@@ -2154,22 +2154,22 @@ contract Miners is GeniusCore {
 //        return _getMinersComplete(owner, offset, length);
 //    }
 
-    /**
-     * @notice the "lean" version merely returns the exact data from Storage.
-     * @param owner of the Miner
-     * @param offset is starting index location of the Miner data
-     * @param length is the number of Miner records to return
-     * @return LibGenius.MinerStorage[]
-     */
-// TODO: consider removing/ simplifying this :(  need halp with code byte size
-    function getMiners(address owner, uint256 offset, uint256 length)
-        external view returns(LibGenius.MinerStorage[] memory)
-    {
-        if (offset == 0) {
-            offset = minerAccount[owner].oldestMinerKey;
-        }
-        return _getMiners(owner, offset, length);
-    }
+//    /**
+//     * @notice the "lean" version merely returns the exact data from Storage.
+//     * @param owner of the Miner
+//     * @param offset is starting index location of the Miner data
+//     * @param length is the number of Miner records to return
+//     * @return LibGenius.MinerStorage[]
+//     */
+//// TODO: consider removing/ simplifying this :(  need halp with code byte size
+//    function getMiners(address owner, uint256 offset, uint256 length)
+//        external view returns(LibGenius.MinerStorage[] memory)
+//    {
+//        if (offset == 0) {
+//            offset = minerAccount[owner].oldestMinerKey;
+//        }
+//        return _getMiners(owner, offset, length);
+//    }
 
 //// TODO: make this part of the public function if we do not need the DRY-ness
 //    function _getMinersComplete(address owner, uint256 offset, uint256 length)
@@ -2291,25 +2291,25 @@ contract Miners is GeniusCore {
 //        return miners;
 //    }
 
-// TODO: we may be able to remove the public function for this to save contract space.
-// Why do we even need the internal one?
-// TODO: consider removing/ simplifying this :(  need halp with code byte size
-    function _getMiners(address owner, uint256 offset, uint256 length)
-        internal view returns(LibGenius.MinerStorage[] memory)
-    {
-        LibGenius.MinerStorage[] memory miners
-            = new LibGenius.MinerStorage[](length);
-
-        uint256 i;
-        do {
-            unchecked {
-                miners[i] = minerStorage[owner][i + offset];
-                ++i;
-            }
-        } while (i < length);
-
-        return miners;
-    }
+//// TODO: we may be able to remove the public function for this to save contract space.
+//// Why do we even need the internal one?
+//// TODO: consider removing/ simplifying this :(  need halp with code byte size
+//    function _getMiners(address owner, uint256 offset, uint256 length)
+//        internal view returns(LibGenius.MinerStorage[] memory)
+//    {
+//        LibGenius.MinerStorage[] memory miners
+//            = new LibGenius.MinerStorage[](length);
+//
+//        uint256 i;
+//        do {
+//            unchecked {
+//                miners[i] = minerStorage[owner][i + offset];
+//                ++i;
+//            }
+//        } while (i < length);
+//
+//        return miners;
+//    }
 
 // Deprecated v1 implementation
 //    function getMiners(address owner) external view returns(Miner[] memory miners) {
