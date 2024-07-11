@@ -1325,8 +1325,13 @@ contract Miners is GeniusCore, TrusteeManager {
                 uint24(currentGeniusDay() + 1),
                 params.promiseDays,
                 uint64(genius),
-                // We're logging only storage, so mask out the non-stroage items
-                uint8(params.flags & MINER_SHARE_PACK16_STORAGE_MASK) >> 8,
+                // We're logging only storage, so mask out the non-storage items
+                //
+                // Bit shifting takes precedence over bitwise AND then bitwise
+                // OR operators :)
+                //
+                // https://docs.soliditylang.org/en/latest/cheatsheet.html
+                uint8((params.flags & MINER_SHARE_PACK16_STORAGE_MASK) >> 8),
                 uint88(rewardShares)
             );
 
@@ -2933,11 +2938,7 @@ contract Miners is GeniusCore, TrusteeManager {
             //          the packed share value (16 + 72 = 88 bit storage size)
             //      (4) OR in the `rewardShares` to the least significant bits
             share: uint88(
-                // Bit shifting takes precedence over bitwise AND then bitwise
-                // OR operators :)
-                //
-                // https://docs.soliditylang.org/en/latest/cheatsheet.html
-                (uint16(_flags) & MINER_SHARE_PACK16_STORAGE_MASK)
+                uint16(_flags & MINER_SHARE_PACK16_STORAGE_MASK)
                 << 72
                 | rewardShares
             ),
