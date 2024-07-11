@@ -100,7 +100,7 @@ contract DevTemplate is GeniusCore {
     /***************************************************************************
      *
      *
-     * eVENT lOGGING
+     * EVENT LOGGING
      *
      * TODO: is it possible to put events into the Genius Library?  This will
      * allow us to publicize all events.  Then again, maybe that's not a good
@@ -208,6 +208,28 @@ contract DevTemplate is GeniusCore {
      *
      *
      * ECOSYSTEM CONTRACT PRIVILEGE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
+    /***************************************************************************
+     *
+     *
+     * GENIUS EDITION NFT ABILITIES
+     * And any GENFT Ability, such as the NFT Controller's Base Abilities.
+     *
+     * Public Manual:
+     *      https://geni.to/nft-guide
+     *
+     * All abilities have a...
+     *      Phrase: the word to "call" to activate the ability.  This is the
+     *          function name :)
+     *      Effect: the result of calling the Phrase.
+     *      Target: the thing that is effected by the Effect.  Base abilities
+     *          can only affect the following targets: Royalty Receiver, Token,
+     *          and Genius Miner.
+     *      Cost: the number of (current edition) NFTs that will be sent to the
+     *          incinerator to call the Phrase and reach the desired Effect.
      *
      *
      **************************************************************************/

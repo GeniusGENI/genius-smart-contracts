@@ -348,7 +348,8 @@ interface IMinersAccess is IMinersPublic {
 
     function setComment(LibGenius.MinerOwnerKey calldata packed) external;
 
-    function setTrust(LibGenius.PackedAbilitySetTrust calldata param) external;
+    function setTrustee(LibGenius.PackedAbilitySetTrust calldata param)
+        external;
 
     function setGuaranteed(LibGenius.MinerOwnerKey calldata param)
         external returns(LibGenius.MinerStorage memory miner);

@@ -821,12 +821,29 @@ uint8 constant MINER_SHARE_LOG_RSPREMIUM = 2**5;
 // pip of gas.
 // TODO: DO THE SAME FOR ALL OTHER FLAGS / MASKS: if we save gas by casting the
 // constants to another value, then change the type of the constant.
+
+// Note that these packed parameters are ONLY FOR MINER CREATION.  Parameters
+// like PACK16_MINT_NFT (and others) should be turned off or ignored during
+// Miner creation so that unexpected Mining flags are not set in the Miner's
+// Share flag.
 uint256 constant MINER_SHARE_PACK16_MINT_NFT = 2**8;
+
+// When a Mining Trustee contract is assigned as the Trustee, use this flag to
+// ask the Trustee contract to automatically accept its assignment.
+uint256 constant MINER_SHARE_PACK16_AUTO_TRUST = 2**9;
+
+// Unused, but this can be used as a 3rd parameter :)
+// uint256 constant MINER_SHARE_PACK16_RESERVED = 2**10;
+
 uint256 constant MINER_SHARE_PACK16_BENEFICIARY = 2**11;
 uint256 constant MINER_SHARE_PACK16_COACCESS = 2**12;
 uint256 constant MINER_SHARE_PACK16_RELEASED = 2**13;
 uint256 constant MINER_SHARE_PACK16_CREDIT = 2**14;
 uint256 constant MINER_SHARE_PACK16_POLICY = 2**15;
+
+// Bitwise AND this constant with the parameters to remove the bits that will
+// not be stored with the Miner.
+uint16 constant MINER_SHARE_PACK16_STORAGE_MASK = 0x0700;
 
 /**
  * @dev Miner Account -- Trustee Registration Statuses

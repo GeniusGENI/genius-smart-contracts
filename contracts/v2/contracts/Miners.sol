@@ -5,6 +5,7 @@ pragma solidity 0.8.26;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "./Core.sol";
+import "./TrusteeManager.sol";
 
 /*******************************************************************************
  *
@@ -127,7 +128,7 @@ uint256 constant MINER_MAX_LEGACY = 4444000000000000000000000;
  *
  ******************************************************************************/
 
-contract Miners is GeniusCore {
+contract Miners is GeniusCore, TrusteeManager {
     constructor() {
         // Pre-Genius Contracts
 //        _legacyGenius = IERC20(GENIUS_CONTRACT_LEGACY);
@@ -181,14 +182,6 @@ contract Miners is GeniusCore {
 //        address beneficiary, uint256 amountGenitos, uint256 totalMiners);
 
     // V2 Genius
-// TODO: implement main interface for primary account registering Users
-//    event AccountUserLocked(address indexed account, address indexed registeredUser);
-//    event AccountUserUnlocked(address indexed account, address indexed registeredUser);
-    event TrusteeAssigned(address indexed account, address indexed trustee);
-    event TrusteeAccepted(address indexed account, address indexed trustee);
-    event TrusteeDeclined(address indexed account, address indexed trustee);
-    event TrusteeReplaced(address indexed account, address indexed trustee);
-    event TrusteeResigned(address indexed account, address indexed trustee);
 
     // A non-auction transfer -- Transfer to the Registered User or Co-Owner
 // TODO: implement
@@ -328,19 +321,15 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
-// TODO: consider making 'public' since there's no complex packing
-    mapping(address => LibGenius.MinerAccountStorage) public minerAccount;
+    LibGenius.AdvShareStorage public g_share;
+    LibGenius.BasicShareStorage public g_basicShare;
 
-    // Does the Miner have a co-owner account that can receive Miner ownership?
-    // To avoid unnecessarily reading this mapping, inspect the Miner Storage
-    // Share Flags to see if the coOwner flag is set.
-    mapping(address => mapping(uint256 => LibGenius.MinerTrusteeStorage))
-        public minerCoAccess;
+    // Maps the Owner (address) and Miner Key (uint256) to the MinerStorage struct
+// TODO: gas optimization -- use arrays? :D  what are the trade-offs?
+    mapping(address => mapping(uint256 => LibGenius.MinerStorage))
+        public minerStorage;
 
-    // Does the Miner have a beneficiary account to where all rewards are sent?
-    // To avoid this check, inspect the Miner Storage Share Flags to see if the
-    // beneficiary flag is set.
-    mapping(address => mapping(uint256 => address)) public minerBeneficiary;
+    mapping(address => mapping(uint256 => bytes32)) public minerComment;
 
     /***************************************************************************
      *
@@ -353,16 +342,6 @@ contract Miners is GeniusCore {
      * change) is useful.
      *
      **************************************************************************/
-
-    LibGenius.AdvShareStorage public g_share;
-    LibGenius.BasicShareStorage public g_basicShare;
-
-    // Maps the Owner (address) and Miner Key (uint256) to the MinerStorage struct
-// TODO: gas optimization -- use arrays? :D  what are the trade-offs?
-    mapping(address => mapping(uint256 => LibGenius.MinerStorage))
-        public minerStorage;
-
-    mapping(address => mapping(uint256 => bytes32)) public minerComment;
 
 // TODO: make a view that grabs the reserved data *ONLY IF* the owner allows it
 // likewise, make a view that sets the reserved data *ONLY IF* owner permits
@@ -387,14 +366,6 @@ contract Miners is GeniusCore {
      *
      *
      **************************************************************************/
-
-// TODO: remove this if there's only 1 use of this modifier
-//    modifier onlyExodusContract {
-//        if (msg.sender != GENIUS_CONTRACT_EXODUS) {
-//            revert EUnauthorized();
-//        }
-//        _;
-//    }
 
     /***************************************************************************
      *
@@ -843,21 +814,6 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
-    /**
-     * @dev Lock or Unlock Trustee Assignment
-     * @param param of the Miner's Owner / Key.  Since `param.key` is not
-     * necessary, this will be the lock status to set to, and `param.reserved`
-     * will be the treshold for the account status until revert.
-     */
-    function assignmentLock(LibGenius.MinerOwnerKey calldata param)
-        external genftAbility
-    {
-        if (minerAccount[param.owner].status > param.reserved) {
-            revert EUnauthorized();
-        }
-        minerAccount[param.owner].status = uint8(param.key);
-    }
-
 // TODO: allow a "delegated" call to come from Genius NFTs?  This way, GENFTs can be used to make miners.  Yay!
 
     // Implementation thoughts: Consider implementing this into GENFT First
@@ -1095,97 +1051,14 @@ contract Miners is GeniusCore {
         // Done!  The NFT Controller will perform all logic
     }
 
-// TODO: suggestion!  Also have GENFT abilities to START ERA MINING.  As in,
-// The end user must burn 1 GENFT to turn on this feature...
-
-// TODO: suggestion!  Also have GENFT ability for allowing Reserve Data to be
-// used?  This could be super valuable for a Miner to have extra abilities or
-// something.... hmmm...
-
-    function setTrust(LibGenius.PackedAbilitySetTrust calldata param)
-        external genftAbility
+    function setTrustee(LibGenius.PackedAbilitySetTrust calldata param)
+        internal genftAbility
     {
         LibGenius.MinerStorage memory miner
             = minerStorage[param.owner][param.key];
-
-        // STEP 1: only Miners with WAIT_TRUST are allowed
-        if (miner.state & MINER_STATE_WAIT_TRUST == 0) {
-            revert EMinerNotEligible();
-        }
-
-        // STEP 2: Modify Miner information and setup trust accounts
-
-        // Remove the WAIT_TRUST flag
-        miner.state ^= MINER_STATE_WAIT_TRUST;
-
-        // When the RU is not specified, we may add a CO ACCESS Trust
-// TODO: gas optimization
-// Is it a pip of gas less if we do == MINER_STATE_FLAG when we check flags? ;x
-//
-// Is it also a pip of gas less if we do > 0 instead of != 0 ?
-// I BELIEVE IT IS, and therefore I am doing "> 0" from now on, starting here.
-        if (param.ruAccess > 0) {
-            // Nothing to do
-            miner.state |= MINER_STATE_RUACCESS;
-        }
-
-        // NOTE: Owners are allowed (now) to add both an RU and CO.
-// TODO: gas optimization
-// The uint256 pack16s will turn into uint16
-        if (param.trustee != address(0)) {
-            miner.share |= MINER_SHARE_COACCESS;
-            LibGenius.MinerTrusteeStorage memory trust;
-            trust.trustee = param.trustee;
-            trust.status = MINER_TRUSTEE_ASSIGNED;
-            minerCoAccess[param.owner][param.key]
-                = LibGenius.MinerTrusteeStorage({
-                    trustee: param.trustee,
-                    status: MINER_TRUSTEE_ASSIGNED
-                });
-// TODO: emit log that this was ASSIGNED!!!
-        }
-
-        if (param.beneficiary != address(0)) {
-            miner.share |= MINER_SHARE_BENEFICIARY;
-            minerBeneficiary[param.owner][param.key] = param.beneficiary;
-        }
-
-        // FINALLY: save the Miner information
+        _setTrustee(miner, param);
         minerStorage[param.owner][param.key] = miner;
     }
-
-    /***************************************************************************
-     *
-     *
-     * GENIUS TRUST / TRUSTEE
-     *
-     * EXTERNAL FUNCTIONALITY for the user interface
-     *
-     *
-     **************************************************************************/
-
-// TODO: implement
-//      (1) Function to Assign the RU
-//          (A) ...or CO.
-//          (B) Function to keep on assigning the Beneficiary, unless it's an existing Miner with
-//              Guaranteed set.
-//          (C) Call a contract to automatically ask the contract to answer if they'll automatically
-//              accept the assignment.
-//      (2) Function for the RU / CO to accept the Trustee Assignment
-//      (3) Function for the RU / CO to formally decline the Trustee Assignment
-//      (4) Function for the RU / CO to resign
-//      (5) Function for the RU / CO to replace themselves with another RU/CO Assignment (save gas
-//          and just let people send the data to do these things.  For example, there could be a
-//          function that is updateTrustee ? :) )
-//      (5) Fallback if Replaced Assignee fails to respond to either decline, replace, etc.  (May
-//          need extra data to store a timestamp...)
-//      (6) Functionality for Trustee to transfer the Miner.
-//      (7) Functionality for Beneficiary to scrape their rewards ;x
-//      (8) Put the "lock" function here ;)
-//      (9) Put the "unlock" ability here -- one would think it goes into the GENFT ability section;
-//          however, the users won't realize it's a GENFT ability because it's considered a base
-//          ability that doesn't burn a GENFT.  It just burns an NFT from the Controller.
-//
 
 // Contract Byte Size Savings -- New Policies for "emergency byte size reduction"
 //
@@ -1452,7 +1325,8 @@ contract Miners is GeniusCore {
                 uint24(currentGeniusDay() + 1),
                 params.promiseDays,
                 uint64(genius),
-                uint8(params.flags >> 8),
+                // We're logging only storage, so mask out the non-stroage items
+                uint8(params.flags & MINER_SHARE_PACK16_STORAGE_MASK) >> 8,
                 uint88(rewardShares)
             );
 
@@ -3045,11 +2919,28 @@ contract Miners is GeniusCore {
 
         // FINALLY: Create the new Mining record
         unchecked {
+// TODO: gas optimization
+// Isn't it better on gas to set these values in memory first?  Don't remember,
+// but our policies may have a clue.
         minerStorage[_owner][_minerKey] = LibGenius.MinerStorage({
             state: uint8(_flags),
             genius: uint64(_genius),
             promiseDays: uint16(_promiseDays),
-            share: uint88(uint8(_flags >> 8) << 80 | rewardShares),
+            // Step-by-step explanation of shifting (for code review)
+            //      (1) Truncate _flags back to the original packed 16-bit size
+            //      (2) Apply the Storage Mask to remove parameter-only bits
+            //      (3) Shift the bits so they are all of the way to the left of
+            //          the packed share value (16 + 72 = 88 bit storage size)
+            //      (4) OR in the `rewardShares` to the least significant bits
+            share: uint88(
+                // Bit shifting takes precedence over bitwise AND then bitwise
+                // OR operators :)
+                //
+                // https://docs.soliditylang.org/en/latest/cheatsheet.html
+                (uint16(_flags) & MINER_SHARE_PACK16_STORAGE_MASK)
+                << 72
+                | rewardShares
+            ),
             startDay: uint24(currentGeniusDay() + 1),
             eraStart: 0,
 // TODO: since we are already calling the _v2calendar, have that function return the premiumLevel ;)

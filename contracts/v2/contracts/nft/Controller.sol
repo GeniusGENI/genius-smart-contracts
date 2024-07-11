@@ -1132,7 +1132,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         }
 
         // STEP 2: phrase target and effect
-        _v2miners.setTrust(param);
+        _v2miners.setTrustee(param);
 
         // STEP 3: accept the ability cost
         //
