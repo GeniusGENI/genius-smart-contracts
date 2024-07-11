@@ -381,6 +381,40 @@ contract Auctions is GeniusCore {
             auction.highestBid, auction.endingOn);
     }
 
+    // TODO -- decide on value and where to put it
+    uint256 constant internal PHI_NPOW_10 = 8130618755783348747724109;
+
+    /**
+     * @notice Gets the minimum bid for a given auction index.
+     * @dev Ensures that the provided index is not the first index.
+     * If there are no bids, the minimum bid is the highest bid.
+     * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
+     * @param index The index of the auction.
+     * @return The minimum bid for the specified auction index.
+     */
+    function getMinBid(uint256 index)
+        external view prohibitFirstIndex(index) returns(uint256)
+    {
+        MinerAuctionStorage memory auction = auctionStorage[index];
+        return _getMinBid(auction);
+    }
+
+    /**
+     * @notice Internal function to calculate the minimum bid for an auction.
+     * @dev If there are no bids, the minimum bid is the highest bid.
+     * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
+     * @param auction The auction storage object.
+     * @return The minimum bid for the specified auction.
+     */
+    function _getMinBid(MinerAuctionStorage memory auction)
+        internal returns(uint256)
+    {
+        // highestBid initially set as the minBid if totalBids is 0, otherwise 100.81% of highestBid
+        return auction.totalBids == 0
+            ? auction.highestBid
+            : auction.highestBid * (PHI_PRECISION + PHI_NPOW_10) / PHI_PRECISION;
+    }
+
 // TODO: do we save gas by using a Packed struct for the parameters??
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
@@ -429,8 +463,23 @@ contract Auctions is GeniusCore {
             }
         }
 
+        // TODO -- constraind the min bid
+        uint256 minBid = _getMinBid(auction);
+// TODO --
+// update this:
+//
+//        EMustBidHigher
+// with
+//        EMustBidHigherThan(uint256)
+//
+// TODO -- create function to get minimumBid
+// if not bids, return min bid. Otherwise, use algorithm
+// phi_npow_9 of total value? current bid?
+
+
+
         // STEP 3: update the auction's highest bid(der)
-        if (_bid > auction.highestBid) {
+        if (_bid >= minBid) {
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea :(
             address priorBidder = auction.highestBidder;
