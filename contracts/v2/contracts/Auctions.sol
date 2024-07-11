@@ -387,7 +387,8 @@ contract Auctions is GeniusCore {
     /**
      * @notice Gets the minimum bid for a given auction index.
      * @dev Ensures that the provided index is not the first index.
-     * If there are no bids, the minimum bid is the highest bid.
+     * If there are no bids, the minimum bid is the highest bid,
+     * which was automatically set by the contract.
      * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
      * @param index The index of the auction.
      * @return The minimum bid for the specified auction index.
@@ -401,13 +402,14 @@ contract Auctions is GeniusCore {
 
     /**
      * @notice Internal function to calculate the minimum bid for an auction.
-     * @dev If there are no bids, the minimum bid is the highest bid.
+     * @dev If there are no bids, the minimum bid is the highest bid, which
+     * was automatically set by the contract.
      * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
      * @param auction The auction storage object.
      * @return The minimum bid for the specified auction.
      */
     function _getMinBid(MinerAuctionStorage memory auction)
-        internal returns(uint256)
+        internal pure returns(uint256)
     {
         // highestBid initially set as the minBid if totalBids is 0, otherwise 100.81% of highestBid
         return auction.totalBids == 0
@@ -463,23 +465,10 @@ contract Auctions is GeniusCore {
             }
         }
 
-        // TODO -- constraind the min bid
         uint256 minBid = _getMinBid(auction);
-// TODO --
-// update this:
-//
-//        EMustBidHigher
-// with
-//        EMustBidHigherThan(uint256)
-//
-// TODO -- create function to get minimumBid
-// if not bids, return min bid. Otherwise, use algorithm
-// phi_npow_9 of total value? current bid?
-
-
 
         // STEP 3: update the auction's highest bid(der)
-        if (_bid >= minBid) {
+        if (_bid > minBid) {
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea :(
             address priorBidder = auction.highestBidder;
@@ -542,7 +531,7 @@ contract Auctions is GeniusCore {
                 msg.sender, uint80(_bid), auction.endingOn);
         }
         else {
-            revert EMustBidHigher();
+            revert EMustBidHigherThan(minBid);
         }
     }
 

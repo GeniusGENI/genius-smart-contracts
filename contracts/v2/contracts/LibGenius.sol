@@ -37,6 +37,7 @@ error EMustBid();
 error EMustTxFirstBid();
 error EAuctionEnded();
 error EMustBidHigher();
+error EMustBidHigherThan(uint256);
 error EInvalidAuction();
 error EInvalidBid();
 error EAuctionInProgress();
