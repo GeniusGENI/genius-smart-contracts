@@ -42,6 +42,10 @@ error EInvalidExodusContract();
  *
  ******************************************************************************/
 
+// TODO: idea is to have all "V1" stuff be referred to as 'pre'?  _preAuctions,
+// _preCalendar, etc.  And for the new stuff it could be simply, _cAuctions,
+// _cCalendar, or clearly as _contractCalendar, _solCalendar ("Solidity Calendar?"),
+// _evmCalendar? _geniusCalendar ? _geniusToken ? Etc.
 interface ICalendarV1 {
     function shareRate() external view returns(uint256);
 }
@@ -172,8 +176,9 @@ contract Miners is GeniusCore {
      *
      **************************************************************************/
 
-    event ProofOfExodus(address callbackContract,
-        address beneficiary, uint256 amountGenitos, uint256 totalMiners);
+// TODO: move to where it needs to be... Exodus contract ;x
+//    event ProofOfExodus(address callbackContract,
+//        address beneficiary, uint256 amountGenitos, uint256 totalMiners);
 
     // V2 Genius
 // TODO: implement main interface for primary account registering Users
@@ -1097,16 +1102,6 @@ contract Miners is GeniusCore {
 // used?  This could be super valuable for a Miner to have extra abilities or
 // something.... hmmm...
 
-    /***************************************************************************
-     *
-     *
-     * GENIUS TRUST / TRUSTEE
-     *
-     * EXTERNAL FUNCTIONALITY for the user interface
-     *
-     *
-     **************************************************************************/
-
     function setTrust(LibGenius.PackedAbilitySetTrust calldata param)
         external genftAbility
     {
@@ -1158,6 +1153,47 @@ contract Miners is GeniusCore {
         // FINALLY: save the Miner information
         minerStorage[param.owner][param.key] = miner;
     }
+
+    /***************************************************************************
+     *
+     *
+     * GENIUS TRUST / TRUSTEE
+     *
+     * EXTERNAL FUNCTIONALITY for the user interface
+     *
+     *
+     **************************************************************************/
+
+// TODO: implement
+//      (1) Function to Assign the RU
+//          (A) ...or CO.
+//          (B) Function to keep on assigning the Beneficiary, unless it's an existing Miner with
+//              Guaranteed set.
+//          (C) Call a contract to automatically ask the contract to answer if they'll automatically
+//              accept the assignment.
+//      (2) Function for the RU / CO to accept the Trustee Assignment
+//      (3) Function for the RU / CO to formally decline the Trustee Assignment
+//      (4) Function for the RU / CO to resign
+//      (5) Function for the RU / CO to replace themselves with another RU/CO Assignment (save gas
+//          and just let people send the data to do these things.  For example, there could be a
+//          function that is updateTrustee ? :) )
+//      (5) Fallback if Replaced Assignee fails to respond to either decline, replace, etc.  (May
+//          need extra data to store a timestamp...)
+//      (6) Functionality for Trustee to transfer the Miner.
+//      (7) Functionality for Beneficiary to scrape their rewards ;x
+//      (8) Put the "lock" function here ;)
+//      (9) Put the "unlock" ability here -- one would think it goes into the GENFT ability section;
+//          however, the users won't realize it's a GENFT ability because it's considered a base
+//          ability that doesn't burn a GENFT.  It just burns an NFT from the Controller.
+//
+
+// Contract Byte Size Savings -- New Policies for "emergency byte size reduction"
+//
+//      (1) Do not allow external views to be in the contract -- this can go into a UI helper contract.
+//      (2) Combine external functions to be an "updateXXXXX" function, where the UI can dictate how
+//          things are updated.  Of course, the app developer must know how to properly "update", so this
+//          can be done with the UI having special functionality like "setGuaranteed", but the Contract
+//          call is "updateMinerFlag(owner, key, FLAG_PACK16_NAME).
 
     /**
      * @dev Assigns another user account to be able to manage access for any
@@ -2129,193 +2165,6 @@ contract Miners is GeniusCore {
 //        results = _endMinerData(minerStorage[owner][minerKey]);
 //    }
 
-//    /**
-//     * @notice public facing view, length of miner store array
-//     */
-//// TODO: if this is not being used, rename it
-//    function minerStoreLength(address owner) external view returns(uint256 length) {
-//// TODO V2: this old code was updated to support v2
-////        return _minerStore[owner].length;
-//// V2 implementation:
-//        length = minerAccount[owner].minerCount;
-//    }
-
-//    /**
-//     * @notice public facing view, get all miners of a specified owner.  Notice
-//     * that if an offset of 0 is specified, then the oldest known Miner Key is
-//     * selected, instead.
-//     */
-//    function getMinersComplete(address owner, uint256 offset, uint256 length)
-//        external view returns(LibGenius.Miner[] memory)
-//    {
-//        if (offset == 0) {
-//            offset = minerAccount[owner].oldestMinerKey;
-//        }
-//        return _getMinersComplete(owner, offset, length);
-//    }
-
-//    /**
-//     * @notice the "lean" version merely returns the exact data from Storage.
-//     * @param owner of the Miner
-//     * @param offset is starting index location of the Miner data
-//     * @param length is the number of Miner records to return
-//     * @return LibGenius.MinerStorage[]
-//     */
-//// TODO: consider removing/ simplifying this :(  need halp with code byte size
-//    function getMiners(address owner, uint256 offset, uint256 length)
-//        external view returns(LibGenius.MinerStorage[] memory)
-//    {
-//        if (offset == 0) {
-//            offset = minerAccount[owner].oldestMinerKey;
-//        }
-//        return _getMiners(owner, offset, length);
-//    }
-
-//// TODO: make this part of the public function if we do not need the DRY-ness
-//    function _getMinersComplete(address owner, uint256 offset, uint256 length)
-//        internal view returns(LibGenius.Miner[] memory)
-//    {
-//// TODO: how about prepare the LibGenius.Miner so that all information is given
-//// to the UI?  UI doesn't have to fetch a ton of things... but maybeeee there
-//// can be a lean version of this massive thing...
-//        LibGenius.Miner[] memory miners = new LibGenius.Miner[](length);
-//        LibGenius.MinerStorage memory miner;
-//        LibGenius.MinerState memory state;
-//        LibGenius.MinerShare memory share;
-//
-//        uint256 i;
-//        do {
-//            unchecked {
-//                miner = minerStorage[owner][i + offset];
-//            }
-//
-//            // STEP 0: if no miner exists, then prevent all of this extra, heavy
-//            // processing.
-//            if (miner.promiseDays == 0) {
-//// TODO: is settings miners[i] redundant?  Considering that a bunch of blank
-//// LibGenius.Miner's were already set at the declaration above... it might be!
-//// And if it is, remove it.
-////                miners[i] = LibGenius.Miner();
-//                unchecked { ++i; }
-//                continue;
-//            }
-//
-//            // STEP 1: get (unpack) the Miner State
-//            state = LibGenius.MinerState({
-//                era: miner.state & MINER_STATE_ERA != 0,
-//                exodus: miner.state & MINER_STATE_EXODUS != 0,
-//                allowReserved: miner.state & MINER_STATE_RESERVED != 0,
-//                lemClaimed: miner.state & MINER_STATE_RSPREMIUM != 0,
-//                nonTransferable: miner.state & MINER_STATE_NOTX != 0,
-//                ruAccess: miner.state & MINER_STATE_RUACCESS != 0,
-//                auction: miner.state & MINER_STATE_AUCTION != 0,
-//                guaranteed: miner.state & MINER_STATE_GUARANTEED != 0
-//            });
-//
-//            // STEP 2: get (unpack) the Miner's Share data
-//            share = LibGenius.MinerShare({
-//                amount: miner.share & MINER_SHARE_MASK_AMOUNT,
-//                beneficiary: miner.share & MINER_SHARE_BENEFICIARY != 0,
-//                coAccess: miner.share & MINER_SHARE_COACCESS != 0,
-//                released: miner.share & MINER_SHARE_RELEASED != 0,
-//                credit: miner.share & MINER_SHARE_CREDIT != 0,
-//                policy: miner.share & MINER_SHARE_POLICY != 0
-//            });
-//
-//            // STEP 3: get the Miner's Reserved Data -- if permission for this
-//            // data was granted.
-//// TODO: check that having the declaration here definitely zeros-out the data.
-//            LibGenius.MinerReserved memory reserved;
-//
-//// IMPORTANT:
-//// TODO:
-//// if a Miner's shares were released, is MinerReserved.rsPremiumDay set?
-//// if so, its name should be less ambiguous and just be: releaseDay
-//// therefore, state.lemClaimed can ONLY refer to whether or not another user
-//// received an LEM Claim Reward for releasing shares...which is different than
-//// the shares being released and no one claiming a reward -- which means that
-//// the Miner will have not incurred a premium on its Genius.
-//
-//// TODO: from the above important note/TODO information, if rsPremiumDay is set
-//// whether or not the Miner's Genius incurred a premium, we may want to consider
-//// only writing this information to storage if a premium was incurred.
-////
-//// Likewise, if no premium was incurred, we have no need to write the day to
-//// storage.  All we need to know is whether or not shares were released.  For
-//// the code, below:
-////
-//// IF state.allowReserved is set, give all of the information.
-//// IF state.allowReserved IS NOT SET, then check if state.lemClaimed is set,
-////  because if it is, then we need to load the LEM Claim Day :)
-//            if (state.allowReserved || state.lemClaimed) {
-//                MinerReservedStorage memory mrs;
-//                unchecked {
-//                    mrs = _reservedStorage[owner][i + offset];
-//                }
-//
-//// TODO: implement the end miner data (and any other data encoding) the same way
-//// ...but then again, End Miner doesn't need any reserved data.  Only other
-//// contracts are going to want that information--mainly future Genius NFT
-//// Edition contracts.
-//                reserved = LibGenius.MinerReserved({
-//                    rsPremiumDay: mrs.rsPremiumDay,
-//                    reserved: state.allowReserved ? mrs.reserved : 0
-//                });
-//            }
-//
-//            // STEP 4: get the Miner's Credit information, if applicable.
-//            LibGenius.MinerCredit memory credit;
-//            if (share.credit) {
-//                unchecked {
-//// TODO: this is likely going to need its own struct =X  or the struct from the
-//// Vault =X
-//                    credit = _v2vault.minerCredit(owner, i + offset);
-//                }
-//            }
-//
-//            // STEP 5: build the Miner structure
-//            miners[i] = LibGenius.Miner({
-//                state: state,
-//                genius: miner.genius,
-//                promiseDays: miner.promiseDays,
-//                share: share,
-//                startDay: miner.startDay,
-//                eraStart: miner.eraStart,
-//                premiumStart: miner.premiumStart,
-//                reserved: reserved,
-//                credit: credit
-//            });
-//            unchecked { ++i; }
-//        } while (i < length);
-//
-//        return miners;
-//    }
-
-//// TODO: we may be able to remove the public function for this to save contract space.
-//// Why do we even need the internal one?
-//// TODO: consider removing/ simplifying this :(  need halp with code byte size
-//    function _getMiners(address owner, uint256 offset, uint256 length)
-//        internal view returns(LibGenius.MinerStorage[] memory)
-//    {
-//        LibGenius.MinerStorage[] memory miners
-//            = new LibGenius.MinerStorage[](length);
-//
-//        uint256 i;
-//        do {
-//            unchecked {
-//                miners[i] = minerStorage[owner][i + offset];
-//                ++i;
-//            }
-//        } while (i < length);
-//
-//        return miners;
-//    }
-
-// Deprecated v1 implementation
-//    function getMiners(address owner) external view returns(Miner[] memory miners) {
-//        return _minerStore[owner];
-//    }
-
 // TODO V2:
 // Allow miners to be transferred to contracts that are managed and approved by
 // the Grantor.  Is this a good idea...?  What are the security issues?
@@ -2353,159 +2202,159 @@ contract Miners is GeniusCore {
 // TODO: David
 // PROOF OF EXODUS WILL LIKELY BE MOVED TO GENIUS.SOL (for CCC items)
 
-    /**
-     * @dev    public facing, sets all miners owned by the sender as exodus
-     *         status and does the necessary accounting
-     * @param  callbackContract the contract with the 'exodus' function implemented that will be
-     *         invoked as a result of proofOfExodus' success.
-     * @param  mintNft  If true, the end user has a chance of minting an NFT.
-     */
-// TODO V2: REQUIRED FOR GAN -- allow the user to specify a range.  Because for
-// accounts with >100 miners, the call may not find a blockchain validator
-// willing to accept the transaction!
+//    /**
+//     * @dev    public facing, sets all miners owned by the sender as exodus
+//     *         status and does the necessary accounting
+//     * @param  callbackContract the contract with the 'exodus' function implemented that will be
+//     *         invoked as a result of proofOfExodus' success.
+//     * @param  mintNft  If true, the end user has a chance of minting an NFT.
+//     */
+//// TODO V2: REQUIRED FOR GAN -- allow the user to specify a range.  Because for
+//// accounts with >100 miners, the call may not find a blockchain validator
+//// willing to accept the transaction!
+////
+//// TODO V2: specify a POE function that uses a different "Miner" storage format.
+//// Fundamental and Short.
 //
-// TODO V2: specify a POE function that uses a different "Miner" storage format.
-// Fundamental and Short.
-
-// TODO: this can probably be simplified and moved to the Genius contract.
-    function proofOfExodus(address callbackContract, bool mintNft)
-        external nonReentrant
-// TODO: does this really need to be nonReentrant?
-// Actually PROBABLY YES since any `callbackContract` can be specified.
-// Perhaps we can avoid the extra expense by using an internal function that
-// applies the nonReentrant mutex?
-    {
-
-// TODO: CCC policy
-// Probably better to put this into Genius to prevent unnecessary CCCs?
-// Or put into Miners?
-        uint256 balance = _v2genius.balanceOf(msg.sender);
-        if (balance > 0) {
-            _v2genius.exile(msg.sender, balance);
-// TODO: exile replaces burn/increaseBurnedSupply
-//            _v2genius.burn(msg.sender, balance);
-//            _v2calendar.increaseBurnedSupply(balance);
-        }
-
-        // NOTE: Load state mapping array variable _minerStore into local memory
-        // array miners before exoduses are processed. Good for gas optimization
-// TODO: fix the line, below!  It was altered so that the code will compile.
-// The previous line is the commented one that follows.
-        LibGenius.LegacyMiner[] memory miners;// = _minerStore[msg.sender];
-//        LibGenius.LegacyMiner[] memory miners = _minerStore[msg.sender];
-        uint256 length = miners.length;
-        uint256 day = currentGeniusDay();
-        LibGenius.LegacyMiner[] memory exodusMiners = new LibGenius.LegacyMiner[](length);
-        uint256 counter;
-
-        unchecked {
-        uint256 i;
-        do {
-            LibGenius.LegacyMiner memory miner = miners[i];
-            // cannot exodus a miner that has already been exodused,
-            // is currently being (or was) auctioned, or has ended.
-            if (miner.exodus || miner.auctioned) {// || miner.ended > 0) {
-                ++i;
-                continue;
-            }
-
-            // TODO V2: why 100% chance for exodus tho?  If someone is doing an
-            // exodus, then the idea is that they're moving onto another eco-
-            // system.  It is likely that this ecosystem is a Genius upgrade,
-            // too.  So, shouldn't the incentive be carried out on the next
-            // contract?
-            //
-            // Idea: do not give a 100% chance of minting a GENFT.  Instead,
-            // remove this code entirely so that the gas fees are less.  There
-            // is a lot of room for gas optimization within Genius!
-            //
-            // WHY NOT MINT A GENFT?  Because ANYONE can create an Exodus
-            // Receiver contract!  And then anyone can get GENFTs for free.
-            // BUT, at the same time... the GENFT is gone...
-            //
-            // How about mint an ERC-721 that "marks" the account as being
-            // Exodus'd?  What's interesting is that ERC-721s could be "fines"
-            // that the account can only remove by paying the contract that is
-            // able to burn the fine NFT...
-
-            // Another idea...
-            // CREATE AN EXODUS RECEIVER CONTRACT!!!  This can be a way to allow
-            // us to upgrade tokens and miners within the same contract, eh? :D
-            // no? :D  ok nevermind...
-
-            // 100% chance of minting an NFT if miner is not late. This
-            // 100% chance is modified by the weight.
-            // NOTE: "<= ... + 7" is now "< ... + 8" for better gas cost.
-            // TODO V2: BTW!  if the miner isn't late, then the actual logic is
-            // day < miner.startDay + miner.promiseDays + 7
-            if (day < miner.startDay + miner.promiseDays + 8) {
-                // TODO V2: WAIT, if there is a 100% chance, then why do we call
-                // the probability function?  The only reason I can think of is
-                // so that the function gives a higher chance of giving a mythic
-                // or something like that.  End users can game this system, so
-                // therefore, we should also discuss removing the GENFT ability.
-                //
-                // Alternative idea: maybe give a special "exodus" token? xD
-                if (mintNft) {
-                    _v2nftController.mintNft(PackedMintNft({
-                        recipient: msg.sender,
-                        chances: uint96(PHI_PRECISION),
-                        mode: MODE_GENIUS,
-                        weight: uint88(miner.genius),
-                        salt: uint40(200000 + i)
-                    }));
-                }
-            }
-            else if (mintNft)
-            {
-                _v2nftController.mintNft(PackedMintNft({
-                    recipient: msg.sender,
-                    chances: uint96(PHI_DIV_10),
-                    mode: MODE_GENIUS,
-                    weight: uint88(miner.genius),
-                    salt: uint40(200000 + i)
-                }));
-            }
-
-            miner.exodus = true;
-// TODO: fix the line, below!  It was altered so that the code will compile.
-// The previous line is the commented one that follows.
-//            _minerStore[msg.sender][i].exodus = true;
-            exodusMiners[counter] = miner;
-            ++counter;
-            ++i;
-        } while(i < length);
-//        for (uint256 i = 0; i < length; i++) {
-        } // end unchecked
-
-        // TODO V2:
-        // There will be some "blank" miners due to exodus, auctioning, ending,
-        // etc.  Here are items that need to be discussed:
-        //      1: Should we just exodus these anyways...?  Probably not...
-        //         they are likely to not serve new utility in an ended state.
-        //      2: The Exodus receiver needs to be aware that some miner structs
-        //         COULD BE BLANK and should be disregarded.
-        //      3: Or, do we remove the blank entries?  They should be removed
-        //         if their removal will ultimately save the end user on gas.
-
-        // TODO V2:
-        // the spaces need to be removed, because this "callback" contract is
-        // unable to be executed.
-        (bool success,) = callbackContract.call(
-            abi.encodeWithSignature(
-// TODO V2: Also enforce that the ExodusReceiver contract has implemented the
-// the function "exodusReceiver".
-                // TODO V2: Spaces removed after the commas
-                "exodus(address,uint256,Miners.Miner[])",
-                msg.sender, balance, exodusMiners
-            )
-        );
-        if (!success) {
-            revert EInvalidExodusContract();
-        }
-        // TODO V2: instead of using '.length', just create a counter?
-        emit ProofOfExodus(callbackContract, msg.sender, balance, exodusMiners.length);
-    }
+//// TODO: this can probably be simplified and moved to the Genius contract.
+//    function proofOfExodus(address callbackContract, bool mintNft)
+//        external nonReentrant
+//// TODO: does this really need to be nonReentrant?
+//// Actually PROBABLY YES since any `callbackContract` can be specified.
+//// Perhaps we can avoid the extra expense by using an internal function that
+//// applies the nonReentrant mutex?
+//    {
+//
+//// TODO: CCC policy
+//// Probably better to put this into Genius to prevent unnecessary CCCs?
+//// Or put into Miners?
+//        uint256 balance = _v2genius.balanceOf(msg.sender);
+//        if (balance > 0) {
+//            _v2genius.exile(msg.sender, balance);
+//// TODO: exile replaces burn/increaseBurnedSupply
+////            _v2genius.burn(msg.sender, balance);
+////            _v2calendar.increaseBurnedSupply(balance);
+//        }
+//
+//        // NOTE: Load state mapping array variable _minerStore into local memory
+//        // array miners before exoduses are processed. Good for gas optimization
+//// TODO: fix the line, below!  It was altered so that the code will compile.
+//// The previous line is the commented one that follows.
+//        LibGenius.LegacyMiner[] memory miners;// = _minerStore[msg.sender];
+////        LibGenius.LegacyMiner[] memory miners = _minerStore[msg.sender];
+//        uint256 length = miners.length;
+//        uint256 day = currentGeniusDay();
+//        LibGenius.LegacyMiner[] memory exodusMiners = new LibGenius.LegacyMiner[](length);
+//        uint256 counter;
+//
+//        unchecked {
+//        uint256 i;
+//        do {
+//            LibGenius.LegacyMiner memory miner = miners[i];
+//            // cannot exodus a miner that has already been exodused,
+//            // is currently being (or was) auctioned, or has ended.
+//            if (miner.exodus || miner.auctioned) {// || miner.ended > 0) {
+//                ++i;
+//                continue;
+//            }
+//
+//            // TODO V2: why 100% chance for exodus tho?  If someone is doing an
+//            // exodus, then the idea is that they're moving onto another eco-
+//            // system.  It is likely that this ecosystem is a Genius upgrade,
+//            // too.  So, shouldn't the incentive be carried out on the next
+//            // contract?
+//            //
+//            // Idea: do not give a 100% chance of minting a GENFT.  Instead,
+//            // remove this code entirely so that the gas fees are less.  There
+//            // is a lot of room for gas optimization within Genius!
+//            //
+//            // WHY NOT MINT A GENFT?  Because ANYONE can create an Exodus
+//            // Receiver contract!  And then anyone can get GENFTs for free.
+//            // BUT, at the same time... the GENFT is gone...
+//            //
+//            // How about mint an ERC-721 that "marks" the account as being
+//            // Exodus'd?  What's interesting is that ERC-721s could be "fines"
+//            // that the account can only remove by paying the contract that is
+//            // able to burn the fine NFT...
+//
+//            // Another idea...
+//            // CREATE AN EXODUS RECEIVER CONTRACT!!!  This can be a way to allow
+//            // us to upgrade tokens and miners within the same contract, eh? :D
+//            // no? :D  ok nevermind...
+//
+//            // 100% chance of minting an NFT if miner is not late. This
+//            // 100% chance is modified by the weight.
+//            // NOTE: "<= ... + 7" is now "< ... + 8" for better gas cost.
+//            // TODO V2: BTW!  if the miner isn't late, then the actual logic is
+//            // day < miner.startDay + miner.promiseDays + 7
+//            if (day < miner.startDay + miner.promiseDays + 8) {
+//                // TODO V2: WAIT, if there is a 100% chance, then why do we call
+//                // the probability function?  The only reason I can think of is
+//                // so that the function gives a higher chance of giving a mythic
+//                // or something like that.  End users can game this system, so
+//                // therefore, we should also discuss removing the GENFT ability.
+//                //
+//                // Alternative idea: maybe give a special "exodus" token? xD
+//                if (mintNft) {
+//                    _v2nftController.mintNft(PackedMintNft({
+//                        recipient: msg.sender,
+//                        chances: uint96(PHI_PRECISION),
+//                        mode: MODE_GENIUS,
+//                        weight: uint88(miner.genius),
+//                        salt: uint40(200000 + i)
+//                    }));
+//                }
+//            }
+//            else if (mintNft)
+//            {
+//                _v2nftController.mintNft(PackedMintNft({
+//                    recipient: msg.sender,
+//                    chances: uint96(PHI_DIV_10),
+//                    mode: MODE_GENIUS,
+//                    weight: uint88(miner.genius),
+//                    salt: uint40(200000 + i)
+//                }));
+//            }
+//
+//            miner.exodus = true;
+//// TODO: fix the line, below!  It was altered so that the code will compile.
+//// The previous line is the commented one that follows.
+////            _minerStore[msg.sender][i].exodus = true;
+//            exodusMiners[counter] = miner;
+//            ++counter;
+//            ++i;
+//        } while(i < length);
+////        for (uint256 i = 0; i < length; i++) {
+//        } // end unchecked
+//
+//        // TODO V2:
+//        // There will be some "blank" miners due to exodus, auctioning, ending,
+//        // etc.  Here are items that need to be discussed:
+//        //      1: Should we just exodus these anyways...?  Probably not...
+//        //         they are likely to not serve new utility in an ended state.
+//        //      2: The Exodus receiver needs to be aware that some miner structs
+//        //         COULD BE BLANK and should be disregarded.
+//        //      3: Or, do we remove the blank entries?  They should be removed
+//        //         if their removal will ultimately save the end user on gas.
+//
+//        // TODO V2:
+//        // the spaces need to be removed, because this "callback" contract is
+//        // unable to be executed.
+//        (bool success,) = callbackContract.call(
+//            abi.encodeWithSignature(
+//// TODO V2: Also enforce that the ExodusReceiver contract has implemented the
+//// the function "exodusReceiver".
+//                // TODO V2: Spaces removed after the commas
+//                "exodus(address,uint256,Miners.Miner[])",
+//                msg.sender, balance, exodusMiners
+//            )
+//        );
+//        if (!success) {
+//            revert EInvalidExodusContract();
+//        }
+//        // TODO V2: instead of using '.length', just create a counter?
+//        emit ProofOfExodus(callbackContract, msg.sender, balance, exodusMiners.length);
+//    }
 
 //    /**
 //     * @dev  proof of benevolence with permit.
