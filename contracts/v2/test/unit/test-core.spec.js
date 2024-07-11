@@ -278,13 +278,13 @@ describe("Core Contract", function () {
 
         // Define the expected percentage values for PHI negative powers
         const phiValues = [
-            { name: "PHI_NPOW_1", expected: "618033988749894848204586834" }, // 61.8%
-            { name: "PHI_NPOW_2", expected: "381966011250105151795413166" }, // 38.1%
-            { name: "PHI_NPOW_3", expected: "236067977499789696409173668" }, // 23.6%
-            { name: "PHI_NPOW_4", expected: "145898033750315303590826332" }, // 14.5%
-            { name: "PHI_NPOW_5", expected: "090169943749474241795413167" }, // 9.0%
-            { name: "PHI_NPOW_6", expected: "055728090000841960886734498" }, // 5.6%
-            { name: "PHI_NPOW_7", expected: "034441853748633005000000000" }, // 3.4%
+            { name: "PHI_NPOW_1", expected: PHI_NPOW_1 }, // 61.8%
+            { name: "PHI_NPOW_2", expected: PHI_NPOW_2 }, // 38.1%
+            { name: "PHI_NPOW_3", expected: PHI_NPOW_3 }, // 23.6%
+            { name: "PHI_NPOW_4", expected: PHI_NPOW_4 }, // 14.5%
+            { name: "PHI_NPOW_5", expected: PHI_NPOW_5 }, // 9.0%
+            { name: "PHI_NPOW_6", expected: PHI_NPOW_6 }, // 5.6%
+            { name: "PHI_NPOW_7", expected: PHI_NPOW_7 }, // 3.4%
         ];
 
         const precision = Big("1000000000000000000000000000"); // 10^27
@@ -304,7 +304,7 @@ describe("Core Contract", function () {
             precision.div(phi).div(phi).div(phi).div(phi).div(phi).div(phi).div(phi), // PHI^-7
         ];
 
-//        // Print out the phiNegativePowers
+        // Print out the phiNegativePowers
 //        phiNegativePowers.forEach((value, index) => {
 //            console.log(`PHI^-(${index + 1}): ${value.toFixed(27)}`);
 //        });
