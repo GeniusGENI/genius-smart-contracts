@@ -1041,50 +1041,6 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
     }
 
     /**
-     * @notice Set Trust
-     * @param param with Trustee information
-     * @param genftId to burn as ability cost
-     */
-// TODO: rename {setTrustee}
-    function setTrust(
-        LibGenius.PackedAbilitySetTrust calldata param,
-        uint256 genftId
-    ) external {
-        // NOTE: This Ability is going out of the usual steps by necessity
-
-        // STEP 1: Ability Rules
-        //
-        //  1. The Message Sender must be the owner
-        //
-        if (msg.sender == param.owner) {
-            //  2. The Trustee and Beneficiary cannot be the owner!
-            //
-            if (msg.sender == param.trustee || msg.sender == param.beneficiary)
-            {
-                revert EInvalidTrustee();
-            }
-        }
-        else {
-            revert EUnauthorized();
-        }
-
-        // STEP 2: phrase target and effect
-        _v2miners.setTrust(param);
-
-        // STEP 3: accept the ability cost
-        //
-        _burnGenft(msg.sender, genftId);
-
-        // FINALLY: log the ability result
-// TODO: WAIT!  Isn't the UI going to look for other things to know that a Trust
-// is activated?  For example, if someone will be the Beneficiary, they're going
-// to want to know.  Also, if someone is going to have Trust access, they want
-// to know, too!
-        emit AbilitySetTrust(msg.sender, param.trustee, param.beneficiary,
-            param.key, param.ruAccess);
-    }
-
-    /**
      * @notice Allows the user to change their Miner to a Guaranteed Miner
      * @param minerKey of the owner's Miner
      * @param genftId to burn as ability cost
@@ -1145,6 +1101,50 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
 
         // FINALLY: log the ability result
         emit AbilityMinerGuaranteed(msg.sender, uint24(minerKey));
+    }
+
+    /**
+     * @notice When user opts to wait until later to set a Miner's trustee, the
+     * user must use a GENFT to set that information later.
+     * @param param with Trustee information
+     * @param genftId to burn as ability cost
+     */
+    function abilitySetTrustee(
+        LibGenius.PackedAbilitySetTrust calldata param,
+        uint256 genftId
+    ) external {
+        // NOTE: This Ability is going out of the usual steps by necessity
+
+        // STEP 1: Ability Rules
+        //
+        //  1. The Message Sender must be the owner
+        //
+        if (msg.sender == param.owner) {
+            //  2. The Trustee and Beneficiary cannot be the owner!
+            //
+            if (msg.sender == param.trustee || msg.sender == param.beneficiary)
+            {
+                revert EInvalidTrustee();
+            }
+        }
+        else {
+            revert EUnauthorized();
+        }
+
+        // STEP 2: phrase target and effect
+        _v2miners.setTrust(param);
+
+        // STEP 3: accept the ability cost
+        //
+        _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+// TODO: WAIT!  Isn't the UI going to look for other things to know that a Trust
+// is activated?  For example, if someone will be the Beneficiary, they're going
+// to want to know.  Also, if someone is going to have Trust access, they want
+// to know, too!
+        emit AbilitySetTrust(msg.sender, param.trustee, param.beneficiary,
+            param.key, param.ruAccess);
     }
 
     /**
