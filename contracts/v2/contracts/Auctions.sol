@@ -535,6 +535,10 @@ contract Auctions is GeniusCore {
 // TODO V2:
 // Maybe someone gets a free GENFT if they are not the owner or prior owner of
 // the Miner?
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
+
         MinerAuctionStorage memory auction = auctionStorage[index];
 
         // STEP 0: ensure that the auction index EXISTS has started.  If the
@@ -548,15 +552,17 @@ contract Auctions is GeniusCore {
         //   will revert.
         // - Auction must be in progress with active bids (`endingOn` is not 0)
         // - Auction must have ended
-        if (auction.endingOn != 0 && block.timestamp < auction.endingOn) {
+        if (block.timestamp < auction.endingOn) {
             revert EAuctionInProgress();
         }
 
-        // STEP 2: who can end the auction right now?  For the first 24 hours,
-        // only the original owner of the Miner may transfer -- this allows them
+        // STEP 2: who can end the auction right now?  For the first 24 hours
+        // after the auction has ended,
+        // only the auction winner may transfer the miner -- this allows them
         // to set any transfer variables now instead of later :D
-        if (block.timestamp < auction.endingOn + 1 days) {
-            if (msg.sender != auction.owner) {
+        // After those 24 hours, ANYONE can transfer
+        if (msg.sender != auction.highestBidder
+            && (block.timestamp < auction.endingOn + 1 days) ) {
                 revert EUnauthorized();
             }
 
@@ -566,7 +572,11 @@ contract Auctions is GeniusCore {
 // Transfer Option 1: set the Registered User to have access
 // Transfer Option 2: set a Rewards Beneficiary
 // Transfer Option 3: set a Co-Access account for the Miner
-        }
+
+// TODO:
+// Add the Registered User in the first CCC!
+
+
         // Since we are beyond the first day, anyone is allowed to transfer
 
         // STEP 3: calculate and distribute the auction's winnings
@@ -583,9 +593,9 @@ contract Auctions is GeniusCore {
 
         // STEP 3A: Release tokens to the prior owner
         IERC1618.AccountingEntry[] memory journal
-            = new IGeniusAccess.AccountingEntry[](3);
+            = new IGeniusAccess.AccountingEntry[](2);
         IERC1618.TransferEvent[] memory txs
-            = new IGeniusAccess.TransferEvent[](3);
+            = new IGeniusAccess.TransferEvent[](2);
 
         journal[0] = IERC1618.AccountingEntry({
             account: auction.owner,
@@ -663,7 +673,6 @@ contract Auctions is GeniusCore {
     {
 
     }
-
 
     function auctionStorageLength() external view returns(uint256) {
         return auctionStorage.length;
