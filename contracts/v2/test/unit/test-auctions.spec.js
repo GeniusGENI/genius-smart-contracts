@@ -8,10 +8,12 @@ const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDis
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius,
-        getCurrentBlockTimestamp, currentGeniusDayGivenTempo, getEventsByName } = require('../../utils/index.js');
+        getCurrentBlockTimestamp, currentGeniusDayGivenTempo, getEventsByName, modifyAllContractsFile
+} = require('../../utils/index.js');
 const { PHI_CALCULATED, GENFT_READY_BLOCKS, PHI_PRECISION, PHI_NPOW_10 } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 const { auctionTransferResults } = require("./calculatedResults/auctions.js")
+const path = require('path');
 
 require('dotenv').config();
 
@@ -33,6 +35,14 @@ describe("Auctions Contract", function () {
         // get addresses from ethers
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
 
+        const modifications = [
+            { contractName: 'GENIUS_CONTRACT_AUCTIONS', address: "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f" },
+//            { contractName: 'GENIUS_CONTRACT_COLLATERAL_AUCTIONS', address: "0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1" },
+        ];
+        const pathToAllContracts = path.resolve(__dirname, '../../contracts/AllContracts.sol');
+        modifyAllContractsFile(pathToAllContracts, modifications)
+
+
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
         ////////////////////////////////////////
@@ -43,6 +53,14 @@ describe("Auctions Contract", function () {
         auctions = myContracts.v2.auctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
         nftContract = myContracts.v2.editionContractV2;
+
+        // deploy mock auction
+        auctions = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockAuctions.sol:MockAuctions', {signer: owner});
+        auctions = await auctions.deploy(); // Grantor address as parameters for grantor, treasury
+        await auctions.deployed();
+        console.log("auctions address.")
+        console.log(auctions.address);
+
 
         // mint free genius
         await genius.connect(owner).mintFree();

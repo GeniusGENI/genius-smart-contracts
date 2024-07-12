@@ -384,25 +384,6 @@ contract Auctions is GeniusCore {
     // TODO -- decide on value and where to put it
     uint256 constant internal PHI_NPOW_10 = 8130618755783348747724109;
 
-
-
-
-// TODO -- move to mock contract after gift-unit-tests are merged to genius-v2-dev
-    /**
-     * @notice Gets the minimum bid for a given auction index.
-     * @dev Ensures that the provided index is not the first index.
-     * If there are no bids, the minimum bid is the highest bid,
-     * which was automatically set by the contract.
-     * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
-     * @param auction The auction details.
-     * @return The minimum bid for the specified auction index.
-     */
-    function getMinBidMock(MinerAuctionStorage memory auction)
-        external view returns(uint256)
-    {
-        return _getMinBid(auction);
-    }
-
     /**
      * @notice Gets the minimum bid for a given auction index.
      * @dev Ensures that the provided index is not the first index.
