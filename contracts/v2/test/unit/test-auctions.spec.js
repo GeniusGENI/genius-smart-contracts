@@ -466,19 +466,20 @@ describe("Auctions Contract", function () {
                 .to.be.reverted;
         });
 
+        const highestBidValues = [
+            hre.ethers.BigNumber.from(0),
+            hre.ethers.BigNumber.from(1),
+            hre.ethers.BigNumber.from(2),
+            hre.ethers.BigNumber.from(3),
+            hre.ethers.BigNumber.from(4),
+            hre.ethers.BigNumber.from(5),
+            hre.ethers.BigNumber.from(100),
+            hre.ethers.BigNumber.from(25000),
+            ethers.utils.parseEther("1"),
+            ethers.utils.parseEther("1000000")
+        ];
+
         it("min bid always greater than highestBid for totalBids > 0", async function () {
-            const highestBidValues = [
-                hre.ethers.BigNumber.from(0),
-                hre.ethers.BigNumber.from(1),
-                hre.ethers.BigNumber.from(2),
-                hre.ethers.BigNumber.from(3),
-                hre.ethers.BigNumber.from(4),
-                hre.ethers.BigNumber.from(5),
-                hre.ethers.BigNumber.from(100),
-                hre.ethers.BigNumber.from(25000),
-                ethers.utils.parseEther("1"),
-                ethers.utils.parseEther("1000000")
-            ];
 
             for (const highestBid of highestBidValues) {
                 let myMas = new MinerAuctionStorage();
@@ -491,6 +492,35 @@ describe("Auctions Contract", function () {
                  `Failed for highestBid: ${highestBid.toString()}`);
             } // end for loop over highestBid
         });
+
+        it("min bid 0.81% higher than highestBid for totalBids > 0", async function () {
+
+            for (const highestBid of highestBidValues) {
+                let myMas = new MinerAuctionStorage();
+                myMas.totalBids = hre.ethers.BigNumber.from(1);
+                myMas.highestBid = hre.ethers.BigNumber.from(highestBid);
+
+                let minBid = await auctions.getMinBidMock(myMas);
+
+                // values above 100 should match our percentage
+                if(highestBid>100){
+
+                    const expPerChange = PHI_PRECISION.add(PHI_NPOW_10).mul(highestBid)
+                        .div(PHI_PRECISION).add(1).mul(10000).div(highestBid);
+
+                    expect(expPerChange, "expPerChange should be 10081")
+                        .to.be.closeTo(ethers.BigNumber.from("10081"), 1);
+                }
+
+                // Calculate expected minBid as 1.0081 * highestBid
+                let expectedMinBid = highestBid.mul(PHI_PRECISION.add(PHI_NPOW_10))
+                    .div(PHI_PRECISION).add(1);
+
+                expect(minBid, `Failed for highestBid: ${highestBid.toString()}`)
+                    .to.be.equal(expectedMinBid);
+            } // end for loop over highestBid
+        });
+
     }); // end "getMinBid function"
 
     describe("bid function", function () {
