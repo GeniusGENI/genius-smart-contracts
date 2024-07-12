@@ -210,10 +210,10 @@ contract MockAuctions is Auctions {
      * @param auction The auction details.
      * @return The minimum bid for the specified auction index.
      */
-    function getMinBidMock(MinerAuctionStorage memory auction)
+    function getMinBidMock(MinerAuctionStorage memory _auction)
         external view returns(uint256)
     {
-        return _getMinBid(auction);
+        return _getMinBid(_auction);
     }
 
 
