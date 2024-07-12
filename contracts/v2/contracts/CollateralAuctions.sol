@@ -364,9 +364,17 @@ contract CollateralAuctions is GeniusCore {
 // TODO: need firstBid that is a PERMIT!
 // ...and the DAI permit :)
 
-    function firstBid(uint256 index, uint256 _bid)
+    // TODO -- compare gas for reverting without funds/allowance -- see:
+    //// "firstBid without funds reverts with 'ERC20: insufficient allowance'"
+    //// Same for "bid" function
+    function firstBid(uint256 index)
         external prohibitFirstIndex(index)
     {
+
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
         // STEP 1: verify that this is the first bidder
 //TODO: gas optimization: use storage pointer instead?
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
@@ -375,9 +383,7 @@ contract CollateralAuctions is GeniusCore {
         }
 
         // STEP 2: and verify that the bid is valid
-        if (_bid == 0) {
-            revert EInvalidBid();
-        }
+        // no longer needed because _bid parameter removed
 
         // STEP 3: accept the first bid amount!  There is no need to set the
         // highest bid because it was already set by the Miners contract when
@@ -415,6 +421,10 @@ contract CollateralAuctions is GeniusCore {
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
 // TODO: implement the max bid!  Is a bid amount of the max of 104 bits for any
 // ERC20 18-digit precision token even possible?
         if (_bid > type(uint104).max) {
@@ -453,8 +463,10 @@ contract CollateralAuctions is GeniusCore {
             }
         }
 
+        uint256 minBid = _getMinBid(auction);
+
         // STEP 3: update the auction's highest bid(der)
-        if (_bid > auction.highestBid) {
+        if (_bid > minBid) {
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea versus reading packed variables :(
             address priorBidder = auction.highestBidder;
@@ -655,6 +667,23 @@ contract CollateralAuctions is GeniusCore {
         return collateralAuction.length;
     }
 
+    /**
+     * @notice Gets the minimum bid for a given auction index.
+     * @dev Ensures that the provided index is not the first index.
+     * If there are no bids, the minimum bid is the highest bid,
+     * which was automatically set by the contract.
+     * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
+     * @param index The index of the auction.
+     * @return The minimum bid for the specified auction index.
+     */
+    function getMinBid(uint256 index)
+        external view prohibitFirstIndex(index) returns(uint256)
+    {
+        MinerCollateralAuctionStorage memory auction = collateralAuction[index];
+        return _getMinBid(auction);
+    }
+
+
     /***************************************************************************
      *
      *
@@ -670,6 +699,25 @@ contract CollateralAuctions is GeniusCore {
      *
      *
      **************************************************************************/
+
+    /**
+     * @notice Internal function to calculate the minimum bid for an auction.
+     * @dev If there are no bids, the minimum bid is the highest bid, which
+     * was automatically set by the contract.
+     * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
+     * @param auction The auction storage object.
+     * @return The minimum bid for the specified auction.
+     */
+    function _getMinBid(MinerCollateralAuctionStorage memory auction)
+        internal pure returns(uint256)
+    {
+        // highestBid initially set as the minBid if totalBids is 0, otherwise 100.81% of highestBid
+        unchecked {
+        return auction.totalBids == 0
+            ? auction.highestBid
+            : auction.highestBid * (PHI_PRECISION + PHI_NPOW_10) / PHI_PRECISION + 1;
+        }
+    }
 
     function _ownerCappedDistCredit(uint256 amount)
         internal pure returns(OwnerCappedDistCredit memory dist)

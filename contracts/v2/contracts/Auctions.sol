@@ -381,48 +381,15 @@ contract Auctions is GeniusCore {
             auction.highestBid, auction.endingOn);
     }
 
-    // TODO -- decide on value and where to put it
-    uint256 constant internal PHI_NPOW_10 = 8130618755783348747724109;
-
-    /**
-     * @notice Gets the minimum bid for a given auction index.
-     * @dev Ensures that the provided index is not the first index.
-     * If there are no bids, the minimum bid is the highest bid,
-     * which was automatically set by the contract.
-     * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
-     * @param index The index of the auction.
-     * @return The minimum bid for the specified auction index.
-     */
-    function getMinBid(uint256 index)
-        external view prohibitFirstIndex(index) returns(uint256)
-    {
-        MinerAuctionStorage memory auction = auctionStorage[index];
-        return _getMinBid(auction);
-    }
-
-    /**
-     * @notice Internal function to calculate the minimum bid for an auction.
-     * @dev If there are no bids, the minimum bid is the highest bid, which
-     * was automatically set by the contract.
-     * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
-     * @param auction The auction storage object.
-     * @return The minimum bid for the specified auction.
-     */
-    function _getMinBid(MinerAuctionStorage memory auction)
-        internal pure returns(uint256)
-    {
-        // highestBid initially set as the minBid if totalBids is 0, otherwise 100.81% of highestBid
-        unchecked {
-        return auction.totalBids == 0
-            ? auction.highestBid
-            : auction.highestBid * (PHI_PRECISION + PHI_NPOW_10) / PHI_PRECISION + 1;
-        }
-    }
-
 // TODO: do we save gas by using a Packed struct for the parameters??
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
+
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
+
 // TODO: implement the maximum bid!!  It's 80 bits...  what do we do when the
 // bidder reaches this number?  Is it even possible?
         if (_bid > type(uint80).max) {
@@ -701,6 +668,24 @@ contract Auctions is GeniusCore {
         return auctionStorage.length;
     }
 
+
+    /**
+     * @notice Gets the minimum bid for a given auction index.
+     * @dev Ensures that the provided index is not the first index.
+     * If there are no bids, the minimum bid is the highest bid,
+     * which was automatically set by the contract.
+     * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
+     * @param index The index of the auction.
+     * @return The minimum bid for the specified auction index.
+     */
+    function getMinBid(uint256 index)
+        external view prohibitFirstIndex(index) returns(uint256)
+    {
+        MinerAuctionStorage memory auction = auctionStorage[index];
+        return _getMinBid(auction);
+    }
+
+
     /***************************************************************************
      *
      *
@@ -740,6 +725,26 @@ contract Auctions is GeniusCore {
      *
      *
      **************************************************************************/
+
+
+    /**
+     * @notice Internal function to calculate the minimum bid for an auction.
+     * @dev If there are no bids, the minimum bid is the highest bid, which
+     * was automatically set by the contract.
+     * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
+     * @param auction The auction storage object.
+     * @return The minimum bid for the specified auction.
+     */
+    function _getMinBid(MinerAuctionStorage memory auction)
+        internal pure returns(uint256)
+    {
+        // highestBid initially set as the minBid if totalBids is 0, otherwise 100.81% of highestBid
+        unchecked {
+        return auction.totalBids == 0
+            ? auction.highestBid
+            : auction.highestBid * (PHI_PRECISION + PHI_NPOW_10) / PHI_PRECISION + 1;
+        }
+    }
 
     /**
      * @dev Breaks the amount into smaller parts for distribution within the
