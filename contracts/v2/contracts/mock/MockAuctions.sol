@@ -207,7 +207,7 @@ contract MockAuctions is Auctions {
      * If there are no bids, the minimum bid is the highest bid,
      * which was automatically set by the contract.
      * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
-     * @param auction The auction details.
+     * @param _auction The auction details.
      * @return The minimum bid for the specified auction index.
      */
     function getMinBidMock(MinerAuctionStorage memory _auction)
