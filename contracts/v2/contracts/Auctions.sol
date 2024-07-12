@@ -310,13 +310,13 @@ contract Auctions is GeniusCore {
         return 1;
     }
 
+// TODO -- this lacks the failsafes that cancel does -- doesn't corroborate minerKey
+// TODO -- consider making this an internal function called by 'bid'
     /**
      * @dev Place the first bid on an auction.
      * @param index of the Auction
-     * @param _bid to place ONLY IF the Auction's first bid amount could not be
-     *        calculated when creating the auction.
      */
-    function firstBid(uint256 index, uint256 _bid)
+    function firstBid(uint256 index)
         external prohibitFirstIndex(index)
     {
 // TODO: does this need to be non reentrant?  can crazy shiz happen, like
@@ -332,6 +332,10 @@ contract Auctions is GeniusCore {
 //
 // If a race condition is possible, which it sounds like it is, then thwart it
 // and handle it properly.
+
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
 
         // STEP 1: verify that this is the first bidder
 // TODO: is it better on gas to do a storage pointer?
@@ -358,10 +362,6 @@ contract Auctions is GeniusCore {
 //            auction.highestBid = uint80(_bid);
 //        }
 
-        if (_bid == 0) {
-            revert EInvalidBid();
-        }
-
         // STEP 3: accept the first bid amount!  There is no need to set the
         // highest bid because it was already set by the Miners contract when
         // the owner initially offered the Miner for auction.
@@ -383,6 +383,25 @@ contract Auctions is GeniusCore {
 
     // TODO -- decide on value and where to put it
     uint256 constant internal PHI_NPOW_10 = 8130618755783348747724109;
+
+
+
+
+// TODO -- move to mock contract after gift-unit-tests are merged to genius-v2-dev
+    /**
+     * @notice Gets the minimum bid for a given auction index.
+     * @dev Ensures that the provided index is not the first index.
+     * If there are no bids, the minimum bid is the highest bid,
+     * which was automatically set by the contract.
+     * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
+     * @param auction The auction details.
+     * @return The minimum bid for the specified auction index.
+     */
+    function getMinBidMock(MinerAuctionStorage memory auction)
+        external view returns(uint256)
+    {
+        return _getMinBid(auction);
+    }
 
     /**
      * @notice Gets the minimum bid for a given auction index.
@@ -412,9 +431,11 @@ contract Auctions is GeniusCore {
         internal pure returns(uint256)
     {
         // highestBid initially set as the minBid if totalBids is 0, otherwise 100.81% of highestBid
+        unchecked {
         return auction.totalBids == 0
             ? auction.highestBid
-            : auction.highestBid * (PHI_PRECISION + PHI_NPOW_10) / PHI_PRECISION;
+            : auction.highestBid * (PHI_PRECISION + PHI_NPOW_10) / PHI_PRECISION + 1;
+        }
     }
 
 // TODO: do we save gas by using a Packed struct for the parameters??

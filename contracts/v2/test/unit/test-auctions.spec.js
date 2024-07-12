@@ -9,7 +9,7 @@ const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius,
         getCurrentBlockTimestamp, currentGeniusDayGivenTempo, getEventsByName } = require('../../utils/index.js');
-const { PHI_CALCULATED, GENFT_READY_BLOCKS } = require('../../utils/constants.js');
+const { PHI_CALCULATED, GENFT_READY_BLOCKS, PHI_PRECISION, PHI_NPOW_10 } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 const { auctionTransferResults } = require("./calculatedResults/auctions.js")
 
@@ -42,6 +42,7 @@ describe("Auctions Contract", function () {
         miners = myContracts.v2.minersContractV2;
         auctions = myContracts.v2.auctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
+        nftContract = myContracts.v2.editionContractV2;
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -418,6 +419,63 @@ describe("Auctions Contract", function () {
         });
     }); // end "firstBid"
 
+    describe("getMinBid function", function () {
+
+        it("min bid equals highestBid when totalBids == 0 ", async function () {
+            let myMas = new MinerAuctionStorage();
+            myMas.highestBid = 100;
+
+            let minBid = await auctions.getMinBidMock(myMas);
+
+            await expect(minBid).to.be.equal(myMas.highestBid);
+        });
+
+        it("overflow does not happen", async function () {
+            let myMas = new MinerAuctionStorage();
+            const MAX_HIGHEST_BID = hre.ethers.BigNumber.from(2).pow(80).sub(1);
+
+            myMas.highestBid = MAX_HIGHEST_BID;
+            myMas.totalBids = ethers.BigNumber.from(1);
+
+            let minBid = await auctions.getMinBidMock(myMas);
+
+            // expect no overflow
+            await expect(minBid, "should not overflow").to.be.gt(myMas.highestBid);
+
+            // expect reversion if higher ( from being higher than data type in parameter)
+            myMas.highestBid = MAX_HIGHEST_BID.add(1);
+            //  Error: value out-of-bounds
+            await expect(auctions.getMinBidMock(myMas))
+                .to.be.reverted;
+        });
+
+        it("min bid always greater than highestBid for totalBids > 0", async function () {
+            const highestBidValues = [
+                hre.ethers.BigNumber.from(0),
+                hre.ethers.BigNumber.from(1),
+                hre.ethers.BigNumber.from(2),
+                hre.ethers.BigNumber.from(3),
+                hre.ethers.BigNumber.from(4),
+                hre.ethers.BigNumber.from(5),
+                hre.ethers.BigNumber.from(100),
+                hre.ethers.BigNumber.from(25000),
+                ethers.utils.parseEther("1"),
+                ethers.utils.parseEther("1000000")
+            ];
+
+            for (const highestBid of highestBidValues) {
+                let myMas = new MinerAuctionStorage();
+                myMas.totalBids = ethers.BigNumber.from(1);
+                myMas.highestBid = ethers.BigNumber.from(highestBid);
+
+                let minBid = await auctions.getMinBidMock(myMas);
+
+                expect(minBid).to.be.gt(myMas.highestBid,
+                 `Failed for highestBid: ${highestBid.toString()}`);
+            } // end for loop over highestBid
+        });
+    }); // end "getMinBid function"
+
     describe("bid function", function () {
         let minerKey;
         let auctionIndex;
@@ -516,6 +574,10 @@ describe("Auctions Contract", function () {
             });
 
             it("lower bid reverts with EMustBidHigher", async function () {
+                await expect(auctions.connect(newBidder).bid(auctionIndex, 1)).to.be.revertedWith("EMustBidHigher");
+            });
+
+            it("bid reverts with EMustBidHigher", async function () {
                 await expect(auctions.connect(newBidder).bid(auctionIndex, 1)).to.be.revertedWith("EMustBidHigher");
             });
 
