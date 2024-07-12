@@ -438,7 +438,7 @@ describe("Auctions Contract", function () {
 
     describe("getMinBid function", function () {
 
-        it("min bid equals highestBid when totalBids == 0 ", async function () {
+        it("min bid equals highestBid when highestBidder == NULL_ADDRESS ", async function () {
             let myMas = new MinerAuctionStorage();
             myMas.highestBid = 100;
 
@@ -452,6 +452,7 @@ describe("Auctions Contract", function () {
             const MAX_HIGHEST_BID = hre.ethers.BigNumber.from(2).pow(80).sub(1);
 
             myMas.highestBid = MAX_HIGHEST_BID;
+            myMas.highestBidder = addr1.address;
             myMas.totalBids = ethers.BigNumber.from(1);
 
             let minBid = await auctions.getMinBidMock(myMas);
@@ -484,6 +485,7 @@ describe("Auctions Contract", function () {
             for (const highestBid of highestBidValues) {
                 let myMas = new MinerAuctionStorage();
                 myMas.totalBids = ethers.BigNumber.from(1);
+                myMas.highestBidder = addr1.address;
                 myMas.highestBid = ethers.BigNumber.from(highestBid);
 
                 let minBid = await auctions.getMinBidMock(myMas);
@@ -498,6 +500,7 @@ describe("Auctions Contract", function () {
             for (const highestBid of highestBidValues) {
                 let myMas = new MinerAuctionStorage();
                 myMas.totalBids = hre.ethers.BigNumber.from(1);
+                myMas.highestBidder = addr1.address;
                 myMas.highestBid = hre.ethers.BigNumber.from(highestBid);
 
                 let minBid = await auctions.getMinBidMock(myMas);

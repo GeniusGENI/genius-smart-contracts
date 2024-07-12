@@ -713,7 +713,7 @@ contract CollateralAuctions is GeniusCore {
     {
         // highestBid initially set as the minBid if totalBids is 0, otherwise 100.81% of highestBid
         unchecked {
-        return auction.totalBids == 0
+        return auction.highestBidder == address(0)
             ? auction.highestBid
             : auction.highestBid * (PHI_PRECISION + PHI_NPOW_10) / PHI_PRECISION + 1;
         }
