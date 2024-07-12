@@ -61,7 +61,6 @@ describe("Auctions Contract", function () {
         console.log("auctions address.")
         console.log(auctions.address);
 
-
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
