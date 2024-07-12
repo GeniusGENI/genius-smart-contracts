@@ -657,6 +657,14 @@ contract Auctions is GeniusCore {
         );
     }
 
+// TODO --
+    function claimEarlyLiquidity(uint256 index)
+        external nonReentrant prohibitFirstIndex(index)
+    {
+
+    }
+
+
     function auctionStorageLength() external view returns(uint256) {
         return auctionStorage.length;
     }
