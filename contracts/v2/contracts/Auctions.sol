@@ -564,7 +564,7 @@ contract Auctions is GeniusCore {
         if (msg.sender != auction.highestBidder
             && (block.timestamp < auction.endingOn + 1 days) ) {
                 revert EUnauthorized();
-            }
+        }
 
             // TODO:
             // Add the Registered User in the first CCC!
