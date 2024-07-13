@@ -5,7 +5,7 @@ pragma solidity 0.8.26;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import "./Core.sol";
-import "./TrusteeManager.sol";
+import "./TrustManager.sol";
 
 /*******************************************************************************
  *
