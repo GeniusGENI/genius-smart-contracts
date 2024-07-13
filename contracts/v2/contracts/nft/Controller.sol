@@ -804,8 +804,9 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
 // It's less gas to do GT(x, 0) versus NOT(ISZERO), right?  Does the solidity compiler already do this?
 // It's hard to tell...
 // TODO: ^-- consider adding that to gas policies
-            miner.state & MINER_SHARE_RELEASED != 0 ||
-            miner.state & MINER_STATE_EXODUS != 0
+            miner.state & MINER_SHARE_RELEASED != 0
+// ||
+//            miner.state & MINER_STATE_EXODUS != 0
         ) {
 // TODO: consider putting ALL ERRORS into LibGenius
 // ...in another commit :)  a single commit so the scope is well defined for review.
@@ -883,7 +884,8 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         //
         //  1. The miner must exist and have NOT been Proof of Exodus
         //
-        if (miner.state & MINER_STATE_EXODUS != 0 || miner.promiseDays == 0) {
+//        if (miner.state & MINER_STATE_EXODUS != 0 || miner.promiseDays == 0) {
+        if (miner.promiseDays == 0) {
             revert EMinerNotActive();
         }
 
@@ -1045,7 +1047,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
      * @param minerKey of the owner's Miner
      * @param genftId to burn as ability cost
      */
-    function setGuaranteed(uint256 minerKey, uint256 genftId) external {
+    function abilitySetGuaranteed(uint256 minerKey, uint256 genftId) external {
 
         // TODO !!!!
         // Checklist of things to be sure this remains compatible...

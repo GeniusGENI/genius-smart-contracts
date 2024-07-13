@@ -7,6 +7,10 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 // TODO: consider adding the IERC1618
 import "./Core.sol";
 
+// TODO: implement
+// Needs functionality for Auctioning Permit.  But before we think of that,
+// let's consider merging both contracts.
+
 /*******************************************************************************
  *
  * Collateral Auctions

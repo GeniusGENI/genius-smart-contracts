@@ -317,7 +317,12 @@ struct PackedAuctionOfferMiner {
     address token;
 }
 
-interface IMinersAccess is IMinersPublic {
+// Non-public interface functions specifically implemented by IMinersAccess
+interface ITrusteeManagementAbstract {
+    function assignmentLock(LibGenius.MinerOwnerKey calldata param) external;
+}
+
+interface IMinersAccess is IMinersPublic, ITrusteeManagementAbstract {
     // Required for (Collateral) Auction
     function auctionOfferMiner(PackedAuctionOfferMiner calldata param)
         external returns(uint256 firstBid);
@@ -331,8 +336,6 @@ interface IMinersAccess is IMinersPublic {
     // Required for NFT Controller contract
 // TODO: discuss: we may not need this at all... if v2 can successfully work with RRC / Editions / Etc :(
     function delegateBurnGenft(address _account, uint256 _genftId) external;
-
-    function assignmentLock(LibGenius.MinerOwnerKey calldata param) external;
 
     function extendMiner(LibGenius.PackedAbilityExtendMiner calldata param)
         external returns(
@@ -383,8 +386,8 @@ interface IMinersAccess is IMinersPublic {
         uint256 rewards
     );
 
-    function getMiners(address owner, uint256 offset, uint256 length)
-        external view returns(LibGenius.MinerStorage[] memory);
+//    function getMiners(address owner, uint256 offset, uint256 length)
+//        external view returns(LibGenius.MinerStorage[] memory);
 
 //    function activeGetMiner(PackedMinersActiveGetMiner calldata packed)
 //        external view returns(LibGenius.MinerStorage memory miner);

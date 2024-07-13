@@ -25,6 +25,9 @@ error ERequiresGrantor();
 // was supplied when setting up the Genius contracts.
 error ENullAddress();
 error EInvalidGenius();
+// This operation can only be done as a GENFT Ability, and therefore, the
+// Dapp developer should use the GENFT Ability function instead.
+error EGenftAbilityOnly();
 
 // Error codes specific to ERC1618
 
@@ -206,6 +209,8 @@ error EClaimExpired();
 // TODO: upgrade all interfaces to have external/public functions in here for the public to use <3
 // TODO: abc-order these babies!
 
+// TODO: all of these GENFT interfaces should be imported from an IGenft.sol file !!!
+
 interface IGenftAbstract {
     // Standard ERC1155 -- Abstract
     function contractURI() external view returns(string memory);
@@ -349,11 +354,6 @@ interface ICalendarPublic {
 // NOTE: ^-- that may need to be there for backwards compatibility with RRC / Editions v2...
 }
 
-// TODO: remove?  (from auctions v2)
-interface IPenaltyPublic {
-    function minerWeight(uint256 principal) external view returns (uint256);
-}
-
 interface ICollateralAuctionsPublic {
     function cancel(uint256 index, address owner, uint256 minerKey)
         external returns(uint256);
@@ -441,23 +441,47 @@ interface IVaultPublic {
     function newMinerCollateralToken(address owner, address token, uint256 minerKey) external;
 }
 
-interface IMinersPublic {
+// These are the expected implementations of any Genius Trustee contract
+interface ITrusteePublic {
+    // Automatically accept the trustee assignment on a per ownership level
+    function autoAcceptTrust(address owner)
+        external returns(uint256 accepted);
+
+    // Automatically accept the trustee assignment on a per Miner level.
+    // The Trustee Contract should know to truncate the `key` to 24 bits to
+    // prevent any unexpected issues!
+    function autoAcceptTrust(address owner, uint256 key)
+        external returns(uint256 accepted);
+
+    // Returns True (not zero) if the contract will accept, automatically,
+    // the trustee assignment for the owner.  Reasons why the Trust Contract may
+    // now automatically accept a trust: the caller is not from Genius AI, the
+    // owner must register first with the Trust Contract, and anything else that
+    // the developers imagine!
+    function willAcceptTrust(address owner) external returns(uint8 answer);
+}
+
+// Trustee Management functions
+interface ITrustManagerPublic {
+    function minerOwnership(address owner)
+        external view returns(LibGenius.MinerOwnershipStorage memory);
+
+    function minerTrust(address owner, uint256 minerKey)
+        external view returns(LibGenius.TrustStorage memory);
+}
+
+interface IMinersPublic is ITrustManagerPublic {
     // To get the current share rate, this function is used
 // TODO: consider renaming to "ShareStorage", and then also have the BasicStorage
     function g_share() external returns(LibGenius.AdvShareStorage memory);
 
+// TODO: consider removing this from Miners entirely!
     function shareSummary() external returns(LibGenius.ShareSummary memory);
     function minerEndResults(address owner, uint256 minerKey)
         external view returns(LibGenius.MinerEndResults memory miner);
 
     function minerStorage(address owner, uint256 key)
         external view returns(LibGenius.MinerStorage memory);
-
-    function minerAccount(address owner)
-        external view returns(LibGenius.MinerAccountStorage memory);
-
-    function minerCoAccess(address owner, uint256 minerKey)
-        external view returns(LibGenius.MinerTrusteeStorage memory);
 
     function newGeniusMiner(
         LibGenius.PackedNewGeniusMiner calldata params,
@@ -720,9 +744,9 @@ address constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
 
 // TODO: go through code and ensure that all usage of these constants does not need uint8()
 uint8 constant MINER_STATE_COMMENT = 2**0;
-uint8 constant MINER_STATE_EXODUS = 2**1;
+uint8 constant MINER_STATE_LOCK_RB = 2**1;
 // Flag marking to allow access to reserved data
-uint8 constant MINER_STATE_RESERVED = 2**2;
+uint8 constant MINER_STATE_EXTRA_DATA = 2**2;
 uint8 constant MINER_STATE_RSPREMIUM = 2**3;
 uint8 constant MINER_STATE_WAIT_TRUST = 2**4;
 // Flag marking to allow Registered User access
@@ -844,6 +868,21 @@ uint16 constant MINER_SHARE_PACK16_POLICY = 2**15;
 // Bitwise AND this constant with the parameters to remove the bits that will
 // not be stored with the Miner.
 uint16 constant MINER_SHARE_PACK16_STORAGE_MASK = 0x0700;
+
+// TODO: ^-- we may replace that... look at implementation and new SECURE MASK
+// below...
+
+// When creating and transferring Miners, these flags represent the STORED
+// VALUES THAT ARE ALLOWED TO BE INFLUENCED BY THE END USER.  Every other flag
+// is ignored and set by the contract's Transfer functionality.  Note that any
+// of the ignored flags may still be used to influence the function's flow;
+// however, the ignored flags never obey the end user's influence on them when
+// Miner data is saved for creating new miners or transferring existing Miners.
+//
+// Share        State
+// 00011000     10110111
+uint16 constant MINER_PARAM_SECURE_MASK = 0x18b7;
+// TODO: ^-- consider removing this if it remains unused!
 
 /**
  * @dev Miner Account -- Trustee Registration Statuses
@@ -1464,47 +1503,38 @@ library LibGenius {
 // If it is determined that this can be a struct inside of MinerAccountStorage
 // and keep its small 168-bit size, then embed this into the MinerAccountStorage
 // data structure :)  Wooohoo!  I hope we save data :D
-    struct MinerTrusteeStorage {
+    struct TrustStorage {
         address trustee;
         // The Registered User's status
         uint8 status;
-// TODO: what about the remaining 64 bits?
+        uint40 replacedOn;
+// TODO: what about the remaining 48 bits?
+// TODO: we are likely going to need to put a timestamp in here so 'replaced'
+// status doesn't stay for too long :(  that will be uint40
     }
 
     // When creating miners, you will have to grab the Next Miner Key from here.
     // When ending a miner, you may avoid reading this from storage by looking
     // at the Miner State Flag for `ruAccess`.
-    struct MinerAccountStorage {
-        address trustee;
-        // The Registered User's status
-        uint8 status;
-//        // As long as lockId is not 0, the status will remain unlocked until the
-//        // owner burns the NFT to unlock it.
-//        uint40 lockId;
+// TODO: gas optimization
+// NEW GAS POLICY???
+// When we can default many values to 0, set the value as...
+//      memory = Struct(); param1 = _, param2 = _, etc.
+// instead of setting it as...
+//      memory = Struct({ param1: _, param2: _, etc. });
+// Less gas? :) Dunno...research :D
+//    struct MinerAccountStorage {
+    struct MinerOwnershipStorage {
+// TODO: research
+// Is TrustStorage here 1 full slot?  Or is it just 208 bits?
+        TrustStorage trust;
+//        address trustee;
+//        // The Registered User's status
+//        uint8 status;
+//        uint40 replacedOn;
 
-// TODO:
-// NOTE: these should be 20 bit numbers.........
-// max is ~1 million miners per account.
-// Fits great into uint64 bit, but 4 bits unused -- could be part of "reserved" bits???
-//  ... that gives 28 reserved bits.
         uint24 nextMinerKey;
-
-// TODO: it may not be feasible to store the oldest miner :(  in this case, perhaps the
-// UI should keep an account of this value?  The best this contract can do is just check
-// whether or not a miner is the first one :|  or store whether the oldest miner key
-// is known or not... for example, the value is 0 if the oldest miner is 'unknown' (and
-// the interface should start checking the oldest miner from zero), and if the oldest
-// miner value is POSITIVE, then the oldest miner key is known =X
-//
-// TODO: remove the value if a solution isn't found ;(
-// TODO: consider changing this to the "unlock key" ? ;x
-        uint24 oldestMinerKey;
         uint24 minerCount;
-// TODO: program access for GAN
-// TODO: may need to update the specs on the new size of `unused` and the
-// `oldestMinerKey` addition.
-
-//        uint24 unused;
     }
 
 //    struct MinerCoAccessStorage {

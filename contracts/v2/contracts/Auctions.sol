@@ -318,18 +318,18 @@ contract Auctions is GeniusCore {
         // STEP 3: verify that this user is the authorized trustee
         if (param.reserved == 0) {
             // Check that this is the Registered Trustee
-            LibGenius.MinerAccountStorage memory trust
-                = _v2miners.minerAccount(param.owner);
-            if (trust.status != MINER_TRUSTEE_ACCEPTED ||
-                msg.sender != trust.trustee)
+            LibGenius.MinerOwnershipStorage memory ownership
+                = _v2miners.minerOwnership(param.owner);
+            if (ownership.trust.status != MINER_TRUSTEE_ACCEPTED ||
+                msg.sender != ownership.trust.trustee)
             {
                 revert EUnauthorized();
             }
         }
         else {
             // Check that this is the Co-Access user
-            LibGenius.MinerTrusteeStorage memory trust
-                = _v2miners.minerCoAccess(param.owner, param.key);
+            LibGenius.TrustStorage memory trust
+                = _v2miners.minerTrust(param.owner, param.key);
             if (trust.status != MINER_TRUSTEE_ACCEPTED ||
                 msg.sender != trust.trustee)
             {

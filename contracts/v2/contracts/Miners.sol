@@ -128,7 +128,7 @@ uint256 constant MINER_MAX_LEGACY = 4444000000000000000000000;
  *
  ******************************************************************************/
 
-contract Miners is GeniusCore, TrusteeManager {
+contract Miners is GeniusCore, TrustManager {
     constructor() {
         // Pre-Genius Contracts
 //        _legacyGenius = IERC20(GENIUS_CONTRACT_LEGACY);
@@ -429,8 +429,9 @@ contract Miners is GeniusCore, TrusteeManager {
         // permission to Auction this Miner!  Their permission is only valid for
         // 24 hours.
         if (miner.state & MINER_STATE_RUACCESS > 0) {
-            LibGenius.MinerAccountStorage memory trustee = minerAccount[param.owner];
-            if (trustee.status == MINER_TRUSTEE_ACCEPTED &&
+            LibGenius.MinerOwnershipStorage memory ownership
+                = minerOwnership[param.owner];
+            if (ownership.trust.status == MINER_TRUSTEE_ACCEPTED &&
                 block.timestamp > param.permitExpiration)
             {
                 // The user is not allowed to auction this Miner until
@@ -440,9 +441,9 @@ contract Miners is GeniusCore, TrusteeManager {
         }
 
         if (miner.state & MINER_SHARE_COACCESS > 0) {
-            LibGenius.MinerTrusteeStorage memory trustee
-                = minerCoAccess[param.owner][param.key];
-            if (trustee.status == MINER_TRUSTEE_ACCEPTED &&
+            LibGenius.TrustStorage memory trust
+                = minerTrust[param.owner][param.key];
+            if (trust.status == MINER_TRUSTEE_ACCEPTED &&
                 block.timestamp > param.permitExpiration)
             {
                 // The user is not allowed to auction this Miner until
@@ -463,7 +464,7 @@ contract Miners is GeniusCore, TrusteeManager {
             // state.ruAccess: N/A
             // state.auction: NOT PERMITTED, the Miner is already in the pool!
             // state.guaranteed: NOT PERMITTED
-            miner.state & MINER_STATE_EXODUS != 0 ||
+//            miner.state & MINER_STATE_EXODUS != 0 ||
             miner.state & MINER_STATE_WAIT_TRUST != 0 ||
             miner.state & MINER_STATE_AUCTION != 0 ||
             miner.state & MINER_STATE_GUARANTEED != 0 ||
@@ -560,9 +561,9 @@ contract Miners is GeniusCore, TrusteeManager {
 //        uint256 nextMinerKey;
         unchecked {
 // TODO: be sure this increments AFTER the value is assigned ;)
-            nextMinerKey = minerAccount[receiver].nextMinerKey++;
-            ++minerAccount[receiver].minerCount;
-            --minerAccount[owner].minerCount;
+            nextMinerKey = minerOwnership[receiver].nextMinerKey++;
+            ++minerOwnership[receiver].minerCount;
+            --minerOwnership[owner].minerCount;
 // TODO: how do we increment/change the prior owner's oldest Miner Key?
         }
 
@@ -574,7 +575,7 @@ contract Miners is GeniusCore, TrusteeManager {
         // - Shares Beneficiary
         // - Shares Co-Access
 
-        if (miner.state & MINER_STATE_RESERVED != 0) {
+        if (miner.state & MINER_STATE_EXTRA_DATA != 0) {
             _reservedStorage[receiver][nextMinerKey]
                 = _reservedStorage[owner][key];
             delete _reservedStorage[owner][key];
@@ -595,7 +596,7 @@ contract Miners is GeniusCore, TrusteeManager {
             // The Co-Access flag is not allowed to be copied to new owner
 // TODO: but what if the new owner wanted to specify a co owner? :(
             miner.share ^= uint8(MINER_SHARE_COACCESS);
-            delete minerCoAccess[owner][key];
+            delete minerTrust[owner][key];
         }
 
         // Furthermore, the RU Access flag may not be copied to the new owner
@@ -1035,14 +1036,22 @@ contract Miners is GeniusCore, TrusteeManager {
 
     /**
      * @dev Sets the Miner's Guaranteed state flag, which means that the miner
-     * becomes both non-transferable and unable to end until all promise days
-     * are served.
+     * is guaranteed to...
+     *      1. Not end until all promise days are served
+     *      2. Remain under the same, original owner (never transferred)
+// TODO: need to update the Cancel function to ensure the Miner was not created
+// as a Guaranteed Miner =X
+     *      3. NOT BE CANCELED
      * @param param with the Miner's owner and key
      * @return miner storage data
      */
     function setGuaranteed(LibGenius.MinerOwnerKey calldata param)
         external genftAbility returns(LibGenius.MinerStorage memory miner)
     {
+// TODO: need to enforce (during Miner creation) that when a Miner is GUARANTEED,
+//      (1) No RU/CO can be set
+//      (2) LOCK RB is set
+// TODO: require RU/CO permission when ending early? ;x
         // STEP 1: alter miner's Guaranteed flag
         miner = minerStorage[param.owner][param.key];
         miner.state |= MINER_STATE_GUARANTEED;
@@ -1051,13 +1060,70 @@ contract Miners is GeniusCore, TrusteeManager {
         // Done!  The NFT Controller will perform all logic
     }
 
-    function setTrustee(LibGenius.PackedAbilitySetTrust calldata param)
+    /**
+     * @notice Sets the Miner Trustee information for a Miner with state flag
+     * WAIT_TRUST enabled.
+     * @param param holds the Miner's Trustee information
+     */
+    function setMinerTrustee(LibGenius.PackedAbilitySetTrust calldata param)
         internal genftAbility
     {
         LibGenius.MinerStorage memory miner
             = minerStorage[param.owner][param.key];
+
+        // STEP 1: only Miners with WAIT_TRUST are allowed
+        if (miner.state & MINER_STATE_WAIT_TRUST == 0) {
+            revert EMinerNotEligible();
+        }
+
+        // Remove the WAIT_TRUST flag
+// TODO: gas optimization
+// Simply doing ^= flag will turn it off, since we know that the flag is definitely on!
+//        miner.state &= ~MINER_STATE_WAIT_TRUST;
+        miner.state ^= MINER_STATE_WAIT_TRUST;
+
+        // STEP 2: set the Trustee information
         _setTrustee(miner, param);
+
+        // FINALLY: update the Miner ('s flags)
         minerStorage[param.owner][param.key] = miner;
+    }
+
+    /**
+     * @notice Assigns another user account to be able to manage access only for
+     * a single Genius Miner.
+     * @param trustee is the EOA/contract address
+     * @param param is the MinerOwnerKey struct, where `reserved` is the flag
+     * that determines if the user wants to attempt to have the trustee auto-
+     * accept the assignment.
+     */
+    function assignMinerTrustee(
+        address trustee,
+        LibGenius.MinerOwnerKey calldata param
+    ) external validTrustee(trustee) {
+// TODO: WAIT!!!!  Is this even allowed?  My understanding for the original design
+// spec is that the CO can only be assigned upon Miner creation *UNLESS* WAIT_TRUST
+// is enabled.
+
+        // STEP 1: prevent the Dapp from specifying a Miner Owner that is not
+        // the message sender.
+        if (msg.sender != param.owner) {
+            revert EUnauthorized();
+        }
+
+        LibGenius.MinerStorage memory miner
+            = minerStorage[msg.sender][param.key];
+
+        // STEP 2: only perform this operation if WAIT_TRUST is off.
+        if (miner.state & MINER_STATE_WAIT_TRUST == 0) {
+            _assignMinerTrustee(trustee, miner, param);
+        }
+
+        // Else: if WAIT_TRUST is on, then the end user must use the GENFT
+        // ability to assign the Trustee.
+        else {
+            revert EGenftAbilityOnly();
+        }
     }
 
 // Contract Byte Size Savings -- New Policies for "emergency byte size reduction"
@@ -1068,52 +1134,6 @@ contract Miners is GeniusCore, TrusteeManager {
 //          can be done with the UI having special functionality like "setGuaranteed", but the Contract
 //          call is "updateMinerFlag(owner, key, FLAG_PACK16_NAME).
 
-    /**
-     * @dev Assigns another user account to be able to manage access for any
-     * Genius Miner with RU Access permission.  For more information on RUs,
-     * visit https://geni.to/upgrades
-     *      -> Unlocked Features
-     *          -> Genius
-     *              -> Sub-Accounts
-     * @param trustee is the EOA/contract that will have RT permission
-     */
-// TODO: pack these
-// TODO: consider removing this function or simplifying it to work with the setTrustee ability
-    function assignTrustee(address trustee, bool autoAccept) external {
-        // STEP 1: ensure that the input trustee is valid
-        if (trustee == address(0) || msg.sender == trustee) {
-            revert EInvalidTrustee();
-        }
-
-        // STEP 2: ensure that a registered trustee can now be added by the
-        // account owner.
-        LibGenius.MinerAccountStorage memory account = minerAccount[msg.sender];
-        if (account.status == MINER_TRUSTEE_OPEN ||
-            account.status == MINER_TRUSTEE_ASSIGNED
-        ) {
-            // STEP 3: register the new trustee
-            account.trustee = trustee;
-            account.status = MINER_TRUSTEE_ASSIGNED;
-            minerAccount[msg.sender] = account;
-            emit TrusteeAssigned(msg.sender, trustee);
-
-            // FINALLY: if the trustee is a contract, attempt to auto accept the
-            // assignment.  Or else the end user will have to do this themselves
-            // with the contract's interface!
-            if (autoAccept) {
-// TODO: WAIT!!!!! should we be non-reentrant now?
-// TODO: implement
-//            try
-            }
-        }
-// TODO: gas optimization
-// To save gas, let's not even revert.  cause yea... how much gas can we save?
-// Err, how much byte space can we save? ;)
-        else {
-            revert EUnauthorized();
-        }
-    }
-
     /***************************************************************************
      *
      *
@@ -1123,6 +1143,66 @@ contract Miners is GeniusCore, TrusteeManager {
      *
      *
      **************************************************************************/
+
+    /**
+     * @notice Allows the Trustee to transfer the Miner to their ownership.
+     * @param param has the following properties:
+     *  `owner` is account with ownership of the Trustee; msg.sender is now the
+     *      registered trustee themselves.
+     *  `key` is the Miner's key for Miner Owner msg.sender if this transaction
+     *      is on a per-miner basis.
+     *  `reserved` flags whether or not the Trustee is a contract with the
+     *      ability to automatically accept the assignment.
+     *      MINER_OWNERKEY_RESERVED_AUTO_ACCEPT = 2**0
+     *      MINER_OWNERKEY_RESERVED_MINER_BASIS = 2**1
+     */
+    function trusteeTransfer(LibGenius.MinerOwnerKey calldata param)
+        override external
+    {
+// TODO: discuss
+// When transferring a miner, what information is the authorized user allowed to
+// change about the Miner?
+//
+// State: (make a secured "mask" to prevent malicious user manipulation!)
+//  (1) Comment
+//  (2) LOCK_RB
+//  (3) EXTRA_DATA
+//  (4) RSPREMIUM -- MUST PRESERVE THIS VALUE
+//  (5) WAIT_TRUST
+//  (6) RUACCESS
+//  (7) UNDER AUCTION: SET TO ZERO (revert if current value is 1)
+//  (8) GUARANTEED (revert if current value is 1)
+//
+// Share: (also make a secured "mask" to prevent malicious user manipulation!)
+//  (1-3) MUST PRESERVE (it's part of the Share Amount!)
+//  (4) Shares Beneficiary
+//  (5) Co Owner access
+//  (6) Shares Released -- MUST PRESERVE THIS VALUE
+//  (7) Credit -- MUST PRESERVE THIS VALUE (and invoke the Vault to transfer)
+//  (8) Policy -- MUST PRESERVE THIS VALUE
+//
+// ^-- Dang!  This needs to also be updated for the Auctions =X
+
+        // Trustee CANNOT transfer a Miner if...
+        //
+        //  (1) It is not the trustee
+        //  (2) It has not accepted the trustee assignment
+        //  (3) The Miner is under auction
+// TODO: need review on these rules!!!
+
+// TODO: implement
+// Finish implementation!
+        // STEP 1: verify that the...
+    }
+
+    // Once this is turned on...it'll always remain turned on!
+    /**
+     */
+    function enableOnchainData() external {
+// TODO: figure out the whole "onchain" data and reserved data thing.
+// 1: reserved data can simply belong to the new contract that implements new miner shiz.
+// 2: the 'extra' data I guess is shared between other apps/contracts? o.O
+    }
 
     /**
      * @dev Initiates a new Genius Miner
@@ -1290,7 +1370,7 @@ contract Miners is GeniusCore, TrusteeManager {
         }
 
         // STEP 2: Load the Miners account and manage Registered/Co-Access user
-        LibGenius.MinerAccountStorage memory ma = minerAccount[meta.owner];
+        LibGenius.MinerOwnershipStorage memory ma = minerOwnership[meta.owner];
         if (_coAccess(params.flags)) {
             // NOTE: when the end user wants to register a user to manage the
             // Miner, this function sets ma.trustee so that it will be saved to
@@ -1338,7 +1418,7 @@ contract Miners is GeniusCore, TrusteeManager {
             // STEP 4: Update account information
             ++ma.minerCount;
         } // end unchecked
-        minerAccount[meta.owner] = ma;
+        minerOwnership[meta.owner] = ma;
 
         // STEP 3: if the Miner has a comment, save it!
         if (params.flags & MINER_STATE_COMMENT != 0 && comment != bytes32(0)) {
@@ -2557,7 +2637,7 @@ contract Miners is GeniusCore, TrusteeManager {
 // TODO: also consider forcing the user to setup trust access first... :|
 // TODO: review: have we Emitted the proper sub-account items?
 // This way accounts know what accounts they have access to... ;x
-        LibGenius.MinerAccountStorage memory account,
+        LibGenius.MinerOwnershipStorage memory ownership,
         address owner,
         uint16 flags,
         address user,
@@ -2574,12 +2654,13 @@ contract Miners is GeniusCore, TrusteeManager {
         if (
             flags & MINER_STATE_RUACCESS != 0 &&
             user != address(0) &&
-            (account.status == MINER_TRUSTEE_OPEN || account.status == MINER_TRUSTEE_ASSIGNED)
+            (ownership.trust.status == MINER_TRUSTEE_OPEN ||
+                ownership.trust.status == MINER_TRUSTEE_ASSIGNED)
         ) {
 // TODO: this could just call an internal function ... and suppress any revert? ;x
             // NOTE: the parent function that called this function will be
             // responsible for updating the `trustee` value in storage.
-            account.trustee = user;
+            ownership.trust.trustee = user;
 // TODO: emit event letting the trustee know that we are waiting for them to accept!
 
 // TODO: implement the "auto accept" feature (this calls the trustee contract
@@ -2589,16 +2670,20 @@ contract Miners is GeniusCore, TrusteeManager {
         // Else if we will setup access by a secondary user just for this Miner
         else if (flags & MINER_SHARE_PACK16_COACCESS != 0 && user != address(0)) {
             // Hopefully the user/interface intended to set the Co-Access user!
-            minerCoAccess[owner][account.nextMinerKey]
-                = LibGenius.MinerTrusteeStorage({
+            minerTrust[owner][ownership.nextMinerKey]
+                = LibGenius.TrustStorage({
                     trustee: user,
-                    status: MINER_TRUSTEE_ASSIGNED
+                    status: MINER_TRUSTEE_ASSIGNED,
+// TODO: gas optimization
+// Is it better on gas to create a new memory variable and only set trustee/status and
+// then assign that memory variable to this `minerTrust`?
+                    replacedOn: 0
                 });
         }
 
         // Will this Miner have a beneficiary to the Mining rewards?
         if (flags & MINER_SHARE_PACK16_BENEFICIARY != 0 && bene != address(0)) {
-            minerBeneficiary[owner][account.nextMinerKey] = bene;
+            minerBeneficiary[owner][ownership.nextMinerKey] = bene;
         }
     }
 
@@ -2622,7 +2707,7 @@ contract Miners is GeniusCore, TrusteeManager {
         // Overflow not possible: `minerCount` is incremented upon creating a
         // miner, and it is only decremented when the miner ends and is deleted.
         unchecked {
-            --minerAccount[_owner].minerCount;
+            --minerOwnership[_owner].minerCount;
         }
 // TODO: discuss:
 //
@@ -2645,14 +2730,14 @@ contract Miners is GeniusCore, TrusteeManager {
 
         // Remove Co-Access data
         if (miner.share & MINER_SHARE_COACCESS != 0) {
-            delete minerCoAccess[_owner][_key];
+            delete minerTrust[_owner][_key];
         }
 
         // Remove Reserved data.  Note that if there was an RS Premium paid out
         // to someone who Released Shares, then there will also be Reserve Data
         // whether or not the user gives permission for Reserved Data to be
         // used.
-        if (miner.state & MINER_STATE_RESERVED != 0 ||
+        if (miner.state & MINER_STATE_EXTRA_DATA != 0 ||
             // Reserve storage contains the Release Shares day when the Miner
             // is NOT an ERA Miner and a RS Premium has been paid.
             (miner.share & MINER_STATE_RSPREMIUM != 0 && miner.eraStart == 0)
@@ -2737,7 +2822,8 @@ contract Miners is GeniusCore, TrusteeManager {
         // It's ok for ERA to be 1.  Sure, ERA Mining did not start,
         // however, this flag being set can show everyone this miner's early
         // intent to do ERA Mining.
-        if (_flags & MINER_STATE_EXODUS != 0 ||
+// TODO: instead of doing all of this, just apply the secure mask :D <3
+        if (//_flags & MINER_STATE_EXODUS != 0 ||
             _flags & MINER_STATE_RSPREMIUM != 0 ||
             _flags & MINER_STATE_AUCTION != 0 ||
             _flags & MINER_SHARE_PACK16_RELEASED != 0
