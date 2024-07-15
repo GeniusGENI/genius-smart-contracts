@@ -10,7 +10,7 @@ const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius,
         getCurrentBlockTimestamp, currentGeniusDayGivenTempo, getEventsByName, modifyAllContractsFile
 } = require('../../utils/index.js');
-const { PHI_CALCULATED, GENFT_READY_BLOCKS, PHI_PRECISION, PHI_NPOW_10 } = require('../../utils/constants.js');
+const { PHI_CALCULATED, GENFT_READY_BLOCKS, PHI_PRECISION, PHI_NPOW_15 } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 const { auctionTransferResults } = require("./calculatedResults/auctions.js")
 const path = require('path');
@@ -495,7 +495,7 @@ describe("Auctions Contract", function () {
             } // end for loop over highestBid
         });
 
-        it("min bid 0.81% higher than highestBid for totalBids > 0", async function () {
+        it("min bid 0.11% higher than highestBid for totalBids > 0", async function () {
 
             for (const highestBid of highestBidValues) {
                 let myMas = new MinerAuctionStorage();
@@ -508,15 +508,15 @@ describe("Auctions Contract", function () {
                 // values above 100 should match our percentage
                 if(highestBid>100){
 
-                    const expPerChange = PHI_PRECISION.add(PHI_NPOW_10).mul(highestBid)
+                    const expPerChange = PHI_PRECISION.add(PHI_NPOW_15).mul(highestBid)
                         .div(PHI_PRECISION).add(1).mul(10000).div(highestBid);
 
-                    expect(expPerChange, "expPerChange should be 10081")
-                        .to.be.closeTo(ethers.BigNumber.from("10081"), 1);
+                    expect(expPerChange, "expPerChange should be 10011")
+                        .to.be.closeTo(ethers.BigNumber.from("10011"), 1);
                 }
 
                 // Calculate expected minBid as 1.0081 * highestBid
-                let expectedMinBid = highestBid.mul(PHI_PRECISION.add(PHI_NPOW_10))
+                let expectedMinBid = highestBid.mul(PHI_PRECISION.add(PHI_NPOW_15))
                     .div(PHI_PRECISION).add(1);
 
                 expect(minBid, `Failed for highestBid: ${highestBid.toString()}`)

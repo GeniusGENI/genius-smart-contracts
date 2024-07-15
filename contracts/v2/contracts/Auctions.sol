@@ -674,7 +674,7 @@ contract Auctions is GeniusCore {
      * @dev Ensures that the provided index is not the first index.
      * If there are no bids, the minimum bid is the highest bid,
      * which was automatically set by the contract.
-     * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
+     * Otherwise, the minimum bid is calculated as 100.11% of the highest bid.
      * @param index The index of the auction.
      * @return The minimum bid for the specified auction index.
      */
@@ -731,21 +731,21 @@ contract Auctions is GeniusCore {
      * @notice Internal function to calculate the minimum bid for an auction.
      * @dev If there are no bids, the minimum bid is the highest bid, which
      * was automatically set by the contract.
-     * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
+     * Otherwise, the minimum bid is calculated as 100.11% of the highest bid.
      * @param auction The auction storage object.
      * @return The minimum bid for the specified auction.
      */
     function _getMinBid(MinerAuctionStorage memory auction)
         internal pure returns(uint256)
     {
-        // highestBid initially set as the minBid if totalBids is 0, otherwise 100.81% of highestBid
+        // highestBid initially set as the minBid if totalBids is 0, otherwise 100.11% of highestBid
         unchecked {
 
         // I switched this from totalBids==0 to auction.highestBidder == address(0)
         // because overflow is allowed on totalBids
         return auction.highestBidder == address(0)
             ? auction.highestBid
-            : auction.highestBid * (PHI_PRECISION + PHI_NPOW_10) / PHI_PRECISION + 1;
+            : auction.highestBid * (PHI_PRECISION + PHI_NPOW_15) / PHI_PRECISION + 1;
         }
     }
 
