@@ -1082,8 +1082,19 @@ contract Miners is GeniusCore, TrustManager {
 //        miner.state &= ~MINER_STATE_WAIT_TRUST;
         miner.state ^= MINER_STATE_WAIT_TRUST;
 
-        // STEP 2: set the Trustee information
-        _setTrustee(miner, param);
+        // Set all necessary flags
+//        if (param.ruAccess > 0) {
+//            miner.state |= MINER_STATE_RUACCESS;
+//        }
+//        if (param.trustee != address(0)) {
+//            miner.share |= MINER_SHARE_COACCESS;
+//        }
+//        if (param.beneficiary != address(0)) {
+//            miner.share |= MINER_SHARE_BENEFICIARY;
+//        }
+
+        // STEP 2: set all of the Trustees' information
+        _setTrustees(miner, param);
 
         // FINALLY: update the Miner ('s flags)
         minerStorage[param.owner][param.key] = miner;
@@ -1217,9 +1228,15 @@ contract Miners is GeniusCore, TrustManager {
         LibGenius.PackedNewGeniusMiner calldata params,
         LibGenius.PackedNewGeniusMinerMeta memory meta,
         bytes32 comment
+// TODO: can we return something like miner.key ?
     ) external nonReentrant returns(uint256 minerKey) {
         // STEP 1: Manage token accounting and token-specific requirement checks
-        uint256 genius;
+        LibGenius.MinerStorage memory miner;
+// TODO: set all flags =X
+        miner.state = uint8(params.flags) & MINER_STATE_PARAM_ALLOW_CREATE_MASK;
+        miner.share = params.flags & MINER_SHARE_PARAM_ALLOW_CREATE_MASK << 72;
+
+//        uint256 genius;
 // TODO: uncomment if ANYONE will be allowed to specify the Miner owner
 //        address owner = msg.sender == GENIUS_CONTRACT_VAULT
 //             ? params.owner
@@ -1233,12 +1250,15 @@ contract Miners is GeniusCore, TrustManager {
         // Miner created by the Collateral Vault with a collateral deposit
         if (msg.sender == GENIUS_CONTRACT_VAULT) {
             // we will not override `owner` parameter when it is set by the CV
-            genius = meta.credit;
+            miner.genius = uint64(meta.credit);
+            miner.share |= MINER_SHARE_CREDIT;
 
+// TODO: smaller contract size
+// Cannot we just do this in the VAULT contract if the Mining contract's size is
+// too big? ;x  likewise, if the VAULT is getting too big, then we can keep this
+// here.
             // Flags must be set: credit and policy (advanced)
-            if (params.flags & MINER_SHARE_PACK16_CREDIT == 0 ||
-                params.flags & MINER_SHARE_PACK16_POLICY == 0)
-            {
+            if (params.flags & MINER_SHARE_PACK16_POLICY == 0) {
                 revert DevMustBeAdvancedCredit();
             }
 
@@ -1260,39 +1280,28 @@ contract Miners is GeniusCore, TrustManager {
 // ...make a new function that's more descriptive?  as long as no one else is using this variable...
 // we only need to pass the (new) mining supply and the (updated) reserve supply.
 // NOTE: this could be moved to the Vault...
-            _v2genius.mintMining(genius);
+            _v2genius.mintMining(miner.genius);
         }
 
-        // Which token is used to create the Genius Miner?  Start with the most
-        // probable token: native GENI.
+        // Which token is used to create the Genius Miner?  Start with the next
+        // most probable token: native GENI.
         else if (params.token == GENIUS_CONTRACT_TOKEN) {
-            // The Credit flag must be False!
-// TODO -- we can pull this if out of all the loops if we use the same revert
-            if (params.flags & MINER_SHARE_PACK16_CREDIT != 0) {
-                revert DevCannotBeCredit();
-            }
-
 // TODO: discuss
 // Will have to get rid of this if anyone is allowed to create a Miner for
 // someone else.
             meta.owner = msg.sender;
-            genius = params.amount;
+            miner.genius = uint64(params.amount);
 // TODO: receive Supply() to pass to NEW MINER :)
 // ...make a new function that's more descriptive?  as long as no one else is using this variable...
 // we only need to pass the (new) mining supply and the (updated) reserve supply.
 //
 // Another option for creating a single CCC is to create a gated function within
 // Genius.sol that performs the transfer and many other things :)
-            _v2genius.transferFrom(meta.owner, address(this), genius);
+            _v2genius.transferFrom(meta.owner, address(this), miner.genius);
         }
 
         // User burns their GIFT token for actual, active IQ Shares
         else if (params.token == GENIUS_CONTRACT_GIFT_TOKEN) {
-            // The Credit flag must be False!
-            if (params.flags & MINER_SHARE_PACK16_CREDIT != 0) {
-                revert DevCannotBeCredit();
-            }
-
             // If this is a Basic Miner, the Developer needs to update their
             // parameters to set it as an Advanced Miner.
             if (params.flags & MINER_SHARE_PACK16_POLICY == 0) {
@@ -1303,18 +1312,29 @@ contract Miners is GeniusCore, TrustManager {
 // may be able to reduce byte size by changing to msg.sender with an
 // 'if' at the beginning of this function: if (not Vault contract) owner = msg.sender
             meta.owner = msg.sender;
+
 // TODO: implement
 // GIFT will become an ERC-1155 NFT.  May not need to update any of these items
 // besides updating the functionality to burn the GIFT...
-            genius = IGiftAccess(GENIUS_CONTRACT_GIFT_TOKEN).redeem(
-                PackedGiftRedeem({
-                    owner: meta.owner,
-                    amount: uint96(params.amount),
-// TODO: gas optimization: is there any way to get around this?  I guess a warm read isn't too bad!
-                    // Will cause a warm-read when the Share Rate is read again
-                    // in {_newGeniusMiner}.
-                    shareRate: g_share.rate
-                })
+
+// TODO: gas optimization
+// It's better on gas to do {_v2gift.redeem} instead of dynamically building
+// IGiftAccess().redeem(), right?
+            miner.genius = uint64(IGiftAccess(GENIUS_CONTRACT_GIFT_TOKEN)
+                .redeem(
+                    PackedGiftRedeem({
+                        owner: meta.owner,
+                        amount: uint96(params.amount),
+// TODO: CCC Policy
+// TODO: gas optimization
+// Is there any way to get around this?  I guess a warm read isn't too bad!
+                        // Will cause a warm-read when the Share Rate is read again
+                        // in {_newGeniusMiner}.
+// TODO: gas optimization
+// g_share.rate is grabbed here, and it should not be grabbed again in the
+// future :(
+                        shareRate: g_share.rate
+                }))
             );
 
 // TODO: receive Supply() to pass to NEW MINER :)
@@ -1322,17 +1342,12 @@ contract Miners is GeniusCore, TrustManager {
 // we only need to pass the (new) mining supply and the (updated) reserve supply.
 //
 // REMEMBER: potentially better to combine CCCs with a personal _v2genius call?
-            _v2genius.mintShareToken(genius);
+            _v2genius.mintShareToken(miner.genius);
         }
 
         // The Legacy Token (Genius "pre"-token)
 // TODO: discuss deprecating the Legacy Token?  Not sure if this will be healthy
         else if (params.token == GENIUS_CONTRACT_LEGACY) {
-            // The Credit flag must be False!
-            if (params.flags & MINER_SHARE_PACK16_CREDIT != 0) {
-                revert DevCannotBeCredit();
-            }
-
             if (params.amount > MINER_MAX_LEGACY) {
                 revert EOverLegacyMaximum();
             }
@@ -1346,17 +1361,22 @@ contract Miners is GeniusCore, TrustManager {
             // New GENI will be minted into the Mining Supply.  At this point
             // (with Genius v2 launch) the Legacy Miner burn bonus cannot be
             // greater than 16.9x the LGENI amount.
-            genius = params.amount * 169 / LGENI_GENI_DIFF_PRECISION / 10;
+            miner.genius = uint64(
+                params.amount * 169 / LGENI_GENI_DIFF_PRECISION / 10);
 
 // TODO: gas optimization
 // Is it less gas to use msg.sender for the transferFrom parameter instead of
 // re-accessing memory?  Or is it just the same? =X
+//
+// TODO: size
+// ...better to use _v1legacy ?  or _legacy?
+// maybe not because contract size is becoming an issue...
             IERC20(GENIUS_CONTRACT_LEGACY).transferFrom(meta.owner, address(0),
                 params.amount);
 // TODO: receive Supply() to pass to NEW MINER :)
 // ...make a new function that's more descriptive?  as long as no one else is using this variable...
 // we only need to pass the (new) mining supply and the (updated) reserve supply.
-            _v2genius.mintMining(genius);
+            _v2genius.mintMining(miner.genius);
         }
 
         // The token is some other unauthorized token
@@ -1371,90 +1391,113 @@ contract Miners is GeniusCore, TrustManager {
 
         // STEP 2: Load the Miners account and manage Registered/Co-Access user
         LibGenius.MinerOwnershipStorage memory ma = minerOwnership[meta.owner];
-        if (_coAccess(params.flags)) {
-            // NOTE: when the end user wants to register a user to manage the
-            // Miner, this function sets ma.trustee so that it will be saved to
-            // storage during {_newGeniusMiner}.
-            _setupAccountAccess(ma, meta.owner, params.flags, params.coAccess,
-                params.beneficiary);
+        minerKey = ma.nextMinerKey;
+
+// TODO: will set more flags that have to do with the Genius Trust
+        if (_hasTrust(params.flags) > 0) {
+            // Setup the Trust
+// TODO: gas optimization
+// Would we just save gas overall if _setTrustees (and the NFT controller, and
+// the Miners GENFT Ability function) were just 'memory' instead of 'calldata'?
+// It depends how much it is worth it... as in: it depends on how much gas this
+// abi.encode consumes!
+            LibGenius.PackedAbilitySetTrust memory data
+                = LibGenius.PackedAbilitySetTrust({
+                    owner: meta.owner,
+                    key: ma.nextMinerKey,
+                    ruAccess: uint8(params.flags & MINER_STATE_RUACCESS),
+                    autoAccept: params.flags & MINER_SHARE_PACK16_AUTO_TRUST,
+                    trustee: params.coAccess,
+                    beneficiary: params.beneficiary
+                });
+
+// TODO: split the Trust to a new contract ;(
+            // Using `this` so packed memory turns to calldata
+            _setTrustees(miner, data);
         }
 
-        // STEP 3: Create Miner with the Miner account's parameters.
-        uint256 rewardShares = _newGeniusMiner(
-            meta.owner,
-            ma.nextMinerKey,
+        // STEP 3: Miner Creation
+        // Finalize the reward shares accounting, trusts, ERC1618 accounting,
+        // storage, etc.
 // TODO: gas optimization
-// Why not just pass the params here?  Wouldn't that be better on gas?
-            genius,
-            params.promiseDays,
-            params.flags
-        );
+// It's better to set memory variable for the meta, right?  Or is it better to
+// declare it within the function call?  I guess that depends also on whether we
+// get Stack Too Deep :)
+        LibGenius.MinerOwnerKey memory newMeta = LibGenius.MinerOwnerKey({
+            owner: meta.owner,
+            key: ma.nextMinerKey,
+            reserved: params.flags
+        });
+        uint88 rewardShares = _newGeniusMiner(newMeta, miner);
+
 // TODO: would having 'unchecked' wrap {_newGeniusMiner} also NOT check for
 // overflows within {_newGeniusMiner} ?
-
         unchecked {
-            // This must be variable++
-            minerKey = ma.nextMinerKey++;
-
             emit MinerNew(
                 meta.owner,
 // TODO: does this pass the next miner key value to the function and THEN
 // increment the value after the 'emit' line?  If so, we can just increment
 // it here and probably shave a lil pip of gas...
-                uint24(minerKey),
+                ma.nextMinerKey,
                 uint24(currentGeniusDay() + 1),
                 params.promiseDays,
-                uint64(genius),
-                // We're logging only storage, so mask out the non-storage items
-                //
-                // Bit shifting takes precedence over bitwise AND then bitwise
-                // OR operators :)
-                //
-                // https://docs.soliditylang.org/en/latest/cheatsheet.html
-                uint8((params.flags & MINER_SHARE_PACK16_STORAGE_MASK) >> 8),
-                uint88(rewardShares)
+                miner.genius,
+                // Note that the 3 least-significant bits MAY CONTAIN FLAGGED
+                // BITS.  These have no meaning and are only part of the value
+                // of the number of Reward Shares held by the Miner.  These bits
+                // are not removed so to save the end user gas :)
+// TODO: discuss
+// Bit shifting takes precedence over bitwise AND then bitwise
+// OR operators :)
+//
+// https://docs.soliditylang.org/en/latest/cheatsheet.html
+                uint8(miner.share >> 80),
+                rewardShares
+// TODO: discuss
+// Somewhere I saw something saying to emit the premium level when a Miner started;
+// however, aren't we already ALWAYS emitting the new premium level when it rises?
+//                miner.premiumStart
             );
 
             // STEP 4: Update account information
+            ++ma.nextMinerKey;
             ++ma.minerCount;
         } // end unchecked
+
+        // STEP 5: save/update the Miner Ownership information
         minerOwnership[meta.owner] = ma;
 
-        // STEP 3: if the Miner has a comment, save it!
-        if (params.flags & MINER_STATE_COMMENT != 0 && comment != bytes32(0)) {
+        // STEP 6: if the Miner has a comment, store it!
+        if (params.flags & MINER_STATE_COMMENT > 0 && comment != bytes32(0)) {
             minerComment[meta.owner][minerKey] = comment;
         }
 
         // FINALLY: give the owner a chance to mint a Genius NFT
-        if (params.flags & MINER_SHARE_PACK16_MINT_NFT != 0) {
+        if (params.flags & MINER_SHARE_PACK16_MINT_NFT > 0) {
 // TODO: gas optimization: is the gas savings worth converting IF statements of
 // 4 (or more) conditions to an assembly switch?  The New Genius Miner function
 // could really use this! :)  The more gas savings for New Miner and End Miner
 // that we have...the better!!!
-//
-// TODO: Jose --^
 
             // Default Advanced Miner parameters
-            uint96 chances;
+            uint256 chances;
 // TODO: all logic that must act when a flag is not set should by default to
 // == 0.  The else statement will handle the flag being on (!= 0).
             if (params.flags & MINER_SHARE_PACK16_POLICY == 0) {
                 // If this is a Basic Miner, then the token can only be the raw
                 // GENI v2 token.
-                chances = uint96(params.promiseDays == 4444
+                chances = params.promiseDays == 4444
                     ? PHI_NPOW_2
-                    : PHI_NPOW_6
-                );
+                    : PHI_NPOW_6;
             }
 
             // This is an Advanced Miner.  But what kind?
             else {
                 // Genius token...
                 if (params.token == GENIUS_CONTRACT_TOKEN) {
-                    chances = uint96(params.promiseDays == 4444
+                    chances = params.promiseDays == 4444
                         ? PHI_NPOW_1
-                        : PHI_DIV_10
-                    );
+                        : PHI_DIV_10;
                 }
 
                 // NOTE: if a Credit Miner is created with Genius token as the
@@ -1468,32 +1511,29 @@ contract Miners is GeniusCore, TrustManager {
 // TODO: update documentation
 // If promiseDays < 181, then give an NFT :)  ... if their weight is 1!!! :D
 // Chances lower when > 180 days (from PHI_NPOW_1 -> PHI_NPOW_2)
-                    chances = uint96(params.promiseDays < 181
+                    chances = params.promiseDays < 181
                         ? PHI_PRECISION
-                        : PHI_NPOW_2
-                    );
+                        : PHI_NPOW_2;
                 }
 
                 // GIFT token...
                 else if (params.token == GENIUS_CONTRACT_GIFT_TOKEN) {
-                    chances = uint96(params.promiseDays == 4444
+                    chances = params.promiseDays == 4444
                         ? PHI_NPOW_1
-                        : PHI_NPOW_3
-                    );
+                        : PHI_NPOW_3;
                 }
 
                 // Else this can only be the Legacy GENI token
                 else {
-                    chances = uint96(params.promiseDays == 4444
+                    chances = params.promiseDays == 4444
                         ? PHI_NPOW_1
-                        : PHI_NPOW_3
-                    );
+                        : PHI_NPOW_3;
                 }
             } // end if (basic miner) else (advanced miner)
 
             _v2nftController.mintNft(PackedMintNft({
                 recipient: meta.owner,
-                chances: chances,
+                chances: uint96(chances),
                 mode: MODE_SHARES,
 // TODO: CCC policy
 // Isn't it possible to avoid calling the Calendar to get the share weight when
@@ -2608,19 +2648,38 @@ contract Miners is GeniusCore, TrustManager {
 
     /**
      * @dev Determines by New Genius Miner parameters if this Miner will have
-     * any form of co-access to Mining funds.  "Co"-access is a little mis-
-     * leading because the Registered User (RU) and Co-Access account is able
-     * to remove the access from the Miner's current owner.
+     * any Trustee.
      * @param minerFlags is the 16-bit packing of the Miner's State and Share
      * flags.  Miner State = bits 0-7, Miner Share = bits 8-15.
-     * @return whether or not we need to setup additional Miner Account access
+     * @return r whether or not we need to setup additional Miner Account access
      */
-// TODO: consider removing this function :|
-    function _coAccess(uint16 minerFlags) internal pure returns(bool) {
-        return
-            minerFlags & MINER_STATE_RUACCESS != 0 ||
-            minerFlags & MINER_SHARE_PACK16_BENEFICIARY != 0 ||
-            minerFlags & MINER_SHARE_PACK16_COACCESS != 0;
+    function _hasTrust(uint16 minerFlags) internal pure returns(uint256 r) {
+// TODO: test case
+// Ensure that using the COMBO flags below works as expected to have {_hasTrust}
+// return the same logic as the commented logic, combined.
+//
+// Commenting this out because we will allow trusts to be Guaranteed =X
+// They will only be allowed to be guaranteed if... (specs from the Miner Specs
+// spreadsheet) https://docs.google.com
+//      /spreadsheets/d
+//      /1Toz-lQRjC1WaKpOPJwsvcVmz8nUwpikMVV3O-3nUpxc/edit?gid=0#gid=0
+//
+//      --> LOCK_RB is set
+//      --> WAIT_TRUST cannot be set
+//
+// TODO: discuss
+//      (1) what do we do if LOCK_RB and WAIT_TRUST is set?  Do we allow the
+//          user the option to remove LOCK_RB?
+//
+//        r = minerFlags & COMBO_STATE_WAIT_TRUST_AND_GUARANTEED == 0 &&
+        r = minerFlags & MINER_STATE_WAIT_TRUST == 0 &&
+//        r = minerFlags & MINER_STATE_WAIT_TRUST == 0 &&
+//            minerFlags & MINER_STATE_GUARANTEED == 0 && (
+            minerFlags & COMBO_RUACCESS_AND_BENEFICIARY_AND_COACCESS > 0
+//            minerFlags & MINER_STATE_RUACCESS > 0 ||
+//            minerFlags & MINER_SHARE_PACK16_BENEFICIARY > 0 ||
+//            minerFlags & MINER_SHARE_PACK16_COACCESS > 0)
+            ? 1 : 0;
     }
 
     /**
@@ -2771,11 +2830,10 @@ contract Miners is GeniusCore, TrustManager {
 
     /**
      * @dev Initiates a new genius miner
-     * @param _owner the owner of this miner
-     * @param _genius amount of GENI allocated to this miner
-     * @param _promiseDays amount of time pledged to mine
-     * @param _minerKey the next Miner Key that is available
-     * @param _flags initial State and Share flags; share flags are bits[15, 8]
+     * @param params of the MinerOwnerKey: `reserved` is used to communicate
+     * the `flags` data structure property parameter of {newGeniusMiner}.
+     * @param miner is the LibGenius.MinerStorage structure that we are building
+     * within this function and will eventually send to storage.
      */
 // TODO: the initial "miner state" will be packed, getting rid of bools
 //        bool _miningPolicy,
@@ -2790,17 +2848,17 @@ contract Miners is GeniusCore, TrustManager {
 //        address txAccess (the person who has extra access, depending on the flags...)
 //        address beneficiary (maybe this should be done OUTSIDE of _newGeniusMiner...)
     function _newGeniusMiner(
-        address _owner,
-        uint256 _minerKey,
-        uint256 _genius,
-        uint256 _promiseDays,
-        // state flags = bits[7, 0], share flags = bits[15, 8]
-        // Note: the flag to Mint a Genius NFT is embedded in bit 8 of flags
-// TODO: why wouldn't we set this as uint8 ?  is it because it'll be packed at 1 slot anyways?
-        uint256 _flags
+        LibGenius.MinerOwnerKey memory params,
+        LibGenius.MinerStorage memory miner
+//        uint256 _genius,
+//        uint256 _promiseDays,
+//        // state flags = bits[7, 0], share flags = bits[15, 8]
+//        // Note: the flag to Mint a Genius NFT is embedded in bit 8 of flags
+//// TODO: why wouldn't we set this as uint8 ?  is it because it'll be packed at 1 slot anyways?
+//        uint256 _flags
     ) internal returns(uint88 rewardShares) {
         // STEP 1: validate all Miner creation parameters
-        if (_promiseDays > 4444 || _promiseDays == 0) {
+        if (miner.promiseDays > 4444 || miner.promiseDays == 0) {
             revert EPromiseDays();
         }
 
@@ -2823,22 +2881,25 @@ contract Miners is GeniusCore, TrustManager {
         // however, this flag being set can show everyone this miner's early
         // intent to do ERA Mining.
 // TODO: instead of doing all of this, just apply the secure mask :D <3
-        if (//_flags & MINER_STATE_EXODUS != 0 ||
-            _flags & MINER_STATE_RSPREMIUM != 0 ||
-            _flags & MINER_STATE_AUCTION != 0 ||
-            _flags & MINER_SHARE_PACK16_RELEASED != 0
-        ) {
-            revert EInvalidMinerFlags();
-        }
+
+//        if (//_flags & MINER_STATE_EXODUS != 0 ||
+//            _flags & MINER_STATE_RSPREMIUM != 0 ||
+//            _flags & MINER_STATE_AUCTION != 0 ||
+//            _flags & MINER_SHARE_PACK16_RELEASED != 0
+//        ) {
+//            revert EInvalidMinerFlags();
+//        }
 
         // If an advanced miner was set for less than 90 promise days...
-        if (_flags & MINER_SHARE_PACK16_POLICY != 0 && _promiseDays < 90) {
+        if (miner.promiseDays < 90 &&
+            miner.share & MINER_SHARE_POLICY > 0)
+        {
             revert EPromiseDays();
         }
 
         // Although Miners may be created with zero shares, they are not
         // permitted to be created without Genius.
-        if (_genius == 0) {
+        if (miner.genius == 0) {
             revert EInvalidGeniusMiner();
         }
         // NOTE: ERC1618 handles the maximum amount of Miner Genius allowed
@@ -2880,7 +2941,7 @@ contract Miners is GeniusCore, TrustManager {
             // Overflow not possible:
             // max value = (2^64 - 1) * 10^18 (max 129.795 bits) / share rate
             rewardShares = uint88(
-                calculateEffectiveGenius(_genius, _promiseDays)
+                calculateEffectiveGenius(miner.genius, miner.promiseDays)
                     * SHARE_PRECISION
 // TODO: gas optimization: reading g_share.rate will be ~2100 gas; however, we
 // do need to read this slot anyways for the share information... but we only
@@ -2894,6 +2955,9 @@ contract Miners is GeniusCore, TrustManager {
 //      load the Genius Calendar information anyways.
                     / g_share.rate
             );
+
+            // Pack the shares into the Miner data
+            miner.share |= rewardShares;
         } // end unchecked
 
         // STEP 3: Modify (and collect) external contract states
@@ -2916,10 +2980,10 @@ contract Miners is GeniusCore, TrustManager {
 // pass to the calendar the mining/entire supply (both uint88)
 // This will save us 1 CCC :)
         CalendarResults memory results = _v2calendar.newMiner(
-            _owner,
+            params.owner,
             rewardShares,
             ss,
-            _flags & MINER_SHARE_PACK16_MINT_NFT != 0
+            params.reserved & MINER_SHARE_PACK16_MINT_NFT > 0
         );
 // TODO: we could always have da miner like, earn extra GENI principal from summarizing the days this way? ;x
 // That locks that shiz up longer ;)
@@ -2943,7 +3007,7 @@ contract Miners is GeniusCore, TrustManager {
         // Note that if any periods were summarized, then the Share Rate will
         // need to be increased.
 // TODO: if numPeriods == 0, then let's slip in here a way to emit AR_CALENDAR_SUMMARY
-        if (results.numPeriods != 0) {
+        if (results.numPeriods > 0) {
             // If periods were summarized, then we must update
             // ^-- if new days were summarized, then we need to run...
             _updateShares(results.shareRateInc);
@@ -2952,20 +3016,18 @@ contract Miners is GeniusCore, TrustManager {
 // TODO: gas optimization
 // Is it better to == 0 and handle basic miners first?
 // MOST USERS WILL SELECT ADVANCED MINERS.
-        if (_flags & MINER_SHARE_PACK16_POLICY != 0) {
-            // This miner uses the Advanced Mining policy
-            unchecked {
-                // pending = 96 bit
-                g_share.pending += uint96(rewardShares);
-            }
-        }
-        else {
+        if (miner.share & MINER_SHARE_POLICY == 0) {
 // TODO: check if we are even saving gas by using the cached structure
 // (use the gas policy sheet for Miner Struct)
             LibGenius.BasicShareStorage memory bs = g_basicShare;
             unchecked {
                 // Enforce limitation on the number of Basic Shares allowed
                 // within the Genius economy.
+// TODO: discuss
+// TODO: gas optimization
+// Is the MAX_BASIC_SHARES inclusive tho?  If so, then we are going to want to
+// do if NOT(calculation < MAX_BASIC_SHARES) -- but that'll use too much gas >.<
+// Maybe have MAX_BASIC_SHARES_MINUS_ONE ? :D  can save gas by being a constant ;D
                 if (MAX_BASIC_SHARES <
                     bs.mining + bs.pending + rewardShares)
                 {
@@ -2981,15 +3043,21 @@ contract Miners is GeniusCore, TrustManager {
 // TODO: research
 // Is it even possible to reach this maximum?  I think so... but if it's not
 // possible, then do not check.
-                if (MAX_BASIC_MINING < bs.mining + _genius) {
+                if (MAX_BASIC_MINING < bs.mining + miner.genius) {
                     revert EMaxBasicMining();
                 }
 
                 bs.pending += uint80(rewardShares);
-                bs.mining += uint88(_genius);
+                bs.mining += uint88(miner.genius);
             }
             g_basicShare = bs;
-//            _saveBasicShare(bs);
+        }
+        else {
+            // This miner uses the Advanced Mining policy
+            unchecked {
+                // pending = 96 bit
+                g_share.pending += uint96(rewardShares);
+            }
         }
 
 // EXTRA ITEMS TO SET WITH MINERS V2:
@@ -3009,32 +3077,9 @@ contract Miners is GeniusCore, TrustManager {
 //  --> Non-Transferable
 
         // FINALLY: Create the new Mining record
-        unchecked {
-// TODO: gas optimization
-// Isn't it better on gas to set these values in memory first?  Don't remember,
-// but our policies may have a clue.
-        minerStorage[_owner][_minerKey] = LibGenius.MinerStorage({
-            state: uint8(_flags),
-            genius: uint64(_genius),
-            promiseDays: uint16(_promiseDays),
-            // Step-by-step explanation of shifting (for code review)
-            //      (1) Truncate _flags back to the original packed 16-bit size
-            //      (2) Apply the Storage Mask to remove parameter-only bits
-            //      (3) Shift the bits so they are all of the way to the left of
-            //          the packed share value (16 + 72 = 88 bit storage size)
-            //      (4) OR in the `rewardShares` to the least significant bits
-            share: uint88(
-                uint16(_flags & MINER_SHARE_PACK16_STORAGE_MASK)
-                << 72
-                | rewardShares
-            ),
-            startDay: uint24(currentGeniusDay() + 1),
-            eraStart: 0,
-// TODO: since we are already calling the _v2calendar, have that function return the premiumLevel ;)
-// This abides by our CCC policy to have as little CCC's as possible.
-            premiumStart: results.premiumLevel
-        });
-        } // end unchecked
+        miner.startDay = uint24(currentGeniusDay() + 1);
+        miner.premiumStart = results.premiumLevel;
+        minerStorage[params.owner][params.key] = miner;
 
 // TODO: Emit an ActiveReward for this Miner key? ;x
     }

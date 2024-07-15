@@ -461,7 +461,7 @@ interface ITrusteePublic {
     function willAcceptTrust(address owner) external returns(uint8 answer);
 }
 
-// Trustee Management functions
+// Trust Management functions
 interface ITrustManagerPublic {
     function minerOwnership(address owner)
         external view returns(LibGenius.MinerOwnershipStorage memory);
@@ -757,6 +757,15 @@ uint8 constant MINER_STATE_AUCTION = 2**6;
 // allowed to grab rewards early?
 uint8 constant MINER_STATE_GUARANTEED = 2**7;
 
+// TODO: research
+// Consider creating these combinations for all other logical scenarios, and
+// also Event Log packing...
+// Combinations of flags -- this is used to reduce gas when working with many
+uint16 constant COMBO_RUACCESS_AND_BENEFICIARY_AND_COACCESS
+    = MINER_STATE_RUACCESS
+    | MINER_SHARE_PACK16_BENEFICIARY
+    | MINER_SHARE_PACK16_COACCESS;
+
 /**
  * @dev Miner Storage - Bit Masks to extract values from stored data.
  */
@@ -779,6 +788,9 @@ uint88 constant MINER_SHARE_POLICY = 2**87;
 
 // TODO: replace in-code values with this.  Makes it MUCH easier to switch over
 // the policy types... (the plan is for "advanced" to be the default value of 0)
+// TODO: or remove this because it's not used yet :(  could easily be set by
+// & MINER_SHARE_POLICY == POLICY_BASIC/ADVANCED; ... if the _BASIC or _ADVANCED
+// value is set, it should be valued at 2**(position).
 uint256 constant MINER_SHARE_POLICY_BASIC = 0;
 uint256 constant MINER_SHARE_POLICY_ADVANCED = 1;
 
@@ -865,24 +877,74 @@ uint16 constant MINER_SHARE_PACK16_RELEASED = 2**13;
 uint16 constant MINER_SHARE_PACK16_CREDIT = 2**14;
 uint16 constant MINER_SHARE_PACK16_POLICY = 2**15;
 
-// Bitwise AND this constant with the parameters to remove the bits that will
-// not be stored with the Miner.
-uint16 constant MINER_SHARE_PACK16_STORAGE_MASK = 0x0700;
-
-// TODO: ^-- we may replace that... look at implementation and new SECURE MASK
-// below...
-
-// When creating and transferring Miners, these flags represent the STORED
-// VALUES THAT ARE ALLOWED TO BE INFLUENCED BY THE END USER.  Every other flag
-// is ignored and set by the contract's Transfer functionality.  Note that any
-// of the ignored flags may still be used to influence the function's flow;
-// however, the ignored flags never obey the end user's influence on them when
-// Miner data is saved for creating new miners or transferring existing Miners.
+// When creating Miners, these flags represent the STORED VALUES THAT ARE
+// ALLOWED TO BE INFLUENCED BY THE END USER.  Every other flag is ignored and
+// set by the contract's Transfer functionality.  Note that any of the ignored
+// flags may still be used to influence the function's flow; however, the
+// ignored flags never obey the end user's influence on them when Miner data is
+// saved for creating new miners or transferring existing Miners.
+//
+// Notice that CO Access and Beneficiary are not allowed to be set within the
+// flags!  This is because they are set via {newGeniusMiner} parameter by
+// specifying their address, instead.
+//
+// Share:
+//      (8) policy: specified by the user
+//      (7) credit: only set by the Vault contract
+//      (6) shares released: set by contracts upon shares being released
+//      (5) co owner: set by this contract if the CO's address is specified
+//      (4) beneficiary: set by this contract if the Beneficiary address is set
+//      (3) unused: this is only used when logging the miner's end scenario
+//      (2) auto trust: only used as a parameter when initiating the trust
+//      (1) mint nft: only used as a parameter to attempt NFT minting
+//
+// State:
+//      (8) guaranteed: specified by the user
+//      (7) auction: set by the contracts upon the Miner being offered (auction)
+//      (6) ru access: specified by the user
+//      (5) wait trust: specified by the user
+//      (4) rs premium: set by the contracts upon release shares caller
+//          receiving a premium.
+//      (3) extra data: specified by the user
+//      (2) lock rb: specified by the user
+//      (1) comment: specified by the user
 //
 // Share        State
-// 00011000     10110111
-uint16 constant MINER_PARAM_SECURE_MASK = 0x18b7;
+// 10000000     10110111
+uint16 constant MINER_PARAM_ALLOW_CREATE_MASK = 0x80b7;
+uint16 constant MINER_SHARE_PARAM_ALLOW_CREATE_MASK = 0x8000;
+uint8 constant MINER_STATE_PARAM_ALLOW_CREATE_MASK = 0xb7;
 // TODO: ^-- consider removing this if it remains unused!
+
+// TODO: draft this, Robert!
+//
+// Upon Miner ownership Transfer, these are the ONLY FLAGS PERMITTED TO BE SET
+// BY THE END USER.
+//
+// Share:
+//      (8) policy: specified by the user
+//      (7) credit: only set by the Vault contract
+//      (6) shares released: set by contracts upon shares being released
+//      (5) co owner: set by this contract if the CO's address is specified
+//      (4) beneficiary: set by this contract if the Beneficiary address is set
+//      (3) unused: this is only used when logging the miner's end scenario
+//      (2) auto trust: only used as a parameter when initiating the trust
+//      (1) mint nft: only used as a parameter to attempt NFT minting
+//
+// State:
+//      (8) guaranteed: specified by the user
+//      (7) auction: set by the contracts upon the Miner being offered (auction)
+//      (6) ru access: specified by the user
+//      (5) wait trust: specified by the user
+//      (4) rs premium: set by the contracts upon release shares caller
+//          receiving a premium.
+//      (3) extra data: specified by the user
+//      (2) lock rb: specified by the user
+//      (1) comment: specified by the user
+//
+// Share        State
+// 00000000     00000000
+//uint16 constant MINER_PARAM_ALLOW_TRANSFER_MASK = ;
 
 /**
  * @dev Miner Account -- Trustee Registration Statuses
@@ -1055,7 +1117,8 @@ library LibGenius {
         uint24 key;
         // Flag set to True if we are turning on RU Access
         uint8 ruAccess;
-        uint64 unused;
+        // Attempt to have the trust auto accept the trustee assignment
+        uint64 autoAccept;
 
         // SLOT 2: set to non-zero address to set the CO Access Trustee
         address trustee;

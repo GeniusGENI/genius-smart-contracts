@@ -648,6 +648,9 @@ contract Calendar is GeniusCore, WeightedByShares {
     function newMiner(
 // TODO: gas optimization: pack the owner, rewardShares, and mintNft values?
 // They are exactly 256 bits...!
+//
+// TODO: we can use MinerOwnerKey, which gives us the key, allows us to report
+// the active reward, have a 'reserved' mintNft flag, etc.  Oh hell yea :)
         address owner,
         uint256 rewardShares,
         LibGenius.ShareSummary memory ss,

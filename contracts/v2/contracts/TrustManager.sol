@@ -43,12 +43,6 @@ import "./Core.sol";
 // Newly discovered important items (for security)
 //      (1) Need ability to LOCK_RB
 //      (2) Manage Permit for ENDING EARLY (cannot end early without RU/CO permit!)
-//      (3) Need permit to turn into a GUARANTEED miner -- because then Trustee will dissolve =X
-//          ^-- is it just me, or are we going to need the 'permit' to hold the latest time until
-//              expiration AND a bunch of flags? xD
-//      (4) Need permit to auction (this is already set! :) )
-//          ^-- shouldn't permits be kinda centralized? =X  it'd save gas, but may not be possible due
-//              to the Trustee/Miner contract size limitation :(
 
 /*******************************************************************************
  *
@@ -327,14 +321,21 @@ abstract contract TrustManager is GeniusCore {
 // TODO: need doc block
 
     /**
-     * @dev Used only when Miner state flag WAIT_TRUST will be turned off, and
-     * possibly setting Trustee information.
+     * @dev Used only when creating a Miner or switching the Miner's WAIT_TRUST
+     * from ON to OFF.
      * @param miner is the Miner's data
      * @param param is all of the user's (UI/dapp) parameters for Trustee info
      */
-    function _setTrustee(
+    function _setTrustees(
         LibGenius.MinerStorage memory miner,
-        LibGenius.PackedAbilitySetTrust calldata param
+// TODO:
+// Since we are allowing users to LOCK_RB, have `param.ruAccess` be able to
+// carry extra flags, such as the property becoming named `param.extraFlags`
+// that support ruAccess, lockRb, and anything else that is related to the Trust
+// and anything Trustee-related.
+//
+// TODO: turn into calldata once it becomes its own contract (and external privileged)
+        LibGenius.PackedAbilitySetTrust memory param
     ) internal {
         // STEP 1: RU specified?
         if (param.ruAccess > 0) {
@@ -363,16 +364,28 @@ abstract contract TrustManager is GeniusCore {
 
 // TODO: UPDATE THIS IMPLEMENTATION TO MATCH THAT ON THE LUCID CHART!
 // TODO: also review this code!  looks off!!  especially how that Trust Storage is created twice....?
-        if (param.trustee != address(0)) {
+        if (param.trustee != address(0) && param.trustee != param.owner) {
+            // PART A: set the relevant flag into the Miner Share
             miner.share |= MINER_SHARE_COACCESS;
+
+            // Assign (and have) the trust (automatically accept)
             LibGenius.TrustStorage memory trust;
             trust.trustee = param.trustee;
-            trust.status = MINER_TRUSTEE_ASSIGNED;
+            trust.status = param.autoAccept == 0
+                ? MINER_TRUSTEE_ASSIGNED
+                : __autoAccept(param.trustee, param.owner, param.key);
+
+            // Save the trust and log its assignment or acceptance
             minerTrust[param.owner][param.key] = trust;
-            emit MinerTrusteeAssigned(param.owner, param.trustee, param.key);
+            if (trust.status == MINER_TRUSTEE_ASSIGNED) {
+                emit MinerTrusteeAssigned(param.owner, param.trustee, param.key);
+            }
+            else {
+                emit MinerTrusteeAccepted(param.owner, param.trustee, param.key);
+            }
         }
 
-        if (param.beneficiary != address(0)) {
+        if (param.beneficiary != address(0) && param.trustee != param.owner) {
             miner.share |= MINER_SHARE_BENEFICIARY;
             minerBeneficiary[param.owner][param.key] = param.beneficiary;
             emit RewardsBeneficiaryAssigned(
