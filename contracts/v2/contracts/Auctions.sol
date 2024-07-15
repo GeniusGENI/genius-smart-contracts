@@ -616,6 +616,7 @@ contract Auctions is GeniusCore {
                     + dist.treasury;
 
                 // Redistribute the claimed amount proportionally to exile, revenue, and treasury
+// TODO -- dist.exile happens implicitly. We may not need to calculate its fare share here.
                 dist.exile += redistribution * dist.exile / scalingFactor;
                 dist.revenue += redistribution * dist.revenue / scalingFactor;
                 dist.treasury += redistribution * dist.treasury / scalingFactor;
