@@ -158,6 +158,10 @@ contract Auctions is GeniusCore {
         uint80 highestBid;
         // if ~65,000 bids is not enough, this variable will purposely overflow
         uint16 totalBids;
+
+        // Slot 3: Used when claiming early liquidity
+        uint80 amountClaimed;
+        uint176 unusedTwo;
     }
 
     /***************************************************************************
@@ -671,6 +675,65 @@ contract Auctions is GeniusCore {
     function claimEarlyLiquidity(uint256 index)
         external nonReentrant prohibitFirstIndex(index)
     {
+        // STEP 1: claimEarlyLiquidity validations
+        // - Must be valid auction
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
+
+        MinerAuctionStorage memory auction = auctionStorage[index];
+
+        // Auction must have already started (actual auction)
+        // If the auction has not yet started, then `endingOn` will be 0.
+        if (auction.endingOn == 0 || auction.owner == address(0)) {
+            revert EInvalidAuction();
+        }
+
+        // must be auction owner
+        if (auction.owner != msg.sender) {
+            revert EUnauthorized();
+        }
+
+        if (auction.amountClaimed != 0) {
+            revert EAlreadyClaimed();
+        }
+
+
+        // Step 2 -- Calculate amountClaimed
+
+        OwnerCappedDistGenius memory dist
+            = _ownerCappedDistGenius(auction.highestBid);
+        auction.amountClaimed = uint80(dist.owner);
+
+        auctionStorage[index] = auction;
+
+
+// TODO -- review if this is the functionality we want to use to transfer
+        // Step 3: Release tokens to the prior owner
+        IERC1618.AccountingEntry[] memory journal = new IERC1618.AccountingEntry[](1);
+        IERC1618.TransferEvent[] memory txs = new IERC1618.TransferEvent[](1);
+
+        journal[0] =
+            IERC1618.AccountingEntry({
+            account: auction.owner,
+            normal: int88(int(dist.owner)),
+            mining: 0,
+            exiled: -int88(int(dist.owner)),
+            none: 0
+            })
+        ;
+
+        txs[0]  =
+            IERC1618.TransferEvent({
+            from: EXILED_ACCOUNT,
+            to: auction.owner,
+            value: dist.owner
+            })
+        ;
+
+        _v2genius.batch(journal, txs);
+
+// TODO -- decide if we want to emit an event (Step 4)
 
     }
 
