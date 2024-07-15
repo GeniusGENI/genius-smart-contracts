@@ -595,44 +595,68 @@ contract Auctions is GeniusCore {
 // NOTE: we may be able to just ignore this...
 //        dist.exile = dist.owner + dist.treasury - dist.exile;
 
-        // STEP 3A: Release tokens to the prior owner
-        IERC1618.AccountingEntry[] memory journal
-            = new IGeniusAccess.AccountingEntry[](2);
-        IERC1618.TransferEvent[] memory txs
-            = new IGeniusAccess.TransferEvent[](2);
-
-        journal[0] = IERC1618.AccountingEntry({
-            account: auction.owner,
-            normal: int88(int(dist.owner)),
-            mining: 0,
-            exiled: -int88(int(dist.owner)),
-            none: 0
-        });
-
-        txs[0] = IERC1618.TransferEvent({
-            from: EXILED_ACCOUNT,
-            to: auction.owner,
-            value: dist.owner
-        });
-
-        // STEP 3B: Release tokens to the treasury
         address cachet = _treasuryCache(treasury);
-        journal[1] = IERC1618.AccountingEntry({
-            account: cachet,
-            normal: int88(int(dist.treasury)),
-            mining: 0,
-            exiled: -int88(int(dist.treasury)),
-            none: 0
-        });
 
-        txs[1] = IERC1618.TransferEvent({
-            from: EXILED_ACCOUNT,
-            to: cachet,
-            value: dist.treasury
-        });
+        // if an amount as been claimed, we will redistribute proportionally
+        if (auction.amountClaimed != 0){
+            unchecked{
+                // Calculate the total remaining distribution
+                uint256 redistribution = dist.owner - auction.amountClaimed;
 
-        // STEP 3C: Batch the transactions
-        _v2genius.batch(journal, txs);
+                // Set owner's share to zero
+                dist.owner = 0;
+
+                // Calculate the total remaining distribution (excluding the owner)
+                uint256 scalingFactor = dist.exile + dist.revenue
+                    + dist.treasury;
+
+                // Redistribute the claimed amount proportionally to exile, revenue, and treasury
+                dist.exile += redistribution * dist.exile / scalingFactor;
+                dist.revenue += redistribution * dist.revenue / scalingFactor;
+                dist.treasury += redistribution * dist.treasury / scalingFactor;
+            }
+
+            // send genius from exile to treasury
+            _v2genius.admit(cachet, dist.treasury);
+        } else {
+            // STEP 3A: Release tokens to the prior owner
+            IERC1618.AccountingEntry[] memory journal
+                = new IGeniusAccess.AccountingEntry[](2);
+            IERC1618.TransferEvent[] memory txs
+                = new IGeniusAccess.TransferEvent[](2);
+
+            journal[0] = IERC1618.AccountingEntry({
+                account: auction.owner,
+                normal: int88(int(dist.owner)),
+                mining: 0,
+                exiled: -int88(int(dist.owner)),
+                none: 0
+            });
+
+            txs[0] = IERC1618.TransferEvent({
+                from: EXILED_ACCOUNT,
+                to: auction.owner,
+                value: dist.owner
+            });
+
+            // STEP 3B: Release tokens to the treasury
+            journal[1] = IERC1618.AccountingEntry({
+                account: cachet,
+                normal: int88(int(dist.treasury)),
+                mining: 0,
+                exiled: -int88(int(dist.treasury)),
+                none: 0
+            });
+
+            txs[1] = IERC1618.TransferEvent({
+                from: EXILED_ACCOUNT,
+                to: cachet,
+                value: dist.treasury
+            });
+
+            // STEP 3C: Batch the transactions
+            _v2genius.batch(journal, txs);
+        }
 
         // STEP 3D: Increment the Genius economy's extra revenue for the day :)
 // TODO: we may change the location of the daily revenue to help gas costs...
@@ -708,30 +732,33 @@ contract Auctions is GeniusCore {
         auctionStorage[index] = auction;
 
 
-// TODO -- review if this is the functionality we want to use to transfer
         // Step 3: Release tokens to the prior owner
-        IERC1618.AccountingEntry[] memory journal = new IERC1618.AccountingEntry[](1);
-        IERC1618.TransferEvent[] memory txs = new IERC1618.TransferEvent[](1);
+// TODO -- review if this is the functionality we want to use to transfer
+        _v2genius.admit(auction.owner, dist.owner);
 
-        journal[0] =
-            IERC1618.AccountingEntry({
-            account: auction.owner,
-            normal: int88(int(dist.owner)),
-            mining: 0,
-            exiled: -int88(int(dist.owner)),
-            none: 0
-            })
-        ;
-
-        txs[0]  =
-            IERC1618.TransferEvent({
-            from: EXILED_ACCOUNT,
-            to: auction.owner,
-            value: dist.owner
-            })
-        ;
-
-        _v2genius.batch(journal, txs);
+// older version of transfer using batch
+//        IERC1618.AccountingEntry[] memory journal = new IERC1618.AccountingEntry[](1);
+//        IERC1618.TransferEvent[] memory txs = new IERC1618.TransferEvent[](1);
+//
+//        journal[0] =
+//            IERC1618.AccountingEntry({
+//            account: auction.owner,
+//            normal: int88(int(dist.owner)),
+//            mining: 0,
+//            exiled: -int88(int(dist.owner)),
+//            none: 0
+//            })
+//        ;
+//
+//        txs[0]  =
+//            IERC1618.TransferEvent({
+//            from: EXILED_ACCOUNT,
+//            to: auction.owner,
+//            value: dist.owner
+//            })
+//        ;
+//
+//        _v2genius.batch(journal, txs);
 
 // TODO -- decide if we want to emit an event (Step 4)
 

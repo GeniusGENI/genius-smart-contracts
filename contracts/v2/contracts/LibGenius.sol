@@ -40,7 +40,6 @@ error EMustBidHigher();
 error EInvalidAuction();
 error EInvalidBid();
 error EAuctionInProgress();
-//error EAlreadyClaimed();
 
 // Calendar Calculations
 error EMustSummarizeDays();
