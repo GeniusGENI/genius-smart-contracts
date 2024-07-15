@@ -701,6 +701,16 @@ contract Auctions is GeniusCore {
         );
     }
 
+    /**
+     * @notice Allows the auction owner to claim early liquidity for a specific auction.
+     * @dev This function validates the auction, calculates the amount to be claimed, and transfers the tokens or ETH to the auction owner.
+     * Requirements:
+     * - The auction must exist (`ErrorNoAuction` if it does not).
+     * - The auction must have already started and have valid parameters (`EInvalidAuction` if not).
+     * - The caller must be the auction owner (`EUnauthorized` if not).
+     * - The liquidity must not have already been claimed (`EAlreadyClaimed` if it has).
+     * @param index The index of the auction in the auctionStorage array.
+     */
 // TODO -- gate to NFT / ability
     function claimEarlyLiquidity(uint256 index)
         external nonReentrant prohibitFirstIndex(index)
@@ -770,6 +780,11 @@ contract Auctions is GeniusCore {
 
     }
 
+/**
+ * @notice Returns the length of the auctionStorage array.
+ * @dev This function provides the current number of auctions stored in the auctionStorage array.
+ * @return The length of the auctionStorage array.
+ */
     function auctionStorageLength() external view returns(uint256) {
         return auctionStorage.length;
     }
