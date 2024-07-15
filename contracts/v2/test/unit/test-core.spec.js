@@ -304,11 +304,18 @@ describe("Core Contract", function () {
             precision.div(phi).div(phi).div(phi).div(phi).div(phi).div(phi).div(phi), // PHI^-7
         ];
 
-        // Print out the phiNegativePowers
+
+//        const PHI_NPOW_15 = precision.div(phi).div(phi).div(phi).div(phi).div(phi).div(phi).div(phi)
+//             .div(phi).div(phi).div(phi).div(phi).div(phi).div(phi).div(phi); // PHI^-15
+
+
+
+//        // Print out the phiNegativePowers
 //        phiNegativePowers.forEach((value, index) => {
 //            console.log(`PHI^-(${index + 1}): ${value.toFixed(27)}`);
 //        });
 //        console.log({phiValues});
+//        console.log(PHI_NPOW_15.toFixed(27));
 
         phiValues.forEach((phiValue, index) => {
             it(`${phiValue.name} matches the expected value`, function () {
