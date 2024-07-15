@@ -10,6 +10,8 @@ pragma solidity 0.8.26;
  * Source:
  * https://www.gleipnirsecurity.com/_files/ugd/a4dd88_02edf4a4aeef4e6d950db85175488ebb.pdf
  *
+ * TODO: source is gone :( where else can it be posted?
+ *
  ******************************************************************************/
 
 address constant V1_GENIUS_CONTRACT_AUCTIONS = 0x4444445594EE5DeF125A9a30C9962dB911f24444;
@@ -18,6 +20,7 @@ address constant V1_GENIUS_CONTRACT_CALENDAR = 0x44444489FA9588870d4e06003B516d5
 address constant V1_GENIUS_CONTRACT_MINERS = 0x4444444ffA9bD8AF854Ea4E353756b06472F4444;
 address constant V1_GENIUS_CONTRACT_NFT_CONTROLLER = 0x4444444444329C1eC1E8e5aC8903d183F91f3A3f;
 address constant V1_GENIUS_CONTRACT_NFT_001_EDITION = 0x0001196f33963B1e3A93836887a8080dF3888888;
+// TODO: remove this if it is still unused
 address constant V1_GENIUS_CONTRACT_NFT_001_PACKS = address(0);
 // Previously named "Penalty.sol"
 address constant V1_GENIUS_CONTRACT_PREMIUM = 0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee;
@@ -44,6 +47,7 @@ address constant GENIUS_CONTRACT_NFT_EDITION = address(0);
 address constant GENIUS_CONTRACT_NFT_ROYALTIES = address(0);
 address constant GENIUS_CONTRACT_REWARDS = address(0);
 address constant GENIUS_CONTRACT_TOKEN = address(0);
+address constant GENIUS_CONTRACT_TRUST = address(0);
 address constant GENIUS_CONTRACT_VAULT = address(0);
 
 // TODO: this will be set to the Migration contract -- remove this TODO before

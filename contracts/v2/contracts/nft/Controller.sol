@@ -73,6 +73,7 @@ uint40 constant NFT_001_EDITION_LAUNCH = 1691900147;
 contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
+        _v2trust = ITrustManagerAccess(GENIUS_CONTRACT_TRUST);
         _v2vault = IVaultPublic(GENIUS_CONTRACT_VAULT);
 
         // Migrate prior Genius NFT editions to this new contract
@@ -113,7 +114,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         // STEP 1: Lock trustee registration!  Call will revert if trustee
         // registration is NOT already open.
 //        _v2miners.lockRegistration(msg.sender);
-        _v2miners.assignmentLock(LibGenius.MinerOwnerKey({
+        _v2trust.assignmentLock(LibGenius.MinerOwnerKey({
             owner: msg.sender,
             key: MINER_TRUSTEE_LOCKED,
             reserved: MINER_TRUSTEE_OPEN
@@ -157,7 +158,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
 // Is it better on gas to simply save _keyId as address owner?  We won't have to
 // do this twice: uint256 -> uint160 -> address
 //        _v2miners.unlockRegistration(address(uint160(_keyId)));
-        _v2miners.assignmentLock(LibGenius.MinerOwnerKey({
+        _v2trust.assignmentLock(LibGenius.MinerOwnerKey({
             owner: address(uint160(_keyId)),
             key: MINER_TRUSTEE_OPEN,
             reserved: MINER_TRUSTEE_LOCKED
@@ -180,6 +181,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
 
     // Genius v2
     ICalendarAccess internal immutable _v2calendar;
+    ITrustManagerAccess internal immutable _v2trust;
     IVaultPublic internal immutable _v2vault;
 
     /***************************************************************************

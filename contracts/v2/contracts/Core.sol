@@ -318,11 +318,28 @@ struct PackedAuctionOfferMiner {
 }
 
 // Non-public interface functions specifically implemented by IMinersAccess
-interface ITrusteeManagementAbstract {
+interface ITrustManagerAccess is ITrustManagerPublic {
     function assignmentLock(LibGenius.MinerOwnerKey calldata param) external;
+
+    function setTrustees(
+        LibGenius.MinerStorage memory miner,
+        LibGenius.PackedAbilitySetTrust calldata param
+    ) external;
+
+    function auctionMiningTransfer(
+        LibGenius.MinerOwnerKey calldata _param,
+        address _receiver
+    ) external returns(uint24 nextMinerKey);
+
+    function newMiner(
+        LibGenius.PackedAbilitySetTrust calldata _param,
+        LibGenius.MinerStorage memory _miner
+    ) external returns(uint256 minerKey);
+
+    function removeMiner(LibGenius.MinerOwnerKey calldata param) external;
 }
 
-interface IMinersAccess is IMinersPublic, ITrusteeManagementAbstract {
+interface IMinersAccess is IMinersPublic {
     // Required for (Collateral) Auction
     function auctionOfferMiner(PackedAuctionOfferMiner calldata param)
         external returns(uint256 firstBid);

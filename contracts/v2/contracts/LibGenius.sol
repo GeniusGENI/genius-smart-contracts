@@ -468,6 +468,27 @@ interface ITrustManagerPublic {
 
     function minerTrust(address owner, uint256 minerKey)
         external view returns(LibGenius.TrustStorage memory);
+
+    function minerBeneficiary(address owner, uint256 minerKey)
+        external view returns(address);
+
+    function setOwnershipTrustee(LibGenius.MinerOwnerKey calldata param)
+        external;
+
+    function acceptAssignment(LibGenius.MinerOwnerKey calldata param)
+        external;
+
+    function declineAssignment(LibGenius.MinerOwnerKey calldata param)
+        external;
+
+    function resign(LibGenius.MinerOwnerKey calldata param) external;
+
+    function replaceTrustee(
+        LibGenius.MinerOwnerKey calldata param,
+        address newTrustee
+    ) external;
+
+    function transferToTrustee(LibGenius.MinerOwnerKey calldata param) external;
 }
 
 interface IMinersPublic is ITrustManagerPublic {
@@ -761,10 +782,11 @@ uint8 constant MINER_STATE_GUARANTEED = 2**7;
 // Consider creating these combinations for all other logical scenarios, and
 // also Event Log packing...
 // Combinations of flags -- this is used to reduce gas when working with many
-uint16 constant COMBO_RUACCESS_AND_BENEFICIARY_AND_COACCESS
-    = MINER_STATE_RUACCESS
-    | MINER_SHARE_PACK16_BENEFICIARY
-    | MINER_SHARE_PACK16_COACCESS;
+//
+// Consider calling this "COMBO_RUACCESS_OR,etc..." since we are OR-ING.
+
+uint8 constant COMBO_STATE_WAIT_TRUST_AUCTION_GUARANTEED
+    = MINER_STATE_WAIT_TRUST | MINER_STATE_AUCTION | MINER_STATE_GUARANTEED;
 
 /**
  * @dev Miner Storage - Bit Masks to extract values from stored data.
@@ -962,6 +984,9 @@ uint8 constant MINER_TRUSTEE_ASSIGNED = 2;
 // This is the ony status where the trustee can Transfer the Miner.
 uint8 constant MINER_TRUSTEE_ACCEPTED = 3;
 uint8 constant MINER_TRUSTEE_REPLACED = 4;
+
+uint64 constant TRUST_PARAM_AUTO_ACCEPT = 2 ** 0;
+uint64 constant TRUST_PARAM_MINER_BASIS = 2 ** 1;
 
 /**
  * @dev The different types of Active Reward contexts for LibGenius'
