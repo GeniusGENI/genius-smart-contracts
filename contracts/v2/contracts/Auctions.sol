@@ -314,13 +314,13 @@ contract Auctions is GeniusCore {
         return 1;
     }
 
+// TODO -- this lacks the failsafes that cancel does -- doesn't corroborate minerKey
+// TODO -- consider making this an internal function called by 'bid'
     /**
      * @dev Place the first bid on an auction.
      * @param index of the Auction
-     * @param _bid to place ONLY IF the Auction's first bid amount could not be
-     *        calculated when creating the auction.
      */
-    function firstBid(uint256 index, uint256 _bid)
+    function firstBid(uint256 index)
         external prohibitFirstIndex(index)
     {
 // TODO: does this need to be non reentrant?  can crazy shiz happen, like
@@ -336,6 +336,10 @@ contract Auctions is GeniusCore {
 //
 // If a race condition is possible, which it sounds like it is, then thwart it
 // and handle it properly.
+
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
 
         // STEP 1: verify that this is the first bidder
 // TODO: is it better on gas to do a storage pointer?
@@ -362,10 +366,6 @@ contract Auctions is GeniusCore {
 //            auction.highestBid = uint80(_bid);
 //        }
 
-        if (_bid == 0) {
-            revert EInvalidBid();
-        }
-
         // STEP 3: accept the first bid amount!  There is no need to set the
         // highest bid because it was already set by the Miners contract when
         // the owner initially offered the Miner for auction.
@@ -389,6 +389,11 @@ contract Auctions is GeniusCore {
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
+
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
+
 // TODO: implement the maximum bid!!  It's 80 bits...  what do we do when the
 // bidder reaches this number?  Is it even possible?
         if (_bid > type(uint80).max) {
