@@ -118,6 +118,15 @@ describe("Auctions Contract", function () {
                 .updateTreasuryCache(nullAddress);
         });
 
+// TODO -- implement NFT ability and gating
+            it("calling directly reverts w/ EMustUseNFT???",
+                async function () {
+                await expect(auctions.connect(addr1)
+                    .claimEarlyLiquidity(auctionIndex))
+                    .to.be.revertedWith("EMustUseNFT???");
+            });
+
+// TODO -- access through NFT ability
         describe("prohibited", function () {
             it("index 0 reverts with EFirstIndexProhibited",
                 async function () {
@@ -126,7 +135,7 @@ describe("Auctions Contract", function () {
                     .to.be.revertedWith("EFirstIndexProhibited");
             });
 
-            // this is before firstBid
+            // endingOn is set in firstBid
             it("auction with null endingOn reverts with EInvalidAuction",
                 async function () {
                 await expect(auctions.connect(addr1)
@@ -216,9 +225,6 @@ describe("Auctions Contract", function () {
                 const auctionStorageFinal =
                     new MinerAuctionStorage(... (await
                     auctions.connect(addr1).auctionStorage(auctionIndex)));
-
-                console.log({dist});
-                console.log({auctionStorageFinal});
 
                 expect(dist.owner)
                       .to.equal(auctionStorageFinal.amountClaimed);
@@ -376,135 +382,6 @@ describe("Auctions Contract", function () {
 
     }); // end "transfer"
 
-
-
-
-//https://docs.google.com/spreadsheets/d/1gfKaY_JHrrbU-WH06HE42je92qs78-CR/edit#gid=504105771
-    describe("calculated expected values from excel", function () {
-        console.log("this is returned early because data is not accurate.")
-        return;
-        for(let i=0; i<auctionTransferResults.length; i++){
-            describe(`calculations comparison #${i+1}`, function () {
-                let ruAccess = 0;
-                let treasuryAddress, minerKey, auctionIndex, highestBid, firstBid, events, winnerMinerAccountStorage,
-                    miningAuctionTransferEvent, initialSupply, winningBidderInitialBal;
-
-                beforeEach(async function () {
-                    // create new Genius Miner
-                    let modifiedPacked = {... packedNewGeniusMiner};
-                    modifiedPacked.amount = auctionTransferResults[i].simpleMinerPrincipal;
-                    let tx = await miners.connect(addr1).newGeniusMiner(modifiedPacked, addr1.address, modifiedPacked.amount);
-
-                    // get details of minerStorage
-                    const txReceipt = await tx.wait();
-                    minerKey = txReceipt.events.find(event => event.event === "MinerNew").args.minerKey;
-
-                    // auction miner
-                    await auctions.connect(addr1).offerMiner(minerKey);
-
-                    // get index
-                    let auctionStorageLength = await auctions.auctionStorageLength();
-                    auctionIndex = auctionStorageLength.sub(1);
-
-                    // give genius to addr2, others
-                    await genius.connect(addr2).mintFree();
-                    await genius.connect(addrs[0]).mintFree();
-
-                    // get values
-                    treasuryAddress = await auctions.callStatic.updateTreasuryCache(nullAddress);
-                    const auctionStorage = new MinerAuctionStorage(
-                                                ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
-                    firstBid = auctionStorage.highestBid; // note changed name from other tests
-
-                    // make firstBid
-                    await auctions.connect(addrs[0]).firstBid(auctionIndex);
-                    await auctions.connect(addr2).bid(auctionIndex, auctionTransferResults[i].winningBid);
-
-                    // advance time until auction has ended
-                    await advanceBlockchainTime(ethers.provider, 6*24*3600);
-
-                    // get values before transfer
-                    initialSupply = new ERC1618Supply(... (await genius.supply()));
-                    winningBidderInitialBal = genius.balanceOf(addr2.address);
-
-                    // transfer
-                    let myTx = await auctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
-                    let rec = await myTx.wait(1);
-                    events = rec.events;
-
-                    miningAuctionTransferEvent = events.find(event => event.event === "MiningAuctionTransfer");
-                    expect(miningAuctionTransferEvent, "MiningAuctionTransfer event not found").to.not.be.undefined;
-                    winnerMinerAccountStorage = new MinerAccountStorage(... (await miners.minerAccount(addr2.address)));
-                });
-
-                it("firstBid correct", async function () {
-                    await expect(auctionTransferResults[i].firstBid).to.be.equal(firstBid);
-                });
-
-                it("winning bid correct", async function () {
-                    const { winningBid} = miningAuctionTransferEvent.args;
-
-                    await expect(auctionTransferResults[i].winningBid).to.be.equal(winningBid);
-                });
-
-                    // Check the event arguments
-//                    const { powner, minerKey, newOwner, newMinerKey, winningBid, pownerTokens, extraRevenue } = miningAuctionTransferEvent.args;
-
-                it("remainderToDistribute correct", async function () {
-                    const { winningBid} = miningAuctionTransferEvent.args;
-                    const remainderToDistribute = winningBid.sub(firstBid);
-
-                    await expect(auctionTransferResults[i].remainderToDistribute).to.be.equal(remainderToDistribute);
-                });
-
-                it("sellerLiquidity correct", async function () {
-                    const { pownerTokens} = miningAuctionTransferEvent.args;
-                    const winningBidderFinalBal = genius.balanceOf(addr2.address);
-                    const balDiff = winningBidderFinalBal.sub(winningBidderInitialBal);
-                    const sellerLiquidity = pownerTokens;
-
-                    // event matches expectations
-                    await expect(auctionTransferResults[i].sellerLiquidity).to.be.equal(sellerLiquidity);
-                    // wallet changes match expectations
-                    await expect(auctionTransferResults[i].sellerLiquidity).to.be.equal(balDiff);
-                });
-
-                it("excess correct", async function () {
-                    const { pownerTokens} = miningAuctionTransferEvent.args;
-                    const excess = auctionTransferResults[i].winningBid.sub(pownerTokens);
-
-                    await expect(auctionTransferResults[i].excess).to.be.equal(excess);
-                });
-
-                it("excessBurned correct", async function () {
-                    let finalSupply = new ERC1618Supply(... (await genius.supply()));
-
-                    const excessBurned = finalSupply.exiled.sub(initialSupply.exiled);
-                    await expect(auctionTransferResults[i].excessBurned).to.be.equal(excessBurned);
-                });
-
-                it("toAdvancedMiners correct", async function () {
-                    let finalSupply = new ERC1618Supply(... (await genius.supply()));
-
-                    const toAdvancedMiners = finalSupply.mining.sub(initialSupply.mining);;
-                    await expect(auctionTransferResults[i].toAdvancedMiners).to.be.equal(toAdvancedMiners);
-                });
-
-                // TODO -- what is origin address?
-                it("toOriginAddress correct", async function () {
-                    const toOriginAddress = -1;
-                    await expect(auctionTransferResults[i].toOriginAddress).to.be.equal(toOriginAddress);
-                });
-
-                // TODO -- currently not available data
-                it("to firstBidder correct", async function () {
-                    const toFirstBidder = -1;
-                    await expect(auctionTransferResults[i].toFirstBidder).to.be.equal(toFirstBidder);
-                });
-
-            }); // end "calculations comparison #"
-        } // end for loop
-    }); // end "calculated expected values from excel"
 }); // // end "Auctions Contract"
 
 

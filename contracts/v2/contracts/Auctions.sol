@@ -700,7 +700,7 @@ contract Auctions is GeniusCore {
         );
     }
 
-// TODO --
+// TODO -- gate to NFT / ability
     function claimEarlyLiquidity(uint256 index)
         external nonReentrant prohibitFirstIndex(index)
     {
