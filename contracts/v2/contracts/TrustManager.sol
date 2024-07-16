@@ -864,10 +864,13 @@ contract TrustManager {
      *      registered trustee themselves.
      *  `key` is the Miner's key for Miner Owner msg.sender if this transaction
      *      is on a per-miner basis.
-     *  `reserved` flags whether or not the Trustee is a contract with the
-     *      ability to automatically accept the assignment.
-     *      MINER_OWNERKEY_RESERVED_AUTO_ACCEPT = 2**0
-     *      MINER_OWNERKEY_RESERVED_MINER_BASIS = 2**1
+     *  `reserved` stores much packed data:
+     *      bits[7:0] -- Miner State
+     *      bits[15:8] -- Miner Share (flags only).  In addition, the Miner
+     *          Share uses the following reserved bits:
+     *              bit[8] -- AUTO_ACCEPT (new trustee auto accept called)
+     *              bit[9] -- VIA_RU (the RU invokes the transfer)
+     *              bit[10] - VIA_CO (the CO Access user invokes the transfer)
      */
     function transferToTrustee(LibGenius.MinerOwnerKey calldata param) external {
 // TODO: implement
@@ -910,7 +913,46 @@ contract TrustManager {
 
 // TODO: implement
 // Finish implementation!
-        // STEP 1: verify that the...
+
+
+        // STEP 1: call the Miners contract to receive the Miner's information
+        // along with commencing the transfer for the Miners contract data.
+
+
+        // STEP 2: verify that msg.sender is authorized to perform the transfer.
+        // All of the following must be true:
+        //
+        // Share:
+        //  (1) CO Access is set (if flag specifies the user is the CO Owner)
+        //
+        // State:
+        //  (2) Auction IS FALSE
+        //  (3) RU Access is set (if flag specifies the user is Owner's Trustee)
+        //
+        //  Miner Setup:
+        //  (4) Miner exists :)
+        //  (5) msg.sender is the owner of the miner (flag will specify who is
+        //      the msg.sender in this context)
+        //      OR: msg.sender is the RU
+        //      OR: msg.sender is the CO
+
+        // STEP 4: modify (transfer) existing Miner and add/transfer relevant
+        // data.
+        //
+        // --> Genius Credit
+        // --> Beneficiary information (if LOCK_RB is set)
+        // --> Reserved Data (if there's an LEM reward or extra data enabled)
+
+        // STEP 5: save Miner's Trust information -- any CO specified, or new
+        // RB specified (if LOCK_RB is False).
+
+        // STEP 6: do we need the Trustee to Auto Accept the trust?
+
+        // STEP 7: save new Miner's data -- Miner Storage and Comment
+
+        // STEP 8: clean up (delete) data from prior owner for rebate
+
+        // FINALLY: log the transfer :)
     }
 
     /***************************************************************************

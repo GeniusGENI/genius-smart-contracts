@@ -933,40 +933,125 @@ uint16 constant MINER_SHARE_PACK16_POLICY = 2**15;
 //
 // Share        State
 // 10000000     10110111
-uint16 constant MINER_PARAM_ALLOW_CREATE_MASK = 0x80b7;
-uint16 constant MINER_SHARE_PARAM_ALLOW_CREATE_MASK = 0x8000;
-uint8 constant MINER_STATE_PARAM_ALLOW_CREATE_MASK = 0xb7;
-// TODO: ^-- consider removing this if it remains unused!
 
-// TODO: draft this, Robert!
-//
-// Upon Miner ownership Transfer, these are the ONLY FLAGS PERMITTED TO BE SET
-// BY THE END USER.
-//
+//uint16 constant MINER_PARAM_ALLOW_CREATE_MASK = 0x80b7;
+uint16 constant MINER_SHARE_PARAM_ALLOW_CREATE_MASK = 0x8000;
+// NOTE: ^-- this is PACK16, so therefore, shouldn't it be explicit within the
+// constant name?
+uint8 constant MINER_STATE_PARAM_ALLOW_CREATE_MASK = 0xb7;
+
+/**
+ * @dev Miner Transfer that is initiated by the Trustee
+ *
+ * Upon Miner ownership Transfer, these are the ONLY FLAGS PERMITTED TO BE SET
+ * BY THE END USER.  All other flags will be 0'd-out.  There are 2 types of
+ * transfers: 1 that is initiated by the Trustee (below), and the other that is
+ * initiated after an Auction ends (further below).
+ */
+
 // Share:
-//      (8) policy: specified by the user
-//      (7) credit: only set by the Vault contract
-//      (6) shares released: set by contracts upon shares being released
-//      (5) co owner: set by this contract if the CO's address is specified
-//      (4) beneficiary: set by this contract if the Beneficiary address is set
-//      (3) unused: this is only used when logging the miner's end scenario
-//      (2) auto trust: only used as a parameter when initiating the trust
-//      (1) mint nft: only used as a parameter to attempt NFT minting
+//      (8) policy: PRESERVED (cannot be set by the user)
+//      (7) credit: PRESERVED
+//      (6) shares released: PRESERVED
+//      (5) co access: permitted to be set by the user
+//      (4) beneficiary: if State Flag LOCK_RB is not set, then this flag may be
+//          set by the user.
+//      (3) unused: PRESERVED
+//      (2) unused: PRESERVED -- if this is set, it will be set to communicate
+//          that any specified Trust SHOULD ATTEMPT TO AUTO ACCEPT THE TRUSTEE
+//          ASSIGNMENT.  Ultimately, this flag is ignored so that the Share data
+//          in storage remains preserved and unaltered.
+//      (1) unused: PRESERVED
 //
 // State:
-//      (8) guaranteed: specified by the user
-//      (7) auction: set by the contracts upon the Miner being offered (auction)
+//      (8) guaranteed: PRESERVED, otherwise it's specified by the user
+//      (7) auction: set to zero by the contract
 //      (6) ru access: specified by the user
 //      (5) wait trust: specified by the user
-//      (4) rs premium: set by the contracts upon release shares caller
-//          receiving a premium.
-//      (3) extra data: specified by the user
+//      (4) rs premium: PRESERVED
+//      (3) extra data: PRESERVED
+//      (2) lock rb: PRESERVED, otherwise it's specified by the user
+//      (1) comment: specified by the user
+//
+// Share        State
+// 00010000     00110001
+uint16 constant MINER_TRUSTEE_TRANSFER_ALLOW_MASK = 0x1031;
+uint16 constant MINER_TRUSTEE_TRANSFER_AUTO_ACCEPT = 2**8;
+uint16 constant MINER_TRUSTEE_TRANSFER_VIA_RU = 2**9;
+uint16 constant MINER_TRUSTEE_TRANSFER_VIA_CO = 2**10;
+
+/**
+ * @dev Auction Transfer flags that are specified by the user.  This Transfer is
+ * is initiated after an Auction ends
+ *
+ * Upon Miner ownership Transfer, these are the ONLY FLAGS PERMITTED TO BE SET
+ * BY THE END USER.  All other flags will be 0'd-out.  There are 2 types of
+ * transfers: 1 that is initiated by the Trustee (above), and the other that is
+ * initiated after an Auction ends (below).
+ */
+
+// Share:
+//      (8) policy: PRESERVED (cannot be set by the user)
+//      (7) credit: PRESERVED
+//      (6) shares released: PRESERVED
+//      (5) co access: permitted to be set by the user
+//      (4) beneficiary: permitted to be set by the user
+//      (3) unused: PRESERVED
+//      (2) unused: PRESERVED -- if this is set, it will be set to communicate
+//          that any specified Trust SHOULD ATTEMPT TO AUTO ACCEPT THE TRUSTEE
+//          ASSIGNMENT.  Ultimately, this flag is ignored so that the Share data
+//          in storage remains preserved and unaltered.
+//      (1) unused: PRESERVED
+//
+// State:
+//      (8) guaranteed: permitted to be set by the user
+//      (7) auction: set to zero by the contract
+//      (6) ru access: specified by the user
+//      (5) wait trust: specified by the user
+//      (4) rs premium: PRESERVED
+//      (3) extra data: PRESERVED
 //      (2) lock rb: specified by the user
 //      (1) comment: specified by the user
 //
 // Share        State
+// 00011000     10110011
+uint16 constant MINER_AUCTION_TRANSFER_ALLOW_MASK = 0x18b3;
+
+/**
+ * @dev The DEFAULT Auction Transfer flags.  These are the default flags when
+ * the winner of the auction is not the one who performs the transfer.
+ */
+
+// Share:
+//      (8) policy: PRESERVED (cannot be set by the user)
+//      (7) credit: PRESERVED
+//      (6) shares released: PRESERVED
+//      (5) co access: DEFAULT NO
+//      (4) beneficiary: DEFAULT NO
+//      (3) unused: PRESERVED
+//      (2) unused: PRESERVED
+//      (1) unused: PRESERVED
+//
+// State:
+//      (8) guaranteed: DEFAULT NO
+//      (7) auction: set to zero by the contract
+//      (6) ru access: DEFAULT NO
+//      (5) wait trust: this is set to whether or not the owner has a trustee
+//          setup on an ownership level.
+//      (4) rs premium: PRESERVED
+//      (3) extra data: PRESERVED
+//      (2) lock rb: DEFAULT NO
+//      (1) comment: DEFAULT NO
+//
+// Share        State
 // 00000000     00000000
-//uint16 constant MINER_PARAM_ALLOW_TRANSFER_MASK = ;
+
+// ^-- No need to set any default flags since WAIT_TRUST will depend on whether
+// the user has an account-level trust setup.  Additionally, we can have it also
+// depend on if the status for the ownership Trust status is LOCKED, meaning the
+// user is possibly already familiar with Genius NFTs and may configure this
+// later.
+//uint16 constant MINER_AUCTION_TRANSFER_DEFAULTS = ;
 
 /**
  * @dev Miner Account -- Trustee Registration Statuses
