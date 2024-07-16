@@ -889,18 +889,20 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: implement
 // Need to add extra precision.  How about use the "PERCENT" precision?
 
-            // Actually year set to 365.2422 days
+            // Actually year set to the Anomalistic Year of 365.259636 days
+            //
+            // https://www.aiaa.org/docs/default-source/uploadedfiles/membership-and-communities/stem-k-12-outreach/aerospace-micro-lessons/aerospace-micro-lesson-20----how-long-is-a-year.pdf?sfvrsn=536305d7_0#:~:text=This%20is%20365.256366%20days%20(365,minutes%2C%2010.0%20seconds)%20long.
             // https://pumas.nasa.gov/sites/default/files/examples/04_21_97_1.pdf
             apy: _ceiling(
                 PERCENTILE_PRECISION * pps * ss.advanced
                     / (supply.mining - ss.basicMining)
-                    * 3652422 / 10000,
+                    * 365259636 / 1000000,
                 PERCENTILE_PRECISION
             ),
             apyBasic: _ceiling(
                 PERCENTILE_PRECISION * ppsBasic * ss.basic
                     / ss.basicMining
-                    * 3652422 / 10000,
+                    * 365259636 / 1000000,
                 PERCENTILE_PRECISION
             )
         });
