@@ -1167,7 +1167,6 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
      * @param genftId to burn as ability cost
      * @param auctionId id of auction to claim early liquidity on
      */
-// TODO: we are going to potentially have an issue with msg.sender
 // TODO: we are going to have to choose auctions or collateralAuctions, unless they are merged
 // TODO: we are likely want to do a confirmation for auction
     function abilityClaimEarlyAuctionLiquidity(uint256 minerKey, uint256 genftId, uint256 auctionIndex ) external {
@@ -1184,8 +1183,6 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         // FINALLY: log the ability result
         emit AbilityClaimEarlyAuctionLiquidity(msg.sender, auctionIndex);
     }
-
-
 
     /**
      * @notice Ability Template
