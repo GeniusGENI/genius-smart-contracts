@@ -713,6 +713,7 @@ struct CalendarResults {
     // The actual maximum amount minted is specified in ERC1618 as an amount
     // smaller than 128 bits.  For the calendar summarizations, the maximum
     // per day is 64 bits, and for multiple days, this can be >64 bits.
+    // NOTE: for a 1,000-year period, the sum of the minted amounts is <2^83
     uint128 minted;
 
     // The amount that the share rate increased as a result of summarizing the
@@ -721,7 +722,7 @@ struct CalendarResults {
     // a value no greater than 64 bits.
     uint64 shareRateInc;
 
-    // For the 1-, 10-, 100-, or 1,000-day summary, how many of those periods
+    // The max number of periods (supported) is 1,000 years, or ~365,000 days.
     // were summarized?
     uint32 numPeriods;
     uint32 premiumLevel;

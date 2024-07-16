@@ -154,8 +154,9 @@ uint256 constant MAX_DAILY_INFLATION = type(uint64).max;
 // "new resources that can be mined".
 
 uint256 constant CALENDAR_MAX_DAYS = 2**24 - 1;
-uint256 constant CALENDAR_MAX_PERIODS = 2**16 - 1;
-uint128 constant CALENDAR_MAX_PPS = type(uint128).max;
+// These are the DAILY maximums
+uint128 constant CALENDAR_MAX_ADV_PPS = type(uint112).max;
+uint128 constant CALENDAR_MAX_BASIC_PPS = type(uint96).max;
 
 // Precision values
 uint256 constant PHI__TO__GENIUS_PRECISION = 10 ** 18;
@@ -347,13 +348,13 @@ contract Calendar is GeniusCore, WeightedByShares {
      * be considered PPS_PRECISION (13 or 18 digits), is 128 bits.
      */
     struct PerformanceStorage {
-        uint128 advanced;
+        uint136 advanced;
 // TODO: research:
 // We may be able to stuff more info in here... such as the extra revenue =X
 // Since Basic PPS is capped at a certain level under the Advanced PPS, the
 // size may be down-sized to uint80, thus freeing up resources for other data
 // storage.
-        uint128 basic;
+        uint120 basic;
     }
 
     /***************************************************************************
@@ -966,8 +967,9 @@ contract Calendar is GeniusCore, WeightedByShares {
             uint24(localGeniusDay),
             uint64(newInflation),
             uint88(t.revenue),
+            // Note: the log size is the max size for the daily adv/basic PPS
             uint112(perf.advanced),
-            uint112(perf.basic),
+            uint96(perf.basic),
 // TODO: gas optimization
 // Is it more gas optimized to store these packed? :|
             uint96(shares.advanced),
@@ -1104,14 +1106,14 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // First calculate the Performance Per Share data to memory, and
                 // then write to storage.
                 PerformanceStorage memory perf = PerformanceStorage({
-                    advanced: uint128(calculatePps(true, localGeniusDay, newInflation,
+                    advanced: uint136(calculatePps(true, localGeniusDay, newInflation,
 // TODO: update dailyPenalties to hold the revenue amount ;x where do we store that???
 // TODO: now definitely consider storing 'today' ... because we do keep accessing it...
 // but is it worth the 96 bytes per 1 extra slot of memory?  reading from storage again
 // will only be 100 bytes each time, because the storage is now considered "warn" after
 // it is first read within a transaction...
                         t.revenue, shares.advanced, shares.basic)),
-                    basic: uint128(calculatePps(false, localGeniusDay, newInflation,
+                    basic: uint120(calculatePps(false, localGeniusDay, newInflation,
                         t.revenue, shares.advanced, shares.basic))
                 });
 
@@ -1179,8 +1181,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: grab the "next" values from the Miners contract
 // (or the packed variable?
 
-                // STEP ___________: reset daily count variables
-
+                // Reset daily count variables
                 if (shares.advancedPending != 0 || shares.basicPending != 0) {
                     if (shares.advancedPending != 0) {
                         unchecked {
@@ -1477,14 +1478,16 @@ contract Calendar is GeniusCore, WeightedByShares {
 
                     // NOTE: the maximum value of the total Basic Mining
                     // Performance is...
-                    // max value = (2^64 - 1 - 10000) * PHI_NPOW_3 / 10^27
+                    // max value
+                    //  = (2^64 - 1 - (10000*GENIUS_PRECISION)) * PHI_NPOW_3
+                    //      / 10^27
                     //
                     // For theoretical sake, we'll break the rules and assume
                     // that Basic Miners receive the entire New Inflation
                     // minus the summary rewards.
 
                     // Therefore, the maximum performance for Basic Miners is
-                    // = 2^64 - 1 - 10000
+                    // = 2^64 - 1 - (10000 * GENIUS_PRECISION)
                     // Or: 18.44 * 10^18 (64 bits)
 
                     // When we calculate the Advanced Miners' performance,
@@ -1529,7 +1532,11 @@ contract Calendar is GeniusCore, WeightedByShares {
                 unchecked {
                     pps = (
                         _minted + _revenue - summaryRewards - basicPerformance
-                    ) * PPS_EXTRA_PRECISION * SHARE_PRECISION / _advShares;
+                    ) * PPS_EXTRA_AND_SHARE_PRECISION / _advShares;
+                }
+
+                if (pps > CALENDAR_MAX_ADV_PPS) {
+                    pps = CALENDAR_MAX_ADV_PPS;
                 }
             } // end if _advShares == 0 / else
         }
@@ -1552,8 +1559,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                 //      / (minimum basic shares = 1) (137.08 bits)
                 unchecked {
                     pps = (_minted - summaryRewards)
-                        * PPS_EXTRA_PRECISION
-                        * SHARE_PRECISION
+                        * PPS_EXTRA_AND_SHARE_PRECISION
                         / _basicShares;
                 }
             }
@@ -1595,18 +1601,16 @@ contract Calendar is GeniusCore, WeightedByShares {
                             PHI_NPOW_3,
                             PHI_NPOW_3 * _basicShares / _advShares)
                         / PHI_PRECISION
-                        * PPS_EXTRA_PRECISION
-                        * SHARE_PRECISION
+                        * PPS_EXTRA_AND_SHARE_PRECISION
                         / _basicShares;
 
                 }
+
+                if (pps > CALENDAR_MAX_BASIC_PPS) {
+                    pps = CALENDAR_MAX_BASIC_PPS;
+                }
             } // end if _basicShares == 0 / else if _advShares == 0 / else
         } // end if policy / else
-
-        // This is only done because it is theoretically possible.
-        if (pps > CALENDAR_MAX_PPS) {
-            pps = CALENDAR_MAX_PPS;
-        }
     }
 
     /***************************************************************************
