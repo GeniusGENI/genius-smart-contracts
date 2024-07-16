@@ -709,12 +709,16 @@ contract Auctions is GeniusCore {
      * - The auction must have already started and have valid parameters (`EInvalidAuction` if not).
      * - The caller must be the auction owner (`EUnauthorized` if not).
      * - The liquidity must not have already been claimed (`EAlreadyClaimed` if it has).
+     * @param owner The owner of the auction.
      * @param index The index of the auction in the auctionStorage array.
      */
-// TODO -- gate to NFT / ability
-    function claimEarlyLiquidity(uint256 index)
+    function claimEarlyLiquidity(address owner, uint256 index)
         external nonReentrant prohibitFirstIndex(index)
     {
+        if(msg.sender != GENIUS_CONTRACT_NFT_CONTROLLER){
+            revert EUnauthorized();
+        }
+
         // STEP 1: claimEarlyLiquidity validations
         // - Must be valid auction
         if (index > auctionStorage.length - 1){
@@ -730,7 +734,7 @@ contract Auctions is GeniusCore {
         }
 
         // must be auction owner
-        if (auction.owner != msg.sender) {
+        if (auction.owner != owner) {
             revert EUnauthorized();
         }
 

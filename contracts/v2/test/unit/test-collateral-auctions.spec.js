@@ -26,7 +26,8 @@ const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
 describe("Collateral Auctions Contract", function () {
     let Gift, Miners, Genius;
-    let gift, miners, genius, calendar, cAuctions, vault, dai, nftContract, rewardsContract, v2Contracts;
+    let gift, miners, genius, calendar, cAuctions, vault, dai,
+    nftContract, controller, rewardsContract, v2Contracts;
     let owner, addr1, addr2, addrs;
     let snapshotId, amountForMiner, packedNewGeniusMiner, packedMintNft, editionContractV2;
 
@@ -57,6 +58,7 @@ describe("Collateral Auctions Contract", function () {
         vault = myContracts.v2.vaultContractV2
         dai = myContracts.v2.daiContract;
         nftContract = myContracts.v2.genftContractV2;
+        controller = myContracts.v2.genftContractV2;
         editionContractV2 = myContracts.v2.editionContractV2;
         v2Contracts = myContracts.v2;
 
@@ -151,13 +153,12 @@ describe("Collateral Auctions Contract", function () {
             await dai.connect(addr2).approve(cAuctions.address, firstBid);
         });
 
-// TODO -- implement NFT ability and gating
-            it("calling directly reverts w/ EMustUseNFT???",
-                async function () {
-                await expect(cAuctions.connect(addr1)
-                    .claimEarlyLiquidity(auctionIndex))
-                    .to.be.revertedWith("EMustUseNFT???");
-            });
+        it("calling directly reverts w/ EUnauthorized???",
+            async function () {
+            await expect(cAuctions.connect(addr1)
+                .claimEarlyLiquidity(addr1.address, auctionIndex))
+                .to.be.revertedWith("EUnauthorized");
+        });
 
 // TODO -- access through NFT ability
         describe("prohibited", function () {

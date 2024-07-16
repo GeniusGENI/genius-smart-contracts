@@ -25,7 +25,7 @@ const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
 describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
-    let gift, miners, genius, calendar, auctions;
+    let gift, miners, genius, calendar, auctions, controller;
     let owner, addr1, addr2, addrs;
     let snapshotId, amountForMiner, packedNewGeniusMiner;
 
@@ -53,6 +53,7 @@ describe("Auctions Contract", function () {
         auctions = myContracts.v2.auctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
         nftContract = myContracts.v2.editionContractV2;
+        controller = myContracts.v2.genftContractV2;
 
         // deploy mock auction
         auctions = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockAuctions.sol:MockAuctions', {signer: owner});
@@ -88,6 +89,7 @@ describe("Auctions Contract", function () {
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
     });
 
+// TODO --
     describe("claimEarlyLiquidity function", function () {
         let ruAccess = 0;
         let treasuryAddress;
@@ -118,13 +120,12 @@ describe("Auctions Contract", function () {
                 .updateTreasuryCache(nullAddress);
         });
 
-// TODO -- implement NFT ability and gating
-            it("calling directly reverts w/ EMustUseNFT???",
-                async function () {
-                await expect(auctions.connect(addr1)
-                    .claimEarlyLiquidity(auctionIndex))
-                    .to.be.revertedWith("EMustUseNFT???");
-            });
+        it("calling directly reverts w/ EUnauthorized???",
+            async function () {
+            await expect(auctions.connect(addr1)
+                .claimEarlyLiquidity(addr1.address, auctionIndex))
+                .to.be.revertedWith("EUnauthorized???");
+        });
 
 // TODO -- access through NFT ability
         describe("prohibited", function () {

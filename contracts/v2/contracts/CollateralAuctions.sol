@@ -690,12 +690,17 @@ contract CollateralAuctions is GeniusCore {
      *      invalid parameters.
      *      EUnauthorized if the caller is not the auction owner.
      *      EAlreadyClaimed if the liquidity has already been claimed.
-     * @param index The index of the auction in the collateralAuction array.
+     * @param owner The owner of the auction.
+     * @param index The index of the auction in the auctionStorage array.
      */
-// TODO -- gate to NFT / ability
-    function claimEarlyLiquidity(uint256 index)
+    function claimEarlyLiquidity(address owner, uint256 index)
         external nonReentrant prohibitFirstIndex(index)
     {
+
+        if(msg.sender != GENIUS_CONTRACT_NFT_CONTROLLER){
+            revert EUnauthorized();
+        }
+
         // STEP 1: claimEarlyLiquidity validations
         // - Must be valid auction
         if (index > collateralAuction.length - 1){
