@@ -1165,7 +1165,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
      * @notice Ability Template
      * @param minerKey of the owner's Miner
      * @param genftId to burn as ability cost
-     * @param auctionId id of auction to claim early liquidity on
+     * @param auctionIndex index of auction to claim early liquidity on
      */
 // TODO: we are going to have to choose auctions or collateralAuctions, unless they are merged
 // TODO: we are likely want to do a confirmation for auction
