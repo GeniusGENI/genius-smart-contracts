@@ -888,16 +888,19 @@ contract Calendar is GeniusCore, WeightedByShares {
             todayRevenueExtraGeni: today.revenue,
 // TODO: implement
 // Need to add extra precision.  How about use the "PERCENT" precision?
+
+            // Actually year set to 365.2422 days
+            // https://pumas.nasa.gov/sites/default/files/examples/04_21_97_1.pdf
             apy: _ceiling(
                 PERCENTILE_PRECISION * pps * ss.advanced
                     / (supply.mining - ss.basicMining)
-                    * 365,
+                    * 3652422 / 10000,
                 PERCENTILE_PRECISION
             ),
             apyBasic: _ceiling(
                 PERCENTILE_PRECISION * ppsBasic * ss.basic
                     / ss.basicMining
-                    * 365,
+                    * 3652422 / 10000,
                 PERCENTILE_PRECISION
             )
         });
