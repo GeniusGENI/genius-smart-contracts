@@ -1151,6 +1151,9 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
             param.key, param.ruAccess);
     }
 
+
+
+
     /**
      * @notice Ability Template
      * @param minerKey of the owner's Miner
