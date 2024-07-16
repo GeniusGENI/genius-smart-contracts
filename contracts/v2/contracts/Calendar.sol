@@ -346,6 +346,9 @@ contract Calendar is GeniusCore, WeightedByShares {
      * amount is scaled up an additional 9 digits of precision, which will now
      * be considered PPS_PRECISION (13 or 18 digits), is 128 bits.
      */
+// TODO: WAIT!!!!!!
+// We are now using the accumulator.  Therefore, the total PPS for the range
+// could be much greater than 128 bits.
     struct PerformanceStorage {
         uint128 advanced;
 // TODO: research:
@@ -832,6 +835,74 @@ contract Calendar is GeniusCore, WeightedByShares {
         }
     }
 
+    /**
+     * @notice Shows the proper PPS for advanced and basic Miners per Genius Day
+     * @return current (incomplete) Genius Day's summary of performance
+     */
+    function currentPerformance()
+        external view returns(LibGenius.CurrentPerformance memory current)
+    {
+        LibGenius.ShareSummary memory ss = _v2miners.shareSummary();
+        LibGenius.AdvShareStorage memory g_share = _v2miners.g_share();
+        IERC1618.SupplyAccounting memory supply = _v2genius.supply();
+
+        // Advanced PPS
+        uint256 pps = calculatePps(
+            true,
+            1,
+            _max(
+                MAX_DAILY_INFLATION,
+                calculateReserveSupply(supply) * GENIUS_RATIO / PHI_PRECISION
+            ),
+            today.revenue,
+            ss.advanced,
+            ss.basic
+        );
+
+        uint256 ppsBasic = calculatePps(
+            false,
+            1,
+            _max(
+                MAX_DAILY_INFLATION,
+                calculateReserveSupply(supply) * GENIUS_RATIO / PHI_PRECISION
+            ),
+            today.revenue,
+            ss.advanced,
+            ss.basic
+        );
+
+        current = LibGenius.CurrentPerformance({
+            totalShares: ss.advanced + ss.advancedPending + ss.basic
+                + ss.basicPending,
+            totalSharesFdmvGeni: g_share.rate * (
+                ss.advanced + ss.advancedPending + ss.basic + ss.basicPending),
+            shareRateGeni: g_share.rate,
+// TODO: rename to MAX_DAILY_MINT ... so people get that bad word "inflation"
+// out of their head!  The whole project should remove the word "inflation"
+// because of this...
+            todayRevenueGrossGeni: _max(MAX_DAILY_INFLATION,
+                calculateReserveSupply(supply) * GENIUS_RATIO / PHI_PRECISION)
+                    + today.revenue,
+            todayRevenueMintGeni: _max(MAX_DAILY_INFLATION,
+                calculateReserveSupply(supply) * GENIUS_RATIO / PHI_PRECISION),
+            todayRevenueExtraGeni: today.revenue,
+// TODO: implement
+// Need to add extra precision.  How about use the "PERCENT" precision?
+            apy: _ceiling(
+                PERCENTILE_PRECISION * pps * ss.advanced
+                    / (supply.mining - ss.basicMining)
+                    * 365,
+                PERCENTILE_PRECISION
+            ),
+            apyBasic: _ceiling(
+                PERCENTILE_PRECISION * ppsBasic * ss.basic
+                    / ss.basicMining
+                    * 365,
+                PERCENTILE_PRECISION
+            )
+        });
+    }
+
     /***************************************************************************
      *
      *
@@ -1037,7 +1108,12 @@ contract Calendar is GeniusCore, WeightedByShares {
 // Is it more gas optimized to store these packed? :|
             uint96(shares.advanced),
             uint88(shares.basic),
+            // NOTE: this is advanced + basic mining tokens
             uint88(packed.miningSupply),
+            // NOTE: this is only the basic mining tokens amount.  To determine
+            // how many tokens are mining for the advanced policy, one will have
+            // to calculate:
+            //      Adv Tokens = packed.miningSupply - shares.basicMining
             uint88(shares.basicMining)
         );
     }
@@ -1507,6 +1583,8 @@ contract Calendar is GeniusCore, WeightedByShares {
 
 // TODO -- consider creating new summaryRewards system
 // TODO --  _dayIndex no longer needed
+// <response> ^-- agreed! :)
+// TODO: do _dayIndex check outside of {calculatePps}
         uint256 summaryRewards = SUMMARY_REWARD_1_DAY;
 
         // STEP 2: calculate the Performance Per Share for Advanced Miners

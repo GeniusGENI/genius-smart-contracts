@@ -431,9 +431,13 @@ interface IVaultPublic {
 }
 
 interface IMinersPublic {
+    // Merge notice: this may show up as a duplicate, and if that is the case,
+    // then remove the line below and merge properly:
+    function g_share() external view returns(LibGenius.AdvShareStorage memory);
     function active(address owner, uint256 key) external view returns(uint8 act);
     function shareRate() external returns(uint64 rate);
-    function shareSummary() external returns(LibGenius.ShareSummary memory);
+    function shareSummary()
+        external view returns(LibGenius.ShareSummary memory);
     function minerEndResults(address owner, uint256 minerKey)
         external view returns(LibGenius.MinerEndResults memory miner);
 
@@ -1371,6 +1375,74 @@ library LibGenius {
         uint64 premiumGenius;
         uint80 premiumRewards;
         uint32 premiumPoints;
+    }
+
+    // This Share structure will always be read, and it specifically holds only
+    // information on advanced shares and the actual share rate.
+    struct AdvShareStorage {
+// So what will the total amount of shares be? :(
+// For advanced shares, this will be ~2^86.556
+// I propose that we have a max Basic Locked supply!!!
+// As for Advanced Shares, we are already at ~2^86.4, which is almost 100% capacity!
+// Don't chance it by lowering the storage size for advanced shares...
+//
+// TODO: clear up ambiguity
+// Does this `amount` include basic mining?
+// Or is it just the advanced Mining token amount?
+        uint96 amount;
+        uint96 pending;
+        // The rate that shares can be acquired in GENI tokens, with Genius
+        // decimal precision.  This is the same regardless of the Miner Policy.
+        uint64 rate;
+    }
+
+    // Since Basic Miners are limited, make them do the extra read!  Fuckers.
+    struct BasicShareStorage {
+// TODO: implement a system-wide max of uint88 basic shares
+        uint88 amount;
+
+// TODO: implement a max of uint80 basic shares per day being added to the
+// system.  Therefore, the Mining contract will check this variable when adding
+// Basic shares to the system.  If the amount of shares goes over, then the
+// function needs to revert with a message stating so *AND* supply the amount of
+// basic mining shares REMAINING that may be allotted.
+        uint80 pending;
+
+// TODO: the max BASIC locked up in 1,000 years will be ~2^82.35
+// For advanced supply locked, since this number can include Genius Credit that
+// is locked up, that will be (in 1,000 years) ~2^83.05
+//
+// Therefore, this number should not be... uint88
+//
+// TODO: since there is a cap on Basic Miner shares, then the amount locked may
+// be lesser than uint88... research needed!
+        uint88 mining;
+    }
+
+/*************************************************************************** */
+/*************************************************************************** */
+/*************************************************************************** */
+
+// TODO: how about we make a separate section for Storage, Packed, and Memory
+// So that it is easier to find in here? :D
+
+/*************************************************************************** */
+/*************************************************************************** */
+/*************************************************************************** */
+
+    // All non-GENI token values are in WAD format (10^18 precision).  The GENI
+    // token values are all appended with "Geni".
+    struct CurrentPerformance {
+// value cannot be greater than 128 bits, right?
+        uint256 totalShares;
+        uint256 totalSharesFdmvGeni;
+        uint256 shareRateGeni;
+        uint256 todayRevenueGrossGeni;
+        uint256 todayRevenueMintGeni;
+        uint256 todayRevenueExtraGeni;
+        // APY only for Advanced Miners -- both are in PERCENTILE_PRECISION
+        uint256 apy;
+        uint256 apyBasic;
     }
 
     /**
