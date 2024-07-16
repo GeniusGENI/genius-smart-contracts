@@ -50,7 +50,9 @@ error EFirstIndexProhibited();
  *
  ******************************************************************************/
 
-interface IAuctionsAccess is IAuctionsPublic {}
+interface IAuctionsAccess is IAuctionsPublic {
+    function claimEarlyLiquidity(address owner, uint256 index) external;
+}
 
 interface ICalendarAccess is ICalendarPublic {
     // Required for Auctions and Genius
@@ -108,7 +110,9 @@ interface ICalendarAccess is ICalendarPublic {
     function getCurrentGeniusDay() external view returns (uint256);
 }
 
-interface ICollateralAuctionsAccess is ICollateralAuctionsPublic {}
+interface ICollateralAuctionsAccess is ICollateralAuctionsPublic {
+    function claimEarlyLiquidity(address owner, uint256 index) external;
+}
 
 interface IVaultAccess is IVaultPublic {
 

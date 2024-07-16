@@ -73,6 +73,8 @@ uint40 constant NFT_001_EDITION_LAUNCH = 1691900147;
 contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
+        _v2auctions = IAuctionsAccess(GENIUS_CONTRACT_AUCTIONS);
+        _v2collateralAuctions = ICollateralAuctionsAccess(GENIUS_CONTRACT_COLLATERAL_AUCTIONS);
         _v2trust = ITrustManagerAccess(GENIUS_CONTRACT_TRUST);
         _v2vault = IVaultPublic(GENIUS_CONTRACT_VAULT);
 
@@ -183,6 +185,9 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
     ICalendarAccess internal immutable _v2calendar;
     ITrustManagerAccess internal immutable _v2trust;
     IVaultPublic internal immutable _v2vault;
+// TODO -- review if correct interface
+    IAuctionsAccess internal immutable _v2auctions;
+    ICollateralAuctionsAccess internal immutable _v2collateralAuctions;
 
     /***************************************************************************
      *
@@ -267,6 +272,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
     );
 
     event AbilityMinerGuaranteed(address indexed powner, uint24 minerKey);
+    event AbilityClaimEarlyAuctionLiquidity(address indexed owner, uint256 auctionId);
 
     /***************************************************************************
      *
@@ -1151,6 +1157,30 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
             param.key, param.ruAccess);
     }
 
+
+    /**
+     * @notice Ability Template
+     * @param minerKey of the owner's Miner
+     * @param genftId to burn as ability cost
+     * @param auctionId id of auction to claim early liquidity on
+     */
+// TODO: we are going to potentially have an issue with msg.sender
+// TODO: we are going to have to choose auctions or collateralAuctions, unless they are merged
+// TODO: we are likely want to do a confirmation for auction
+    function abilityClaimEarlyAuctionLiquidity(uint256 minerKey, uint256 genftId, uint256 auctionId ) external {
+        // STEP 1: phrase target and effect
+        _v2auctions.claimEarlyLiquidity(msg.sender, auctionId);
+
+        // STEP 2: Ability Rules
+        //
+        //  1. Rules will be handled by claimEarlyLiquidity
+
+        // STEP 3: accept the ability cost
+         _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+        emit AbilityClaimEarlyAuctionLiquidity(msg.sender, auctionId);
+    }
 
 
 
