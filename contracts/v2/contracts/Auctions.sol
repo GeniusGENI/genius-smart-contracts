@@ -781,7 +781,6 @@ contract Auctions is GeniusCore {
 //        _v2genius.batch(journal, txs);
 
 // TODO -- decide if we want to emit an event (Step 4)
-
     }
 
 /**

@@ -716,7 +716,7 @@ contract CollateralAuctions is GeniusCore {
         }
 
         // must be auction owner
-        if (auction.owner != msg.sender) {
+        if (auction.owner != owner) {
             revert EUnauthorized();
         }
 
@@ -737,7 +737,6 @@ contract CollateralAuctions is GeniusCore {
         _transferTokens(auction.owner, dist.owner, auction.collateral);
 
 // TODO -- decide if we want to emit an event (Step 4)
-
     }
 
 
