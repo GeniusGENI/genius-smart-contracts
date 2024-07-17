@@ -710,8 +710,10 @@ contract CollateralAuctions is GeniusCore {
      *      EAlreadyClaimed if the liquidity has already been claimed.
      * @param owner The owner of the auction.
      * @param index The index of the auction in the auctionStorage array.
+     * @param minerKey The minerKey of the auction. Must match minerKey
+     *      in the auctionStorage array or reverts.
      */
-    function claimEarlyLiquidity(address owner, uint256 index)
+    function claimEarlyLiquidity(address owner, uint256 index, uint256 minerKey)
         external nonReentrant prohibitFirstIndex(index)
     {
 
@@ -729,7 +731,10 @@ contract CollateralAuctions is GeniusCore {
 
         // Auction must have already started (actual auction)
         // If the auction has not yet started, then `endingOn` will be 0.
-        if (auction.endingOn == 0 || auction.owner == address(0)) {
+        if (auction.endingOn == 0
+            || auction.owner == address(0)
+            || auction.minerKey != minerKey
+        ) {
             revert EInvalidAuction();
         }
 
