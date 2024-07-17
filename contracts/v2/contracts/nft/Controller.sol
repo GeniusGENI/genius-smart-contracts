@@ -1160,7 +1160,6 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
             param.key, param.ruAccess);
     }
 
-
     /**
      * @notice Ability Template
      * @param minerKey of the owner's Miner
@@ -1169,7 +1168,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
      */
 // TODO: we are going to have to choose auctions or collateralAuctions, unless they are merged
 // TODO: we are likely want to do a confirmation for auction
-    function abilityClaimEarlyAuctionLiquidity(uint256 minerKey, uint256 genftId, uint256 auctionIndex ) external {
+    function abilityClaimEarlyAuctionLiquidity(uint256 minerKey, uint256 genftId, uint256 auctionIndex) external {
         // STEP 1: phrase target and effect
         _v2auctions.claimEarlyLiquidity(msg.sender, auctionIndex);
 
