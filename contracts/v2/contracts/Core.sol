@@ -51,7 +51,7 @@ error EFirstIndexProhibited();
  ******************************************************************************/
 
 interface IAuctionsAccess is IAuctionsPublic {
-    function claimEarlyLiquidity(address owner, uint256 index) external;
+    function claimEarlyLiquidity(address owner, uint256 index, uint256 minerKey) external;
 }
 
 interface ICalendarAccess is ICalendarPublic {
@@ -111,7 +111,7 @@ interface ICalendarAccess is ICalendarPublic {
 }
 
 interface ICollateralAuctionsAccess is ICollateralAuctionsPublic {
-    function claimEarlyLiquidity(address owner, uint256 index) external;
+    function claimEarlyLiquidity(address owner, uint256 index, uint256 minerKey) external;
 }
 
 interface IVaultAccess is IVaultPublic {

@@ -1178,7 +1178,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         uint256 auctionIndex
     ) external {
         // STEP 1: phrase target and effect
-        _v2auctions.claimEarlyLiquidity(msg.sender, auctionIndex);
+        _v2auctions.claimEarlyLiquidity(msg.sender, auctionIndex, minerKey);
 
         // STEP 2: Ability Rules
         //
@@ -1206,7 +1206,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         uint256 auctionIndex
     ) external {
         // STEP 1: phrase target and effect
-        _v2collateralAuctions.claimEarlyLiquidity(msg.sender, auctionIndex);
+        _v2collateralAuctions.claimEarlyLiquidity(msg.sender, auctionIndex, minerKey);
 
         // STEP 2: Ability Rules
         //
