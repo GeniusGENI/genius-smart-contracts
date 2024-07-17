@@ -175,6 +175,10 @@ contract Auctions is GeniusCore {
         uint80 highestBid;
         // if ~65,000 bids is not enough, this variable will purposely overflow
         uint16 totalBids;
+
+        // Slot 3: Used when claiming early liquidity
+        uint80 amountClaimed;
+        uint176 unusedTwo;
     }
 
     /***************************************************************************
@@ -475,13 +479,13 @@ contract Auctions is GeniusCore {
         return 1;
     }
 
+// TODO -- this lacks the failsafes that cancel does -- doesn't corroborate minerKey
+// TODO -- consider making this an internal function called by 'bid'
     /**
      * @dev Place the first bid on an auction.
      * @param index of the Auction
-     * @param _bid to place ONLY IF the Auction's first bid amount could not be
-     *        calculated when creating the auction.
      */
-    function firstBid(uint256 index, uint256 _bid)
+    function firstBid(uint256 index)
         external prohibitFirstIndex(index)
     {
 // TODO: does this need to be non reentrant?  can crazy shiz happen, like
@@ -497,6 +501,10 @@ contract Auctions is GeniusCore {
 //
 // If a race condition is possible, which it sounds like it is, then thwart it
 // and handle it properly.
+
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
 
         // STEP 1: verify that this is the first bidder
 // TODO: is it better on gas to do a storage pointer?
@@ -523,10 +531,6 @@ contract Auctions is GeniusCore {
 //            auction.highestBid = uint80(_bid);
 //        }
 
-        if (_bid == 0) {
-            revert EInvalidBid();
-        }
-
         // STEP 3: accept the first bid amount!  There is no need to set the
         // highest bid because it was already set by the Miners contract when
         // the owner initially offered the Miner for auction.
@@ -550,6 +554,11 @@ contract Auctions is GeniusCore {
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
+
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
+
 // TODO: implement the maximum bid!!  It's 80 bits...  what do we do when the
 // bidder reaches this number?  Is it even possible?
         if (_bid > type(uint80).max) {
@@ -700,6 +709,10 @@ contract Auctions is GeniusCore {
 // TODO V2:
 // Maybe someone gets a free GENFT if they are not the owner or prior owner of
 // the Miner?
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
+
         MinerAuctionStorage memory auction = auctionStorage[index];
 
         // STEP 0: ensure that the auction index EXISTS has started.  If the
@@ -713,17 +726,19 @@ contract Auctions is GeniusCore {
         //   will revert.
         // - Auction must be in progress with active bids (`endingOn` is not 0)
         // - Auction must have ended
-        if (auction.endingOn != 0 && block.timestamp < auction.endingOn) {
+        if (block.timestamp < auction.endingOn) {
             revert EAuctionInProgress();
         }
 
-        // STEP 2: who can end the auction right now?  For the first 24 hours,
-        // only the original owner of the Miner may transfer -- this allows them
+        // STEP 2: who can end the auction right now?  For the first 24 hours
+        // after the auction has ended,
+        // only the auction winner may transfer the miner -- this allows them
         // to set any transfer variables now instead of later :D
-        if (block.timestamp < auction.endingOn + 1 days) {
-            if (msg.sender != auction.owner) {
+        // After those 24 hours, ANYONE can transfer
+        if (msg.sender != auction.highestBidder
+            && (block.timestamp < auction.endingOn + 1 days) ) {
                 revert EUnauthorized();
-            }
+        }
 
             // TODO:
             // Add the Registered User in the first CCC!
@@ -731,7 +746,11 @@ contract Auctions is GeniusCore {
 // Transfer Option 1: set the Registered User to have access
 // Transfer Option 2: set a Rewards Beneficiary
 // Transfer Option 3: set a Co-Access account for the Miner
-        }
+
+// TODO:
+// Add the Registered User in the first CCC!
+
+
         // Since we are beyond the first day, anyone is allowed to transfer
 
         // STEP 3: calculate and distribute the auction's winnings
@@ -746,44 +765,69 @@ contract Auctions is GeniusCore {
 // NOTE: we may be able to just ignore this...
 //        dist.exile = dist.owner + dist.treasury - dist.exile;
 
-        // STEP 3A: Release tokens to the prior owner
-        IERC1618.AccountingEntry[] memory journal
-            = new IGeniusAccess.AccountingEntry[](3);
-        IERC1618.TransferEvent[] memory txs
-            = new IGeniusAccess.TransferEvent[](3);
-
-        journal[0] = IERC1618.AccountingEntry({
-            account: auction.owner,
-            normal: int88(int(dist.owner)),
-            mining: 0,
-            exiled: -int88(int(dist.owner)),
-            none: 0
-        });
-
-        txs[0] = IERC1618.TransferEvent({
-            from: EXILED_ACCOUNT,
-            to: auction.owner,
-            value: dist.owner
-        });
-
-        // STEP 3B: Release tokens to the treasury
         address cachet = _treasuryCache(treasury);
-        journal[1] = IERC1618.AccountingEntry({
-            account: cachet,
-            normal: int88(int(dist.treasury)),
-            mining: 0,
-            exiled: -int88(int(dist.treasury)),
-            none: 0
-        });
 
-        txs[1] = IERC1618.TransferEvent({
-            from: EXILED_ACCOUNT,
-            to: cachet,
-            value: dist.treasury
-        });
+        // if an amount as been claimed, we will redistribute proportionally
+        if (auction.amountClaimed != 0){
+            unchecked{
+                // Calculate the total remaining distribution
+                uint256 redistribution = dist.owner - auction.amountClaimed;
 
-        // STEP 3C: Batch the transactions
-        _v2genius.batch(journal, txs);
+                // Set owner's share to zero
+                dist.owner = 0;
+
+                // Calculate the total remaining distribution (excluding the owner)
+                uint256 scalingFactor = dist.exile + dist.revenue
+                    + dist.treasury;
+
+                // Redistribute the claimed amount proportionally to exile, revenue, and treasury
+// TODO -- dist.exile happens implicitly. We may not need to calculate its fare share here.
+                dist.exile += redistribution * dist.exile / scalingFactor;
+                dist.revenue += redistribution * dist.revenue / scalingFactor;
+                dist.treasury += redistribution * dist.treasury / scalingFactor;
+            }
+
+            // send genius from exile to treasury
+            _v2genius.admit(cachet, dist.treasury);
+        } else {
+            // STEP 3A: Release tokens to the prior owner
+            IERC1618.AccountingEntry[] memory journal
+                = new IGeniusAccess.AccountingEntry[](2);
+            IERC1618.TransferEvent[] memory txs
+                = new IGeniusAccess.TransferEvent[](2);
+
+            journal[0] = IERC1618.AccountingEntry({
+                account: auction.owner,
+                normal: int88(int(dist.owner)),
+                mining: 0,
+                exiled: -int88(int(dist.owner)),
+                none: 0
+            });
+
+            txs[0] = IERC1618.TransferEvent({
+                from: EXILED_ACCOUNT,
+                to: auction.owner,
+                value: dist.owner
+            });
+
+            // STEP 3B: Release tokens to the treasury
+            journal[1] = IERC1618.AccountingEntry({
+                account: cachet,
+                normal: int88(int(dist.treasury)),
+                mining: 0,
+                exiled: -int88(int(dist.treasury)),
+                none: 0
+            });
+
+            txs[1] = IERC1618.TransferEvent({
+                from: EXILED_ACCOUNT,
+                to: cachet,
+                value: dist.treasury
+            });
+
+            // STEP 3C: Batch the transactions
+            _v2genius.batch(journal, txs);
+        }
 
         // STEP 3D: Increment the Genius economy's extra revenue for the day :)
 // TODO: we may change the location of the daily revenue to help gas costs...
@@ -822,6 +866,93 @@ contract Auctions is GeniusCore {
         );
     }
 
+    /**
+     * @notice Allows the auction owner to claim early liquidity for a specific auction.
+     * @dev This function validates the auction, calculates the amount to be claimed, and transfers the tokens or ETH to the auction owner.
+     * Requirements:
+     * - The auction must exist (`ErrorNoAuction` if it does not).
+     * - The auction must have already started and have valid parameters (`EInvalidAuction` if not).
+     * - The caller must be the auction owner (`EUnauthorized` if not).
+     * - The liquidity must not have already been claimed (`EAlreadyClaimed` if it has).
+     * @param owner The owner of the auction.
+     * @param index The index of the auction in the auctionStorage array.
+     */
+    function claimEarlyLiquidity(address owner, uint256 index)
+        external nonReentrant prohibitFirstIndex(index)
+    {
+        if(msg.sender != GENIUS_CONTRACT_NFT_CONTROLLER){
+            revert EUnauthorized();
+        }
+
+        // STEP 1: claimEarlyLiquidity validations
+        // - Must be valid auction
+        if (index > auctionStorage.length - 1){
+            revert ErrorNoAuction();
+        }
+
+        MinerAuctionStorage memory auction = auctionStorage[index];
+
+        // Auction must have already started (actual auction)
+        // If the auction has not yet started, then `endingOn` will be 0.
+        if (auction.endingOn == 0 || auction.owner == address(0)) {
+            revert EInvalidAuction();
+        }
+
+        // must be auction owner
+        if (auction.owner != owner) {
+            revert EUnauthorized();
+        }
+
+        if (auction.amountClaimed != 0) {
+            revert EAlreadyClaimed();
+        }
+
+
+        // Step 2 -- Calculate amountClaimed
+
+        OwnerCappedDistGenius memory dist
+            = _ownerCappedDistGenius(auction.highestBid);
+        auction.amountClaimed = uint80(dist.owner);
+
+        auctionStorage[index] = auction;
+
+
+        // Step 3: Release tokens to the prior owner
+// TODO -- review if this is the functionality we want to use to transfer
+        _v2genius.admit(auction.owner, dist.owner);
+
+// older version of transfer using batch
+//        IERC1618.AccountingEntry[] memory journal = new IERC1618.AccountingEntry[](1);
+//        IERC1618.TransferEvent[] memory txs = new IERC1618.TransferEvent[](1);
+//
+//        journal[0] =
+//            IERC1618.AccountingEntry({
+//            account: auction.owner,
+//            normal: int88(int(dist.owner)),
+//            mining: 0,
+//            exiled: -int88(int(dist.owner)),
+//            none: 0
+//            })
+//        ;
+//
+//        txs[0]  =
+//            IERC1618.TransferEvent({
+//            from: EXILED_ACCOUNT,
+//            to: auction.owner,
+//            value: dist.owner
+//            })
+//        ;
+//
+//        _v2genius.batch(journal, txs);
+
+// TODO -- decide if we want to emit an event (Step 4)
+    }
+
+/**
+ * @notice Returns the length of the auctionStorage array.
+ * @dev This function provides the current number of auctions stored in the auctionStorage array.
+ * @return The length of the auctionStorage array.
+ */
     function auctionStorageLength() external view returns(uint256) {
         return auctionStorage.length;
     }

@@ -52,6 +52,8 @@ import "./Core.sol";
  *
  ******************************************************************************/
 
+address constant NULL_ACCOUNT = address(0);
+
 /*******************************************************************************
  *
  *
@@ -204,6 +206,10 @@ contract CollateralAuctions is GeniusCore {
         // Slot 2-3: only ever read.
         address owner;
         address collateral;
+
+        // Slot 4: Used when claiming early liquidity
+        uint80 amountClaimed;
+        uint176 unusedTwo;
     }
 
     /***************************************************************************
@@ -382,9 +388,17 @@ contract CollateralAuctions is GeniusCore {
 // TODO: need firstBid that is a PERMIT!
 // ...and the DAI permit :)
 
-    function firstBid(uint256 index, uint256 _bid)
+    // TODO -- compare gas for reverting without funds/allowance -- see:
+    //// "firstBid without funds reverts with 'ERC20: insufficient allowance'"
+    //// Same for "bid" function
+    function firstBid(uint256 index)
         external prohibitFirstIndex(index)
     {
+
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
         // STEP 1: verify that this is the first bidder
 //TODO: gas optimization: use storage pointer instead?
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
@@ -393,9 +407,7 @@ contract CollateralAuctions is GeniusCore {
         }
 
         // STEP 2: and verify that the bid is valid
-        if (_bid == 0) {
-            revert EInvalidBid();
-        }
+        // no longer needed because _bid parameter removed
 
         // STEP 3: accept the first bid amount!  There is no need to set the
         // highest bid because it was already set by the Miners contract when
@@ -433,6 +445,10 @@ contract CollateralAuctions is GeniusCore {
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
 // TODO: implement the max bid!  Is a bid amount of the max of 104 bits for any
 // ERC20 18-digit precision token even possible?
         if (_bid > type(uint104).max) {
@@ -592,46 +608,60 @@ contract CollateralAuctions is GeniusCore {
 // NOTE: we may be able to just ignore this...
 //        dist.exile = dist.owner + dist.treasury - dist.exile;
 
-        // STEP 3A: Release tokens to the prior owner
-// TODO: implement: if the collateral is the Native Token, handle that instead!
-        if (!IERC20(auction.collateral).transfer(auction.owner, dist.owner)) {
-            revert ETransfer(auction.owner, dist.owner);
-        }
+        if (auction.amountClaimed != 0){
+            unchecked{
+                // Set owner's share to zero
+                dist.owner = 0;
 
-        // STEP 3B: Release tokens to the Vault
-        //
-        // Here is what is better for the GENI ecosystem:
-        //
-        // 1. If Genius is in Phase 3, then it's better for these collateral
-        //    tokens to go directly into the Vault.
-        //
-        // 2. If Genius is *NOT* in Phase 3, then it's better for these
-        //    collateral tokens to go to the Royalty Receiver, where they will
-        //    then be created as 90-day Miners that ultimately will be ended
-        //    with benevolence.
-
-        unchecked {
-            // Furthermore, although the collateral was determined to be active
-            // within the Vault ~24 hours ago, it may not be active any more :(
-// TODO: discuss
-// If the vault is no longer active, how should the Royalty Receiver Contract
-// respond?  Should it just be able to forward the tokens to the vault?  Should
-// it be able to convert the tokens to the native token with some DEX?
-            if (!IERC20(auction.collateral).transfer(
-// TODO: implement: if the collateral is the Native Token, handle that instead!
-// TODO: unit test: to verify that sending NATIVE TOKEN to either of these 2
-// contracts works and does not fail.
-                _v2genius.phase3()
-                    ? GENIUS_CONTRACT_VAULT
-                    : GENIUS_CONTRACT_NFT_ROYALTIES,
-                dist.vault + auction.biddingFees
-            )) {
-                revert ETransfer(
-                    GENIUS_CONTRACT_VAULT,
-                    dist.vault + auction.biddingFees
-                );
+                // Redistribute the claimed amount to vault
+                dist.vault += dist.owner - auction.amountClaimed;
             }
+
+        } else {
+            // STEP 3A: Release tokens to the prior owner
+            _transferTokens(auction.owner, dist.owner, auction.collateral);
+
+            // STEP 3B: Release tokens to the Vault
+            //
+            // Here is what is better for the GENI ecosystem:
+            //
+            // 1. If Genius is in Phase 3, then it's better for these collateral
+            //    tokens to go directly into the Vault.
+            //
+            // 2. If Genius is *NOT* in Phase 3, then it's better for these
+            //    collateral tokens to go to the Royalty Receiver, where they will
+            //    then be created as 90-day Miners that ultimately will be ended
+            //    with benevolence.
         }
+
+        _transferTokens(_v2genius.phase3()
+            ? GENIUS_CONTRACT_VAULT
+            : GENIUS_CONTRACT_NFT_ROYALTIES,
+            dist.vault + auction.biddingFees,
+            auction.collateral);
+
+//            unchecked {
+//                // Furthermore, although the collateral was determined to be active
+//                // within the Vault ~24 hours ago, it may not be active any more :(
+//// TODO: discuss
+//// If the vault is no longer active, how should the Royalty Receiver Contract
+//// respond?  Should it just be able to forward the tokens to the vault?  Should
+//// it be able to convert the tokens to the native token with some DEX?
+//                if (!IERC20(auction.collateral).transfer(
+//// TODO: implement: if the collateral is the Native Token, handle that instead!
+//// TODO: unit test: to verify that sending NATIVE TOKEN to either of these 2
+//// contracts works and does not fail.
+//                    _v2genius.phase3()
+//                        ? GENIUS_CONTRACT_VAULT
+//                        : GENIUS_CONTRACT_NFT_ROYALTIES,
+//                    dist.vault + auction.biddingFees
+//                )) {
+//                    revert ETransfer(
+//                        GENIUS_CONTRACT_VAULT,
+//                        dist.vault + auction.biddingFees
+//                    );
+//                }
+//            }
 
         // STEP 4: remove this Miner from the auctions listing
         _removeAuction(index, collateralAuction.length);
@@ -668,6 +698,65 @@ contract CollateralAuctions is GeniusCore {
             uint104(dist.vault)
         );
     }
+
+    /**
+     * @notice Allows the auction owner to claim early liquidity for a specific auction.
+     * @dev This function validates the auction, calculates the amount to be
+     * claimed, and transfers the tokens or ETH to the auction owner. Throws:
+     *      ErrorNoAuction if the auction does not exist.
+     *      EInvalidAuction if the auction has not started or has
+     *      invalid parameters.
+     *      EUnauthorized if the caller is not the auction owner.
+     *      EAlreadyClaimed if the liquidity has already been claimed.
+     * @param owner The owner of the auction.
+     * @param index The index of the auction in the auctionStorage array.
+     */
+    function claimEarlyLiquidity(address owner, uint256 index)
+        external nonReentrant prohibitFirstIndex(index)
+    {
+
+        if(msg.sender != GENIUS_CONTRACT_NFT_CONTROLLER){
+            revert EUnauthorized();
+        }
+
+        // STEP 1: claimEarlyLiquidity validations
+        // - Must be valid auction
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
+        MinerCollateralAuctionStorage memory auction = collateralAuction[index];
+
+        // Auction must have already started (actual auction)
+        // If the auction has not yet started, then `endingOn` will be 0.
+        if (auction.endingOn == 0 || auction.owner == address(0)) {
+            revert EInvalidAuction();
+        }
+
+        // must be auction owner
+        if (auction.owner != owner) {
+            revert EUnauthorized();
+        }
+
+        if (auction.amountClaimed != 0) {
+            revert EAlreadyClaimed();
+        }
+
+        // Step 2 -- Calculate amountClaimed
+
+        OwnerCappedDistCredit memory dist
+            = _ownerCappedDistCredit(auction.highestBid);
+        auction.amountClaimed = uint80(dist.owner);
+
+        collateralAuction[index] = auction;
+
+
+        // Step 3: Release tokens to the prior owner
+        _transferTokens(auction.owner, dist.owner, auction.collateral);
+
+// TODO -- decide if we want to emit an event (Step 4)
+    }
+
 
     function auctionStorageLength() external view returns(uint256) {
         return collateralAuction.length;
@@ -713,6 +802,30 @@ contract CollateralAuctions is GeniusCore {
                 collateralAuction[index] = collateralAuction[length - 1];
             }
             collateralAuction.pop();
+        }
+    }
+
+    /**
+     * @notice Transfers tokens or ETH to the specified recipient.
+     * @dev If the `collateral` address is the zero address, ETH is transferred.
+     *      Otherwise, ERC20 tokens are transferred.
+     *      throws ETransfer if the transfer fails.
+     * @param recipient The address of the recipient.
+     * @param amount The amount of tokens or ETH to transfer.
+     * @param collateral The address of the ERC20 token contract. If this is the zero address, ETH is transferred.
+     */
+    function _transferTokens(address recipient, uint256 amount, address collateral) internal {
+        if (collateral == NULL_ACCOUNT) {
+            // Transfer ETH
+            (bool success, ) = recipient.call{value: amount}("");
+            if (!success) {
+                revert ETransfer(recipient, amount);
+            }
+        }
+        else{
+            if (!IERC20(collateral).transfer(recipient, amount)) {
+                revert ETransfer(recipient, amount);
+            }
         }
     }
 

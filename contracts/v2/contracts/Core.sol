@@ -202,6 +202,9 @@ interface IGenftController {
 }
 
 interface IGeniusAccess is IGeniusPublic {
+
+    function admit(address owner, uint256 amount) external;
+
     // Required for Auctions
     function batch(
         IGeniusAccess.AccountingEntry[] calldata journal,
