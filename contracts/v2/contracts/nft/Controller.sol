@@ -276,6 +276,10 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         address indexed owner,
         uint256 auctionIndex
     );
+    event AbilityClaimEarlyCollateralAuctionLiquidity(
+        address indexed owner,
+        uint256 auctionIndex
+    );
 
     /***************************************************************************
      *
@@ -1168,7 +1172,11 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
      */
 // TODO: we are going to have to choose auctions or collateralAuctions, unless they are merged
 // TODO: we are likely want to do a confirmation for auction
-    function abilityClaimEarlyAuctionLiquidity(uint256 minerKey, uint256 genftId, uint256 auctionIndex) external {
+    function abilityClaimEarlyAuctionLiquidity(
+        uint256 minerKey,
+        uint256 genftId,
+        uint256 auctionIndex
+    ) external {
         // STEP 1: phrase target and effect
         _v2auctions.claimEarlyLiquidity(msg.sender, auctionIndex);
 
@@ -1182,6 +1190,36 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         // FINALLY: log the ability result
         emit AbilityClaimEarlyAuctionLiquidity(msg.sender, auctionIndex);
     }
+
+
+    /**
+     * @notice Ability Template
+     * @param minerKey of the owner's Miner
+     * @param genftId to burn as ability cost
+     * @param auctionIndex index of auction to claim early liquidity on
+     */
+// TODO: we are going to have to choose auctions or collateralAuctions, unless they are merged
+// TODO: we are likely want to do a confirmation for auction
+    function abilityClaimEarlyCollateralAuctionLiquidity(
+        uint256 minerKey,
+        uint256 genftId,
+        uint256 auctionIndex
+    ) external {
+        // STEP 1: phrase target and effect
+        _v2collateralAuctions.claimEarlyLiquidity(msg.sender, auctionIndex);
+
+        // STEP 2: Ability Rules
+        //
+        //  1. Rules will be handled by claimEarlyLiquidity
+
+        // STEP 3: accept the ability cost
+         _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+        emit AbilityClaimEarlyCollateralAuctionLiquidity(
+            msg.sender, auctionIndex);
+    }
+
 
     /**
      * @notice Ability Template
