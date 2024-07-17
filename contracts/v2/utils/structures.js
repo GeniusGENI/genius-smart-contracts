@@ -1,4 +1,6 @@
 const {BigNumber} = require('ethers');
+const { NULL_ADDRESS }
+        = require("./constants.js");
 
 class PackedNewGeniusMiner {
   constructor(token, amount, beneficiary, flags, promiseDays, unused1, coAccess, unused2) {
@@ -60,15 +62,54 @@ class ERC1618Supply {
 }
 
 class MinerAuctionStorage {
-  constructor(owner, minerKey, endingOn, unused, highestBidder, highestBid, totalBids) {
-    this.owner = owner;
-    this.minerKey = minerKey;
-    this.endingOn = endingOn;
-    this.unused = unused;
-    this.highestBidder = highestBidder;
-    this.highestBid = highestBid;
-    this.totalBids = totalBids;
-  }
+    constructor(owner = NULL_ADDRESS,
+                minerKey = 0,
+                endingOn = 0,
+                unused = 0,
+                highestBidder = NULL_ADDRESS,
+                highestBid = 0,
+                totalBids = 0,
+                amountClaimed = 0,
+                unusedTwo = 0
+                ) {
+
+        this.owner = owner;
+        this.highestBidder = highestBidder;
+        this.minerKey = BigNumber.from(minerKey);
+        this.endingOn = BigNumber.from(endingOn);
+        this.unused = BigNumber.from(unused);
+        this.highestBid = BigNumber.from(highestBid);
+        this.totalBids = BigNumber.from(totalBids);
+        this.amountClaimed = BigNumber.from(amountClaimed);
+        this.unusedTwo = BigNumber.from(unusedTwo);
+    }
+
+    // Function to validate Ethereum addresses
+    validateAddress(value) {
+        if (ethers.utils.isAddress(value)) {
+            return value;
+        } else {
+            throw new Error(`Invalid address: ${value}`);
+        }
+    }
+
+    // Setter for owner with validation
+    set owner(value) {
+        this._owner = this.validateAddress(value);
+    }
+
+    get owner() {
+        return this._owner;
+    }
+
+    // Setter for highestBidder with validation
+    set highestBidder(value) {
+        this._highestBidder = this.validateAddress(value);
+    }
+
+    get highestBidder() {
+        return this._highestBidder;
+    }
 }
 
 class OwnerCappedDistGenius {
