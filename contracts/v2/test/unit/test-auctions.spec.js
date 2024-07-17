@@ -89,9 +89,11 @@ describe("Auctions Contract", function () {
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
     });
 
-// TODO --
     describe("claimEarlyLiquidity function", function () {
         let ruAccess = 0;
+        const nftId = 1;
+        const nftValue = 2;
+
         let treasuryAddress;
 
         let minerKey;
@@ -131,23 +133,26 @@ describe("Auctions Contract", function () {
         describe("prohibited", function () {
             it("index 0 reverts with EFirstIndexProhibited",
                 async function () {
-                await expect(auctions.connect(addr1)
-                    .claimEarlyLiquidity(0))
+                await expect(controller.connect(addr1)
+                    .abilityClaimEarlyAuctionLiquidity(
+                    nftId, 0))
                     .to.be.revertedWith("EFirstIndexProhibited");
             });
 
             // endingOn is set in firstBid
             it("auction with null endingOn reverts with EInvalidAuction",
                 async function () {
-                await expect(auctions.connect(addr1)
-                    .claimEarlyLiquidity(auctionIndex))
+                await expect(controller.connect(addr1)
+                    .abilityClaimEarlyAuctionLiquidity(
+                    nftId, auctionIndex))
                     .to.be.revertedWith("EInvalidAuction");
             });
 
             it("index out of range reverts with ErrorNoAuction",
                 async function () {
-                await expect(auctions.connect(addr1)
-                    .claimEarlyLiquidity(999))
+                await expect(controller.connect(addr1)
+                    .abilityClaimEarlyAuctionLiquidity(
+                    nftId, 999))
                     .to.be.revertedWith("ErrorNoAuction");
             });
 
@@ -157,8 +162,9 @@ describe("Auctions Contract", function () {
                 // first bid
                 await auctions.connect(addr2).firstBid(auctionIndex);
 
-                await auctions.connect(addr1)
-                    .claimEarlyLiquidity(auctionIndex);
+                await controller.connect(addr1)
+                    .abilityClaimEarlyAuctionLiquidity(
+                    nftId, auctionIndex);
 
                 const auctionStorage = new MinerAuctionStorage(
                     ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
@@ -166,8 +172,9 @@ describe("Auctions Contract", function () {
                 await expect(auctionStorage.amountClaimed,
                     "amountClaimed should not be 0").to.not.equal(0);
 
-                await expect(auctions.connect(addr1)
-                    .claimEarlyLiquidity(auctionIndex))
+                await expect(controller.connect(addr1)
+                    .abilityClaimEarlyAuctionLiquidity(
+                    nftId, auctionIndex))
                     .to.be.revertedWith("EAlreadyClaimed");
             });
 
@@ -177,7 +184,8 @@ describe("Auctions Contract", function () {
                 await auctions.connect(addr2).firstBid(auctionIndex);
 
                 await expect(auctions.connect(addrs[0])
-                    .claimEarlyLiquidity(auctionIndex),
+                    .abilityClaimEarlyAuctionLiquidity(
+                    nftId, auctionIndex),
                     "arbitrary account should not be able to claim")
                              .to.be.revertedWith("EUnauthorized");
             });
@@ -186,12 +194,24 @@ describe("Auctions Contract", function () {
                 async function () {
                 await auctions.connect(addr2).firstBid(auctionIndex);
 
-                await auctions.connect(addr1)
-                    .claimEarlyLiquidity(auctionIndex);
+                await controller.connect(addr1)
+                    .abilityClaimEarlyAuctionLiquidity(
+                    nftId, auctionIndex);
 
-                await expect(auctions.connect(addr1)
-                    .claimEarlyLiquidity(auctionIndex))
+                await expect(controller.connect(addr1)
+                    .abilityClaimEarlyAuctionLiquidity(
+                    nftId, auctionIndex))
                     .to.be.revertedWith("EAlreadyClaimed");
+            });
+
+            it("wrong nft reverts with ENFTMISSING????",
+                async function () {
+                await auctions.connect(addr2).firstBid(auctionIndex);
+
+                await expect(controller.connect(addr1)
+                    .abilityClaimEarlyAuctionLiquidity(
+                    nftId+1, auctionIndex))
+                    .to.be.revertedWith("ENFTMISSING???");
             });
 
         }); // end "prohibited"
@@ -210,9 +230,14 @@ describe("Auctions Contract", function () {
                 dist = ownerCappedDistGenius(highestBid);
                 geniusBalBefore = await genius.balanceOf(addr1.address);
 
+                // mint NFT with dev function
+                await editionContractV2.freeMint(addr1.address, nftId, nftValue);
+
+
                 // claim
-                await auctions.connect(addr1)
-                    .claimEarlyLiquidity(auctionIndex);
+                await controller.connect(addr1)
+                    .abilityClaimEarlyAuctionLiquidity(
+                    nftId, auctionIndex);
             });
 
             it("owner receives genius as expected", async function () {

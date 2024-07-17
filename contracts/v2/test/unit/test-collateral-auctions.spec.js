@@ -111,6 +111,8 @@ describe("Collateral Auctions Contract", function () {
 
     describe("claimEarlyLiquidity function", function () {
         let ruAccess = 0;
+        const nftId = 1;
+        const nftValue = 2;
         let treasuryAddress, minerKey, auctionIndex, highestBid;
 
         beforeEach(async function () {
@@ -164,23 +166,26 @@ describe("Collateral Auctions Contract", function () {
         describe("prohibited", function () {
             it("index 0 reverts with EFirstIndexProhibited",
                 async function () {
-                await expect(cAuctions.connect(addr1)
-                    .claimEarlyLiquidity(0))
+                await expect(controller.connect(addr1)
+                    .abilityClaimEarlyCollateralAuctionLiquidity(
+                    nftId, 0))
                     .to.be.revertedWith("EFirstIndexProhibited");
             });
 
             // endingOn is set in firstBid
             it("auction with null endingOn reverts with EInvalidAuction",
                 async function () {
-                await expect(cAuctions.connect(addr1)
-                    .claimEarlyLiquidity(auctionIndex))
+                await expect(controller.connect(addr1)
+                    .abilityClaimEarlyCollateralAuctionLiquidity(
+                    nftId, auctionIndex))
                     .to.be.revertedWith("EInvalidAuction");
             });
 
             it("index out of range reverts with ErrorNoAuction",
                 async function () {
-                await expect(cAuctions.connect(addr1)
-                    .claimEarlyLiquidity(999))
+                await expect(controller.connect(addr1)
+                    .abilityClaimEarlyCollateralAuctionLiquidity(
+                    nftId, 999))
                     .to.be.revertedWith("ErrorNoAuction");
             });
 
@@ -190,8 +195,9 @@ describe("Collateral Auctions Contract", function () {
                 // first bid
                 await cAuctions.connect(addr2).firstBid(auctionIndex);
 
-                await cAuctions.connect(addr1)
-                    .claimEarlyLiquidity(auctionIndex);
+                await controller.connect(addr1)
+                    .abilityClaimEarlyCollateralAuctionLiquidity(
+                    nftId, auctionIndex);
 
                 const auctionStorage = new MinerCollateralAuctionStorage(
                     ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
@@ -199,8 +205,9 @@ describe("Collateral Auctions Contract", function () {
                 await expect(auctionStorage.amountClaimed,
                     "amountClaimed should not be 0").to.not.equal(0);
 
-                await expect(cAuctions.connect(addr1)
-                    .claimEarlyLiquidity(auctionIndex))
+                await expect(controller.connect(addr1)
+                    .abilityClaimEarlyCollateralAuctionLiquidity(
+                    nftId, auctionIndex))
                     .to.be.revertedWith("EAlreadyClaimed");
             });
 
@@ -210,7 +217,8 @@ describe("Collateral Auctions Contract", function () {
                 await cAuctions.connect(addr2).firstBid(auctionIndex);
 
                 await expect(cAuctions.connect(addrs[0])
-                    .claimEarlyLiquidity(auctionIndex),
+                    .abilityClaimEarlyCollateralAuctionLiquidity(
+                    nftId, auctionIndex),
                     "arbitrary account should not be able to claim")
                              .to.be.revertedWith("EUnauthorized");
             });
@@ -219,12 +227,24 @@ describe("Collateral Auctions Contract", function () {
                 async function () {
                 await cAuctions.connect(addr2).firstBid(auctionIndex);
 
-                await cAuctions.connect(addr1)
-                    .claimEarlyLiquidity(auctionIndex);
+                await controller.connect(addr1)
+                    .abilityClaimEarlyCollateralAuctionLiquidity(
+                    nftId, auctionIndex);
 
-                await expect(cAuctions.connect(addr1)
-                    .claimEarlyLiquidity(auctionIndex))
+                await expect(controller.connect(addr1)
+                    .abilityClaimEarlyCollateralAuctionLiquidity(
+                    nftId, auctionIndex))
                     .to.be.revertedWith("EAlreadyClaimed");
+            });
+
+            it("calling twice reverts with ENFTMISSING???",
+                async function () {
+                await cAuctions.connect(addr2).firstBid(auctionIndex);
+
+                await expect(controller.connect(addr1)
+                    .abilityClaimEarlyCollateralAuctionLiquidity(
+                    nftId, auctionIndex))
+                    .to.be.revertedWith("ENFTMISSING???");
             });
 
         }); // end "prohibited"
@@ -245,8 +265,9 @@ describe("Collateral Auctions Contract", function () {
                 geniusBalBefore = await genius.balanceOf(addr1.address);
 
                 // claim
-                await cAuctions.connect(addr1)
-                    .claimEarlyLiquidity(auctionIndex);
+                await controller.connect(addr1)
+                    .abilityClaimEarlyCollateralAuctionLiquidity(
+                    nftId, auctionIndex);
             });
 
             it("owner receives genius as expected", async function () {
