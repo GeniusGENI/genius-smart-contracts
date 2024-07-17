@@ -168,7 +168,7 @@ describe("Collateral Auctions Contract", function () {
                 async function () {
                 await expect(controller.connect(addr1)
                     .abilityClaimEarlyCollateralAuctionLiquidity(
-                    nftId, 0))
+                    nftId, 0, minerKey))
                     .to.be.revertedWith("EFirstIndexProhibited");
             });
 
@@ -177,7 +177,7 @@ describe("Collateral Auctions Contract", function () {
                 async function () {
                 await expect(controller.connect(addr1)
                     .abilityClaimEarlyCollateralAuctionLiquidity(
-                    nftId, auctionIndex))
+                    nftId, auctionIndex, minerKey))
                     .to.be.revertedWith("EInvalidAuction");
             });
 
@@ -185,7 +185,7 @@ describe("Collateral Auctions Contract", function () {
                 async function () {
                 await expect(controller.connect(addr1)
                     .abilityClaimEarlyCollateralAuctionLiquidity(
-                    nftId, 999))
+                    nftId, 999, minerKey))
                     .to.be.revertedWith("ErrorNoAuction");
             });
 
@@ -197,7 +197,7 @@ describe("Collateral Auctions Contract", function () {
 
                 await controller.connect(addr1)
                     .abilityClaimEarlyCollateralAuctionLiquidity(
-                    nftId, auctionIndex);
+                    nftId, auctionIndex, minerKey);
 
                 const auctionStorage = new MinerCollateralAuctionStorage(
                     ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
@@ -207,7 +207,7 @@ describe("Collateral Auctions Contract", function () {
 
                 await expect(controller.connect(addr1)
                     .abilityClaimEarlyCollateralAuctionLiquidity(
-                    nftId, auctionIndex))
+                    nftId, auctionIndex, minerKey))
                     .to.be.revertedWith("EAlreadyClaimed");
             });
 
@@ -218,7 +218,7 @@ describe("Collateral Auctions Contract", function () {
 
                 await expect(cAuctions.connect(addrs[0])
                     .abilityClaimEarlyCollateralAuctionLiquidity(
-                    nftId, auctionIndex),
+                    nftId, auctionIndex, minerKey),
                     "arbitrary account should not be able to claim")
                              .to.be.revertedWith("EUnauthorized");
             });
@@ -229,11 +229,11 @@ describe("Collateral Auctions Contract", function () {
 
                 await controller.connect(addr1)
                     .abilityClaimEarlyCollateralAuctionLiquidity(
-                    nftId, auctionIndex);
+                    nftId, auctionIndex, minerKey);
 
                 await expect(controller.connect(addr1)
                     .abilityClaimEarlyCollateralAuctionLiquidity(
-                    nftId, auctionIndex))
+                    nftId, auctionIndex, minerKey))
                     .to.be.revertedWith("EAlreadyClaimed");
             });
 
@@ -243,8 +243,18 @@ describe("Collateral Auctions Contract", function () {
 
                 await expect(controller.connect(addr1)
                     .abilityClaimEarlyCollateralAuctionLiquidity(
-                    nftId, auctionIndex))
+                    nftId + 1, auctionIndex, minerKey))
                     .to.be.revertedWith("ENFTMISSING???");
+            });
+
+            it("wrong minerKey reverts with EInvalidAuction????",
+                async function () {
+                await auctions.connect(addr2).firstBid(auctionIndex);
+
+                await expect(controller.connect(addr1)
+                    .abilityClaimEarlyCollateralAuctionLiquidity(
+                    nftId, auctionIndex, minerKey+1, minerKey))
+                    .to.be.revertedWith("EInvalidAuction???");
             });
 
         }); // end "prohibited"
@@ -267,7 +277,7 @@ describe("Collateral Auctions Contract", function () {
                 // claim
                 await controller.connect(addr1)
                     .abilityClaimEarlyCollateralAuctionLiquidity(
-                    nftId, auctionIndex);
+                    nftId, auctionIndex, minerKey);
             });
 
             it("owner receives genius as expected", async function () {

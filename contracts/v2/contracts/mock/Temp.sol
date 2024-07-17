@@ -17,6 +17,8 @@ contract Temp {
 //        return x != 0;
 //    }
 //
+
+// NOTE -- we do not want to restrict this to view or pure because we want it to incur gas
     function gasTest(uint256 x) external returns (bool){
         return x >= 0;
     }

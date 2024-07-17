@@ -135,7 +135,7 @@ describe("Auctions Contract", function () {
                 async function () {
                 await expect(controller.connect(addr1)
                     .abilityClaimEarlyAuctionLiquidity(
-                    nftId, 0))
+                    nftId, 0, minerKey))
                     .to.be.revertedWith("EFirstIndexProhibited");
             });
 
@@ -144,7 +144,7 @@ describe("Auctions Contract", function () {
                 async function () {
                 await expect(controller.connect(addr1)
                     .abilityClaimEarlyAuctionLiquidity(
-                    nftId, auctionIndex))
+                    nftId, auctionIndex, minerKey))
                     .to.be.revertedWith("EInvalidAuction");
             });
 
@@ -152,7 +152,7 @@ describe("Auctions Contract", function () {
                 async function () {
                 await expect(controller.connect(addr1)
                     .abilityClaimEarlyAuctionLiquidity(
-                    nftId, 999))
+                    nftId, 999, minerKey))
                     .to.be.revertedWith("ErrorNoAuction");
             });
 
@@ -164,7 +164,7 @@ describe("Auctions Contract", function () {
 
                 await controller.connect(addr1)
                     .abilityClaimEarlyAuctionLiquidity(
-                    nftId, auctionIndex);
+                    nftId, auctionIndex, minerKey);
 
                 const auctionStorage = new MinerAuctionStorage(
                     ... (await auctions.connect(addr1).auctionStorage(auctionIndex)));
@@ -174,7 +174,7 @@ describe("Auctions Contract", function () {
 
                 await expect(controller.connect(addr1)
                     .abilityClaimEarlyAuctionLiquidity(
-                    nftId, auctionIndex))
+                    nftId, auctionIndex, minerKey))
                     .to.be.revertedWith("EAlreadyClaimed");
             });
 
@@ -185,7 +185,7 @@ describe("Auctions Contract", function () {
 
                 await expect(auctions.connect(addrs[0])
                     .abilityClaimEarlyAuctionLiquidity(
-                    nftId, auctionIndex),
+                    nftId, auctionIndex, minerKey),
                     "arbitrary account should not be able to claim")
                              .to.be.revertedWith("EUnauthorized");
             });
@@ -196,11 +196,11 @@ describe("Auctions Contract", function () {
 
                 await controller.connect(addr1)
                     .abilityClaimEarlyAuctionLiquidity(
-                    nftId, auctionIndex);
+                    nftId, auctionIndex, minerKey);
 
                 await expect(controller.connect(addr1)
                     .abilityClaimEarlyAuctionLiquidity(
-                    nftId, auctionIndex))
+                    nftId, auctionIndex, minerKey))
                     .to.be.revertedWith("EAlreadyClaimed");
             });
 
@@ -210,8 +210,18 @@ describe("Auctions Contract", function () {
 
                 await expect(controller.connect(addr1)
                     .abilityClaimEarlyAuctionLiquidity(
-                    nftId+1, auctionIndex))
+                    nftId+1, auctionIndex, minerKey))
                     .to.be.revertedWith("ENFTMISSING???");
+            });
+
+            it("wrong minerKey reverts with EInvalidAuction????",
+                async function () {
+                await auctions.connect(addr2).firstBid(auctionIndex);
+
+                await expect(controller.connect(addr1)
+                    .abilityClaimEarlyAuctionLiquidity(
+                    nftId, auctionIndex, minerKey+1))
+                    .to.be.revertedWith("EInvalidAuction???");
             });
 
         }); // end "prohibited"
@@ -237,7 +247,7 @@ describe("Auctions Contract", function () {
                 // claim
                 await controller.connect(addr1)
                     .abilityClaimEarlyAuctionLiquidity(
-                    nftId, auctionIndex);
+                    nftId, auctionIndex, minerKey);
             });
 
             it("owner receives genius as expected", async function () {
