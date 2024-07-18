@@ -439,6 +439,10 @@ interface IVaultPublic {
     // USED BY MINERS.SOL
     // And Auctions
     function newMinerCollateralToken(address owner, address token, uint256 minerKey) external;
+
+    // used by Controller.sol
+     function geniusPer(address token) external view returns(uint256);
+
 }
 
 // These are the expected implementations of any Genius Trustee contract

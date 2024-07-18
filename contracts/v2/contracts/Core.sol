@@ -295,6 +295,9 @@ interface IGeniusAccess is IGeniusPublic {
         uint256 params,
         bool mintNft
     ) external;
+
+    // used by Controller.sol
+    function admit(address owner, uint256 amount) external;
 }
 
 interface IRewards {

@@ -699,7 +699,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     }
 
     function admit(address owner, uint256 amount) external {
-        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS
+        && msg.sender != GENIUS_CONTRACT_NFT_CONTROLLER
+        ) {
             revert EUnauthorized();
         }
         _admit(owner, amount);
