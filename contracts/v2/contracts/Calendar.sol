@@ -851,6 +851,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         w = _shareWeight(shares);
     }
 
+    // TODO -- gas refund
     /**
      * @notice Makes a Genius Summary with the GENFT Ability
      * @param packed are the Calendar Summarize parameters
