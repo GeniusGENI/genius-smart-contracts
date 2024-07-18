@@ -1181,9 +1181,9 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
      * @param genftId to burn as ability cost
      */
     function abilitySummarizeDay(uint256 genftId) external {
-        uint256 baseGas = 34533; // Base transaction gas cost
+// TODO -- get baseGas
+        uint256 baseGas = 0; // Base transaction gas cost
         uint256 gasStart = gasleft();
-
 
         // STEP 1: phrase target and effect
         // Placeholder for function logic
@@ -1208,20 +1208,14 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         uint256 gasPrice = tx.gasprice; // The gas price of the current transaction
         uint256 totalCost = gasUsed * gasPrice;
         uint256 gasEquivalentAsGenius = totalCost*_v2vault.geniusPer(address(0));
-        uint256 totalReward = gasEquivalentAsGenius + rewards;
+// TODO -- add PHI_POW_3 to LibGenius
+        uint256 geniusRewardWithMultiplier = gasEquivalentAsGenius * PHI_POW_3 / PHI_PRECISION;
+        uint256 totalReward = geniusRewardWithMultiplier + rewards;
 
-        // Send genius to msg.sender
-//        (bool success, ) = msg.sender.call{value: totalCost}("");
-//        require(success, "Refund transfer failed");
-// TODO -- send genius to msg.sender or do it within makeGeniusSummary
-// TODO -- consider adding in reward based on rewards
         _v2genius.admit(msg.sender, totalReward);
 
         // Emit event for logging
         emit GasRefunded(msg.sender, totalCost, gasEquivalentAsGenius);
-
-
-
 
         // STEP 2: accept the ability cost
         _burnGenft(msg.sender, genftId);

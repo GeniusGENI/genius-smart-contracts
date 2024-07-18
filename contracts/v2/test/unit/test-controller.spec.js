@@ -122,7 +122,7 @@ describe("Controller Contract", function () {
             const beforeBalance = await genius.balanceOf(addr1.address);
 
             // Step 2: Call the gasTest function (which includes the fullGasRefund logic)
-            const tx = await controller.connect(addr1).abilitySummarizeDay();
+            const tx = await controller.connect(addr1).abilitySummarizeDay(nftId);
             await tx.wait(); // Wait for the transaction to be mined
 
             // Step 3: Capture ETH balance of addr1 after the transaction
@@ -136,7 +136,7 @@ describe("Controller Contract", function () {
         it("num PerformanceSummary events emitted correct", async function () {
 // TODO -- calculate number of days correctly
             const expectedDays = 5;
-            const tx = await controller.connect(addr1).abilitySummarizeDay();
+            const tx = await controller.connect(addr1).abilitySummarizeDay(nftId);
             const myEvents = getEventsByName(calendar, tx, "PerformanceSummary");
             await expect(myEvents.length).to.be.equal(expectedDays);
         });
