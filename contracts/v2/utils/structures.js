@@ -401,6 +401,15 @@ class PpsCalculationParams {
   }
 }
 
+class PackedNewGeniusMinerMeta {
+    constructor(owner = null, credit = null) {
+        if (owner && !ethers.utils.isAddress(owner)) {
+            throw new Error('Invalid address');
+        }
+        this.owner = owner;
+        this.credit = credit ? BigNumber.from(credit) : null;
+    }
+}
 
 module.exports = {
   PackedNewGeniusMiner,
@@ -429,4 +438,5 @@ module.exports = {
   BasicShareStorage,
   RewardSummary,
   PpsCalculationParams,
+  PackedNewGeniusMinerMeta,
 };

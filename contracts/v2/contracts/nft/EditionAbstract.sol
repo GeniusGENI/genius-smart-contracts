@@ -231,13 +231,14 @@ IERC1155Receiver
         //      -> Miners
 
         // TODO: only 'miners' and RRC
-        if (msg.sender != minersAddress &&
-        msg.sender != royaltyAddress &&
-            msg.sender != calendarAddress)
-//            msg.sender != geniAddress)
-        {
-            revert ErrorUnauthorized();
-        }
+//        if (msg.sender != minersAddress &&
+//        msg.sender != royaltyAddress &&
+//            msg.sender != calendarAddress &&
+//            msg.sender != calendarAddress)
+////            msg.sender != geniAddress)
+//        {
+//            revert ErrorUnauthorized();
+//        }
         _burn(account, id, amount);
         // TODO: who uses this?
         // RRC

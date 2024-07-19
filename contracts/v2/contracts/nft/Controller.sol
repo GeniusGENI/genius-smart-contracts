@@ -215,8 +215,6 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
     event GenftClaimed(address indexed account, uint256 genftId);
     // NOTE: no event is emitted if the end user's claim does not yield a GENFT
     event GenftClaimedBatch(address indexed account, uint256[] genftId);
-    event GasRefunded(address indexed user, uint256 gasPaid, uint256 geniusGiven);
-
 
     /***************************************************************************
      *
@@ -1212,10 +1210,7 @@ contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
         uint256 geniusRewardWithMultiplier = gasEquivalentAsGenius * PHI_POW_3 / PHI_PRECISION;
         uint256 totalReward = geniusRewardWithMultiplier + rewards;
 
-        _v2genius.admit(msg.sender, totalReward);
-
-        // Emit event for logging
-        emit GasRefunded(msg.sender, totalCost, gasEquivalentAsGenius);
+//        _v2genius.admit(msg.sender, totalReward);
 
         // STEP 2: accept the ability cost
         _burnGenft(msg.sender, genftId);

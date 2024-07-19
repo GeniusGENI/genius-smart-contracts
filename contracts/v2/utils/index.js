@@ -1204,8 +1204,6 @@ const WbsFunctions = {
     }
 }
 
-
-
 module.exports = {
   format,
   parse,
@@ -1231,5 +1229,5 @@ module.exports = {
   getEventsByName,
   modifyAllContractsFile,
   MinerShareData,
-  checkDataFitsClass
+  checkDataFitsClass,
 };
