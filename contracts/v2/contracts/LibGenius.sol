@@ -647,6 +647,9 @@ uint256 constant PHI_DIV_100 = PHI / 100;
 // PHI ^ PHI
 uint256 constant PHI_POW_PHI = 2178457567937599147372545702;
 uint256 constant PHI_POW_2 = 2618033988749894848204586834;
+// TODO -- review PHI_POW_3, as it was taken from external source and not verified
+uint256 constant PHI_POW_3 = 4236067977499789696409173668;
+
 // PHI ^ 1.275 (when converted to a percent, this is ~1.84%)
 uint256 constant PHI_POW_1_275 = 1846967448267348537935309369;
 uint256 constant PHI_POW_1_275_DIV_100 = PHI_POW_1_275 / 100;
