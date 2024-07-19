@@ -17,6 +17,9 @@ import "./erc1155enu/token/ERC1155/enumerable/ERC1155Enumerable.sol";
 import "./erc1155enu/token/ERC1155/metadata/ERC1155Metadata.sol";
 import {IERC165, ERC165, ERC165Storage} from "./erc1155enu/introspection/ERC165.sol";
 
+// TODO -- review do we want to import these through parameters?
+import "../AllContracts.sol";
+
 /**
  * @notice DEPRECATED.
  *
@@ -66,6 +69,7 @@ IERC1155Receiver
     address public geniAddress;
     address public genftAddress;
     address public minersAddress;
+    address public controllerAddress;
     address public immutable royaltyAddress;
     IGenius geniContract;
 
@@ -93,6 +97,12 @@ IERC1155Receiver
         geniAddress = geniAddress_;
         geniContract = IGenius(geniAddress_);
         royaltyAddress = royaltyAddress_;
+
+// TODO -- miners not assigned variable
+// TODO -- why not make this core to get the addresses?
+// TODO -- review
+        minersAddress = GENIUS_CONTRACT_MINERS;
+        controllerAddress = GENIUS_CONTRACT_NFT_CONTROLLER;
 
         // NOTE: baseURI format is as following:
         // Format: "ipfs://CID/"
@@ -231,8 +241,10 @@ IERC1155Receiver
         //      -> Miners
 
         // TODO: only 'miners' and RRC
-        if (msg.sender != minersAddress &&
-        msg.sender != royaltyAddress &&
+        if (
+            msg.sender != minersAddress &&
+            msg.sender != royaltyAddress &&
+            msg.sender != controllerAddress &&
             msg.sender != calendarAddress)
 //            msg.sender != geniAddress)
         {
