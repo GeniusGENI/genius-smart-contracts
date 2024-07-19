@@ -61,21 +61,16 @@ describe("Auctions Contract", function () {
         auctions = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockAuctions.sol:MockAuctions', {signer: owner});
         auctions = await auctions.deploy(); // Grantor address as parameters for grantor, treasury
         await auctions.deployed();
-        console.log("auctions address.")
-        console.log(auctions.address);
-
-        console.log("----------A");
 
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
 
-        console.log("----------B");
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
         let bal = await genius.balanceOf(addr1.address);
         amountForMiner = bal.div(10000);
-        console.log("----------C");
+
         packedNewGeniusMiner = new PackedNewGeniusMiner(
             genius.address, // token address
             amountForMiner,            // amount (uint96)
@@ -107,9 +102,6 @@ describe("Auctions Contract", function () {
         let highestBid;
         beforeEach(async function () {
 
-
-
-
             const packedNewGeniusMinerMeta = new PackedNewGeniusMinerMeta(addr1.address, amountForMiner);
 
             // create new Genius Miner
@@ -124,7 +116,7 @@ describe("Auctions Contract", function () {
                 "MinerNew").args.minerKey;
 
             // auction miner
-            await auctions.connect(addr1).offerMiner(minerKey);
+            await auctions.connect(addr1).offerMiner(minerKey, 0);
 
             let auctionStorageLength = await auctions.auctionStorageLength();
             auctionIndex = auctionStorageLength.sub(1);
@@ -255,7 +247,7 @@ describe("Auctions Contract", function () {
                 geniusBalBefore = await genius.balanceOf(addr1.address);
 
                 // mint NFT with dev function
-                await editionContractV2.freeMint(addr1.address, nftId, nftValue);
+                await nftContract.freeMint(addr1.address, nftId, nftValue);
 
 
                 // claim

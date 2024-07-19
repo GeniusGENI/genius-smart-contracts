@@ -395,9 +395,6 @@ const deployAll = async (verbose = false) => {
     trustManagerContractV2 = await trustManagerContractV2.deploy();
     await trustManagerContractV2.deployed();
 
-    console.log("trustManager addy: ");
-    console.log(trustManagerContractV2.address)
-
 
     if (verbose) {
         console.log('---------------------------------------------------')
