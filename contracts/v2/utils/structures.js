@@ -452,6 +452,46 @@ class PackedNewGeniusMinerMeta {
     }
 }
 
+
+class TrustStorage {
+    constructor(trustee = ethers.constants.AddressZero, status = 0, replacedOn = ethers.BigNumber.from(0)) {
+        this.setTrustee(trustee);
+        this.status = status;        // uint8 type in Solidity
+        this.replacedOn = replacedOn; // uint40 type in Solidity
+    }
+
+    // Method to set the trustee address with validation
+    setTrustee(trustee) {
+        if (!ethers.utils.isAddress(trustee)) {
+            throw new Error('Invalid Ethereum address');
+        }
+        this.trustee = trustee;
+    }
+
+    // Method to represent the object as a string (for debugging/logging)
+    toString() {
+        return `TrustStorage(trustee: ${this.trustee}, status: ${this.status}, replacedOn: ${this.replacedOn.toString()})`;
+    }
+}
+
+class MinerOwnershipStorage {
+    constructor(
+        trust = new TrustStorage(),
+        nextMinerKey = 0,
+        minerCount = 0
+    ) {
+        this.trust = trust;              // TrustStorage type in Solidity
+        this.nextMinerKey = ethers.BigNumber.from(nextMinerKey); // uint24 type in Solidity
+        this.minerCount = ethers.BigNumber.from(minerCount);    // uint24 type in Solidity
+    }
+
+    // Method to represent the object as a string (for debugging/logging)
+    toString() {
+        return `MinerOwnershipStorage(trust: ${this.trust.toString()}, nextMinerKey: ${this.nextMinerKey.toString()}, minerCount: ${this.minerCount.toString()})`;
+    }
+}
+
+
 module.exports = {
   PackedNewGeniusMiner,
   PackedGiftRedeem,
@@ -480,4 +520,6 @@ module.exports = {
   RewardSummary,
   PpsCalculationParams,
   PackedNewGeniusMinerMeta,
+  TrustStorage,
+  MinerOwnershipStorage
 };

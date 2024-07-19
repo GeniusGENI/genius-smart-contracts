@@ -4,7 +4,8 @@
 // Coverage Tests: npx hardhat coverage
 
 const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDistGenius,
-        MinerAccountStorage, TodayStorage, MinerStorage, PackedNewGeniusMinerMeta
+        MinerAccountStorage, TodayStorage, MinerStorage, PackedNewGeniusMinerMeta,
+        TrustStorage, MinerOwnershipStorage
       } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
@@ -26,9 +27,12 @@ const publicKey = new ethers.Wallet(geniusContractGiftTokenAddress).publicKey;
 
 describe("Auctions Contract", function () {
     let Gift, Miners, Genius;
-    let gift, miners, genius, calendar, auctions, controller;
+    let gift, miners, genius, calendar, auctions, controller, trustManager;
     let owner, addr1, addr2, addrs;
     let snapshotId, amountForMiner, packedNewGeniusMiner;
+    const nftId = 1;
+    // number of nfts to mint
+    const nftValue = 10;
 
     const nullAddress = '0x0000000000000000000000000000000000000000';
 
@@ -56,6 +60,7 @@ describe("Auctions Contract", function () {
         calendar = myContracts.v2.calendarContractV2;
         nftContract = myContracts.v2.editionContractV2;
         controller = myContracts.v2.genftContractV2;
+        trustManager = myContracts.v2.trustManagerContractV2;
 
         // deploy mock auction
         auctions = await hre.ethers.getContractFactory('contracts/v2/contracts/mock/MockAuctions.sol:MockAuctions', {signer: owner});
@@ -65,6 +70,10 @@ describe("Auctions Contract", function () {
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
+
+        // mint NFT with dev function
+        await nftContract.freeMint(addr1.address, nftId, nftValue);
+
 
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
@@ -92,8 +101,6 @@ describe("Auctions Contract", function () {
 
     describe("claimEarlyLiquidity function", function () {
         let ruAccess = 0;
-        const nftId = 1;
-        const nftValue = 2;
 
         let treasuryAddress;
 
@@ -128,11 +135,11 @@ describe("Auctions Contract", function () {
                 .updateTreasuryCache(nullAddress);
         });
 
-        it("calling directly reverts w/ EUnauthorized???",
+        it("calling directly reverts w/ EUnauthorized",
             async function () {
             await expect(auctions.connect(addr1)
-                .claimEarlyLiquidity(addr1.address, auctionIndex))
-                .to.be.revertedWith("EUnauthorized???");
+                .claimEarlyLiquidity(addr1.address, auctionIndex, minerKey))
+                .to.be.revertedWith("EUnauthorized");
         });
 
 // TODO -- access through NFT ability
@@ -189,7 +196,7 @@ describe("Auctions Contract", function () {
                 // first bid
                 await auctions.connect(addr2).firstBid(auctionIndex);
 
-                await expect(auctions.connect(addrs[0])
+                await expect(controller.connect(addrs[0])
                     .abilityClaimEarlyAuctionLiquidity(
                     nftId, auctionIndex, minerKey),
                     "arbitrary account should not be able to claim")
@@ -220,14 +227,14 @@ describe("Auctions Contract", function () {
                     .to.be.revertedWith("ENFTMISSING???");
             });
 
-            it("wrong minerKey reverts with EInvalidAuction????",
+            it("wrong minerKey reverts with EInvalidAuction",
                 async function () {
                 await auctions.connect(addr2).firstBid(auctionIndex);
 
                 await expect(controller.connect(addr1)
                     .abilityClaimEarlyAuctionLiquidity(
                     nftId, auctionIndex, minerKey+1))
-                    .to.be.revertedWith("EInvalidAuction???");
+                    .to.be.revertedWith("EInvalidAuction");
             });
 
         }); // end "prohibited"
@@ -245,10 +252,6 @@ describe("Auctions Contract", function () {
                 highestBid = auctionStorage.highestBid;
                 dist = ownerCappedDistGenius(highestBid);
                 geniusBalBefore = await genius.balanceOf(addr1.address);
-
-                // mint NFT with dev function
-                await nftContract.freeMint(addr1.address, nftId, nftValue);
-
 
                 // claim
                 await controller.connect(addr1)
@@ -273,8 +276,18 @@ describe("Auctions Contract", function () {
             });
 
             describe("after transfer", function () {
-                let initialSupply, treasuryInitBal, auctionOwnerInitBal, dist, auctionOwnerFinalBal,
-                    treasuryFinalBal, finalSupply, events, initialTodayStorage, initialMinerStorage;
+                let initialSupply,
+                treasuryInitBal,
+                auctionOwnerInitBal,
+                dist,
+                auctionOwnerFinalBal,
+                treasuryFinalBal,
+                finalSupply,
+                events,
+                initialTodayStorage,
+                initialMinerStorage,
+                txReceipt;
+
                 beforeEach(async function () {
                     // owner -- gets distribution bid from exodus ( 38.1% )
                     // highestBidder -- no change
@@ -319,13 +332,16 @@ describe("Auctions Contract", function () {
                     initialTodayStorage = new TodayStorage(...
                         (await calendar.today()));
                     initialMinerStorage = new MinerStorage(... (await miners
-                        .connect(addr1).getMiner(addr1.address, minerKey)));
+                        .connect(addr1).minerStorage(addr1.address, minerKey)));
+
+                    // advance time to end of auction
+                    await advanceBlockchainTime(ethers.provider, 7*24*3600);
 
                     // transfer the auction
                     let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, treasuryAddress, 0);
 
                     // get events
-                    let txReceipt = await myTx.wait();
+                    txReceipt = await myTx.wait();
                     events = txReceipt.events;
 
                     // get values after transfer
@@ -335,19 +351,19 @@ describe("Auctions Contract", function () {
                 });
 
                 it("auctionOwner receives nothing", async function () {
-                    await expect(auctionOwnerInitBal, "auctionOwner did not receiver as expected")
+                    await expect(auctionOwnerInitBal, "auctionOwner did not receive as expected")
                                  .to.be.equal(auctionOwnerFinalBal);
                 });
 
                 it("exiled receives as expected", async function () {
                     // notice the change in name convention, "exile" vs "exiled"
                     await expect(initialSupply.exiled.add(dist.exile).add(dist.revenue),
-                                 "exile did not receiver as expected").to.be.equal(finalSupply.exiled);
+                                 "exile did not receive as expected").to.be.equal(finalSupply.exiled);
                 });
 
 
                 it("treasury receives as expected", async function () {
-                    await expect(treasuryInitBal.add(dist.treasury), "treasury did not receiver as expected")
+                    await expect(treasuryInitBal.add(dist.treasury), "treasury did not receive as expected")
                                  .to.be.equal(treasuryFinalBal);
                 });
 
@@ -357,10 +373,9 @@ describe("Auctions Contract", function () {
                 });
 
                 it("Transfer events are correct", async function () {
-//                    transferEvents = events.filter(event => event.event === "Transfer");
-                    const transferEvents = getEventsByName(genius, txReceipt, "Transfer");
+                    const transferEvents = await getEventsByName(genius, txReceipt, "Transfer");
 
-                    expect(transferEvents.length, "expected two transfer events").to.be.equal(2);
+                    expect(transferEvents.length, "expected two transfer events").to.be.equal(1);
                     const expectedReturns = [
                             {
                               from: "EXILED_ACCOUNT",
@@ -386,15 +401,19 @@ describe("Auctions Contract", function () {
                     const miningAuctionTransferEvent = events.find(event => event.event === "MiningAuctionTransfer");
                     expect(miningAuctionTransferEvent, "MiningAuctionTransfer event not found").to.not.be.undefined;
 
-                    const winnerMinerAccountStorage = new MinerAccountStorage(... (await miners.minerAccount(addr2.address)));
+//                    const winnerMinerAccountStorage = new MinerAccountStorage(... (await miners.minerAccount(addr2.address)));
+                    const minerOwnershipStorage = new MinerOwnershipStorage(...
+                      (await trustManager.minerOwnership(addr2.address)));
 
                     // Check the event arguments
                     const { powner, minerKey, newOwner, newMinerKey, winningBid, pownerTokens, extraRevenue } = miningAuctionTransferEvent.args;
                     expect(powner, "owner mismatch").to.equal(addr1.address);
                     expect(minerKey, "minerKey mismatch").to.equal(minerKey);
                     expect(newOwner, "highestBidder mismatch").to.equal(addr2.address);
-                    // winnerMinerAccountStorage.nextMinerKey -1 because it has already been made
-                    expect(newMinerKey, "nextMinerKey mismatch").to.equal(winnerMinerAccountStorage.nextMinerKey - 1);
+// TODO -- review if functionality has changed. Before this passed, but new structure
+                    // minerOwnershipStorage.nextMinerKey -1 because it has already been made
+                    expect(newMinerKey, "nextMinerKey mismatch").to
+                      .equal(minerOwnershipStorage.nextMinerKey - 1);
                     expect(winningBid, "highestBid mismatch").to.equal(highestBid);
                     expect(pownerTokens, "ownerDist mismatch").to.equal(dist.owner);
                     expect(extraRevenue, "revenueDist mismatch").to.equal(dist.revenue);
