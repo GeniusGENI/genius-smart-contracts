@@ -4,5 +4,5 @@
   "image": "ipfs://Qmd4d2Nhd8M7uhnuuEfaDrqW5nnDSBSbdtCsRtdhk8RURU/Genius-2160.png",
   "external_link": "https://start.geni.app/genft",
   "seller_fee_basis_points": 344,
-  "fee_recipient": "0x4444444444329C1eC1E8e5aC8903d183F91f3A3f"
+  "fee_recipient": "fee recipient is the royalty receiver contract"
 }

@@ -26,6 +26,8 @@ address constant V1_GENIUS_CONTRACT_NFT_001_PACKS = address(0);
 address constant V1_GENIUS_CONTRACT_PREMIUM = 0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee;
 address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A535246FCc8;
 address constant V1_GENIUS_CONTRACT_VAULT = 0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444;
+// TODO: Going to need this...
+address constant V1_GENIUS_CONTRACT_NFT_ROYALTIES = address(0);
 
 /*******************************************************************************
  *

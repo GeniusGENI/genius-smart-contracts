@@ -227,6 +227,8 @@ contract Calendar is GeniusCore, WeightedByShares {
     event PerformanceSummary(
         address indexed beneficiary,
         uint24 indexed index,
+        // Will be capped at PHI_NPOW_3 of the amount minted today
+        uint64 rewarded,
         uint64 minted,
         uint88 revenue,
         uint112 advanced,
