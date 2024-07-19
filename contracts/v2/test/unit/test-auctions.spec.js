@@ -4,7 +4,8 @@
 // Coverage Tests: npx hardhat coverage
 
 const { MinerAuctionStorage, PackedNewGeniusMiner, ERC1618Supply, OwnerCappedDistGenius,
-        MinerAccountStorage, TodayStorage, MinerStorage } = require('../../utils/structures.js');
+        MinerAccountStorage, TodayStorage, MinerStorage, PackedNewGeniusMinerMeta
+      } = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { calculateExpectedGeniusAfterRedeemingGift, advanceBlockchainTime, ownerCappedDistGenius,
@@ -36,7 +37,8 @@ describe("Auctions Contract", function () {
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
 
         const modifications = [
-            { contractName: 'GENIUS_CONTRACT_AUCTIONS', address: "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f" },
+            { contractName: 'GENIUS_CONTRACT_AUCTIONS', address: "0x4A679253410272dd5232B3Ff7cF5dbB88f295319" },
+            { contractName: 'GENIUS_CONTRACT_TRUST', address: "0x9bAaB117304f7D6517048e371025dB8f89a8DbE5" },
 //            { contractName: 'GENIUS_CONTRACT_COLLATERAL_AUCTIONS', address: "0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1" },
         ];
         const pathToAllContracts = path.resolve(__dirname, '../../contracts/AllContracts.sol');
@@ -62,14 +64,18 @@ describe("Auctions Contract", function () {
         console.log("auctions address.")
         console.log(auctions.address);
 
+        console.log("----------A");
+
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
 
+        console.log("----------B");
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
         let bal = await genius.balanceOf(addr1.address);
         amountForMiner = bal.div(10000);
+        console.log("----------C");
         packedNewGeniusMiner = new PackedNewGeniusMiner(
             genius.address, // token address
             amountForMiner,            // amount (uint96)
@@ -100,9 +106,17 @@ describe("Auctions Contract", function () {
         let auctionIndex;
         let highestBid;
         beforeEach(async function () {
+
+
+
+
+            const packedNewGeniusMinerMeta = new PackedNewGeniusMinerMeta(addr1.address, amountForMiner);
+
             // create new Genius Miner
             let tx = await miners.connect(addr1).newGeniusMiner(
-                packedNewGeniusMiner, addr1.address, amountForMiner);
+                packedNewGeniusMiner,
+                packedNewGeniusMinerMeta,
+                "0x0000000000000000000000000000000000000000000000000000000000000000");
 
             // get details of minerStorage
             const txReceipt = await tx.wait();
