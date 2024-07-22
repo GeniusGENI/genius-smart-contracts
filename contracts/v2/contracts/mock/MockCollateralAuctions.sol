@@ -201,15 +201,11 @@ contract MockCollateralAuctions is CollateralAuctions {
      *
      **************************************************************************/
 
-    /**
-     * @notice Gets the minimum bid for a given auction index.
-     * @dev Ensures that the provided index is not the first index.
-     * If there are no bids, the minimum bid is the highest bid,
-     * which was automatically set by the contract.
-     * Otherwise, the minimum bid is calculated as 100.81% of the highest bid.
-     * @param _auction The auction details.
-     * @return The minimum bid for the specified auction index.
-     */
+
+    function ownerCappedDistCreditMock(uint256 amount) external view
+        returns(OwnerCappedDistCredit memory){
+        return _ownerCappedDistCredit(amount);
+    }
 
 
     /***************************************************************************
@@ -219,6 +215,20 @@ contract MockCollateralAuctions is CollateralAuctions {
      *
      *
      **************************************************************************/
+
+    function transferTokensMock(address recipient, uint256 amount, address collateral) external {
+        _transferTokens(recipient, amount, collateral);
+    }
+
+    // Fallback function to handle unexpected calls
+    fallback() external payable {
+        // Custom logic can be added here if needed
+    }
+
+    // Receive function to handle ETH payments
+    receive() external payable {
+        // Custom logic can be added here if needed
+    }
 
     /***************************************************************************
      *

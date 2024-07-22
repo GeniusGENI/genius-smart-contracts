@@ -9,7 +9,7 @@ const { INITIAL_SHARE_RATE, SHARE_PRECISION, PHI_PRECISION, PHI_DIV_100, MIN_GEN
         PHI__TO__GENIUS_PRECISION, PREMIUM_PRECISION }
         = require("./constants.js");
 const { BigNumber } = require("ethers");
-const { OwnerCappedDistGenius } = require("./structures.js")
+const { OwnerCappedDistGenius, OwnerCappedDistCredit } = require("./structures.js")
 const fs = require('fs');
 
 const genMTree = (data) => {
@@ -168,6 +168,16 @@ const ownerCappedDistGenius = (amount) => {
 
     return dist;
 };
+
+const ownerCappedDistCredit = (amount) => {
+    amount = BigNumber.from(amount)
+    const phiNpow2 = amount.mul(PHI_NPOW_2);
+    const owner = phiNpow2.div(PHI_PRECISION);
+    const vault = amount.sub(phiNpow2.div(PHI_PRECISION));
+
+    return new OwnerCappedDistCredit(owner, vault);
+}
+
 
 // TODO -- phase this out and use the class GeniusCalculator
 // this is the reward shares used in Mining.sol
@@ -1219,6 +1229,7 @@ module.exports = {
   generateSupplyEdgeCaseValues,
   advanceBlockchainTime,
   ownerCappedDistGenius,
+  ownerCappedDistCredit,
   calculateRewardShares,
   calculateEffectiveGenius,
   GeniusCalculator,

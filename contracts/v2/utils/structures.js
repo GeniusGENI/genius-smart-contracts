@@ -98,18 +98,18 @@ class MinerAuctionStorage {
         this._owner = this.validateAddress(value);
     }
 
-    get owner() {
-        return this._owner;
-    }
+//    get owner() {
+//        return this._owner;
+//    }
 
     // Setter for highestBidder with validation
     set highestBidder(value) {
         this._highestBidder = this.validateAddress(value);
     }
 
-    get highestBidder() {
-        return this._highestBidder;
-    }
+//    get highestBidder() {
+//        return this._highestBidder;
+//    }
 }
 
 class OwnerCappedDistGenius {
@@ -350,19 +350,75 @@ class OwnerCappedDistCredit {
 
 }
 
+const { ethers } = require("ethers");
 
 class MinerCollateralAuctionStorage {
-  constructor(highestBidder, highestBid, biddingFees, totalBids, endingOn, minerKey, owner, collateral) {
-    this.highestBidder = highestBidder;
-    this.highestBid = highestBid;
-    this.biddingFees = biddingFees;
-    this.totalBids = totalBids;
-    this.endingOn = endingOn;
-    this.minerKey = minerKey;
-    this.owner = owner;
-    this.collateral = collateral;
-  }
+    constructor(
+        highestBidder = ethers.constants.AddressZero,
+        highestBid = ethers.BigNumber.from(0),
+        biddingFees = ethers.BigNumber.from(0),
+        totalBids = 0,
+        endingOn = ethers.BigNumber.from(0),
+        minerKey = 0,
+        owner = ethers.constants.AddressZero,
+        collateral = ethers.constants.AddressZero,
+        amountClaimed = ethers.BigNumber.from(0),
+        unusedTwo = ethers.BigNumber.from(0)
+    ) {
+        this._highestBidder = this.validateAddress(highestBidder);
+        this.highestBid = ethers.BigNumber.from(highestBid);
+        this.biddingFees = ethers.BigNumber.from(biddingFees);
+        this.totalBids = totalBids;
+        this.endingOn = ethers.BigNumber.from(endingOn);
+        this.minerKey = minerKey;
+        this._owner = this.validateAddress(owner);
+        this._collateral = this.validateAddress(collateral);
+        this.amountClaimed = ethers.BigNumber.from(amountClaimed);
+        this.unusedTwo = ethers.BigNumber.from(unusedTwo);
+    }
+
+    // Validate Ethereum address
+    validateAddress(value) {
+        if (ethers.utils.isAddress(value)) {
+            return value;
+        } else {
+            throw new Error(`Invalid address: ${value}`);
+        }
+    }
+
+    // Setter for highestBidder with validation
+    set highestBidder(value) {
+        this._highestBidder = this.validateAddress(value);
+    }
+
+    // Getter for highestBidder
+//    get highestBidder() {
+//        return this._highestBidder;
+//    }
+
+    // Setter for owner with validation
+    set owner(value) {
+        this._owner = this.validateAddress(value);
+    }
+
+    // Getter for owner
+//    get owner() {
+//        return this._owner;
+//    }
+
+    // Setter for collateral with validation
+    set collateral(value) {
+        this._collateral = this.validateAddress(value);
+    }
+
+    // Getter for collateral
+//    get collateral() {
+//        return this._collateral;
+//    }
 }
+
+module.exports = MinerCollateralAuctionStorage;
+
 
 class MinerCredit {
   constructor(collateral = '0x0000000000000000000000000000000000000000', creditIssueRate = 0) {
