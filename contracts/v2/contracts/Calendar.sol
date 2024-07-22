@@ -500,36 +500,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         today.revenue += uint128(rev);
     }
 
-
-// TODO -- REMOVE AFTER DEVELOPMENT vv
-// TODO -- make another function or test where this is more complicated,
-/// that each day we add one additional amount than the previous day
-    function stagePeriods() external DEVELOPMENT_ONLY {
-        uint256 STAGING = 300;
-        uint256 i = today.daySummaries + 1;
-        PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
-
-        do {
-            // ACCUMULATOR
-            forDayAccumulator[i] = PerformanceStorage({
-                advanced: forDayAccumulator[i - 1].advanced + myDay.advanced,
-                basic: forDayAccumulator[i - 1].basic + myDay.basic
-            });
-
-            unchecked{ ++i; }
-        } while(i <= STAGING + today.daySummaries);
-
-        // TODO -- review this
-        today = TodayStorage({
-            revenue: uint128((STAGING + today.daySummaries)),
-            premium: uint32(0),
-            daySummaries: uint32((STAGING + today.daySummaries)),
-            unused: 0
-        });
-
-    }
-
-
     /**
      * @dev Decreases the Mining population (based on Mining Shares)
      */
