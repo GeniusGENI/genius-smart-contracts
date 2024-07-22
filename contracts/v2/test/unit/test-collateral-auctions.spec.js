@@ -84,9 +84,6 @@ describe("Collateral Auctions Contract", function () {
         // advance a day to make colleral viable for auction (must wait a day)
         await advanceBlockchainTime(ethers.provider, 24*3600);
 
-//        await vault.connect(geniusOAWallet)
-//             .beginCreditIssuance(dai.address, 1000000000000000);
-
         const daiBal = await dai.balanceOf(owner.address);
         await dai.connect(owner)
             .transfer(addr1.address, daiBal.div(4));
@@ -94,6 +91,9 @@ describe("Collateral Auctions Contract", function () {
             .transfer(addr2.address, daiBal.div(4));
 
         amountForMiner = 1000000// daiBal.div(10000000); // daiBal.div(1000);
+
+        // mint NFT with dev function
+        await nftContract.freeMint(addr1.address, nftId, nftValue);
 
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
@@ -205,14 +205,6 @@ describe("Collateral Auctions Contract", function () {
             const minerNewEvent = myEvents[0];
             minerKey = minerNewEvent.args.minerKey;
 
-            // define argument accounts
-// TODO -- understand and give actual values (ruAccess too)
-            beneficiary = NULL_ADDRESS;
-            acct = NULL_ADDRESS;
-
-            // mint NFT with dev function
-            await nftContract.freeMint(addr1.address, nftId, nftValue);
-
             // offer miner for auction
             const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
 
@@ -229,16 +221,16 @@ describe("Collateral Auctions Contract", function () {
             await dai.connect(addr2).approve(cAuctions.address, firstBid);
         });
 
-        it("calling directly reverts w/ EUnauthorized",
-            async function () {
-            await expect(cAuctions.connect(addr1)
-                .claimEarlyLiquidity(addr1.address, auctionIndex, minerKey))
-                .to.be.revertedWith("EUnauthorized");
-        });
-
 // TODO -- highestBid coming up very large and making it impossible to bid
-
         describe("prohibited", function () {
+
+            it("calling directly reverts w/ EUnauthorized",
+                async function () {
+                await expect(cAuctions.connect(addr1)
+                    .claimEarlyLiquidity(addr1.address, auctionIndex, minerKey))
+                    .to.be.revertedWith("EUnauthorized");
+            });
+
             it("index 0 reverts with EFirstIndexProhibited",
                 async function () {
                 await expect(controller.connect(addr1)
@@ -321,7 +313,7 @@ describe("Collateral Auctions Contract", function () {
                     .to.be.revertedWith("EAlreadyClaimed");
             });
 
-            it("calling twice reverts with ENFTMISSING???",
+            it("calling with invalid nft reverts with ENFTMISSING???",
                 async function () {
                 await cAuctions.connect(addr2).firstBid(auctionIndex);
 
@@ -409,7 +401,7 @@ describe("Collateral Auctions Contract", function () {
 
                     // override non-local
                     highestBid = auctionStorage.highestBid;
-                    dist = ownerCappedDistCredit(firstBid);
+                    dist = ownerCappedDistCredit(highestBid);
 
                     // Calculate the total remaining distribution
                     const redistribution = dist.owner.sub(
@@ -433,11 +425,10 @@ describe("Collateral Auctions Contract", function () {
                     vaultOrRewardsInitBal = await dai.balanceOf(
                                              PHASE_THREE ? vault.address : royalty.address);
 
-
                     // advance time to after end of auction
                     await advanceBlockchainTime(ethers.provider, 7*24*3600);
 
-// todo -- transfer parameters have changed. treasury removed.
+// todo -- transfer parameters have changed. treasury removed. confirm functionality
                     // transfer the auction
                     let myTx = await cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, 0);
 
@@ -470,39 +461,22 @@ describe("Collateral Auctions Contract", function () {
                                  .to.be.equal(finalSupply.total());
                 });
 
-                // TODO-- do this for multiple bids
-                it("Transfer events are correct", async function () {
+                it("Transfer event is correct", async function () {
                     const transferEvents = await getEventsByName(genius, txReceipt, "Transfer");
 
-                    expect(transferEvents.length, "expected two transfer events").to.be.equal(1);
+                    expect(transferEvents.length, "expected one transfer event").to.be.equal(1);
+
                     const fees = firstBid.sub(firstBid.mul(999).div(1000).add(1));
+                    const expectedEvent = {
+                        from: cAuctions.address,
+                        to: PHASE_THREE ? vault.address : royalty.address,
+                        value: dist.vault.add(fees)
+                    };
 
-                    console.log("addresses:");
-                    console.log(vault.address);
-                    console.log(royalty.address);
-                    console.log(addr1.address);
-                    console.log(addr2.address);
-
-                    const expectedReturns = [
-//                            {
-//                              from: cAuctions.address,
-//                              to: addr1.address,
-//                              value: distValues.owner
-//                            },
-                            {
-                              from: cAuctions.address,
-                              to: PHASE_THREE ? vault.address : royalty.address,
-                              value: dist.vault.add(fees)
-                            }
-                        ]
-
-                    for (let i =0; i<1; i++) {
-                        const event = transferEvents[i];
-                        const expectedData = expectedReturns[i];
-                        expect(event.args.from, `'from' mismatch in transaction index ${i}`).to.equal(expectedData.from);
-                        expect(event.args.to, `'to' mismatch in transaction index ${i}`).to.equal(expectedData.to);
-                        expect(event.args.value, `value mismatch in transaction index ${i}`).to.equal(expectedData.value);
-                    }
+                    const event = transferEvents[0];
+                    expect(event.args.from, "'from' mismatch in transaction").to.equal(expectedEvent.from);
+                    expect(event.args.to, "'to' mismatch in transaction").to.equal(expectedEvent.to);
+                    expect(event.args.value, "value mismatch in transaction").to.equal(expectedEvent.value);
                 });
 
                 it("should emit MinerCollateralAuctionTransfer event correctly", async function () {
@@ -510,11 +484,8 @@ describe("Collateral Auctions Contract", function () {
                     const miningAuctionTransferEvent = events.find(event => event.event === "MinerCollateralAuctionTransfer");
                     expect(miningAuctionTransferEvent, "MinerCollateralAuctionTransfer event not found").to.not.be.undefined;
 
-// TODO -- review as .minerAccount was removed and structure has changed. trying collateralAuction
-//                    const winnerMinerAccountStorage = new MinerAccountStorage(... (await miners.minerAccount(newBidder.address)));
                     const minerOwnershipStorage = new MinerOwnershipStorage(...
                       (await trustManager.minerOwnership(addr2.address)));
-
 
                     // Check the event arguments
                     const { collateral, powner, minerKey, newOwner, newMinerKey, winningBid, pownerTokens,
@@ -530,7 +501,7 @@ describe("Collateral Auctions Contract", function () {
                     expect(extraRevenue, "revenueDist mismatch").to.equal(dist.vault);
                 });
 
-                // TODO -- what is expected revenue for calendar?
+// TODO -- what is expected revenue for calendar?
                 it("calendar revenue does not change", async function () {
                     const finalTodayStorage = new TodayStorage(... (await calendar.today()));
                     await expect(initialTodayStorage.revenue)

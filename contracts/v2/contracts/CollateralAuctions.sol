@@ -744,7 +744,6 @@ contract CollateralAuctions is GeniusCore {
 
         collateralAuction[index] = auction;
 
-        // TODO -- create tests for _transferTokens with mock contract
         // Step 3: Release tokens to the prior owner
         _transferTokens(auction.owner, dist.owner, auction.collateral);
     }
