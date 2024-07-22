@@ -162,17 +162,6 @@ contract CollateralAuctions is GeniusCore {
         uint104 extraRevenue
     );
 
-    event Transfer(address indexed from, address indexed to, uint256 value);
-    event GenftReady(address indexed account, uint256 index, uint40 readyBlock);
-    event MinerNew(
-        address indexed powner,
-        uint24 minerKey,
-        uint24 startDay,
-        uint16 promiseDays,
-        uint64 genius,
-        uint8 shareFlags,
-        uint88 shares
-    );
 
     /***************************************************************************
      *
@@ -755,11 +744,8 @@ contract CollateralAuctions is GeniusCore {
 
         collateralAuction[index] = auction;
 
-
         // Step 3: Release tokens to the prior owner
         _transferTokens(auction.owner, dist.owner, auction.collateral);
-
-// TODO -- decide if we want to emit an event (Step 4)
     }
 
 

@@ -913,7 +913,7 @@ contract Auctions is GeniusCore {
         }
 
 
-        // Step 2 -- Calculate amountClaimed
+        // Step 2 -- Calculate amountClaimed, store in state
 
         OwnerCappedDistGenius memory dist
             = _ownerCappedDistGenius(auction.highestBid);
@@ -921,36 +921,10 @@ contract Auctions is GeniusCore {
 
         auctionStorage[index] = auction;
 
-
         // Step 3: Release tokens to the prior owner
 // TODO -- review if this is the functionality we want to use to transfer
         _v2genius.admit(auction.owner, dist.owner);
 
-// older version of transfer using batch
-//        IERC1618.AccountingEntry[] memory journal = new IERC1618.AccountingEntry[](1);
-//        IERC1618.TransferEvent[] memory txs = new IERC1618.TransferEvent[](1);
-//
-//        journal[0] =
-//            IERC1618.AccountingEntry({
-//            account: auction.owner,
-//            normal: int88(int(dist.owner)),
-//            mining: 0,
-//            exiled: -int88(int(dist.owner)),
-//            none: 0
-//            })
-//        ;
-//
-//        txs[0]  =
-//            IERC1618.TransferEvent({
-//            from: EXILED_ACCOUNT,
-//            to: auction.owner,
-//            value: dist.owner
-//            })
-//        ;
-//
-//        _v2genius.batch(journal, txs);
-
-// TODO -- decide if we want to emit an event (Step 4)
     }
 
 /**
