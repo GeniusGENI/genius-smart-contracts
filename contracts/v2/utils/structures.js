@@ -345,18 +345,66 @@ class OwnerCappedDistCredit {
 
 }
 
-
 class MinerCollateralAuctionStorage {
-  constructor(highestBidder, highestBid, biddingFees, totalBids, endingOn, minerKey, owner, collateral) {
-    this.highestBidder = highestBidder;
-    this.highestBid = highestBid;
-    this.biddingFees = biddingFees;
-    this.totalBids = totalBids;
-    this.endingOn = endingOn;
-    this.minerKey = minerKey;
-    this.owner = owner;
-    this.collateral = collateral;
-  }
+    constructor(
+        highestBidder = NULL_ADDRESS,
+        highestBid = BigNumber.from(0),
+        biddingFees = BigNumber.from(0),
+        totalBids = BigNumber.from(0),
+        endingOn = BigNumber.from(0),
+        minerKey = BigNumber.from(0),
+        owner = NULL_ADDRESS,
+        collateral = NULL_ADDRESS,
+        amountClaimed = BigNumber.from(0),
+        unusedTwo = BigNumber.from(0)
+    ) {
+        this.highestBidder = this.validateAddress(highestBidder);
+        this.highestBid = highestBid;
+        this.biddingFees = biddingFees;
+        this.totalBids = totalBids;
+        this.endingOn = endingOn;
+        this.minerKey = minerKey;
+        this.owner = this.validateAddress(owner);
+        this.collateral = this.validateAddress(collateral);
+        this.amountClaimed = amountClaimed;
+        this.unusedTwo = unusedTwo;
+    }
+
+    // Function to validate Ethereum addresses
+    validateAddress(value) {
+        if (ethers.utils.isAddress(value)) {
+            return value;
+        } else {
+            throw new Error(`Invalid address: ${value}`);
+        }
+    }
+
+    // Setter for highestBidder with validation
+    set highestBidder(value) {
+        this._highestBidder = this.validateAddress(value);
+    }
+
+    get highestBidder() {
+        return this._highestBidder;
+    }
+
+    // Setter for owner with validation
+    set owner(value) {
+        this._owner = this.validateAddress(value);
+    }
+
+    get owner() {
+        return this._owner;
+    }
+
+    // Setter for collateral with validation
+    set collateral(value) {
+        this._collateral = this.validateAddress(value);
+    }
+
+    get collateral() {
+        return this._collateral;
+    }
 }
 
 class MinerCredit {

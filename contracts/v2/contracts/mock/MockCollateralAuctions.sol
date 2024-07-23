@@ -53,7 +53,7 @@ import "../CollateralAuctions.sol";
  *
  ******************************************************************************/
 
-contract MockAuctions is CollateralAuctions {
+contract MockCollateralAuctions is CollateralAuctions {
     /***************************************************************************
      *
      * Contract Construction: will always go at the top of the contract!
