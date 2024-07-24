@@ -325,6 +325,7 @@ describe("Auctions Contract", function () {
 
             // "perCent" out of 1000
             const afterPrice = await vault.price(dai.address);
+            console.log({afterPrice});
             const floorBidGeniusValue = ethers.BigNumber.from(10).pow(9).mul(floorBid).div(afterPrice);
             console.log({floorBidGeniusValue});
 //            expect(floorBid.div(expectedGenius)*1000, "first bid is about 9% of collateral").to.be.closeTo(90,3);
