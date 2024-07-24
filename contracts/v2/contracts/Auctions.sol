@@ -259,7 +259,6 @@ contract Auctions is AuctionsAbstract {
         internal override {
 
         _v2genius.exile(msg.sender, auction.highestBid);
-
     }
 
     function _bidAfter(MinerCollateralAuctionStorage memory auction,

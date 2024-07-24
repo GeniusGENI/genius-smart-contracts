@@ -227,7 +227,7 @@ describe("Auctions Contract", function () {
             const minerNewEvent = myEvents[0];
 
             const minerKey = miningCreditIssuedEvent.args.minerKey;
-            let minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
+            let minerStorage = new MinerStorage(... (await miners.connect(addr1).minerStorage(addr1.address, minerKey)));
 
             const expectedGenius = ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(issueRate);
             const calculatedRewardShares = geniusCalculator.calculateRewardShares(expectedGenius,
@@ -308,7 +308,7 @@ describe("Auctions Contract", function () {
                   event => event.event === "MinerCollateralAuctionOffered");
 
             // get details of minerStorage
-            let minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
+            let minerStorage = new MinerStorage(... (await miners.connect(addr1).minerStorage(addr1.address, minerKey)));
             let auctionStorageLength = await cAuctions.auctionStorageLength();
             let auctionIndex = auctionStorageLength.sub(1);
 
@@ -384,7 +384,7 @@ describe("Auctions Contract", function () {
 
             it("should revert with EInvalidMinerForAuction when currentDay >= ( startDay + Promise Days)", async function () {
                 // get minerEndDay in order to advance time beyond it
-                const minerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
+                const minerStorage = new MinerStorage(... (await miners.connect(addr1).minerStorage(addr1.address, minerKey)));
                 const minerEndDay = minerStorage.startDay + minerStorage.promiseDays;
 
                 // Get current genius day
@@ -458,7 +458,7 @@ describe("Auctions Contract", function () {
 
             it("canceling bid-on auction reverts with EUnauthorized", async function () {
                 const auctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
-                const actualMinerStorage = await miners.connect(addr1).getMiner(addr1.address, minerKey)
+                const actualMinerStorage = await miners.connect(addr1).minerStorage(addr1.address, minerKey)
 
                 const bal1 = await dai.balanceOf(addr1.address);
                 const bal2 = await dai.balanceOf(addr2.address);
@@ -1271,7 +1271,8 @@ describe("Auctions Contract", function () {
                         auctionOwnerInitBal = await dai.balanceOf(auctionOwnerAddress);
                         initialSupply = new ERC1618Supply(... (await genius.supply()));
                         initialTodayStorage = new TodayStorage(... (await calendar.today()));
-                        initialMinerStorage = new MinerStorage(... (await miners.connect(addr1).getMiner(addr1.address, minerKey)));
+                        initialMinerStorage = new MinerStorage(... (await miners.connect(addr1)
+                            .minerStorage(addr1.address, minerKey)));
                         initialBalFirstBidder = await dai.balanceOf(addr2.address);
                         vaultOrRewardsInitBal = await dai.balanceOf(
                                                  PHASE_THREE ? vault.address : GENIUS_CONTRACT_NFT_ROYALTIES);
@@ -1395,7 +1396,7 @@ describe("Auctions Contract", function () {
                         // Check the event arguments
                         const { newMinerKey } = miningAuctionTransferEvent.args;
                         const newMinerStorage = new MinerStorage(... (await miners.connect(addr1)
-                                                    .getMiner(newBidder.address, newMinerKey)));
+                                                    .minerStorage(newBidder.address, newMinerKey)));
 
                         // Should be equal except state
                         expect(newMinerStorage.state, "state mismatch").to.be.equal(32); // 6th bit: transferred
@@ -1432,7 +1433,7 @@ describe("Auctions Contract", function () {
                     });
 
                     // TODO -- this is failing because collateral Auctions is not whitelisted in nft controller
-                    it("should emit GenftReady event when msg.sender is auction non-owner, nft option=true", async function () {
+                    it("should emit GenftNewClaim event when msg.sender is auction non-owner, nft option=true", async function () {
                          // transfer the auction
                         let myTx = await cAuctions.connect(addr2).transfer(auctionIndex, ruAccess, acct, beneficiary, 1);
 
@@ -1441,12 +1442,12 @@ describe("Auctions Contract", function () {
                         let events = txReceipt.events;
 
                         // Assuming 'events' is an array of events from the transaction
-//                        const genftReadyEvent = events.find(event => event.event === "GenftReady");
-                        const myEvents = await getEventsByName(nftContract, txReceipt, "GenftReady");
+//                        const genftReadyEvent = events.find(event => event.event === "GenftNewClaim");
+                        const myEvents = await getEventsByName(nftContract, txReceipt, "GenftNewClaim");
                         const genftReadyEvent = myEvents[0];
 
-                        // Check if the GenftReady event was emitted
-                        expect(genftReadyEvent, "GenftReady event not found").to.not.be.undefined;
+                        // Check if the GenftNewClaim event was emitted
+                        expect(genftReadyEvent, "GenftNewClaim event not found").to.not.be.undefined;
 
                         const block = (await ethers.provider.getBlock("latest"));
 
@@ -1461,7 +1462,7 @@ describe("Auctions Contract", function () {
                         expect(genftReadyEvent.args.readyBlock, "ReadyBlock mismatch").to.equal(expectedReadyBlock);
                     });
 
-                    it("should NOT emit GenftReady event when msg.sender is auction owner, nft option=true", async function () {
+                    it("should NOT emit GenftNewClaim event when msg.sender is auction owner, nft option=true", async function () {
                          // transfer the auction
                         let myTx = await cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, acct, beneficiary, 1);
 
@@ -1471,16 +1472,16 @@ describe("Auctions Contract", function () {
 
                         // Assuming 'events' is an array of events from the transaction
 
-                        const myEvents = await getEventsByName(nftContract, txReceipt, "GenftReady");
+                        const myEvents = await getEventsByName(nftContract, txReceipt, "GenftNewClaim");
                         const genftReadyEvent = myEvents[0];
 
-//                        const genftReadyEvent = events.find(event => event.event === "GenftReady");
+//                        const genftReadyEvent = events.find(event => event.event === "GenftNewClaim");
 
-                        // Check if the GenftReady event was emitted
-                        expect(genftReadyEvent, "GenftReady event found").to.be.undefined;
+                        // Check if the GenftNewClaim event was emitted
+                        expect(genftReadyEvent, "GenftNewClaim event found").to.be.undefined;
                     });
 
-                    it("should NOT emit GenftReady event when when msg.sender is auction owner, nft option=false", async function () {
+                    it("should NOT emit GenftNewClaim event when when msg.sender is auction owner, nft option=false", async function () {
                          // transfer the auction
                         let myTx = await cAuctions.connect(addr2).transfer(auctionIndex, ruAccess, acct, beneficiary, 0);
 
@@ -1489,16 +1490,16 @@ describe("Auctions Contract", function () {
                         let events = txReceipt.events;
 
                         // Assuming 'events' is an array of events from the transaction
-                        const myEvents = await getEventsByName(nftContract, txReceipt, "GenftReady");
+                        const myEvents = await getEventsByName(nftContract, txReceipt, "GenftNewClaim");
                         const genftReadyEvent = myEvents[0];
 
-//                        const genftReadyEvent = events.find(event => event.event === "GenftReady");
+//                        const genftReadyEvent = events.find(event => event.event === "GenftNewClaim");
 
-                        // Check if the GenftReady event was emitted
-                        expect(genftReadyEvent, "GenftReady event found").to.be.undefined;
+                        // Check if the GenftNewClaim event was emitted
+                        expect(genftReadyEvent, "GenftNewClaim event found").to.be.undefined;
                     });
 
-                    it("should NOT emit GenftReady event when when msg.sender is auction non-owner, nft option=false", async function () {
+                    it("should NOT emit GenftNewClaim event when when msg.sender is auction non-owner, nft option=false", async function () {
                          // transfer the auction
                         let myTx = await cAuctions.connect(addr2).transfer(auctionIndex, ruAccess, acct, beneficiary, 0);
 
@@ -1507,13 +1508,13 @@ describe("Auctions Contract", function () {
                         let events = txReceipt.events;
 
                         // Assuming 'events' is an array of events from the transaction
-                        const myEvents = await getEventsByName(nftContract, txReceipt, "GenftReady");
+                        const myEvents = await getEventsByName(nftContract, txReceipt, "GenftNewClaim");
                         const genftReadyEvent = myEvents[0];
 
-//                        const genftReadyEvent = events.find(event => event.event === "GenftReady");
+//                        const genftReadyEvent = events.find(event => event.event === "GenftNewClaim");
 
-                        // Check if the GenftReady event was emitted
-                        expect(genftReadyEvent, "GenftReady event found").to.be.undefined;
+                        // Check if the GenftNewClaim event was emitted
+                        expect(genftReadyEvent, "GenftNewClaim event found").to.be.undefined;
                     });
                 }); // end "NFT flag set true"
             }); // end "successful transfer"

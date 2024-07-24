@@ -390,14 +390,6 @@ contract AuctionsAbstract is GeniusCore {
 // only be writing at most 2 slots (instead of 3) , sooooo?
         collateralAuction[index] = auction;
 
-        // STEP 4: send the user's token collateral to this contract! :)
-// TODO: implement: if the collateral is the Native Token, handle that instead!
-        if (!IERC20(auction.collateral)
-            .transferFrom(msg.sender, address(this), auction.highestBid))
-        {
-            revert ETransfer(address(this), auction.highestBid);
-        }
-
         emit CollateralAuctionFirstBid(
             auction.collateral,
             auction.owner,
@@ -589,7 +581,11 @@ contract AuctionsAbstract is GeniusCore {
         _removeAuction(index, collateralAuction.length);
 
 // TODO -- decide what to do with treasury
-        address treasury;
+// We can likely not send "treasury" via this function
+// since it seems to only be for auctions.sol
+// if so, we could simply store and update it there
+// However, I am not sure how it works.
+        address treasury = msg.sender;
         (uint256 pownerTokens, uint256 extraRevenue) =
             _transferAfter(auction, treasury, mintNft);
 
