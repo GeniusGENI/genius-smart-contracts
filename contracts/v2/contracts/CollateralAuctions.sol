@@ -247,6 +247,17 @@ contract CollateralAuctions is AuctionsAbstract {
         _v2nftController.burnGenft(msg.sender, genftId);
     }
 
+    function _firstBidAfter(MinerCollateralAuctionStorage memory auction)
+        internal override {
+// TODO: implement: if the collateral is the Native Token, handle that instead!
+        if (!IERC20(auction.collateral)
+            .transferFrom(msg.sender, address(this), auction.highestBid))
+        {
+            revert ETransfer(address(this), auction.highestBid);
+        }
+
+    }
+
 
     function _bidAfter(MinerCollateralAuctionStorage memory auction,
         uint256 _receiving) internal override {
@@ -277,7 +288,7 @@ contract CollateralAuctions is AuctionsAbstract {
         MinerCollateralAuctionStorage memory auction,
         address treasury,
         bool mintNft
-    ) internal override returns (uint256 powerTokens, uint256 extraRevenue) {
+    ) internal override returns (uint256 pownerTokens, uint256 extraRevenue) {
 
             // TODO:
             // Add the Registered User in the first CCC!

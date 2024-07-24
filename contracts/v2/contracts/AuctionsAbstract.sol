@@ -252,6 +252,15 @@ contract AuctionsAbstract is GeniusCore {
     /**
      * @dev Offers the msg.sender's miner for auction bidding for any token
      * currently allowed in the Genius Vault.
+     * @param minerKey The unique identifier for the miner.
+     * @param token The address of the token to be used for bidding.
+     * @param genftId The ID of the GENFT token.
+     *
+     * Requirements:
+     * - Only tokens that are actively issuing credit in the Genius Vault can be used as collateral.
+     * - The auctionOfferMiner function in the Miners contract will be called to set the initial highest bid.
+     *
+     * Emits a {MinerCollateralAuctionOffered} event.
      */
     function offerMiner(uint256 minerKey, address token, uint256 genftId)
         external nonReentrant
@@ -344,7 +353,22 @@ contract AuctionsAbstract is GeniusCore {
 // TODO: need firstBid that is a PERMIT!
 // ...and the DAI permit :)
 
-    function firstBid(uint256 index, uint256 _bid)
+    /**
+     * @notice Places the first bid on a specific miner collateral auction.
+     * @dev This function allows the first bidder to place a bid on a miner collateral auction.
+     * It verifies that there are no previous bids and updates the auction's state accordingly.
+     * The collateral tokens are transferred from the bidder to this contract.
+     * The function emits the `CollateralAuctionFirstBid` event upon successful bidding.
+     * @param index The index of the auction in the `collateralAuction` array.
+     * Requirements:
+     * - The auction must not have any previous bids.
+     * - The collateral token transfer from the bidder to this contract must succeed.
+     * Emits a {CollateralAuctionFirstBid} event.
+     * Reverts:
+     * - If the auction already has a bidder.
+     * - If the collateral token transfer fails.
+     */
+    function firstBid(uint256 index)
         external prohibitFirstIndex(index)
     {
         // STEP 1: verify that this is the first bidder
@@ -352,11 +376,6 @@ contract AuctionsAbstract is GeniusCore {
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
         if (auction.highestBidder != address(0)) {
             revert EMustBid();
-        }
-
-        // STEP 2: and verify that the bid is valid
-        if (_bid == 0) {
-            revert EInvalidBid();
         }
 
         // STEP 3: accept the first bid amount!  There is no need to set the
@@ -371,14 +390,6 @@ contract AuctionsAbstract is GeniusCore {
 // only be writing at most 2 slots (instead of 3) , sooooo?
         collateralAuction[index] = auction;
 
-        // STEP 4: send the user's token collateral to this contract! :)
-// TODO: implement: if the collateral is the Native Token, handle that instead!
-        if (!IERC20(auction.collateral)
-            .transferFrom(msg.sender, address(this), auction.highestBid))
-        {
-            revert ETransfer(address(this), auction.highestBid);
-        }
-
         emit CollateralAuctionFirstBid(
             auction.collateral,
             auction.owner,
@@ -389,12 +400,33 @@ contract AuctionsAbstract is GeniusCore {
         );
 
         _firstBidAfter(auction);
-
     }
 
 // TODO: need firstBid that is a PERMIT!
 // ...and the DAI permit :)
 
+    /**
+     * @notice Places a bid on a specific miner collateral auction.
+     * @dev This function allows users to place bids on an active miner collateral auction.
+     * It verifies that the auction is ongoing and the bid amount is valid.
+     * The collateral tokens are transferred from the bidder to this contract.
+     * The function emits the `CollateralAuctionBid` event upon successful bidding.
+     * @param index The index of the auction in the `collateralAuction` array.
+     * @param _bid The bid amount to be placed.
+     * Requirements:
+     * - The bid amount must not exceed the maximum allowed value for `uint104`.
+     * - The auction must already have a first bidder.
+     * - The auction must not have ended.
+     * - The new bid must be higher than the current highest bid.
+     * - The collateral token transfer from the bidder to this contract must succeed.
+     * Emits a {CollateralAuctionBid} event.
+     * Reverts:
+     * - If the bid amount exceeds the maximum allowed value.
+     * - If the auction does not have a first bidder.
+     * - If the auction has ended.
+     * - If the new bid is not higher than the current highest bid.
+     * - If the collateral token transfer fails.
+     */
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
@@ -491,6 +523,26 @@ contract AuctionsAbstract is GeniusCore {
 
     }
 
+    /**
+     * @notice Transfers ownership of a miner after the auction has ended.
+     * @dev This function allows the transfer of ownership of a miner to the highest bidder
+     * after the auction has ended. It ensures the auction has ended and the caller is authorized
+     * to transfer the miner. It emits a `MinerCollateralAuctionTransfer` event upon successful transfer.
+     * @param index The index of the auction in the `collateralAuction` array.
+     * @param ruAccess A boolean indicating if the Registered User (RU) has access.
+     * @param acct The account associated with the miner.
+     * @param beneficiary The address of the beneficiary to receive the auction proceeds.
+     * @param mintNft A boolean indicating whether to mint an NFT for the new owner.
+     * Requirements:
+     * - The auction must have started and the index must be valid.
+     * - The auction must have ended before the transfer can occur.
+     * - Only the original owner can transfer within the first 24 hours after the auction ends.
+     * Emits a {MinerCollateralAuctionTransfer} event.
+     * Reverts:
+     * - If the auction has not started or the index is invalid.
+     * - If the auction is still in progress.
+     * - If the caller is unauthorized to transfer within the first 24 hours after auction end.
+     */
     function transfer(
 // TODO: pack this shiz
         uint256 index,
@@ -529,8 +581,12 @@ contract AuctionsAbstract is GeniusCore {
         _removeAuction(index, collateralAuction.length);
 
 // TODO -- decide what to do with treasury
-        address treasury;
-        (uint256 powerTokens, uint256 extraRevenue) =
+// We can likely not send "treasury" via this function
+// since it seems to only be for auctions.sol
+// if so, we could simply store and update it there
+// However, I am not sure how it works.
+        address treasury = msg.sender;
+        (uint256 pownerTokens, uint256 extraRevenue) =
             _transferAfter(auction, treasury, mintNft);
 
 
@@ -548,12 +604,17 @@ contract AuctionsAbstract is GeniusCore {
             ),
 
             auction.highestBid,
-            uint104(powerTokens),
+            uint104(pownerTokens),
             uint104(extraRevenue)
         );
 
     }
 
+    /**
+     * @notice Returns the length of the collateral auction storage array.
+     * @dev This function provides the current number of auctions stored in the `collateralAuction` array.
+     * @return The number of auctions in the `collateralAuction` array.
+     */
     function auctionStorageLength() external view returns(uint256) {
         return collateralAuction.length;
     }
@@ -577,6 +638,8 @@ contract AuctionsAbstract is GeniusCore {
     /**
      * @dev Default implementation of _offerMinerAfter does nothing.
      * Can be overridden by derived contracts if needed.
+     * @param auction The MinerCollateralAuctionStorage struct containing the auction details.
+     * @param genftId The ID of the GENFT token.
      */
     function _offerMinerAfter(MinerCollateralAuctionStorage memory auction, uint256 genftId) internal virtual {
         // Default implementation: do nothing
@@ -585,6 +648,7 @@ contract AuctionsAbstract is GeniusCore {
     /**
      * @dev Default implementation of _cancelAfter does nothing.
      * Can be overridden by derived contracts if needed.
+     * @param auction The MinerCollateralAuctionStorage struct containing the auction details.
      */
     function _cancelAfter(MinerCollateralAuctionStorage memory auction)
         internal virtual {
@@ -594,6 +658,7 @@ contract AuctionsAbstract is GeniusCore {
     /**
      * @dev Default implementation of _firstBidAfter does nothing.
      * Can be overridden by derived contracts if needed.
+     * @param auction The MinerCollateralAuctionStorage struct containing the auction details.
      */
     function _firstBidAfter(MinerCollateralAuctionStorage memory auction)
         internal virtual {
@@ -603,6 +668,8 @@ contract AuctionsAbstract is GeniusCore {
     /**
      * @dev Default implementation of _bidAfter does nothing.
      * Can be overridden by derived contracts if needed.
+     * @param auction The MinerCollateralAuctionStorage struct containing the auction details.
+     * @param _receiving The amount of collateral received.
      */
     function _bidAfter(MinerCollateralAuctionStorage memory auction,
         uint256 _receiving) internal virtual {
@@ -612,18 +679,34 @@ contract AuctionsAbstract is GeniusCore {
     /**
      * @dev Default implementation of _transferAfter does nothing and returns default values.
      * Can be overridden by derived contracts if needed.
+     * @param auction The MinerCollateralAuctionStorage struct containing the auction details.
+     * @param treasury The address of the treasury.
+     * @param mintNft Boolean indicating whether to mint an NFT.
+     * @return pownerTokens The amount of power tokens distributed.
+     * @return extraRevenue The amount of extra revenue generated.
      */
     function _transferAfter(
         MinerCollateralAuctionStorage memory auction,
         address treasury,
         bool mintNft
-    ) internal virtual returns (uint256 powerTokens, uint256 extraRevenue) {
+    ) internal virtual returns (uint256 pownerTokens, uint256 extraRevenue) {
         // Default implementation: return default values
         return (0, 0);
     }
 
     // non abstract
 
+    /**
+     * @notice Removes an auction from the `collateralAuction` array.
+     * @dev This function removes an auction from the `collateralAuction` array by replacing the auction
+     * at the specified `index` with the last auction in the array and then popping the last element.
+     * The function uses unchecked operations to optimize gas usage.
+     * @param index The index of the auction to be removed.
+     * @param length The current length of the `collateralAuction` array.
+     * Requirements:
+     * - The `index` must be less than the length of the array.
+     * Emits no events.
+     */
     function _removeAuction(uint256 index, uint256 length) internal {
         unchecked {
             if (index < length - 1) {

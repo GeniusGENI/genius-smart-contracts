@@ -17,6 +17,9 @@ import "./erc1155enu/token/ERC1155/enumerable/ERC1155Enumerable.sol";
 import "./erc1155enu/token/ERC1155/metadata/ERC1155Metadata.sol";
 import {IERC165, ERC165, ERC165Storage} from "./erc1155enu/introspection/ERC165.sol";
 
+// TODO -- review do we want to import these through parameters?
+import "../AllContracts.sol";
+
 /**
  * @notice DEPRECATED.
  *
@@ -231,9 +234,13 @@ IERC1155Receiver
         //      -> Miners
 
         // TODO: only 'miners' and RRC
+// TODO -- pretty expensive to access all these state vars! Consider replacing with constants.
         if (msg.sender != minersAddress &&
-        msg.sender != royaltyAddress &&
-            msg.sender != calendarAddress)
+            msg.sender != royaltyAddress &&
+            msg.sender != calendarAddress &&
+//            msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS &&
+            msg.sender != GENIUS_CONTRACT_NFT_CONTROLLER
+        )
 //            msg.sender != geniAddress)
         {
             revert ErrorUnauthorized();
