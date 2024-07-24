@@ -277,7 +277,7 @@ contract CollateralAuctions is AuctionsAbstract {
         MinerCollateralAuctionStorage memory auction,
         address treasury,
         bool mintNft
-    ) internal override returns (uint256 powerTokens, uint256 extraRevenue) {
+    ) internal override returns (uint256 pownerTokens, uint256 extraRevenue) {
 
             // TODO:
             // Add the Registered User in the first CCC!

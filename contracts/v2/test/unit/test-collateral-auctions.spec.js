@@ -55,6 +55,9 @@ describe("Auctions Contract", function () {
         editionContractV2 = myContracts.v2.editionContractV2;
         v2Contracts = myContracts.v2;
 
+        console.log(cAuctions.address)
+        console.log(editionContractV2.address)
+
 //        token = await hre.ethers.getContractFactory('contracts/v2/contracts/mocks/simpleToken.sol:SimpleToken', {signer: owner});
 //        token = await token.deploy();
 //        await token.deployed();
@@ -185,7 +188,7 @@ describe("Auctions Contract", function () {
 
         it("should emit MinerNew event with", async function () {
 //            const event = events.find(event => event.event === "MinerNew");
-            const myEvents = getEventsByName(miners, rec, "MinerNew");
+            const myEvents = await getEventsByName(miners, rec, "MinerNew");
             const event = myEvents[0];
 
             await expect(event).to.not.be.undefined;
@@ -220,7 +223,7 @@ describe("Auctions Contract", function () {
             const miningCreditIssuedEvent = events.find(event => event.event === "MiningCreditIssued");
 //            const minerNewEvent = events.find(event => event.event === 'MinerNew');
 
-            const myEvents = getEventsByName(miners, rec, "MinerNew");
+            const myEvents = await getEventsByName(miners, rec, "MinerNew");
             const minerNewEvent = myEvents[0];
 
             const minerKey = miningCreditIssuedEvent.args.minerKey;
@@ -271,7 +274,7 @@ describe("Auctions Contract", function () {
             const rec = await tx.wait();
             events = rec.events;
 
-            const myEvents = getEventsByName(miners, rec, "MinerNew");
+            const myEvents = await getEventsByName(miners, rec, "MinerNew");
             const minerNewEvent = myEvents[0];
             minerKey = minerNewEvent.args.minerKey;
 
@@ -422,7 +425,7 @@ describe("Auctions Contract", function () {
             const rec = await tx.wait();
             events = rec.events;
 
-            const myEvents = getEventsByName(miners, rec, "MinerNew");
+            const myEvents = await getEventsByName(miners, rec, "MinerNew");
             const minerNewEvent = myEvents[0];
             minerKey = minerNewEvent.args.minerKey;
 
@@ -495,7 +498,7 @@ describe("Auctions Contract", function () {
                 const rec = await tx.wait();
                 events = rec.events;
 
-                const myEvents = getEventsByName(miners, rec, "MinerNew");
+                const myEvents = await getEventsByName(miners, rec, "MinerNew");
                 const minerNewEvent = myEvents[0];
                 secondMinerKey = minerNewEvent.args.minerKey;
 //                const secondMinerKey = events.find(event => event.event === "MinerNew").args.minerKey;
@@ -551,7 +554,7 @@ describe("Auctions Contract", function () {
             const rec = await tx.wait();
             events = rec.events;
 
-            const myEvents = getEventsByName(miners, rec, "MinerNew");
+            const myEvents = await getEventsByName(miners, rec, "MinerNew");
             const minerNewEvent = myEvents[0];
             minerKey = minerNewEvent.args.minerKey;
 
@@ -737,7 +740,7 @@ describe("Auctions Contract", function () {
             const rec = await tx.wait();
             events = rec.events;
 
-            const myEvents = getEventsByName(miners, rec, "MinerNew");
+            const myEvents = await getEventsByName(miners, rec, "MinerNew");
             const minerNewEvent = myEvents[0];
             minerKey = minerNewEvent.args.minerKey;
 
@@ -756,19 +759,23 @@ describe("Auctions Contract", function () {
             let auctionStorage = new MinerCollateralAuctionStorage(
                                         ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
 
+            console.log("--------------C");
             // approve cAuctions to transfer dai
             highestBid = auctionStorage.highestBid;
             await dai.connect(addr2).approve(cAuctions.address, highestBid);
 
+            console.log("--------------C1");
             //  first bid
             await cAuctions.connect(addr2).firstBid(auctionIndex);
 
+            console.log("--------------C2");
             // assign new bidder
             newBidder = addrs[0];
 
             // give tokens
             const daiBal = await dai.balanceOf(owner.address);
             await dai.transfer(newBidder.address, daiBal.div(2));
+            console.log("--------------D");
 
             // set allowance
             await dai.connect(newBidder).approve(cAuctions.address, highestBid.add(1));
@@ -837,7 +844,7 @@ describe("Auctions Contract", function () {
                 const rec = await tx.wait();
                 const events = rec.events;
 
-                const myEvents = getEventsByName(miners, rec, "MinerNew");
+                const myEvents = await getEventsByName(miners, rec, "MinerNew");
                 const minerNewEvent = myEvents[0];
                 minerKey = minerNewEvent.args.minerKey;
 //                const minerKey = events.find(event => event.event === "MinerNew").args.minerKey;
@@ -1062,7 +1069,7 @@ describe("Auctions Contract", function () {
             const rec = await tx.wait();
             events = rec.events;
 
-            const myEvents = getEventsByName(miners, rec, "MinerNew");
+            const myEvents = await getEventsByName(miners, rec, "MinerNew");
             const minerNewEvent = myEvents[0];
             minerKey = minerNewEvent.args.minerKey;
 
@@ -1314,7 +1321,7 @@ describe("Auctions Contract", function () {
 
                     // TODO-- do this for multiple bids
                     it("Transfer events are correct", async function () {
-                        const transferEvents = getEventsByName(genius, txReceipt, "Transfer");
+                        const transferEvents = await getEventsByName(genius, txReceipt, "Transfer");
 
 //                        transferEvents = events.filter(event => event.event === "Transfer");
 
@@ -1439,7 +1446,7 @@ describe("Auctions Contract", function () {
 
                         // Assuming 'events' is an array of events from the transaction
 //                        const genftReadyEvent = events.find(event => event.event === "GenftReady");
-                        const myEvents = getEventsByName(nftContract, txReceipt, "GenftReady");
+                        const myEvents = await getEventsByName(nftContract, txReceipt, "GenftReady");
                         const genftReadyEvent = myEvents[0];
 
                         // Check if the GenftReady event was emitted
@@ -1468,7 +1475,7 @@ describe("Auctions Contract", function () {
 
                         // Assuming 'events' is an array of events from the transaction
 
-                        const myEvents = getEventsByName(nftContract, txReceipt, "GenftReady");
+                        const myEvents = await getEventsByName(nftContract, txReceipt, "GenftReady");
                         const genftReadyEvent = myEvents[0];
 
 //                        const genftReadyEvent = events.find(event => event.event === "GenftReady");
@@ -1486,7 +1493,7 @@ describe("Auctions Contract", function () {
                         let events = txReceipt.events;
 
                         // Assuming 'events' is an array of events from the transaction
-                        const myEvents = getEventsByName(nftContract, txReceipt, "GenftReady");
+                        const myEvents = await getEventsByName(nftContract, txReceipt, "GenftReady");
                         const genftReadyEvent = myEvents[0];
 
 //                        const genftReadyEvent = events.find(event => event.event === "GenftReady");
@@ -1504,7 +1511,7 @@ describe("Auctions Contract", function () {
                         let events = txReceipt.events;
 
                         // Assuming 'events' is an array of events from the transaction
-                        const myEvents = getEventsByName(nftContract, txReceipt, "GenftReady");
+                        const myEvents = await getEventsByName(nftContract, txReceipt, "GenftReady");
                         const genftReadyEvent = myEvents[0];
 
 //                        const genftReadyEvent = events.find(event => event.event === "GenftReady");
