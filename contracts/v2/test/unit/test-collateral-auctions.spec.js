@@ -27,7 +27,7 @@ const geniusOAWallet = new hre.ethers.Wallet(GENIUS_OA_PRIVATE_KEY, hre.ethers.p
 const PHASE_THREE = false;
 const GENIUS_CONTRACT_NFT_ROYALTIES = '0x0165878A594ca255338adfa4d48449f69242Eb8F';
 
-describe("Auctions Contract", function () {
+describe("Collateral Auctions Contract", function () {
     let Gift, Miners, Genius;
     let gift, miners, genius, calendar, cAuctions, vault, dai, nftContract, rewardsContract, v2Contracts;
     let owner, addr1, addr2, addrs;

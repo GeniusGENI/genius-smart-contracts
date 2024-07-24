@@ -671,9 +671,8 @@ describe("Auctions Contract", function () {
                     .to.be.equal(newBidder.address);
                 expect(auctionStorage.highestBid, "highestBid incorrect")
                     .to.be.equal(bidAmount);
-    // TODO --  bidding fees not orinially recorded. Review
-                expect(auctionStorage.biddingFees, "unused incorrect")
-                    .to.be.equal(0);
+                expect(auctionStorage.biddingFees, "biddingFees incorrect")
+                    .to.be.equal(initialAuctionStorage.highestBid.mul(1).div(1000));
                 expect(auctionStorage.totalBids, "highestBid incorrect")
                     .to.equal(2);
                 expect(auctionStorage.endingOn, "endingOn incorrect")
