@@ -759,23 +759,19 @@ describe("Auctions Contract", function () {
             let auctionStorage = new MinerCollateralAuctionStorage(
                                         ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
 
-            console.log("--------------C");
             // approve cAuctions to transfer dai
             highestBid = auctionStorage.highestBid;
             await dai.connect(addr2).approve(cAuctions.address, highestBid);
 
-            console.log("--------------C1");
             //  first bid
             await cAuctions.connect(addr2).firstBid(auctionIndex);
 
-            console.log("--------------C2");
             // assign new bidder
             newBidder = addrs[0];
 
             // give tokens
             const daiBal = await dai.balanceOf(owner.address);
             await dai.transfer(newBidder.address, daiBal.div(2));
-            console.log("--------------D");
 
             // set allowance
             await dai.connect(newBidder).approve(cAuctions.address, highestBid.add(1));
