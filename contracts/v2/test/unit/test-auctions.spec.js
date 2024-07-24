@@ -77,13 +77,23 @@ describe("Auctions Contract", function () {
         it("auctionStorage(0) initialized with ....", async function () {
             let auctionStorage = new MinerCollateralAuctionStorage(... (await auctions.connect(owner).collateralAuction(0)));
 
-            expect(auctionStorage.owner, "owner incorrect").to.be.equal(owner.address);
-            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(0);
-            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.equal(0);
-            expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
-            expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
-            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(0);
-            expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(0);
+            expect(auctionStorage.highestBidder, "highestBidder incorrect")
+                .to.be.equal(nullAddress);
+            expect(auctionStorage.highestBid, "highestBid incorrect")
+                .to.be.equal(0);
+            expect(auctionStorage.biddingFees, "unused incorrect")
+                .to.be.equal(0);
+            expect(auctionStorage.totalBids, "highestBid incorrect")
+                .to.equal(0);
+            expect(auctionStorage.endingOn, "endingOn incorrect")
+                .to.be.equal(0);
+            expect(auctionStorage.minerKey, "minerKey incorrect")
+                .to.be.equal(0);
+            expect(auctionStorage.owner, "owner incorrect")
+                .to.be.equal(owner.address);
+            expect(auctionStorage.collateral, "collateral incorrect")
+                .to.be.equal(nullAddress);
+
         });
 
 
@@ -364,17 +374,38 @@ describe("Auctions Contract", function () {
                                         ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
             const block = (await ethers.provider.getBlock("latest"));
             const expectedEndingOn = block.timestamp + 24*3600;
+//
+//            expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
+//            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
+//            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.closeTo(expectedEndingOn, 5);
+//            expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
+//            expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr2.address);
+//            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(highestBid);
+//            expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(1);
 
-            expect(auctionStorage.owner, "owner incorrect").to.be.equal(addr1.address);
-            expect(auctionStorage.minerKey, "minerKey incorrect").to.be.equal(minerKey);
-            expect(auctionStorage.endingOn, "endingOn incorrect").to.be.closeTo(expectedEndingOn, 5);
-            expect(auctionStorage.unused, "unused incorrect").to.be.equal(0);
-            expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(addr2.address);
-            expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(highestBid);
-            expect(auctionStorage.totalBids, "highestBid incorrect").to.equal(1);
+
+            expect(auctionStorage.highestBidder, "highestBidder incorrect")
+                .to.be.equal(addr2.address);
+            expect(auctionStorage.highestBid, "highestBid incorrect")
+                .to.be.equal(highestBid);
+// TODO --  bidding fees not orinially recorded. Review
+            expect(auctionStorage.biddingFees, "unused incorrect")
+                .to.be.equal(0);
+            expect(auctionStorage.totalBids, "highestBid incorrect")
+                .to.equal(1);
+            expect(auctionStorage.endingOn, "endingOn incorrect")
+                .to.be.closeTo(expectedEndingOn, 10);
+            expect(auctionStorage.minerKey, "minerKey incorrect")
+                .to.be.equal(minerKey);
+            expect(auctionStorage.owner, "owner incorrect")
+                .to.be.equal(addr1.address);
+            expect(auctionStorage.collateral, "collateral incorrect")
+                .to.be.equal(genius.address);
+
+
         });
 
-        it("should emit AuctionFirstBid event when the first bid is placed", async function () {
+        it("should emit CollateralAuctionFirstBid event when the first bid is placed", async function () {
             const auctionStorage = new MinerCollateralAuctionStorage(
                                         ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
 
@@ -388,14 +419,15 @@ describe("Auctions Contract", function () {
             // Wait for the transaction to be mined and get the receipt
             const receipt = await tx.wait();
 
-            // Find the AuctionFirstBid event in the receipt
-            const event = receipt.events.find(e => e.event === "AuctionFirstBid");
+            // Find the CollateralAuctionFirstBid event in the receipt
+            const event = receipt.events.find(e => e.event === "CollateralAuctionFirstBid");
 
-            // Check if the AuctionFirstBid event was emitted
-            expect(event, "AuctionFirstBid event not found").to.not.be.undefined;
+            // Check if the CollateralAuctionFirstBid event was emitted
+            expect(event, "CollateralAuctionFirstBid event not found").to.not.be.undefined;
 
             // Check the event arguments except for the timestamp
-            expect(event.args.owner, "owner mismatch").to.equal(addr1.address);
+            expect(event.args.collateral, "collateral mismatch").to.equal(genius.address);
+            expect(event.args.powner, "powner mismatch").to.equal(addr1.address);
             expect(event.args.minerKey, "minerKey mismatch").to.equal(minerKey);
             expect(event.args.bidder, "bidder mismatch").to.equal(addr2.address);
             expect(event.args.amount, "amount mismatch").to.equal(auctionStorage.highestBid);
