@@ -261,11 +261,8 @@ contract Auctions is AuctionsAbstract {
         _v2genius.exile(msg.sender, auction.highestBid);
     }
 
-    function _bidAfter(MinerCollateralAuctionStorage memory auction,
-        uint256 _receiving) internal override {
-
-            address priorBidder = auction.highestBidder;
-            uint256 _bid = auction.highestBid;
+    function _bidAfter(address _priorBidder, uint256 _amountForPriorBidder,
+        uint256 _newBid, address _collateral) internal override {
 
 
             IERC1618.AccountingEntry[] memory journal
@@ -275,29 +272,29 @@ contract Auctions is AuctionsAbstract {
 // TODO: yea we could do ERC1618.batchTx :D <3
 
             journal[0] = IERC1618.AccountingEntry({
-                account: priorBidder,
-                normal: int88(int(_receiving)),
+                account: _priorBidder,
+                normal: int88(int(_amountForPriorBidder)),
                 mining: 0,
-                exiled: -int88(int(_receiving)),
+                exiled: -int88(int(_amountForPriorBidder)),
                 none: 0
             });
             txs[0] = IERC1618.TransferEvent({
                 from: EXILED_ACCOUNT,
-                to: priorBidder,
-                value: _receiving
+                to: _priorBidder,
+                value: _amountForPriorBidder
             });
 
             journal[1] = IERC1618.AccountingEntry({
                 account: msg.sender,
-                normal: -int88(int(_bid)),
+                normal: -int88(int(_newBid)),
                 mining: 0,
-                exiled: int88(int(_bid)),
+                exiled: int88(int(_newBid)),
                 none: 0
             });
             txs[1] = IERC1618.TransferEvent({
                 from: msg.sender,
                 to: EXILED_ACCOUNT,
-                value: _bid
+                value: _newBid
             });
 
             // STEP 4: handle accounting to return the prior bidder's funds,

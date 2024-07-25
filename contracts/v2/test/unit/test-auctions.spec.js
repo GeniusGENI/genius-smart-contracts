@@ -529,8 +529,8 @@ describe("Auctions Contract", function () {
                 await expect(auctions.connect(newBidder).bid(0, 1)).to.be.revertedWith("EFirstIndexProhibited");
             });
 
-            it("bidding over 2^80 - 1 reverts with EInvalidBid ", async function () {
-                let invalidBidAmount = ethers.BigNumber.from(2).pow(80);
+            it("bidding over 2^104 - 1 reverts with EInvalidBid ", async function () {
+                let invalidBidAmount = ethers.BigNumber.from(2).pow(104);
                 await expect(auctions.connect(newBidder).bid(auctionIndex, invalidBidAmount)).to.be.revertedWith("EInvalidBid");
             });
 
@@ -575,8 +575,9 @@ describe("Auctions Contract", function () {
             });
         }); // end "prohibited"
 
+// TODO -- add mintFreeHuge to mock (it is out there on some repo!)
         it("max bid ends auction", async function () {
-            const maxBid = ethers.BigNumber.from("2").pow(80).sub(1);
+            const maxBid = ethers.BigNumber.from("2").pow(104).sub(1);
             await genius.connect(newBidder).mintFreeHuge();
             await auctions.connect(newBidder).bid(auctionIndex, maxBid);
 
@@ -799,7 +800,7 @@ describe("Auctions Contract", function () {
 
             it("transferring twice reverts with EInvalidAuction", async function () {
                 await auctions.connect(addr2).firstBid(auctionIndex);
-                await advanceBlockchainTime(ethers.provider, 24*3600);
+                await advanceBlockchainTime(ethers.provider, 2*24*3600);
 
                 await auctions.connect(addr2).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
                              0);
@@ -826,7 +827,7 @@ describe("Auctions Contract", function () {
                 // we bid on the second auction to avoid a similar error
                 // firstBid first as bid argument is ignored
                 await auctions.connect(addr2).firstBid(newAuctionIndex);
-                await advanceBlockchainTime(ethers.provider, 24*3600);
+                await advanceBlockchainTime(ethers.provider, 2*24*3600);
 
                 const auctionStorageFirstBefore = new MinerCollateralAuctionStorage(
                                             ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));

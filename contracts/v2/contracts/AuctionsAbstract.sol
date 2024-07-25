@@ -508,6 +508,7 @@ contract AuctionsAbstract is GeniusCore {
             auction.biddingFees += uint96(auction.highestBid - receiving);
         }
 
+
 // TODO: is there a way to call the contract ONCE (instead of multiple CCCs) to
 // do batch transfers?
 
@@ -531,7 +532,7 @@ contract AuctionsAbstract is GeniusCore {
             auction.endingOn
         );
 
-        _bidAfter(auction, receiving);
+        _bidAfter(priorBidder, receiving, _bid, auction.collateral);
 
     }
 
@@ -563,6 +564,7 @@ contract AuctionsAbstract is GeniusCore {
         address beneficiary,
         bool mintNft
     ) external nonReentrant prohibitFirstIndex(index) {
+
         if (index > collateralAuction.length - 1){
             revert ErrorNoAuction();
         }
@@ -584,13 +586,15 @@ contract AuctionsAbstract is GeniusCore {
             revert EAuctionInProgress();
         }
 
-        // STEP 2: who can end the auction right now?  For the first 24 hours,
-        // only the original owner of the Miner may transfer -- this allows them
+
+        // STEP 2: who can end the auction right now?  For the first 24 hours
+        // after the auction has ended,
+        // only the auction winner may transfer the miner -- this allows them
         // to set any transfer variables now instead of later :D
-        if (block.timestamp < auction.endingOn + 1 days) {
-            if (msg.sender != auction.owner) {
+        // After those 24 hours, ANYONE can transfer
+        if (msg.sender != auction.highestBidder
+            && (block.timestamp < auction.endingOn + 1 days) ) {
                 revert EUnauthorized();
-            }
         }
 
         // STEP 4: remove this Miner from the auctions listing
@@ -684,11 +688,13 @@ contract AuctionsAbstract is GeniusCore {
     /**
      * @dev Default implementation of _bidAfter does nothing.
      * Can be overridden by derived contracts if needed.
-     * @param auction The MinerCollateralAuctionStorage struct containing the auction details.
-     * @param _receiving The amount of collateral received.
+     * @param _priorBidder The previous highestBidder
+     * @param _amountForPriorBidder The amount of tokens to send priorBidder.
+     * @param _newBid The amount of tokens to transfer from the new
+     *         highestBidder (msg.sender).
      */
-    function _bidAfter(MinerCollateralAuctionStorage memory auction,
-        uint256 _receiving) internal virtual {
+    function _bidAfter(address _priorBidder, uint256 _amountForPriorBidder,
+        uint256 _newBid, address _collateral) internal virtual {
         // Default implementation: do nothing
     }
 
