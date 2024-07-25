@@ -76,7 +76,7 @@ describe("Collateral Auctions Contract", function () {
         await dai.transfer(addr1.address, daiBal.div(4));
         await dai.transfer(addr2.address, daiBal.div(4));
 
-        amountForMiner = ethers.BigNumber.from("1000000000000"); // daiBal.div(100000000000000); // daiBal.div(1000);
+        amountForMiner = daiBal.div(1000); // daiBal.div(100000000000000); // daiBal.div(1000);
 
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
 
@@ -315,6 +315,9 @@ describe("Collateral Auctions Contract", function () {
             // get details of minerStorage
             auctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
 
+
+            console.log({dPrice})
+            console.log({amountForMiner})
             const expectedGenius = ethers.BigNumber.from(10).pow(9).mul(amountForMiner).div(dPrice);
 //            const floorBid = expectedGenius.mul(dPrice).mul(PHI_NPOW_5).div(PHI_PRECISION);
             // TODO -- division by GENIUS_PRECISION does not match code -- review

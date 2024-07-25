@@ -303,6 +303,10 @@ contract AuctionsAbstract is GeniusCore {
     {
 // TODO: is this better as memory? or a storage pointer?
 
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
         // STEP 0: Ensure no race condition occurred where we are canceling an
         // auction that was already canceled.
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
@@ -371,6 +375,10 @@ contract AuctionsAbstract is GeniusCore {
     function firstBid(uint256 index)
         external prohibitFirstIndex(index)
     {
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
         // STEP 1: verify that this is the first bidder
 //TODO: gas optimization: use storage pointer instead?
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
@@ -434,6 +442,10 @@ contract AuctionsAbstract is GeniusCore {
 // ERC20 18-digit precision token even possible?
         if (_bid > type(uint104).max) {
             revert EInvalidBid();
+        }
+
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
         }
 
         // STEP 1: validate bid -- must not be the first bidder
@@ -551,6 +563,10 @@ contract AuctionsAbstract is GeniusCore {
         address beneficiary,
         bool mintNft
     ) external nonReentrant prohibitFirstIndex(index) {
+        if (index > collateralAuction.length - 1){
+            revert ErrorNoAuction();
+        }
+
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
 
         // STEP 0: ensure that the auction index EXISTS has started.  If the
