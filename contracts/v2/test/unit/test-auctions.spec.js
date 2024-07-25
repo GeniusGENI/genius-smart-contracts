@@ -958,19 +958,19 @@ describe("Auctions Contract", function () {
                 });
 
                 it("auctionOwner receives as expected", async function () {
-                    await expect(auctionOwnerInitBal.add(distValues.owner), "auctionOwner did not receiver as expected")
+                    await expect(auctionOwnerInitBal.add(distValues.owner), "auctionOwner did not receive as expected")
                                  .to.be.equal(auctionOwnerFinalBal);
                 });
 
                 it("exiled receives as expected", async function () {
                     // notice the change in name convention, "exile" vs "exiled"
                     await expect(initialSupply.exiled.add(distValues.exile).add(distValues.revenue),
-                                 "exile did not receiver as expected").to.be.equal(finalSupply.exiled);
+                                 "exile did not receive as expected").to.be.equal(finalSupply.exiled);
                 });
 
 
                 it("treasury receives as expected", async function () {
-                    await expect(treasuryInitBal.add(distValues.treasury), "treasury did not receiver as expected")
+                    await expect(treasuryInitBal.add(distValues.treasury), "treasury did not receive as expected")
                                  .to.be.equal(treasuryFinalBal);
                 });
                 it("supply total should be unchanged", async function () {

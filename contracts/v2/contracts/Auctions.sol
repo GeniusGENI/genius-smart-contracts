@@ -392,7 +392,6 @@ contract Auctions is AuctionsAbstract {
 
     // Non override
 
-
     /**
      * @dev Breaks the amount into smaller parts for distribution within the
      * Genius economy.
@@ -401,30 +400,24 @@ contract Auctions is AuctionsAbstract {
     function _ownerCappedDistGenius(uint256 amount)
         internal pure returns(OwnerCappedDistGenius memory dist)
     {
-//        uint256 rtd = auction.highestBid - auction.firstBid;
-//        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
-//        uint256 excess = rtd - sellerLiquidity;
-//        uint256 toAdvancedMiners = excess * PHI_NPOW_3 / PHI_PRECISION;
-//        uint256 toOa = excess - (excess * PHI_NPOW_1 / PHI_PRECISION) - toAdvancedMiners;
-        // ^-- distribution calculations have changed
-
         // Overflow not possible since amount is capped in the calling function
         // (maxvalue = 2^104-1 * 10^27 = ~193 bits
         unchecked {
-            uint256 phiNpow1 = amount * PHI_NPOW_1;
+// TODO -- REVIEW THIS, as phiNpow2  was previously phiNpow1
+            uint256 phiNpow2 = amount * PHI_NPOW_2;
             uint256 phiNpow4 = amount * PHI_NPOW_4;
 
 // TODO: gas optimization
 // Convert this to the the OWNER receiving the bias atomic unit (currently, Revenue
 // receives any extra unit).
             dist = OwnerCappedDistGenius({
-                owner: phiNpow1 / PHI_PRECISION,
-                exile: phiNpow1 / PHI_PRECISION,
+                owner: phiNpow2 / PHI_PRECISION,
+                exile: phiNpow2 / PHI_PRECISION,
                 treasury: phiNpow4 / PHI_PRECISION,
                 // Prioritize `revenue` by giving it the remainder, which will
                 // be a number slightly larger than its proper share, due to
                 // non-floating numbers in solidity.
-                revenue: amount - ((phiNpow1 << 1) + phiNpow4) / PHI_PRECISION
+                revenue: amount - (phiNpow2 << 1 + phiNpow4) / PHI_PRECISION
             });
         }
     }
