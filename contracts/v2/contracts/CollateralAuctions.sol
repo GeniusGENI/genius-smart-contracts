@@ -259,24 +259,21 @@ contract CollateralAuctions is AuctionsAbstract {
     }
 
 
-    function _bidAfter(MinerCollateralAuctionStorage memory auction,
-        uint256 _receiving) internal override {
-
-        address priorBidder = auction.highestBidder;
-        uint256 _bid = auction.highestBid;
+    function _bidAfter(address _priorBidder, uint256 _amountForPriorBidder,
+        uint256 _newBid, address _collateral)  internal override {
 
         // PART A: receive the auction bid from the new bidder
 // TODO: implement: if the collateral is the Native Token, handle that instead!
-        if (!IERC20(auction.collateral)
-            .transferFrom(msg.sender, address(this), _bid))
+        if (!IERC20(_collateral)
+            .transferFrom(msg.sender, address(this), _newBid))
         {
-            revert ETransfer(address(this), _bid);
+            revert ETransfer(address(this), _newBid);
         }
 
         // PART B: return 99.9% of the prior bid back to the prior bidder
-// TODO: implement: if the collateral is the Native Token, handle that instead!
-        if (!IERC20(auction.collateral).transfer(priorBidder, _receiving)) {
-            revert ETransfer(priorBidder, _receiving);
+// TODO: implement: if the _collateral is the Native Token, handle that instead!
+        if (!IERC20(_collateral).transfer(_priorBidder, _amountForPriorBidder)) {
+            revert ETransfer(_priorBidder, _amountForPriorBidder);
         }
     }
 

@@ -261,11 +261,8 @@ contract Auctions is AuctionsAbstract {
         _v2genius.exile(msg.sender, auction.highestBid);
     }
 
-    function _bidAfter(MinerCollateralAuctionStorage memory auction,
-        uint256 _receiving) internal override {
-
-            address priorBidder = auction.highestBidder;
-            uint256 _bid = auction.highestBid;
+    function _bidAfter(address _priorBidder, uint256 _amountForPriorBidder,
+        uint256 _newBid, address _collateral) internal override {
 
 
             IERC1618.AccountingEntry[] memory journal
@@ -275,29 +272,29 @@ contract Auctions is AuctionsAbstract {
 // TODO: yea we could do ERC1618.batchTx :D <3
 
             journal[0] = IERC1618.AccountingEntry({
-                account: priorBidder,
-                normal: int88(int(_receiving)),
+                account: _priorBidder,
+                normal: int88(int(_amountForPriorBidder)),
                 mining: 0,
-                exiled: -int88(int(_receiving)),
+                exiled: -int88(int(_amountForPriorBidder)),
                 none: 0
             });
             txs[0] = IERC1618.TransferEvent({
                 from: EXILED_ACCOUNT,
-                to: priorBidder,
-                value: _receiving
+                to: _priorBidder,
+                value: _amountForPriorBidder
             });
 
             journal[1] = IERC1618.AccountingEntry({
                 account: msg.sender,
-                normal: -int88(int(_bid)),
+                normal: -int88(int(_newBid)),
                 mining: 0,
-                exiled: int88(int(_bid)),
+                exiled: int88(int(_newBid)),
                 none: 0
             });
             txs[1] = IERC1618.TransferEvent({
                 from: msg.sender,
                 to: EXILED_ACCOUNT,
-                value: _bid
+                value: _newBid
             });
 
             // STEP 4: handle accounting to return the prior bidder's funds,
@@ -395,7 +392,6 @@ contract Auctions is AuctionsAbstract {
 
     // Non override
 
-
     /**
      * @dev Breaks the amount into smaller parts for distribution within the
      * Genius economy.
@@ -404,30 +400,24 @@ contract Auctions is AuctionsAbstract {
     function _ownerCappedDistGenius(uint256 amount)
         internal pure returns(OwnerCappedDistGenius memory dist)
     {
-//        uint256 rtd = auction.highestBid - auction.firstBid;
-//        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
-//        uint256 excess = rtd - sellerLiquidity;
-//        uint256 toAdvancedMiners = excess * PHI_NPOW_3 / PHI_PRECISION;
-//        uint256 toOa = excess - (excess * PHI_NPOW_1 / PHI_PRECISION) - toAdvancedMiners;
-        // ^-- distribution calculations have changed
-
         // Overflow not possible since amount is capped in the calling function
         // (maxvalue = 2^104-1 * 10^27 = ~193 bits
         unchecked {
-            uint256 phiNpow1 = amount * PHI_NPOW_1;
+// TODO -- REVIEW THIS, as phiNpow2  was previously phiNpow1
+            uint256 phiNpow2 = amount * PHI_NPOW_2;
             uint256 phiNpow4 = amount * PHI_NPOW_4;
 
 // TODO: gas optimization
 // Convert this to the the OWNER receiving the bias atomic unit (currently, Revenue
 // receives any extra unit).
             dist = OwnerCappedDistGenius({
-                owner: phiNpow1 / PHI_PRECISION,
-                exile: phiNpow1 / PHI_PRECISION,
+                owner: phiNpow2 / PHI_PRECISION,
+                exile: phiNpow2 / PHI_PRECISION,
                 treasury: phiNpow4 / PHI_PRECISION,
                 // Prioritize `revenue` by giving it the remainder, which will
                 // be a number slightly larger than its proper share, due to
                 // non-floating numbers in solidity.
-                revenue: amount - ((phiNpow1 << 1) + phiNpow4) / PHI_PRECISION
+                revenue: amount - (phiNpow2 << 1 + phiNpow4) / PHI_PRECISION
             });
         }
     }
