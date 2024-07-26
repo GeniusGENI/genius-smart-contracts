@@ -309,10 +309,7 @@ contract AuctionsUnified is GeniusCore {
             // STEP 2A: burn the GENFT as "payment" for this special feature :D
             _v2nftController.burnGenft(msg.sender, genftId);
         }
-
     }
-
-
 
     /**
      * @notice Cancel a Genius Auction
@@ -409,7 +406,7 @@ contract AuctionsUnified is GeniusCore {
         }
 
         // STEP 1: verify that this is the first bidder
-    // Using a storage pointer here saved 1300 gas!
+        // Using a storage pointer here saved 1300 gas!
         MinerCollateralAuctionStorage storage auction = collateralAuction[index];
         if (auction.highestBidder != address(0)) {
             revert EMustBid();
@@ -502,8 +499,8 @@ contract AuctionsUnified is GeniusCore {
         }
 
         // Step 2: Adjust ending on if:
-        // max bid placed
-        // auction ending in under 5 minutes
+        //   max bid placed
+        //   auction ending in under 5 minutes
 
         unchecked {
             // STEP 2A: if someone placed the maximum possible bid, then allow them
@@ -693,9 +690,9 @@ contract AuctionsUnified is GeniusCore {
 // since it seems to only be for auctions.sol
 // if so, we could simply store and update it there
 // However, I am not sure how it works.
+// before this was a parameter to the function,
+// but it seemed like it was being phased out
         address treasury = msg.sender;
-//        (uint256 pownerTokens, uint256 extraRevenue) =
-//            _transferAfter(auction, treasury, mintNft);
 
         uint256 pownerTokens;
         uint256 extraRevenue;
@@ -761,7 +758,7 @@ contract AuctionsUnified is GeniusCore {
             _v2genius.batch(journal, txs);
 
             // STEP 3D: Increment the Genius economy's extra revenue for the day :)
-    // TODO: we may change the location of the daily revenue to help gas costs...
+// TODO: we may change the location of the daily revenue to help gas costs...
             _v2calendar.increaseRevenue(dist.revenue);
 
             // STEP 5: if `mintNft` was enabled and this function was called by
@@ -771,7 +768,7 @@ contract AuctionsUnified is GeniusCore {
                     recipient: msg.sender,
                     chances: uint96(PHI_NPOW_5),
                     mode: MODE_GENIUS,
-// TODO -- this is potentially problematic. Before highestBid was restricted to 88 bits
+// TODO -- this is potentially problematic. Before, highestBid was restricted to 88 bits
 // review if weight should be increased or if we should trust weight to be max 88 bits
                     weight: uint88(auction.highestBid),
                     salt: 1
