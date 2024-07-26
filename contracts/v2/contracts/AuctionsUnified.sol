@@ -912,6 +912,9 @@ contract AuctionsUnified is GeniusCore {
 // TODO: consider created Cache contracts such as Grantor Cache, Treasury Cache...
 // TODO: remove and use the Genius function built specifically for this :D
     function updateTreasuryCache(address _treasury) public returns(address treasury) {
+// TODO -- consider checking for     cacheTreasury == _treasury
+// and reverting if so
+
         // if this call is coming from the main Genius token contract, then we
         // allow the address to be changed to any address specified.
         if (msg.sender == GENIUS_CONTRACT_TOKEN) {
@@ -982,10 +985,40 @@ contract AuctionsUnified is GeniusCore {
                 // Prioritize `revenue` by giving it the remainder, which will
                 // be a number slightly larger than its proper share, due to
                 // non-floating numbers in solidity.
-                revenue: amount - (phiNpow2 << 1 + phiNpow4) / PHI_PRECISION
+                revenue: amount - ((phiNpow2 << 1) + phiNpow4) / PHI_PRECISION
             });
         }
     }
+
+// vv----- this version of _ownerCappedDistGenius is 6 gas cheaper,
+// but may come with slight loss of precision
+// due to: revenueCalc = amount - ((divPhiPrecision << 1) + treasury);
+//    /**
+//     * @dev Breaks the amount into smaller parts for distribution within the
+//     * Genius economy. Used for genius collateral.
+//     */
+//    function _ownerCappedDistGenius(uint256 amount)
+//        internal pure returns(OwnerCappedDistGenius memory dist)
+//    {
+//        unchecked {
+//            uint256 phiNpow2 = amount * PHI_NPOW_2;
+//            uint256 phiNpow4 = amount * PHI_NPOW_4;
+//
+//            uint256 divPhiPrecision = phiNpow2 / PHI_PRECISION;
+//            uint256 treasury = phiNpow4 / PHI_PRECISION;
+//
+//            // Calculate revenue more directly, ensuring the owner receives the bias atomic unit
+//            uint256 revenueCalc = amount - ((divPhiPrecision << 1) + treasury);
+//
+//            dist = OwnerCappedDistGenius({
+//                owner: divPhiPrecision,
+//                exile: divPhiPrecision,
+//                treasury: treasury,
+//                revenue: revenueCalc
+//            });
+//        }
+//    }
+
 
     /**
      * @dev Checks the treasury account in cache.
