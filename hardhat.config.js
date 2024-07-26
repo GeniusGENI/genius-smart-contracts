@@ -88,7 +88,7 @@ module.exports = {
   networks: {
     hardhat: {
       blockGasLimit: 352450000,
-//      allowUnlimitedContractSize: true,
+      allowUnlimitedContractSize: true,
 //      loggingEnabled: true, // Enable detailed logging
 //    },
 //    sepolia: {

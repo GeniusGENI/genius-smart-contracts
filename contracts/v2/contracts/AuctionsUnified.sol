@@ -59,6 +59,8 @@ import "./Core.sol";
 contract AuctionsUnified is GeniusCore {
 
     constructor() {
+// TODO -- 20 gas saved when we remove _v2calendar and use ICalendarAccess(GENIUS_CONTRACT_CALENDAR) directly
+// Will be true for other state variables (_v2vault) and in other contracts
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
         _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
 
@@ -114,6 +116,15 @@ contract AuctionsUnified is GeniusCore {
         uint24 minerKey
     );
 
+//  To filter events in Ethers.js, if the `collateral`
+//  parameter is indexed, you can directly specify its
+//  address in the filter to efficiently listen for events.
+//  However, if `collateral` is not indexed, you need to
+//  retrieve all relevant events and manually filter them
+//  in your code. This involves creating a general filter
+//  for the event and then checking the `collateral` value
+//  in the event listener, which is less efficient but
+//  necessary for non-indexed parameters.
     event CollateralAuctionFirstBid(
 // TODO: do we really need to index this?  any why?
         address indexed collateral,
@@ -274,7 +285,8 @@ contract AuctionsUnified is GeniusCore {
         // {minerCollateralAuction}, which will revert if the collatera's flag
         // is *not* VAULT_ACTIVE.
 
-        // STEP 3: add the Auction to storage
+        // STEP 1: add the Auction to storage
+// Gas Note -- refactoring the assignment to within the push costs more gas!
         MinerCollateralAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(minerKey);
@@ -287,29 +299,20 @@ contract AuctionsUnified is GeniusCore {
 
         emit MinerCollateralAuctionOffered(token, msg.sender, uint24(minerKey));
 
+        // Step 2: individual requirements of genius, non-genius
         if (auction.collateral==GENIUS_CONTRACT_TOKEN) {
 
         }
         else {
 // TODO: consider incinerating 3.  Their default tier is 38.1% of the winning bid.
 // Look at the OwnerCappedDistCredit for more information
-        // STEP 1: do not allow the Genius token to be used for Collateral.
-        // The end user will have to use the normal Auctions contract to
-        // auction for Genius.
-        //
-
-            if (auction.collateral == GENIUS_CONTRACT_TOKEN) {
-// TODO: make a unit test that will verify that offering a miner for auction
-// will revert if the token is not VAULT_ACTIVE in the collateral vault.
-                revert EInvalidCollateral();
-            }
-
-            // STEP 2: burn the GENFT as "payment" for this special feature :D
+            // STEP 2A: burn the GENFT as "payment" for this special feature :D
             _v2nftController.burnGenft(msg.sender, genftId);
         }
 
-
     }
+
+
 
     /**
      * @notice Cancel a Genius Auction
@@ -324,7 +327,6 @@ contract AuctionsUnified is GeniusCore {
 // TODO: pack these parameters!  (And do it in the Collateral Auction contract,
         external nonReentrant prohibitFirstIndex(index) returns(uint256)
     {
-// TODO: is this better as memory? or a storage pointer?
 
         if (index > collateralAuction.length - 1) {
             revert ErrorNoAuction();
@@ -332,6 +334,8 @@ contract AuctionsUnified is GeniusCore {
 
         // STEP 0: Ensure no race condition occurred where we are canceling an
         // auction that was already canceled.
+
+        // Changing auction to storage caused gas increase of of 32
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
         if (auction.minerKey != minerKey || auction.owner != owner) {
             if (msg.sender == GENIUS_CONTRACT_REWARDS) {
@@ -355,10 +359,11 @@ contract AuctionsUnified is GeniusCore {
 
         // Else if the auction already started *OR* the one requesting to cancel
         // is not the owner of the Miner...
+// TODO: unit tests: vv-- verify that these conditions are satisfactory
+// < reply> Satisfactory for what?
         else if (auction.endingOn != 0 || msg.sender != auction.owner) {
             revert EUnauthorized();
         }
-// TODO: unit tests: ^-- verify that these conditions are satisfactory
 
         // STEP 2: remove the 'auction' flag from the Miner
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
@@ -367,23 +372,19 @@ contract AuctionsUnified is GeniusCore {
             _v2miners.auctionCancel(msg.sender, auction.minerKey);
         }
 
-        // FINALLY: remove the auction data from storage
         _removeAuction(index, collateralAuction.length);
+
         emit MinerCollateralAuctionCancel(auction.collateral, msg.sender,
             auction.minerKey);
 
-//        if (auction.collateral==GENIUS_CONTRACT_TOKEN) {
-//
-//        }
-//        else {
-//
-//        }
+        // no unique code for genius, non-genius
 
         return 1;
     }
 
 // TODO: need firstBid that is a PERMIT!
 // ...and the DAI permit :)
+// <reply> What is the DAI permit?
 
     /**
      * @notice Places the first bid on a specific miner collateral auction.
@@ -408,8 +409,8 @@ contract AuctionsUnified is GeniusCore {
         }
 
         // STEP 1: verify that this is the first bidder
-//TODO: gas optimization: use storage pointer instead?
-        MinerCollateralAuctionStorage memory auction = collateralAuction[index];
+    // Using a storage pointer here saved 1300 gas!
+        MinerCollateralAuctionStorage storage auction = collateralAuction[index];
         if (auction.highestBidder != address(0)) {
             revert EMustBid();
         }
@@ -422,9 +423,6 @@ contract AuctionsUnified is GeniusCore {
             auction.endingOn = uint40(block.timestamp + 1 days);
         }
         auction.totalBids = 1;
-// TODO: gas optimization: is there a better way to write this?  technically we will
-// only be writing at most 2 slots (instead of 3) , sooooo?
-        collateralAuction[index] = auction;
 
         emit CollateralAuctionFirstBid(
             auction.collateral,
@@ -435,10 +433,9 @@ contract AuctionsUnified is GeniusCore {
             auction.endingOn
         );
 
-        if (auction.collateral==GENIUS_CONTRACT_TOKEN) {
+        if (auction.collateral == GENIUS_CONTRACT_TOKEN) {
             _v2genius.exile(msg.sender, auction.highestBid);
-        }
-        else {
+        } else {
             if (!IERC20(auction.collateral)
                 .transferFrom(msg.sender, address(this), auction.highestBid))
             {
@@ -446,9 +443,6 @@ contract AuctionsUnified is GeniusCore {
             }
         }
     }
-
-// TODO: need firstBid that is a PERMIT!
-// ...and the DAI permit :)
 
     /**
      * @notice Places a bid on a specific miner collateral auction.
@@ -477,6 +471,10 @@ contract AuctionsUnified is GeniusCore {
     {
 // TODO: implement the max bid!  Is a bid amount of the max of 104 bits for any
 // ERC20 18-digit precision token even possible?
+// <reply> what is meant by "implement the max bid"?
+
+        // STEP 1: validate bid
+
         if (_bid > type(uint104).max) {
             revert EInvalidBid();
         }
@@ -485,23 +483,32 @@ contract AuctionsUnified is GeniusCore {
             revert ErrorNoAuction();
         }
 
-        // STEP 1: validate bid -- must not be the first bidder
-        MinerCollateralAuctionStorage memory auction = collateralAuction[index];
+        // 1000 gas savings for using storage vs memory
+        MinerCollateralAuctionStorage storage auction = collateralAuction[index];
+
+        // must not be the first bidder
         if (auction.highestBidder == address(0)) {
             revert EMustTxFirstBid();
         }
 
+        if (_bid <= auction.highestBid) {
+            revert EMustBidHigher();
+        }
+
         // - The auction may not have already gone past the auction end time
-// TODO: gas optimization: is it better to save block.timestamp to memory?  Or
-// is it better to invoke it multiple times?
+        // 3 gas cheaper to invoke block.timestamp 4 times than to save in variable and recall
         if (block.timestamp > auction.endingOn) {
             revert EAuctionEnded();
         }
 
-        // STEP 2A: if someone placed the maximum possible bid, then allow them
-        // to automatically win the auction.  This is done by setting the end
-        // time of the auction to now.
+        // Step 2: Adjust ending on if:
+        // max bid placed
+        // auction ending in under 5 minutes
+
         unchecked {
+            // STEP 2A: if someone placed the maximum possible bid, then allow them
+            // to automatically win the auction.  This is done by setting the end
+            // time of the auction to now.
             if (_bid == type(uint104).max) {
                 // 1 second is subtracted from the timestamp to prevent any bots
                 // (similar to MEV bots) from sniping the auction after this
@@ -512,16 +519,12 @@ contract AuctionsUnified is GeniusCore {
 
             // STEP 2B: otherwise, extend the time remaining if there are less
             // than 5 minutes remaining for the auction.
-            if (auction.endingOn - block.timestamp < 5 minutes) {
+            else if (auction.endingOn - block.timestamp < 5 minutes) {
                 auction.endingOn = uint40(block.timestamp + 5 minutes);
             }
         }
 
         // STEP 3: update the auction's highest bid(der)
-
-        if (_bid <= auction.highestBid) {
-            revert EMustBidHigher();
-        }
 
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea versus reading packed variables :(
@@ -545,19 +548,12 @@ contract AuctionsUnified is GeniusCore {
             auction.biddingFees += uint96(auction.highestBid - amountForPriorBidder);
         }
 
-
-// TODO: is there a way to call the contract ONCE (instead of multiple CCCs) to
-// do batch transfers?
-
         // FINALLY: update the Auction data
         auction.highestBidder = msg.sender;
         auction.highestBid = uint104(_bid);
         unchecked {
             ++auction.totalBids;
         }
-        collateralAuction[index] = auction;
-        // NOTE: `auction` is a storage pointer, and therefore, we do not
-        // need to save the auction to storage.
 
         emit CollateralAuctionBid(
             auction.collateral,
@@ -575,7 +571,6 @@ contract AuctionsUnified is GeniusCore {
                 = new IGeniusAccess.AccountingEntry[](2);
             IERC1618.TransferEvent[] memory txs
                 = new IGeniusAccess.TransferEvent[](2);
-// TODO: yea we could do ERC1618.batchTx :D <3
 
             journal[0] = IERC1618.AccountingEntry({
                 account: priorBidder,
@@ -603,7 +598,7 @@ contract AuctionsUnified is GeniusCore {
                 value: _bid
             });
 
-            // STEP 4: handle accounting to return the prior bidder's funds,
+            // handle accounting to return the prior bidder's funds,
             // minus the fee that will remain in the Exiled Supply, and exile
             // the tokens for the new bid.
             _v2genius.batch(journal, txs);
@@ -613,6 +608,7 @@ contract AuctionsUnified is GeniusCore {
 
             // PART A: receive the auction bid from the new bidder
 // TODO: implement: if the collateral is the Native Token, handle that instead!
+// <reply> this is implemented in another branch
             if (!IERC20(auction.collateral)
                 .transferFrom(msg.sender, address(this), _bid))
             {
@@ -621,13 +617,11 @@ contract AuctionsUnified is GeniusCore {
 
             // PART B: return 99.9% of the prior bid back to the prior bidder
 // TODO: implement: if the _collateral is the Native Token, handle that instead!
+// <reply> this is implemented in another branch
             if (!IERC20(auction.collateral).transfer(priorBidder, amountForPriorBidder)) {
                 revert ETransfer(priorBidder, amountForPriorBidder);
             }
-
         }
-
-
     }
 
     /**
