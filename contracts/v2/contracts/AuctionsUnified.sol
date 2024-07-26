@@ -657,6 +657,7 @@ contract AuctionsUnified is GeniusCore {
             revert ErrorNoAuction();
         }
 
+        // using storage auction resulted in a 700 gas increase over memory
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
 
         // STEP 0: ensure that the auction index EXISTS has started.  If the
@@ -673,7 +674,6 @@ contract AuctionsUnified is GeniusCore {
         if (auction.endingOn != 0 && block.timestamp < auction.endingOn) {
             revert EAuctionInProgress();
         }
-
 
         // STEP 2: who can end the auction right now?  For the first 24 hours
         // after the auction has ended,
@@ -701,7 +701,6 @@ contract AuctionsUnified is GeniusCore {
         uint256 extraRevenue;
 
         if (auction.collateral==GENIUS_CONTRACT_TOKEN) {
-
 // TODO:
 // Add the Registered User in the first CCC!
 
@@ -713,7 +712,7 @@ contract AuctionsUnified is GeniusCore {
             // STEP 3: calculate and distribute the auction's winnings
             OwnerCappedDistGenius memory dist
                 = _ownerCappedDistGenius(auction.highestBid);
-    // TODO: this is the net amount to be removed from the exiled supply
+// TODO: this is the net amount to be removed from the exiled supply
 
 // NOTE: Since the supply is coming *from* the Exiled Supply, the net
 // amount may be different.  Now that we know the amount that is to
@@ -781,7 +780,6 @@ contract AuctionsUnified is GeniusCore {
 
             pownerTokens = dist.owner;
             extraRevenue = dist.revenue;
-
         }
         else {
 
@@ -808,6 +806,7 @@ contract AuctionsUnified is GeniusCore {
 
             // STEP 3A: Release tokens to the prior owner
 // TODO: implement: if the collateral is the Native Token, handle that instead!
+// <reply> this is implemented in another branch
             if (!IERC20(auction.collateral).transfer(auction.owner, dist.owner)) {
                 revert ETransfer(auction.owner, dist.owner);
             }
@@ -827,14 +826,15 @@ contract AuctionsUnified is GeniusCore {
             unchecked {
                 // Furthermore, although the collateral was determined to be active
                 // within the Vault ~24 hours ago, it may not be active any more :(
-    // TODO: discuss
-    // If the vault is no longer active, how should the Royalty Receiver Contract
-    // respond?  Should it just be able to forward the tokens to the vault?  Should
-    // it be able to convert the tokens to the native token with some DEX?
+// TODO: discuss
+// If the vault is no longer active, how should the Royalty Receiver Contract
+// respond?  Should it just be able to forward the tokens to the vault?  Should
+// it be able to convert the tokens to the native token with some DEX?
                 if (!IERC20(auction.collateral).transfer(
-    // TODO: implement: if the collateral is the Native Token, handle that instead!
-    // TODO: unit test: to verify that sending NATIVE TOKEN to either of these 2
-    // contracts works and does not fail.
+// TODO: implement: if the collateral is the Native Token, handle that instead!
+// <reply> this is implemented in another branch
+// TODO: unit test: to verify that sending NATIVE TOKEN to either of these 2
+// contracts works and does not fail.
                     _v2genius.phase3()
                         ? GENIUS_CONTRACT_VAULT
                         : GENIUS_CONTRACT_NFT_ROYALTIES,
@@ -863,12 +863,7 @@ contract AuctionsUnified is GeniusCore {
 
             pownerTokens = dist.owner;
             extraRevenue = dist.vault;
-
         }
-
-
-
-
 
         emit MinerCollateralAuctionTransfer(
             auction.collateral,
@@ -887,7 +882,6 @@ contract AuctionsUnified is GeniusCore {
             uint104(pownerTokens),
             uint104(extraRevenue)
         );
-
     }
 
     /**
