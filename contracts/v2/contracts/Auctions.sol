@@ -97,9 +97,6 @@ contract Auctions is GeniusCore {
      *
      * Event Logging
      *
-     * TODO: is it possible to put events into the Genius Library?  This will
-     * allow us to publicize all events.  Then again, maybe that's not a good
-     * idea for people to use our events...?  Could it mess with our UIs
      *
      **************************************************************************/
 
