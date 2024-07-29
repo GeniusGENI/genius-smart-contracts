@@ -256,6 +256,8 @@ contract Auctions is GeniusCore {
      */
     function cancel(uint256 index, address owner, uint256 minerKey)
 // TODO: pack these parameters!  (And do it in the Collateral Auction contract,
+// < reply > Packing the params caused a gas increase of 112 -- using 3 uint256s
+//           And 180 gas increase when using 2 slots
         external nonReentrant prohibitFirstIndex(index) returns(uint256)
     {
 
@@ -312,6 +314,56 @@ contract Auctions is GeniusCore {
 
         return 1;
     }
+
+
+//    // Define the structure
+//    struct CancelParams {
+//        uint256 index;
+//        address owner;
+//        uint256 minerKey;
+//    }
+//
+//    /**
+//     * @notice Cancel a Genius Auction
+//     * @param params The parameters for canceling the auction.
+//     * @return true when the auction was successfully canceled
+//     */
+////    This packed version created no gas savings. In comments for reference before merge.
+////    After viewing, comment "Delete"
+//    function cancel(CancelParams memory params)
+//        external nonReentrant prohibitFirstIndex(params.index) returns(uint256)
+//    {
+//        if (params.index > collateralAuction.length - 1) {
+//            revert ErrorNoAuction();
+//        }
+//
+//        MinerCollateralAuctionStorage memory auction = collateralAuction[params.index];
+//        if (auction.minerKey != params.minerKey || auction.owner != params.owner) {
+//            if (msg.sender == GENIUS_CONTRACT_REWARDS) {
+//                revert DevInvalidAuctionSpecs();
+//            }
+//            revert EUnauthorized();
+//        }
+//
+//        if (msg.sender == GENIUS_CONTRACT_REWARDS && auction.endingOn != 0) {
+//            return 0;
+//        } else if (auction.endingOn != 0 || msg.sender != auction.owner) {
+//            revert EUnauthorized();
+//        }
+//
+//        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+//            _v2miners.auctionCancel(msg.sender, auction.minerKey);
+//        }
+//
+//        _removeAuction(params.index, collateralAuction.length);
+//
+//        emit LibGenius.MinerCollateralAuctionCancel(
+//            auction.collateral, msg.sender, auction.minerKey
+//        );
+//
+//        return 1;
+//    }
+
 
 // TODO: need firstBid that is a PERMIT!
 // ...and the DAI permit :)
@@ -577,6 +629,7 @@ contract Auctions is GeniusCore {
      */
     function transfer(
 // TODO: pack this shiz
+// <reply> Packing the params caused a gas increase of ~500
         uint256 index,
         bool ruAccess,
         address acct,
