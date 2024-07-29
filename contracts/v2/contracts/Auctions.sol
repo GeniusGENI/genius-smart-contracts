@@ -3,8 +3,9 @@
 // Genius (C) 2023-2024. All Rights Reserved.
 pragma solidity 0.8.26;
 // TODO: do we really want to use their interface? :(
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+//import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 // TODO: consider adding the IERC1618
+// IERC20 and IERC1618 are both available through the core import
 import "./Core.sol";
 
 /*******************************************************************************
@@ -101,71 +102,6 @@ contract Auctions is GeniusCore {
      * idea for people to use our events...?  Could it mess with our UIs
      *
      **************************************************************************/
-
-    event MinerCollateralAuctionOffered(
-        address collateral,
-// TODO: JOHNATHAN: what are your thoughts on this... since auctions are loaded
-// by index, why not just emit the index?  Or how about include the index?
-        address powner,
-        uint24 minerKey
-    );
-
-    event MinerCollateralAuctionCancel(
-        address collateral,
-        address powner,
-        uint24 minerKey
-    );
-
-//  To filter events in Ethers.js, if the `collateral`
-//  parameter is indexed, you can directly specify its
-//  address in the filter to efficiently listen for events.
-//  However, if `collateral` is not indexed, you need to
-//  retrieve all relevant events and manually filter them
-//  in your code. This involves creating a general filter
-//  for the event and then checking the `collateral` value
-//  in the event listener, which is less efficient but
-//  necessary for non-indexed parameters.
-    event CollateralAuctionFirstBid(
-// TODO: do we really need to index this?  any why?
-        address indexed collateral,
-// TODO: do we really need to index this?  any why?
-        address indexed powner,
-        uint24 minerKey,
-// TODO: do we really need to index this?  any why?
-        address indexed bidder,
-        uint104 amount,
-        uint40 expiration
-    );
-
-    event CollateralAuctionBid(
-// TODO: do we really need to index this?  any why?
-        address indexed collateral,
-// TODO: do we really need to index this?  any why?
-        address indexed powner,
-        uint24 minerKey,
-// TODO: maybe we do care about the prior Bidder?  can show auctions that
-// someone was a part of...
-        address indexed priorBidder,
-// TODO: update documentation on indexes
-        address bidder,
-        uint104 amount,
-        uint40 newExpiration
-    );
-
-// TODO: this may make more sense to be in the Miners contract
-    event MinerCollateralAuctionTransfer(
-// TODO: do we really need to index this?  any why?
-        address indexed collateral,
-// TODO: do we really need to index this?  any why?
-        address indexed powner,
-        uint24 minerKey,
-// TODO: do we really need to index this?  any why?
-        address indexed newOwner,
-        uint24 newMinerKey,
-        uint104 winningBid,
-        uint104 pownerTokens,
-        uint104 extraRevenue
-    );
 
 
     /***************************************************************************
@@ -297,7 +233,8 @@ contract Auctions is GeniusCore {
         auction.collateral = token;
         collateralAuction.push(auction);
 
-        emit MinerCollateralAuctionOffered(token, msg.sender, uint24(minerKey));
+        emit LibGenius.MinerCollateralAuctionOffered(
+            token, msg.sender, uint24(minerKey));
 
         // Step 2: individual requirements of genius, non-genius
         if (auction.collateral==GENIUS_CONTRACT_TOKEN) {
@@ -371,8 +308,8 @@ contract Auctions is GeniusCore {
 
         _removeAuction(index, collateralAuction.length);
 
-        emit MinerCollateralAuctionCancel(auction.collateral, msg.sender,
-            auction.minerKey);
+        emit LibGenius.MinerCollateralAuctionCancel(
+            auction.collateral, msg.sender, auction.minerKey);
 
         // no unique code for genius, non-genius
 
@@ -421,7 +358,7 @@ contract Auctions is GeniusCore {
         }
         auction.totalBids = 1;
 
-        emit CollateralAuctionFirstBid(
+        emit LibGenius.CollateralAuctionFirstBid(
             auction.collateral,
             auction.owner,
             auction.minerKey,
@@ -552,7 +489,7 @@ contract Auctions is GeniusCore {
             ++auction.totalBids;
         }
 
-        emit CollateralAuctionBid(
+        emit LibGenius.CollateralAuctionBid(
             auction.collateral,
             auction.owner,
             auction.minerKey,
@@ -862,7 +799,7 @@ contract Auctions is GeniusCore {
             extraRevenue = dist.vault;
         }
 
-        emit MinerCollateralAuctionTransfer(
+        emit LibGenius.MinerCollateralAuctionTransfer(
             auction.collateral,
             auction.owner,
             auction.minerKey,

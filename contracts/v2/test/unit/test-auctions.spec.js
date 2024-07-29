@@ -49,7 +49,7 @@ describe("Auctions Contract", function () {
 //        auctions = await auctions.deploy();
 //        await auctions.deployed();
 
-        console.log(auctions.address)
+//        console.log(auctions.address)
 
         // mint free genius
         await genius.connect(owner).mintFree();
