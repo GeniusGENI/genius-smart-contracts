@@ -156,8 +156,6 @@ contract Auctions is GeniusCore {
      **************************************************************************/
 
     MinerCollateralAuctionStorage[] public collateralAuction;
-// TODO -- review if we want cacheTreasury
-    address public cacheTreasury;
 
     /***************************************************************************
      *
@@ -672,14 +670,7 @@ contract Auctions is GeniusCore {
         // STEP 4: remove this Miner from the auctions listing
         _removeAuction(index, collateralAuction.length);
 
-// TODO -- decide what to do with treasury
-// We can likely not send "treasury" via this function
-// since it seems to only be for auctions.sol
-// if so, we could simply store and update it there
-// However, I am not sure how it works.
-// before this was a parameter to the function,
-// but it seemed like it was being phased out
-        address treasury = msg.sender;
+        address treasury = _v2genius.treasury();
 
         uint256 pownerTokens;
         uint256 extraRevenue;
@@ -726,9 +717,8 @@ contract Auctions is GeniusCore {
             });
 
             // STEP 3B: Release tokens to the treasury
-            address cachet = _treasuryCache(treasury);
             journal[1] = IERC1618.AccountingEntry({
-                account: cachet,
+                account: treasury,
                 normal: int88(int(dist.treasury)),
                 mining: 0,
                 exiled: -int88(int(dist.treasury)),
@@ -737,7 +727,7 @@ contract Auctions is GeniusCore {
 
             txs[1] = IERC1618.TransferEvent({
                 from: EXILED_ACCOUNT,
-                to: cachet,
+                to: treasury,
                 value: dist.treasury
             });
 
@@ -885,33 +875,6 @@ contract Auctions is GeniusCore {
      *
      **************************************************************************/
 
-    /**
-     * @dev Free for anyone to call :)  Probably a better idea for the other
-     * contracts to call this ;)  For example, if the Grantor and Treasury
-     * accounts to call this function, they can save the entire Genius ecosystem
-     * a TON of gas costs.  If the Grantor or Treasury do not update this call,
-     * then they risk the possibility of the prior account having the ability to
-     * call a function or receive a payment!
-     */
-// TODO: consider created Cache contracts such as Grantor Cache, Treasury Cache...
-// TODO: remove and use the Genius function built specifically for this :D
-    function updateTreasuryCache(address _treasury) public returns(address treasury) {
-// TODO -- consider checking for     cacheTreasury == _treasury
-// and reverting if so
-
-        // if this call is coming from the main Genius token contract, then we
-        // allow the address to be changed to any address specified.
-        if (msg.sender == GENIUS_CONTRACT_TOKEN) {
-            treasury = _treasury;
-        }
-        else {
-            // else call the Genius contract to receive the new treasury
-            treasury = _v2genius.treasury();
-            // save the new treasury to storage
-            cacheTreasury = treasury;
-        }
-    }
-
 
     /***************************************************************************
      *
@@ -1003,19 +966,6 @@ contract Auctions is GeniusCore {
 //        }
 //    }
 
-
-    /**
-     * @dev Checks the treasury account in cache.
-     */
-// TODO: remove this -- we don't wanna rely on it
-    function _treasuryCache(address _treasury) internal returns(address treasury) {
-        if (_treasury == cacheTreasury) {
-            treasury = _treasury;
-        }
-        else {
-            treasury = updateTreasuryCache(_treasury);
-        }
-    }
 
 
     /**
