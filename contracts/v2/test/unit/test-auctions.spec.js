@@ -750,7 +750,6 @@ describe("Auctions Contract", function () {
                              0)).to.be.revertedWith("EInvalidAuction");
             });
 
-
             it("transferring with index out of range reverts with ErrorNoAuction", async function () {
                 await expect(auctions.connect(addr1).transfer(9301985999, ruAccess, addr1.address, addr2.address,
                              0)).to.be.revertedWith("ErrorNoAuction");
