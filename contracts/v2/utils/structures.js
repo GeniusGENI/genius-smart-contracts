@@ -506,7 +506,7 @@ class PackedNewGeniusMinerMeta {
 
 
 class TrustStorage {
-    constructor(trustee = ethers.constants.AddressZero, status = 0, replacedOn = ethers.BigNumber.from(0)) {
+    constructor(trustee = ethers.constants.AddressZero, status = 0, replacedOn = 0) {
         this.setTrustee(trustee);
         this.status = status;        // uint8 type in Solidity
         this.replacedOn = replacedOn; // uint40 type in Solidity
@@ -533,8 +533,8 @@ class MinerOwnershipStorage {
         minerCount = 0
     ) {
         this.trust = trust;              // TrustStorage type in Solidity
-        this.nextMinerKey = ethers.BigNumber.from(nextMinerKey); // uint24 type in Solidity
-        this.minerCount = ethers.BigNumber.from(minerCount);    // uint24 type in Solidity
+        this.nextMinerKey = nextMinerKey; // uint24 type in Solidity
+        this.minerCount = minerCount;    // uint24 type in Solidity
     }
 
     // Method to represent the object as a string (for debugging/logging)

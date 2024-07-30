@@ -5,18 +5,21 @@
 
 const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCalendarSummarize,
         PerformanceStorage, PackedTotalPps, PackedNewGeniusMiner, CalendarResults, AdvShareStorage, BasicShareStorage,
-        MinerStorage, RewardSummary
+        MinerStorage, RewardSummary, MinerOwnershipStorage, TrustStorage,
       }
        = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares,
       CalendarDaySummarizer, getCurrentBlockTimestamp, currentGeniusDayGivenTempo,
-      analyzeAndPrintEvents, getEventsByName} = require('../../utils/index.js');
-const { GENIUS_LAUNCH_TIME } = require('../../utils/constants.js');
+      analyzeAndPrintEvents, getEventsByName, checkDataFitsClass, modifyAllContractsFile
+      } = require('../../utils/index.js');
+const { GENIUS_LAUNCH_TIME, NULL_ADDRESS } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
       } = require("./calculatedResults/calendar")
+
+const path = require('path');
 
 //const { parse } = require("../../utils");
 
@@ -43,11 +46,10 @@ DEVELOPMENT_MODE = true
 describe("Trust Manager Contract", function () {
     let myContracts;
     let Gift, Miners, Genius;
-    let gift, miners, genius, calendar, auctions;
+    let gift, miners, genius, calendar, auctions, controller, tManager;
     let owner, addr1, addr2, addrs;
     let snapshotId, snapshotIdBeforeStage, amountForMiner, packedNewGeniusMiner;
     let shareRate, rewardShares, shareSummary, packedMintNft, daiForMiner;
-    const nullAddress = '0x0000000000000000000000000000000000000000';
 
     const collAuctionFlags = 49152;
 // TODO -- I am assuming this is a basic miner flag
@@ -56,6 +58,16 @@ describe("Trust Manager Contract", function () {
     before(async function () {
         // get addresses from ethers
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
+
+
+        const modifications = [
+//            { contractName: 'GENIUS_CONTRACT_AUCTIONS', address: "0x4A679253410272dd5232B3Ff7cF5dbB88f295319" },
+            { contractName: 'GENIUS_CONTRACT_TRUST', address: "0x4A679253410272dd5232B3Ff7cF5dbB88f295319" },
+            { contractName: 'GENIUS_CONTRACT_NFT_CONTROLLER', address: "0x7a2088a1bFc9d81c55368AE168C2C02570cB814F" },
+        ];
+        const pathToAllContracts = path.resolve(__dirname, '../../contracts/AllContracts.sol');
+        modifyAllContractsFile(pathToAllContracts, modifications)
+
 
         ////////////////////////////////////////
         // Deploying/Attaching the contracts
@@ -67,10 +79,26 @@ describe("Trust Manager Contract", function () {
         auctions = myContracts.v2.auctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
         rewards = myContracts.v2.rewardsContractV2;
-        nftContract = myContracts.v2.genftContractV2;
+        controller = myContracts.v2.gecontrollerV2;
         vault = myContracts.v2.vaultContractV2;
         dai = myContracts.v2.daiContract;
-        tManager = myContracts.v2.trustManagerContractV2;
+//        tManager = myContracts.v2.trustManagerContractV2;
+
+        // deploy mock auction
+        tManager = await hre.ethers.getContractFactory(
+            'contracts/v2/contracts/mock/MockTrustManager.sol:MockTrustManager',
+             {signer: owner});
+        tManager = await tManager.deploy(); // Grantor address as parameters for grantor, treasury
+        await tManager.deployed();
+
+        controller = await hre.ethers.getContractFactory(
+            'contracts/v2/contracts/mock/MockNftController.sol:MockNftController',
+             {signer: owner});
+        controller = await controller.deploy(); // Grantor address as parameters for grantor, treasury
+        await controller.deployed();
+
+        console.log(controller.address)
+
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -93,13 +121,13 @@ describe("Trust Manager Contract", function () {
             geniusAuctionFlags,   // flags (uint16)
             4444,              // promiseDays (uint16)
             0,                // unused1 (uint64)
-            nullAddress,     // coAccess address
+            NULL_ADDRESS,     // coAccess address
             0                 // unused2 (uint96)
         );
 
-        shareRate = await miners.shareRate();
-        rewardShares = calculateRewardShares(packedNewGeniusMiner.amount, packedNewGeniusMiner.promiseDays, shareRate);
-        shareSummary = await miners.shareSummary();
+//        shareRate = await miners.shareRate();
+//        rewardShares = calculateRewardShares(packedNewGeniusMiner.amount, packedNewGeniusMiner.promiseDays, shareRate);
+//        shareSummary = await miners.shareSummary();
 
     }); // end before
 
@@ -110,8 +138,67 @@ describe("Trust Manager Contract", function () {
     });
 
     describe("Basic Tests", function () {
+//        it("g_share mapping exists and is of correct type", async function () {
+//            const g_share = await miners.g_share();
+//            checkDataFitsClass(g_share, AdvShareStorage);
+//        });
+//        it("minerCoAccess mapping exists and is of correct type", async function () {
+//            const minerCoAccess = await miners.minerCoAccess("0x0000000000000000000000000000000000000000", 0);
+//            expect(minerCoAccess).to.be.a('string'); // Assuming address is returned as a string
+//        });
+//
+
+        it("minerOwnership (MinerOwnershipStorage) matches local structure", async function () {
+            const minerOwnership = await tManager.minerOwnership(
+                addr1.address);
+            checkDataFitsClass(minerOwnership, MinerOwnershipStorage);
+        });
+
+        it("minerTrust (TrustStorage) matches local structure", async function () {
+            const minerTrust = await tManager.minerTrust(addr1.address, 0);
+            checkDataFitsClass(minerTrust, TrustStorage);
+        });
+
+        it("minerBeneficiary is a valid address", async function () {
+            const minerBeneficiary = await tManager.minerBeneficiary(
+                addr1.address, 0);
+
+            // Check if minerBeneficiary is a valid Ethereum address
+            expect(ethers.utils.isAddress(minerBeneficiary)).to.be.true;
+        });
 
     }); // end "Basic Tests"
+
+    describe("Modifier Tests", function () {
+        describe("genftAbility", function () {
+            it("reverts if not from GENIUS_CONTRACT_NFT_CONTROLLER", async function () {
+                await expect(tManager.genftAbilityMock()).to.be.revertedWith(
+                "EUnauthorized");
+            });
+
+            it("does not revert from GENIUS_CONTRACT_NFT_CONTROLLER", async function () {
+                await expect(controller.connect(addr1).callTrustManagerMock())
+                    .to.not.be.reverted;
+            });
+        }); // end "genftAbility"
+
+        describe("validTrustee", function () {
+            it("reverts if _trustee is Null Address", async function () {
+                await expect(tManager.validTrusteeMock(
+                    ethers.constants.AddressZero))
+                    .to.be.revertedWith("EInvalidTrustee");
+            });
+
+            it("reverts if _trustee is msg.sender", async function () {
+                await expect(tManager.connect(addr1).validTrusteeMock(
+                addr1.address)).to.be.revertedWith("EInvalidTrustee");
+            });
+
+            it("no reverts for all others", async function () {
+                await expect(tManager.connect(addr1).validTrusteeMock(addr2.address)).to.not.be.reverted;
+            });
+        }); // end "validTrustee"
+    });
 
 }); // // end "Trust Manager Contract"
 
