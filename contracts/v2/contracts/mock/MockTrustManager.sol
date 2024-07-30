@@ -256,6 +256,45 @@ contract MockTrustManager is TrustManager {
      *
      **************************************************************************/
 
+    /**
+     * @notice Creates a miner beneficiary.
+     * @param _owner The address of the owner.
+     * @param _key The key associated with the miner.
+     * @param _beneficiary The address of the beneficiary.
+     */
+    function createMinerBeneficiary(
+        address _owner,
+        uint256 _key,
+        address _beneficiary
+    ) external {
+        minerBeneficiary[_owner][_key] = _beneficiary;
+    }
+
+    /**
+     * @notice Creates a miner trust.
+     * @param _owner The address of the owner.
+     * @param _key The key associated with the miner.
+     * @param _trust The TrustStorage structure containing trustee, status, and replacedOn.
+     */
+    function createMinerTrust(
+        address _owner,
+        uint256 _key,
+        LibGenius.TrustStorage calldata _trust
+    ) external {
+        minerTrust[_owner][_key] = _trust;
+    }
+
+    /**
+     * @notice Creates a miner ownership entry.
+     * @param _owner The address of the owner.
+     * @param _ownership The MinerOwnershipStorage structure containing necessary ownership details.
+     */
+    function createMinerOwnership(
+        address _owner,
+        LibGenius.MinerOwnershipStorage calldata _ownership
+    ) external {
+        minerOwnership[_owner] = _ownership;
+    }
     /***************************************************************************
      *
      *

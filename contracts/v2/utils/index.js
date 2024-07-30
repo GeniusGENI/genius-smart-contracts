@@ -674,7 +674,7 @@ class MinerShareData {
    *                                             representing the encoded shares and flags.
    * @throws Will throw an error if the input is neither a string nor a BigNumber.
    */
-  constructor(shareDataNumber) {
+  constructor(shareDataNumber="0") {
     this.shareDataNumber = this.ensureBigNumber(shareDataNumber);
     this.parseShareData();
   }

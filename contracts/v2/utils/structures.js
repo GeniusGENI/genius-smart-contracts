@@ -544,6 +544,30 @@ class MinerOwnershipStorage {
 }
 
 
+class MinerOwnerKey {
+    constructor(owner = NULL_ADDRESS, key = 0, reserved = 0) {
+        if (owner && !ethers.utils.isAddress(owner)) {
+            throw new Error('Invalid Ethereum address');
+        }
+        this.owner = owner;
+        this.key = key;
+        this.reserved = ethers.BigNumber.from(reserved);
+    }
+
+    // Method to set the owner address with validation
+    setOwner(owner) {
+        if (!ethers.utils.isAddress(owner)) {
+            throw new Error('Invalid Ethereum address');
+        }
+        this.owner = owner;
+    }
+
+    // Method to set the reserved value
+    setReserved(reserved) {
+        this.reserved = ethers.BigNumber.from(reserved);
+    }
+}
+
 module.exports = {
   PackedNewGeniusMiner,
   PackedGiftRedeem,
@@ -573,5 +597,6 @@ module.exports = {
   PpsCalculationParams,
   PackedNewGeniusMinerMeta,
   TrustStorage,
-  MinerOwnershipStorage
+  MinerOwnershipStorage,
+  MinerOwnerKey
 };

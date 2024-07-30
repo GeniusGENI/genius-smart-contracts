@@ -5,14 +5,15 @@
 
 const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCalendarSummarize,
         PerformanceStorage, PackedTotalPps, PackedNewGeniusMiner, CalendarResults, AdvShareStorage, BasicShareStorage,
-        MinerStorage, RewardSummary, MinerOwnershipStorage, TrustStorage,
+        MinerStorage, RewardSummary, MinerOwnershipStorage, TrustStorage, MinerOwnerKey, MinerFlags
       }
        = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardShares,
       CalendarDaySummarizer, getCurrentBlockTimestamp, currentGeniusDayGivenTempo,
-      analyzeAndPrintEvents, getEventsByName, checkDataFitsClass, modifyAllContractsFile
+      analyzeAndPrintEvents, getEventsByName, checkDataFitsClass, modifyAllContractsFile,
+      MinerShareData
       } = require('../../utils/index.js');
 const { GENIUS_LAUNCH_TIME, NULL_ADDRESS } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
@@ -61,7 +62,7 @@ describe("Trust Manager Contract", function () {
 
 
         const modifications = [
-//            { contractName: 'GENIUS_CONTRACT_AUCTIONS', address: "0x4A679253410272dd5232B3Ff7cF5dbB88f295319" },
+            { contractName: 'GENIUS_CONTRACT_MINERS', address: "0x09635F643e140090A9A8Dcd712eD6285858ceBef" },
             { contractName: 'GENIUS_CONTRACT_TRUST', address: "0x4A679253410272dd5232B3Ff7cF5dbB88f295319" },
             { contractName: 'GENIUS_CONTRACT_NFT_CONTROLLER', address: "0x7a2088a1bFc9d81c55368AE168C2C02570cB814F" },
         ];
@@ -97,7 +98,13 @@ describe("Trust Manager Contract", function () {
         controller = await controller.deploy(); // Grantor address as parameters for grantor, treasury
         await controller.deployed();
 
-        console.log(controller.address)
+        miners = await hre.ethers.getContractFactory(
+            'contracts/v2/contracts/mock/MockMiners.sol:MockMiners',
+             {signer: owner});
+        miners = await miners.deploy(); // Grantor address as parameters for grantor, treasury
+        await miners.deployed();
+
+//        console.log(miners.address)
 
 
         // mint free genius
@@ -198,7 +205,147 @@ describe("Trust Manager Contract", function () {
                 await expect(tManager.connect(addr1).validTrusteeMock(addr2.address)).to.not.be.reverted;
             });
         }); // end "validTrustee"
-    });
+    }); // end "Modifier Tests"
+
+
+    /***************************************************************************
+     *
+     *
+     * Situational Tests
+     *
+     *
+     **************************************************************************/
+
+
+
+    /***************************************************************************
+     *
+     *
+     * Unit Tests
+     *
+     *
+     **************************************************************************/
+
+
+    describe("Unit Tests", function () {
+        it("test 1", async function () {
+            await expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "Unit Tests"
+
+
+    describe("removeMiner Tests", function () {
+
+      const myMinerShareData = new MinerShareData();
+
+      myMinerShareData.coAccess = true;
+      const coAccessFlags = myMinerShareData.getShareDataNumber();
+      myMinerShareData.beneficiary = true;
+      const beneficiaryAndCoAccessFlags = myMinerShareData.getShareDataNumber();
+      myMinerShareData.coAccess = false;
+      const beneficiaryFlags = myMinerShareData.getShareDataNumber();
+
+      const miner = new MinerStorage(1,
+        ethers.BigNumber.from(1000),
+        30,
+        beneficiaryAndCoAccessFlags,
+        1,
+        1,
+        1
+      );
+
+      beforeEach(async function () {
+        const myMinerOwnership = new MinerOwnershipStorage();
+        myMinerOwnership.minerCount = 25;
+
+        await tManager.createMinerTrust(addr1.address, 0, {
+          trustee: addr2.address,
+          status: 1,
+          replacedOn: 0
+        });
+        await tManager.createMinerBeneficiary(addr1.address, 0, addr2.address);
+        await tManager.createMinerOwnership(addr1.address, myMinerOwnership);
+      });
+
+      it("if caller isn't miners, reverts w/ EUnauthorized", async function () {
+        const myMinerOwnerKey = new MinerOwnerKey();
+        await expect(tManager.removeMiner(myMinerOwnerKey))
+          .to.be.revertedWith("EUnauthorized");
+      });
+
+      // 4 scenarios, covering all cases of flag possibilities (2^2)
+      const flagScenarios = [
+        { description: "both flags set",
+          flags: beneficiaryAndCoAccessFlags,
+          beneficiary: true,
+          coAccess: true
+        },
+        { description: "no flags set",
+          flags: 0,
+          beneficiary: false,
+          coAccess: false
+        },
+        { description: "beneficiary flag set",
+          flags: beneficiaryFlags,
+          beneficiary: true,
+          coAccess: false
+        },
+        { description: "coAccess flags set",
+          flags: coAccessFlags,
+          beneficiary: false,
+          coAccess: true
+        }
+      ];
+
+      flagScenarios.forEach((scenario) => {
+        describe(`removeMiner with ${scenario.description}`, function () {
+          let minerTwo;
+          beforeEach(async function () {
+            minerTwo = { ...miner, share: scenario.flags };
+          });
+
+            // TODO -- review, as code wasn't right and docs seemed wrong
+              it("minerOwnership.minerCount of owner decremented", async function () {
+                const myMinerOwnershipBefore = new MinerOwnershipStorage(
+                    ... await tManager.minerOwnership(addr1.address))
+                await miners.connect(owner).removeMinerStorageMock(
+                    false, addr1.address, 0, minerTwo);
+                const myMinerOwnershipAfter = new MinerOwnershipStorage(
+                    ... await tManager.minerOwnership(addr1.address))
+
+                await expect(myMinerOwnershipBefore.minerCount - 1)
+                    .to.be.equal(myMinerOwnershipAfter.minerCount);
+              });
+
+              it("minerBeneficiary deleted", async function () {
+                if(!scenario.beneficiary){
+                    return;
+                }
+                await miners.connect(owner).removeMinerStorageMock(
+                    false, addr1.address, 0, minerTwo);
+
+                expect(await tManager.minerBeneficiary(addr1.address, 0))
+                    .to.equal(NULL_ADDRESS);
+              });
+
+              it("minerTrust deleted", async function () {
+                if(!scenario.coAccess){
+                    return;
+                }
+                await miners.connect(owner).removeMinerStorageMock(
+                    false, addr1.address, 0, minerTwo);
+                let trust = new TrustStorage(
+                    ... await tManager.minerTrust(addr1.address, 0));
+                expect(trust).to.deep.equal(new TrustStorage())
+              });
+
+
+        }); // end remove miner scenarios
+
+      }); // end flagScenarios
+
+    }); // end "removeMiner tests"
+
 
 }); // // end "Trust Manager Contract"
 
