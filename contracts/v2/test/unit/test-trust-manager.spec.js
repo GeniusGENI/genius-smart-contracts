@@ -227,124 +227,122 @@ describe("Trust Manager Contract", function () {
      **************************************************************************/
 
 
-    describe("Unit Tests", function () {
-        it("test 1", async function () {
-            await expect(0, "not implemented").to.be.equal(1);
-        });
-    }); // end "Unit Tests"
-
-
-    describe("removeMiner Tests", function () {
-
-      const myMinerShareData = new MinerShareData();
-
-      myMinerShareData.coAccess = true;
-      const coAccessFlags = myMinerShareData.getShareDataNumber();
-      myMinerShareData.beneficiary = true;
-      const beneficiaryAndCoAccessFlags = myMinerShareData.getShareDataNumber();
-      myMinerShareData.coAccess = false;
-      const beneficiaryFlags = myMinerShareData.getShareDataNumber();
-
-      const miner = new MinerStorage(1,
-        ethers.BigNumber.from(1000),
-        30,
-        beneficiaryAndCoAccessFlags,
-        1,
-        1,
-        1
-      );
-
-      beforeEach(async function () {
-        const myMinerOwnership = new MinerOwnershipStorage();
-        myMinerOwnership.minerCount = 25;
-
-        await tManager.createMinerTrust(addr1.address, 0, {
-          trustee: addr2.address,
-          status: 1,
-          replacedOn: 0
-        });
-        await tManager.createMinerBeneficiary(addr1.address, 0, addr2.address);
-        await tManager.createMinerOwnership(addr1.address, myMinerOwnership);
+  describe("Unit Tests", function () {
+      it("test 1", async function () {
+          await expect(0, "not implemented").to.be.equal(1);
       });
+  }); // end "Unit Tests"
 
-      it("if caller isn't miners, reverts w/ EUnauthorized", async function () {
-        const myMinerOwnerKey = new MinerOwnerKey();
-        await expect(tManager.removeMiner(myMinerOwnerKey))
-          .to.be.revertedWith("EUnauthorized");
+  describe("removeMiner Tests", function () {
+
+    const myMinerShareData = new MinerShareData();
+
+    myMinerShareData.coAccess = true;
+    const coAccessFlags = myMinerShareData.getShareDataNumber();
+    myMinerShareData.beneficiary = true;
+    const beneficiaryAndCoAccessFlags = myMinerShareData.getShareDataNumber();
+    myMinerShareData.coAccess = false;
+    const beneficiaryFlags = myMinerShareData.getShareDataNumber();
+
+    const miner = new MinerStorage(1,
+      ethers.BigNumber.from(1000),
+      30,
+      beneficiaryAndCoAccessFlags,
+      1,
+      1,
+      1
+    );
+
+    beforeEach(async function () {
+      const myMinerOwnership = new MinerOwnershipStorage();
+      myMinerOwnership.minerCount = 25;
+
+      await tManager.createMinerTrust(addr1.address, 0, {
+        trustee: addr2.address,
+        status: 1,
+        replacedOn: 0
       });
+      await tManager.createMinerBeneficiary(addr1.address, 0, addr2.address);
+      await tManager.createMinerOwnership(addr1.address, myMinerOwnership);
+    });
 
-      // 4 scenarios, covering all cases of flag possibilities (2^2)
-      const flagScenarios = [
-        { description: "both flags set",
-          flags: beneficiaryAndCoAccessFlags,
-          beneficiary: true,
-          coAccess: true
-        },
-        { description: "no flags set",
-          flags: 0,
-          beneficiary: false,
-          coAccess: false
-        },
-        { description: "beneficiary flag set",
-          flags: beneficiaryFlags,
-          beneficiary: true,
-          coAccess: false
-        },
-        { description: "coAccess flags set",
-          flags: coAccessFlags,
-          beneficiary: false,
-          coAccess: true
-        }
-      ];
+    it("if caller isn't miners, reverts w/ EUnauthorized", async function () {
+      const myMinerOwnerKey = new MinerOwnerKey();
+      await expect(tManager.removeMiner(myMinerOwnerKey))
+        .to.be.revertedWith("EUnauthorized");
+    });
 
-      flagScenarios.forEach((scenario) => {
-        describe(`removeMiner with ${scenario.description}`, function () {
-          let minerTwo;
-          beforeEach(async function () {
-            minerTwo = { ...miner, share: scenario.flags };
+    // 4 scenarios, covering all cases of flag possibilities (2^2)
+    const flagScenarios = [
+      { description: "both flags set",
+        flags: beneficiaryAndCoAccessFlags,
+        beneficiary: true,
+        coAccess: true
+      },
+      { description: "no flags set",
+        flags: 0,
+        beneficiary: false,
+        coAccess: false
+      },
+      { description: "beneficiary flag set",
+        flags: beneficiaryFlags,
+        beneficiary: true,
+        coAccess: false
+      },
+      { description: "coAccess flags set",
+        flags: coAccessFlags,
+        beneficiary: false,
+        coAccess: true
+      }
+    ];
+
+    flagScenarios.forEach((scenario) => {
+      describe(`removeMiner with ${scenario.description}`, function () {
+        let minerTwo;
+        beforeEach(async function () {
+          minerTwo = { ...miner, share: scenario.flags };
+        });
+
+          // TODO -- review, as code wasn't right and docs seemed wrong
+          it("minerOwnership.minerCount of owner decremented", async function () {
+            const myMinerOwnershipBefore = new MinerOwnershipStorage(
+                ... await tManager.minerOwnership(addr1.address))
+            await miners.connect(owner).removeMinerStorageMock(
+                false, addr1.address, 0, minerTwo);
+            const myMinerOwnershipAfter = new MinerOwnershipStorage(
+                ... await tManager.minerOwnership(addr1.address))
+
+            await expect(myMinerOwnershipBefore.minerCount - 1)
+                .to.be.equal(myMinerOwnershipAfter.minerCount);
           });
 
-            // TODO -- review, as code wasn't right and docs seemed wrong
-              it("minerOwnership.minerCount of owner decremented", async function () {
-                const myMinerOwnershipBefore = new MinerOwnershipStorage(
-                    ... await tManager.minerOwnership(addr1.address))
-                await miners.connect(owner).removeMinerStorageMock(
-                    false, addr1.address, 0, minerTwo);
-                const myMinerOwnershipAfter = new MinerOwnershipStorage(
-                    ... await tManager.minerOwnership(addr1.address))
+          it("minerBeneficiary deleted", async function () {
+            if(!scenario.beneficiary){
+                return;
+            }
+            await miners.connect(owner).removeMinerStorageMock(
+                false, addr1.address, 0, minerTwo);
 
-                await expect(myMinerOwnershipBefore.minerCount - 1)
-                    .to.be.equal(myMinerOwnershipAfter.minerCount);
-              });
+            expect(await tManager.minerBeneficiary(addr1.address, 0))
+                .to.equal(NULL_ADDRESS);
+          });
 
-              it("minerBeneficiary deleted", async function () {
-                if(!scenario.beneficiary){
-                    return;
-                }
-                await miners.connect(owner).removeMinerStorageMock(
-                    false, addr1.address, 0, minerTwo);
+          it("minerTrust deleted", async function () {
+            if(!scenario.coAccess){
+                return;
+            }
+            await miners.connect(owner).removeMinerStorageMock(
+                false, addr1.address, 0, minerTwo);
+            let trust = new TrustStorage(
+                ... await tManager.minerTrust(addr1.address, 0));
+            expect(trust).to.deep.equal(new TrustStorage())
+          });
 
-                expect(await tManager.minerBeneficiary(addr1.address, 0))
-                    .to.equal(NULL_ADDRESS);
-              });
+      }); // end remove miner scenarios
 
-              it("minerTrust deleted", async function () {
-                if(!scenario.coAccess){
-                    return;
-                }
-                await miners.connect(owner).removeMinerStorageMock(
-                    false, addr1.address, 0, minerTwo);
-                let trust = new TrustStorage(
-                    ... await tManager.minerTrust(addr1.address, 0));
-                expect(trust).to.deep.equal(new TrustStorage())
-              });
+    }); // end flagScenarios
 
-
-        }); // end remove miner scenarios
-
-      }); // end flagScenarios
-
-    }); // end "removeMiner tests"
+  }); // end "removeMiner tests"
 
 
 }); // // end "Trust Manager Contract"
