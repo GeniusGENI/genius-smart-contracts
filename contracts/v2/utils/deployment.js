@@ -316,6 +316,7 @@ const deployAll = async (verbose = false) => {
       GENIUS_CONTRACT_REWARDS,
       GENIUS_CONTRACT_TOKEN,
       GENIUS_CONTRACT_MIGRATION,
+      GENIUS_CONTRACT_TRUST_MANAGER,
     ] = await hre.ethers.getSigners();
 
     auctionsContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/Auctions.sol:Auctions', {signer: GENIUS_CONTRACT_AUCTIONS});
@@ -372,6 +373,10 @@ const deployAll = async (verbose = false) => {
     migrationContractV2 = await migrationContractV2.deploy();
     await migrationContractV2.deployed();
 
+    trustManagerContractV2 = await hre.ethers.getContractFactory('contracts/v2/contracts/TrustManager.sol:TrustManager', {signer: GENIUS_CONTRACT_TRUST_MANAGER});
+    trustManagerContractV2 = await trustManagerContractV2.deploy();
+    await trustManagerContractV2.deployed();
+
 
     if (verbose) {
         console.log('---------------------------------------------------')
@@ -399,15 +404,37 @@ const deployAll = async (verbose = false) => {
         console.log('rewardsContractV2', rewardsContractV2.address)
         console.log('editionContractV2', editionContractV2.address)
         console.log('migrationContractV2', migrationContractV2.address)
+        console.log('trustManagerContractV2', trustManagerContractV2.address)
         console.log('---------------------------------------------------')
     }
-
+trustManagerContractV2
     return {
-        "v1": { daiContract, legacyContract, geniusContractV1, stabilityPoolV1, auctionsContractV1, calendarContractV1,
-                penaltyContractV1, minersContractV1, hexodusContractV1, genftContractV1},
-        "v2": { daiContract, auctionsContractV2, collateralAuctionsContractV2, calendarContractV2, giftTokenContractV2,
-                vaultContractV2, minersContractV2, genftContractV2, geniusContractV2, royaltyReceiverContractV2,
-                rewardsContractV2, editionContractV2, migrationContractV2}
+        "v1": { daiContract,
+                legacyContract,
+                geniusContractV1,
+                stabilityPoolV1,
+                auctionsContractV1,
+                calendarContractV1,
+                penaltyContractV1,
+                minersContractV1,
+                hexodusContractV1,
+                genftContractV1
+              },
+        "v2": { daiContract,
+                auctionsContractV2,
+                collateralAuctionsContractV2,
+                calendarContractV2,
+                giftTokenContractV2,
+                vaultContractV2,
+                minersContractV2,
+                genftContractV2,
+                geniusContractV2,
+                royaltyReceiverContractV2,
+                rewardsContractV2,
+                editionContractV2,
+                migrationContractV2,
+                trustManagerContractV2
+              }
     }
 
 };
