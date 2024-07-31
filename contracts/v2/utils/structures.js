@@ -568,6 +568,53 @@ class MinerOwnerKey {
     }
 }
 
+class PackedAbilitySetTrust {
+  constructor(owner = ethers.constants.AddressZero,
+    key = 0,
+    ruAccess = 0,
+    autoAccept = 0,
+    trustee = ethers.constants.AddressZero,
+    beneficiary = ethers.constants.AddressZero
+  ) {
+    this.setOwner(owner);
+    this.key = key; // uint24, represented as a regular number
+    this.ruAccess = ruAccess; // uint8, represented as a regular number
+    this.autoAccept = BigNumber.from(autoAccept); // uint64, using BigNumber for large values
+    this.setTrustee(trustee);
+    this.setBeneficiary(beneficiary);
+  }
+
+  // Method to set the owner address with validation
+  setOwner(owner) {
+    if (!ethers.utils.isAddress(owner)) {
+      throw new Error('Invalid Ethereum address for owner');
+    }
+    this.owner = owner;
+  }
+
+  // Method to set the trustee address with validation
+  setTrustee(trustee) {
+    if (!ethers.utils.isAddress(trustee)) {
+      throw new Error('Invalid Ethereum address for trustee');
+    }
+    this.trustee = trustee;
+  }
+
+  // Method to set the beneficiary address with validation
+  setBeneficiary(beneficiary) {
+    if (!ethers.utils.isAddress(beneficiary)) {
+      throw new Error('Invalid Ethereum address for beneficiary');
+    }
+    this.beneficiary = beneficiary;
+  }
+
+//  // Method to represent the object as a string (for debugging/logging)
+//  toString() {
+//    return `PackedAbilitySetTrust(owner: ${this.owner}, key: ${this.key}, ruAccess: ${this.ruAccess}, autoAccept: ${this.autoAccept.toString()}, trustee: ${this.trustee}, beneficiary: ${this.beneficiary})`;
+//  }
+}
+
+
 module.exports = {
   PackedNewGeniusMiner,
   PackedGiftRedeem,
@@ -598,5 +645,6 @@ module.exports = {
   PackedNewGeniusMinerMeta,
   TrustStorage,
   MinerOwnershipStorage,
-  MinerOwnerKey
+  MinerOwnerKey,
+  PackedAbilitySetTrust
 };

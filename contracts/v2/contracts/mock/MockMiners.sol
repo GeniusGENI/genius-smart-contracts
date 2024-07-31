@@ -264,12 +264,47 @@ contract MockMiners is Miners {
         );
     }
 
-    // direct call to TrustManager
+    /**
+     * @dev Dev function to access _v2trust.auctionMiningTransfer
+     * @param _param MinerOwnerKey, where `reserved` bits contain Share flags:
+     *      bits[31:16] is the receiver's Miner Share
+     *      bits[15:0] is the owner's Miner Share
+     * @param _receiver is the account that will receive ownership of new miner
+     * @return nextMinerKey for the receiver's Miner
+     */
     function auctionMiningTransferDirectMock(
         LibGenius.MinerOwnerKey calldata _param,
         address _receiver
     ) external returns(uint24 nextMinerKey) {
         return _v2trust.auctionMiningTransfer(_param, _receiver);
+    }
+
+    /**
+     * @dev Dev function to access _v2trust.newMiner
+     * @param _param is the MinerOwnerKey, where `reserved` bits are:
+     *      bits[1:0] TRUST_
+     * @param _miner is the new Miner
+     * @return minerKey is the next key assigned to reference the Miner
+     */
+    function newMinerDirectMock(
+        LibGenius.PackedAbilitySetTrust calldata _param,
+        LibGenius.MinerStorage memory _miner
+    ) external returns(uint256 minerKey) {
+        return _v2trust.newMiner(_param, _miner);
+    }
+
+
+    /**
+     * @dev Used only when creating a Miner or switching the Miner's WAIT_TRUST
+     * from ON to OFF.
+     * @param _miner is the Miner's data
+     * @param _param is all of the user's (UI/dapp) parameters for Trustee info
+     */
+    function setTrustees(
+        LibGenius.MinerStorage memory _miner,
+        LibGenius.PackedAbilitySetTrust calldata _param
+    ) external {
+        return _v2trust.newMiner(_miner, _param);
     }
 
     /***************************************************************************

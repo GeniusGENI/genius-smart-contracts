@@ -5,7 +5,8 @@
 
 const { ShareSummary, PackedCalendarEndMining, MinerEnd, TodayStorage, PackedCalendarSummarize,
         PerformanceStorage, PackedTotalPps, PackedNewGeniusMiner, CalendarResults, AdvShareStorage, BasicShareStorage,
-        MinerStorage, RewardSummary, MinerOwnershipStorage, TrustStorage, MinerOwnerKey, MinerFlags
+        MinerStorage, RewardSummary, MinerOwnershipStorage, TrustStorage, MinerOwnerKey, MinerFlags,
+        PackedAbilitySetTrust
       }
        = require('../../utils/structures.js');
 const { ethers } = require("hardhat");
@@ -181,27 +182,6 @@ describe("Trust Manager Contract", function () {
      *
      **************************************************************************/
 
-// TODO --
-  describe("newMiner Tests", function () {
-    it("test 1", async function () {
-        await expect(0, "not implemented").to.be.equal(1);
-    });
-  }); // end "newMiner Tests"
-
-// TODO --
-  describe("setTrustees Tests", function () {
-    it("test 1", async function () {
-        await expect(0, "not implemented").to.be.equal(1);
-    });
-  }); // end "setTrustees Tests"
-
-// TODO --
-  describe("transferToTrustee Tests", function () {
-    it("test 1", async function () {
-        await expect(0, "not implemented").to.be.equal(1);
-    });
-  }); // end "transferToTrustee Tests"
-
 
     /***************************************************************************
      *
@@ -353,6 +333,63 @@ describe("Trust Manager Contract", function () {
       }); // end scenario
     }); // end benCoAccFlagScenariosNoShares loop
   }); // end "auctionMiningTransfer Tests"
+
+// TODO -- implement later
+  describe("newMiner Tests", function () {
+    const myPackedAbilitySetTrust = new PackedAbilitySetTrust();
+    const myMinerStorage = new MinerStorage();
+
+    it("if caller isn't miners, reverts w/ EUnauthorized", async function () {
+      const myMinerOwnerKey = new MinerOwnerKey();
+      await expect(tManager.newMiner(myPackedAbilitySetTrust, myMinerStorage))
+        .to.be.revertedWith("EUnauthorized");
+    });
+
+    it("minerCount of myPackedAbilitySetTrust.owner += 1", async function () {
+      await miners.newMinerDirectMock(myPackedAbilitySetTrust, myMinerStorage);
+      await expect(0, "not implemented").to.be.equal(1);
+    });
+
+    it("minerKey returned as current key of myPackedAbilitySetTrust.owner ",
+      async function () {
+
+      await miners.newMinerDirectMock(myPackedAbilitySetTrust, myMinerStorage);
+      await expect(0, "not implemented").to.be.equal(1);
+    });
+
+    it("test 1", async function () {
+      await miners.newMinerDirectMock(myPackedAbilitySetTrust, myMinerStorage);
+      await expect(0, "not implemented").to.be.equal(1);
+    });
+
+  }); // end "newMiner Tests"
+
+// TODO --
+// TODO -- note that the parameter order is reversed here compared to newMiner.
+/// Better to be consistent
+  describe("setTrustees Tests", function () {
+    const myPackedAbilitySetTrust = new PackedAbilitySetTrust();
+    const myMinerStorage = new MinerStorage();
+
+    it("if caller isn't miners, reverts w/ EUnauthorized", async function () {
+      const myMinerOwnerKey = new MinerOwnerKey();
+      await expect(tManager.newMiner(myMinerStorage, myPackedAbilitySetTrust))
+        .to.be.revertedWith("EUnauthorized");
+    });
+
+    it("if ruAccess flag set, set flag on miner.state", async function () {
+        await expect(0, "not implemented").to.be.equal(1);
+    });
+  }); // end "setTrustees Tests"
+
+// TODO --
+  describe("transferToTrustee Tests", function () {
+    it("test 1", async function () {
+        await expect(0, "not implemented").to.be.equal(1);
+    });
+  }); // end "transferToTrustee Tests"
+
+
 
   describe("acceptAssignment Tests", function () {
     it("test 1", async function () {
