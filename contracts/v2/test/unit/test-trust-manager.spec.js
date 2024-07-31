@@ -547,6 +547,12 @@ describe("Trust Manager Contract", function () {
     });
   }); // end "_setTrustees Tests"
 
+
+
+// X Means ready to test
+// L Means use Lucid chart
+// O Wait ( empty test)
+
 /***************************************************************************
  *
  *
@@ -555,11 +561,11 @@ describe("Trust Manager Contract", function () {
  *
  **************************************************************************/
 
-//removeMiner
-//auctionMiningTransfer
-//newMiner
-//setTrustees
-//transferToTrustee
+//removeMiner X
+//auctionMiningTransfer X
+//newMiner X
+//setTrustees X
+//transferToTrustee L
 
 /***************************************************************************
  *
@@ -569,13 +575,11 @@ describe("Trust Manager Contract", function () {
  *
  **************************************************************************/
 
-//createMinerTrust
-//createMinerBeneficiary
-//acceptAssignment
-//declineAssignment
-//resign
-//replaceTrustee
-//setOwnershipTrustee
+//acceptAssignment X
+//declineAssignment X
+//resign X
+//replaceTrustee X
+//setOwnershipTrustee X
 
 /***************************************************************************
  *
@@ -585,8 +589,8 @@ describe("Trust Manager Contract", function () {
  *
  **************************************************************************/
 
-//_autoAccept
-//_setTrustees
+//_autoAccept X
+//_setTrustees X
 
 /***************************************************************************
  *
