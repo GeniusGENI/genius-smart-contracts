@@ -216,6 +216,33 @@ describe("Trust Manager Contract", function () {
      *
      **************************************************************************/
 
+// TODO --
+    describe("auctionMiningTransfer Tests", function () {
+        it("test 1", async function () {
+            await expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "auctionMiningTransfer Tests"
+
+// TODO --
+    describe("newMiner Tests", function () {
+        it("test 1", async function () {
+            await expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "newMiner Tests"
+
+// TODO --
+    describe("setTrustees Tests", function () {
+        it("test 1", async function () {
+            await expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "setTrustees Tests"
+
+// TODO --
+    describe("transferToTrustee Tests", function () {
+        it("test 1", async function () {
+            await expect(0, "not implemented").to.be.equal(1);
+        });
+    }); // end "transferToTrustee Tests"
 
 
     /***************************************************************************
@@ -226,12 +253,56 @@ describe("Trust Manager Contract", function () {
      *
      **************************************************************************/
 
+//createMinerTrust
+//createMinerBeneficiary
+//acceptAssignment
+//declineAssignment
+//resign
+//replaceTrustee
+//setOwnershipTrustee
 
-  describe("Unit Tests", function () {
+
+  describe("createMinerTrust Tests", function () {
       it("test 1", async function () {
           await expect(0, "not implemented").to.be.equal(1);
       });
-  }); // end "Unit Tests"
+  }); // end "createMinerTrust Tests"
+
+  describe("createMinerBeneficiary Tests", function () {
+      it("test 1", async function () {
+          await expect(0, "not implemented").to.be.equal(1);
+      });
+  }); // end "createMinerBeneficiary Tests"
+
+  describe("acceptAssignment Tests", function () {
+      it("test 1", async function () {
+          await expect(0, "not implemented").to.be.equal(1);
+      });
+  }); // end "acceptAssignment Tests"
+
+  describe("declineAssignment Tests", function () {
+      it("test 1", async function () {
+          await expect(0, "not implemented").to.be.equal(1);
+      });
+  }); // end "declineAssignment Tests"
+
+  describe("resign Tests", function () {
+      it("test 1", async function () {
+          await expect(0, "not implemented").to.be.equal(1);
+      });
+  }); // end "resign Tests"
+
+  describe("replaceTrustee Tests", function () {
+      it("test 1", async function () {
+          await expect(0, "not implemented").to.be.equal(1);
+      });
+  }); // end "replaceTrustee Tests"
+
+  describe("setOwnershipTrustee Tests", function () {
+      it("test 1", async function () {
+          await expect(0, "not implemented").to.be.equal(1);
+      });
+  }); // end "setOwnershipTrustee Tests"
 
   describe("removeMiner Tests", function () {
 
@@ -344,8 +415,69 @@ describe("Trust Manager Contract", function () {
 
   }); // end "removeMiner tests"
 
-
 }); // // end "Trust Manager Contract"
 
+// Internal functions
 
+  describe("_autoAccept Tests", function () {
+      it("test 1", async function () {
+          await expect(0, "not implemented").to.be.equal(1);
+      });
+  }); // end "_autoAccept Tests"
 
+  describe("_setTrustees Tests", function () {
+      it("test 1", async function () {
+          await expect(0, "not implemented").to.be.equal(1);
+      });
+  }); // end "_setTrustees Tests"
+
+/***************************************************************************
+ *
+ *
+ * Gated
+ *
+ *
+ **************************************************************************/
+
+//removeMiner
+//auctionMiningTransfer
+//newMiner
+//setTrustees
+//transferToTrustee
+
+/***************************************************************************
+ *
+ *
+ * Non-gated
+ *
+ *
+ **************************************************************************/
+
+//createMinerTrust
+//createMinerBeneficiary
+//acceptAssignment
+//declineAssignment
+//resign
+//replaceTrustee
+//setOwnershipTrustee
+
+/***************************************************************************
+ *
+ *
+ * Internal
+ *
+ *
+ **************************************************************************/
+
+//_autoAccept
+//_setTrustees
+
+/***************************************************************************
+ *
+ *
+ * Grantor
+ *
+ *
+ **************************************************************************/
+
+// None
