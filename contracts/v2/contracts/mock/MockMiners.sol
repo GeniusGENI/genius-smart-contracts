@@ -264,6 +264,14 @@ contract MockMiners is Miners {
         );
     }
 
+    // direct call to TrustManager
+    function auctionMiningTransferDirectMock(
+        LibGenius.MinerOwnerKey calldata _param,
+        address _receiver
+    ) external returns(uint24 nextMinerKey) {
+        return _v2trust.auctionMiningTransfer(_param, _receiver);
+    }
+
     /***************************************************************************
      *
      *
