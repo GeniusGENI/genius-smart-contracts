@@ -72,6 +72,15 @@ const MinerFlagsEnums = {
   })
 };
 
+const MinerTrusteeStatus = Object.freeze({
+  OPEN: 0,         // MINER_TRUSTEE_OPEN
+  LOCKED: 1,       // MINER_TRUSTEE_LOCKED
+  ASSIGNED: 2,     // MINER_TRUSTEE_ASSIGNED
+  ACCEPTED: 3,     // MINER_TRUSTEE_ACCEPTED
+  REPLACED: 4      // MINER_TRUSTEE_REPLACED
+});
+
+
 module.exports = {
     INITIAL_SHARE_RATE,
     SHARE_PRECISION,
@@ -110,5 +119,6 @@ module.exports = {
     MAX_DAILY_INFLATION,
     PHI__TO__GENIUS_PRECISION,
     LGENI_GENI_DIFF_PRECISION,
-    MINER_MAX_LEGACY
+    MINER_MAX_LEGACY,
+    MinerTrusteeStatus
 };

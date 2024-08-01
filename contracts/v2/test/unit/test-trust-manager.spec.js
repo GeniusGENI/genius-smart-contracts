@@ -16,7 +16,8 @@ const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardS
       analyzeAndPrintEvents, getEventsByName, checkDataFitsClass, modifyAllContractsFile,
       MinerShareData
       } = require('../../utils/index.js');
-const { GENIUS_LAUNCH_TIME, NULL_ADDRESS, MinerFlagsEnums } = require('../../utils/constants.js');
+const { GENIUS_LAUNCH_TIME, NULL_ADDRESS, MinerFlagsEnums, MinerTrusteeStatus
+      } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
       } = require("./calculatedResults/calendar")
@@ -465,85 +466,122 @@ describe("Trust Manager Contract", function () {
         trust: true
       }
     ];
-    // param.ruAccess
 
-    [true, false].forEach((ruAccess) => {
-      setTrusteeScenarios.forEach((scenario) => {
-        describe(`${scenario.description}`, function () {
-          let minerTwo, myMinerOwnershipBefore, myMinerOwnershipAfter, tx,
-            myMinerStorageBefore, myMinerStorageAfter;
+    Object.values(MinerTrusteeStatus).forEach((trusteeStatus) => {
+      [true, false].forEach((ruAccess) => {
+        setTrusteeScenarios.forEach((scenario) => {
+          describe(`${scenario.description}`, function () {
+            let minerTwo, myMinerOwnershipBefore, myMinerOwnershipAfter, tx,
+              myMinerStorageBefore, myMinerStorageAfter, param;
 
-          beforeEach(async function () {
-            // adjust params base off of base values
-            param = { ...myPackedAbilitySetTrust,
-              owner: addr1.address,
-              beneficiary: scenario.beneficiary ? addr2.address : NULL_ADDRESS,
-              trust: scenario.trust ? addrs[0].address : NULL_ADDRESS
-            };
-            miner = { ...myMinerStorage, ruAccess: ruAccess };
+            beforeEach(async function () {
+              // adjust params base off of base values
+              param = { ...myPackedAbilitySetTrust,
+                owner: addr1.address,
+                beneficiary: scenario.beneficiary ? addr2.address : NULL_ADDRESS,
+                trust: scenario.trust ? addrs[0].address : NULL_ADDRESS,
+                status: trusteeStatus
+              };
 
-//            if(scenario.beneficiary){
-//              param.beneficiary = addr2.address;
-//            }
-//            if(scenario.trust){
-//              param.trust = addrs[0].address;
-//            }
+              miner = { ...myMinerStorage, ruAccess: ruAccess };
 
-            myMinerOwnershipBefore = new MinerOwnershipStorage(
-                ... await tManager.minerOwnership(param.owner));
-            myMinerStorageBefore = new MinerStorage(
-                ... await miners.minerStorage(param.owner, param.key));
+              myMinerOwnershipBefore = new MinerOwnershipStorage(
+                  ... await tManager.minerOwnership(param.owner));
+              myMinerStorageBefore = new MinerStorage(
+                  ... await miners.minerStorage(param.owner, param.key));
 
 
-            tx = await miners.newMinerDirectMock(
-              param, myMinerStorage);
+              tx = await miners.newMinerDirectMock(
+                param, myMinerStorage);
 
-            myMinerOwnershipAfter = new MinerOwnershipStorage(
-                ... await tManager.minerOwnership(param.owner));
-            myMinerStorageAfter = new MinerStorage(
-                ... await miners.minerStorage(param.owner, param.key));
-          });
+              myMinerOwnershipAfter = new MinerOwnershipStorage(
+                  ... await tManager.minerOwnership(param.owner));
+              myMinerStorageAfter = new MinerStorage(
+                  ... await miners.minerStorage(param.owner, param.key));
+            });
 
-          it("if ruAccess flag set, set flag on miner.state", async function () {
-              //uint8 constant MINER_STATE_RUACCESS = 2**5;
-              const expectedFlags = myMinerStorageBefore.state |=
-                2**MinerFlagsEnums.State.RU_ACCESS;
-              await expect(myMinerStorageAfter.state).to.be.equal(expectedFlags);
-          });
+            it("if ruAccess flag set, set flag on miner.state", async function () {
+                //uint8 constant MINER_STATE_RUACCESS = 2**5;
+                const expectedFlags = myMinerStorageBefore.state |=
+                  2**MinerFlagsEnums.State.RU_ACCESS;
+                await expect(myMinerStorageAfter.state).to.be.equal(expectedFlags);
+            });
 
-  //        it("test 1", async function () {
-  //          await miners.newMinerDirectMock(myPackedAbilitySetTrust, myMinerStorage);
-  //          await expect(0, "not implemented").to.be.equal(1);
-  //        });
+// TODO -- this needs to be in an "it" as it is undefined otherwise
+            if(param.trustee != NULL_ADDRESS && param.trustee != param.owner){
+
+              it("minerStorage updated as...", async function () {
+                await expect(0, "not implemented").to.be.equal(1);
+              });
+
+              it("minerTrust updated as...", async function () {
+                await expect(0, "not implemented").to.be.equal(1);
+              });
+
+              if (trust.status == MinerTrusteeStatus.MINER_TRUSTEE_ASSIGNED) {
+
+                it("MinerTrusteeAssigned event emitted correctly",
+                  async function () {
+
+                  await expect(0, "not implemented").to.be.equal(1);
+                });
+
+              } else {
+
+                it("MinerTrusteeAccepted event emitted correctly",
+                  async function () {
+
+                  await expect(0, "not implemented").to.be.equal(1);
+                });
+
+              }
+
+            } else{
+
+              it("MinerTrusteeAssigned NOT emitted ",
+                async function () {
+
+                await expect(0, "not implemented").to.be.equal(1);
+              });
+
+              it("MinerTrusteeAccepted NOT emitted ",
+                async function () {
+
+                await expect(0, "not implemented").to.be.equal(1);
+              });
+
+              it("minerStorage not updated ...", async function () {
+                await expect(myMinerStorageBefore).to.deep
+                .equal(myMinerStorageAfter);
+              });
+            }
+
+            if(param.beneficiary != NULL_ADDRESS
+              && param.beneficiary != param.owner){
 
 
-  //        it("minerCount of myPackedAbilitySetTrust.owner += 1", async function () {
-  //          await expect(myMinerOwnershipBefore.minerCount + 1)
-  //            .to.be.equal(myMinerOwnershipAfter.minerCount);
-  //        });
-  //
-  //        it("minerKey returned as current key of myPackedAbilitySetTrust.owner ",
-  //          async function () {
-  //
-  //          // this would be a second call
-  //          const minerKey = await miners.callStatic.newMinerDirectMock(
-  //            param, myMinerStorage);
-  //
-  //          // We use myMinerOwnershipAfter as our static call comes after
-  //          await expect(minerKey).to.be.equal(myMinerOwnershipAfter.nextMinerKey);
-  //        });
-  //
-  //        it("test 1", async function () {
-  //          await miners.newMinerDirectMock(myPackedAbilitySetTrust, myMinerStorage);
-  //          await expect(0, "not implemented").to.be.equal(1);
-  //        });
-  //
+              it("RewardsBeneficiaryAssigned event emitted correctly",
+                async function () {
 
-        }); // end < scenario description >
-      }); // end forEach loop of setTrusteeScenarios
-    }); // end forEach loop of true/false
+                await expect(0, "not implemented").to.be.equal(1);
+              });
 
+            } else{
 
+              it("RewardsBeneficiaryAssigned NOT emitted ",
+                async function () {
+
+                await expect(0, "not implemented").to.be.equal(1);
+              });
+            }
+
+          }); // end < scenario description >
+
+        }); // end forEach loop of setTrusteeScenarios
+
+      }); // end forEach loop of true/false
+
+    }); // end forEach loop of MinerTrusteeStatus
 
   }); // end "setTrustees Tests"
 
