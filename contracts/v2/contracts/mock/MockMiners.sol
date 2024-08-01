@@ -303,8 +303,8 @@ contract MockMiners is Miners {
     function setTrustees(
         LibGenius.MinerStorage memory _miner,
         LibGenius.PackedAbilitySetTrust calldata _param
-    ) external {
-        return _v2trust.newMiner(_miner, _param);
+    ) external returns(uint256 minerKey) {
+        return _v2trust.newMiner(_param, _miner);
     }
 
     /***************************************************************************

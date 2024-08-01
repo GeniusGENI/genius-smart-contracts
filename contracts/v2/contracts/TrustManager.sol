@@ -305,13 +305,6 @@ contract TrustManager {
             }
         }
 
-        unchecked {
-            nextMinerKey = minerOwnership[_receiver].nextMinerKey++;
-            ++minerOwnership[_receiver].minerCount;
-            --minerOwnership[_param.owner].minerCount;
-        }
-
-
         // Remove Owner's Trust information
         if (_param.reserved & MINER_SHARE_PACK16_BENEFICIARY > 0) {
             delete minerBeneficiary[_param.owner][_param.key];

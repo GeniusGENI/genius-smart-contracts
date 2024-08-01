@@ -84,7 +84,9 @@ describe("Trust Manager Contract", function () {
     miners = await miners.deploy(); // Grantor address as parameters for grantor, treasury
     await miners.deployed();
 
-//        console.log(miners.address)
+        console.log(miners.address)
+        console.log(tManager.address)
+        console.log(controller.address)
 
 
     // mint free genius
