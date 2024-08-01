@@ -16,7 +16,7 @@ const { parse, advanceBlockchainTime, calculateEffectiveGenius, calculateRewardS
       analyzeAndPrintEvents, getEventsByName, checkDataFitsClass, modifyAllContractsFile,
       MinerShareData
       } = require('../../utils/index.js');
-const { GENIUS_LAUNCH_TIME, NULL_ADDRESS } = require('../../utils/constants.js');
+const { GENIUS_LAUNCH_TIME, NULL_ADDRESS, MinerFlagsEnums } = require('../../utils/constants.js');
 const { deploy, deployAll } = require("../../utils/deployment")
 const { totalPpsResults, miningCalculationsResults, makeGeniusSummaryResults, calculatePpsResults
       } = require("./calculatedResults/calendar")
@@ -336,9 +336,11 @@ describe("Trust Manager Contract", function () {
     }); // end benCoAccFlagScenariosNoShares loop
   }); // end "auctionMiningTransfer Tests"
 
-// TODO -- implement later
+// TODO -- implement later, as newMiner solidity seems incomplete
   describe("newMiner Tests", function () {
+    // _param
     const myPackedAbilitySetTrust = new PackedAbilitySetTrust();
+    // _miner
     const myMinerStorage = new MinerStorage();
 
     it("if caller isn't miners, reverts w/ EUnauthorized", async function () {
@@ -347,30 +349,94 @@ describe("Trust Manager Contract", function () {
         .to.be.revertedWith("EUnauthorized");
     });
 
-    it("minerCount of myPackedAbilitySetTrust.owner += 1", async function () {
-      await miners.newMinerDirectMock(myPackedAbilitySetTrust, myMinerStorage);
-      await expect(0, "not implemented").to.be.equal(1);
-    });
+    // 4 scenarios, covering all cases of flag possibilities (2^2)
+    const newMinerScenarios = [
+      { description: "trustee and beneficiary addresses set",
+        beneficiary: true,
+        trust: true
+      },
+      { description: "no addresses set",
+        beneficiary: false,
+        trust: false
+      },
+      { description: "beneficiary address set",
+        beneficiary: true,
+        trust: false
+      },
+      { description: "trust address set",
+        beneficiary: false,
+        trust: true
+      }
+    ];
+    // param.ruAccess
 
-    it("minerKey returned as current key of myPackedAbilitySetTrust.owner ",
-      async function () {
+    newMinerScenarios.forEach((scenario) => {
+      describe(`${scenario.description}`, function () {
+        let minerTwo, myMinerOwnershipBefore, myMinerOwnershipAfter, tx;
 
-      await miners.newMinerDirectMock(myPackedAbilitySetTrust, myMinerStorage);
-      await expect(0, "not implemented").to.be.equal(1);
-    });
+        beforeEach(async function () {
+          // adjust params base off of base values
+          params = { ...myPackedAbilitySetTrust, owner: addr1.address };
 
-    it("test 1", async function () {
-      await miners.newMinerDirectMock(myPackedAbilitySetTrust, myMinerStorage);
-      await expect(0, "not implemented").to.be.equal(1);
-    });
+          if(scenario.beneficiary){
+            params.beneficiary = addr2.address;
+          }
+          if(scenario.trust){
+            params.trust = addrs[0].address;
+          }
+
+          myMinerOwnershipBefore = new MinerOwnershipStorage(
+              ... await tManager.minerOwnership(params.owner));
+
+          tx = await miners.newMinerDirectMock(
+            params, myMinerStorage);
+
+          myMinerOwnershipAfter = new MinerOwnershipStorage(
+              ... await tManager.minerOwnership(params.owner));
+        });
+
+        it("minerCount of myPackedAbilitySetTrust.owner += 1", async function () {
+          await expect(myMinerOwnershipBefore.minerCount + 1)
+            .to.be.equal(myMinerOwnershipAfter.minerCount);
+        });
+
+        it("minerKey returned as current key of myPackedAbilitySetTrust.owner ",
+          async function () {
+
+          // this would be a second call
+          const minerKey = await miners.callStatic.newMinerDirectMock(
+            params, myMinerStorage);
+
+          // We use myMinerOwnershipAfter as our static call comes after
+          await expect(minerKey).to.be.equal(myMinerOwnershipAfter.nextMinerKey);
+        });
+
+        it("test 1", async function () {
+          await miners.newMinerDirectMock(myPackedAbilitySetTrust, myMinerStorage);
+          await expect(0, "not implemented").to.be.equal(1);
+        });
+
+
+        // if trustee or beneficiary
+          //
+
+
+      }); // end < scenario description >
+
+    }); // end newMinerScenarios loop
+
+// if this happens, we make changes. Otherwise not.
+//         if (_param.trustee != address(0) || _param.beneficiary != address(0)) {
 
   }); // end "newMiner Tests"
 
 // TODO --
-// TODO -- note that the parameter order is reversed here compared to newMiner.
+//  note that the parameter order is reversed here compared to newMiner.
 /// Better to be consistent
   describe("setTrustees Tests", function () {
+    // _param
     const myPackedAbilitySetTrust = new PackedAbilitySetTrust();
+    // _miner
     const myMinerStorage = new MinerStorage();
 
     it("if caller isn't miners, reverts w/ EUnauthorized", async function () {
@@ -379,9 +445,106 @@ describe("Trust Manager Contract", function () {
         .to.be.revertedWith("EUnauthorized");
     });
 
-    it("if ruAccess flag set, set flag on miner.state", async function () {
-        await expect(0, "not implemented").to.be.equal(1);
-    });
+    // TODO -- update scenarios
+    // Potentially loop over two cases of ruAccess
+    const setTrusteeScenarios = [
+      { description: "trustee and beneficiary addresses set",
+        beneficiary: true,
+        trust: true
+      },
+      { description: "no addresses set",
+        beneficiary: false,
+        trust: false
+      },
+      { description: "beneficiary address set",
+        beneficiary: true,
+        trust: false
+      },
+      { description: "trust address set",
+        beneficiary: false,
+        trust: true
+      }
+    ];
+    // param.ruAccess
+
+    [true, false].forEach((ruAccess) => {
+      setTrusteeScenarios.forEach((scenario) => {
+        describe(`${scenario.description}`, function () {
+          let minerTwo, myMinerOwnershipBefore, myMinerOwnershipAfter, tx,
+            myMinerStorageBefore, myMinerStorageAfter;
+
+          beforeEach(async function () {
+            // adjust params base off of base values
+            param = { ...myPackedAbilitySetTrust,
+              owner: addr1.address,
+              beneficiary: scenario.beneficiary ? addr2.address : NULL_ADDRESS,
+              trust: scenario.trust ? addrs[0].address : NULL_ADDRESS
+            };
+            miner = { ...myMinerStorage, ruAccess: ruAccess };
+
+//            if(scenario.beneficiary){
+//              param.beneficiary = addr2.address;
+//            }
+//            if(scenario.trust){
+//              param.trust = addrs[0].address;
+//            }
+
+            myMinerOwnershipBefore = new MinerOwnershipStorage(
+                ... await tManager.minerOwnership(param.owner));
+            myMinerStorageBefore = new MinerStorage(
+                ... await miners.minerStorage(param.owner, param.key));
+
+
+            tx = await miners.newMinerDirectMock(
+              param, myMinerStorage);
+
+            myMinerOwnershipAfter = new MinerOwnershipStorage(
+                ... await tManager.minerOwnership(param.owner));
+            myMinerStorageAfter = new MinerStorage(
+                ... await miners.minerStorage(param.owner, param.key));
+          });
+
+          it("if ruAccess flag set, set flag on miner.state", async function () {
+              //uint8 constant MINER_STATE_RUACCESS = 2**5;
+              const expectedFlags = myMinerStorageBefore.state |=
+                2**MinerFlagsEnums.State.RU_ACCESS;
+              await expect(myMinerStorageAfter.state).to.be.equal(expectedFlags);
+          });
+
+  //        it("test 1", async function () {
+  //          await miners.newMinerDirectMock(myPackedAbilitySetTrust, myMinerStorage);
+  //          await expect(0, "not implemented").to.be.equal(1);
+  //        });
+
+
+  //        it("minerCount of myPackedAbilitySetTrust.owner += 1", async function () {
+  //          await expect(myMinerOwnershipBefore.minerCount + 1)
+  //            .to.be.equal(myMinerOwnershipAfter.minerCount);
+  //        });
+  //
+  //        it("minerKey returned as current key of myPackedAbilitySetTrust.owner ",
+  //          async function () {
+  //
+  //          // this would be a second call
+  //          const minerKey = await miners.callStatic.newMinerDirectMock(
+  //            param, myMinerStorage);
+  //
+  //          // We use myMinerOwnershipAfter as our static call comes after
+  //          await expect(minerKey).to.be.equal(myMinerOwnershipAfter.nextMinerKey);
+  //        });
+  //
+  //        it("test 1", async function () {
+  //          await miners.newMinerDirectMock(myPackedAbilitySetTrust, myMinerStorage);
+  //          await expect(0, "not implemented").to.be.equal(1);
+  //        });
+  //
+
+        }); // end < scenario description >
+      }); // end forEach loop of setTrusteeScenarios
+    }); // end forEach loop of true/false
+
+
+
   }); // end "setTrustees Tests"
 
 // TODO --

@@ -293,7 +293,6 @@ contract MockMiners is Miners {
         return _v2trust.newMiner(_param, _miner);
     }
 
-
     /**
      * @dev Used only when creating a Miner or switching the Miner's WAIT_TRUST
      * from ON to OFF.
