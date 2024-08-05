@@ -295,6 +295,8 @@ contract MockTrustManager is TrustManager {
     ) external {
         minerOwnership[_owner] = _ownership;
     }
+
+
     /***************************************************************************
      *
      *

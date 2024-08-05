@@ -691,9 +691,104 @@ describe("Trust Manager Contract", function () {
   }); // end "replaceTrustee Tests"
 
   describe("setOwnershipTrustee Tests", function () {
+    let myMinerTrustBefore,
+        myMinerOwnershipBefore,
+        myMinerOwnershipAfter;
+
+    let myMinerOwnerKey;
+
+    beforeEach(async function () {
+//        let trust = new TrustStorage(
+//            ... await tManager.minerTrust(addr1.address, 0));
+        myMinerOwnerKey = new MinerOwnerKey(addr2.address, 0, 0);
+
+        myMinerTrustBefore = new TrustStorage(
+            ... await tManager.minerTrust(
+              myMinerOwnerKey.owner, myMinerOwnerKey.key));
+
+        myMinerOwnershipAfter = new MinerOwnershipStorage(
+            ... await tManager.minerOwnership(myMinerOwnerKey.owner));
+
+    });
+
+
+// TODO -- if replaced, need to check two cases.
+    const statuses = [
+      { status: MinerTrusteeStatus.OPEN, shouldRevert: false },
+      { status: MinerTrusteeStatus.LOCKED, shouldRevert: true },
+      { status: MinerTrusteeStatus.ASSIGNED, shouldRevert: false },
+      { status: MinerTrusteeStatus.ACCEPTED, shouldRevert: true },
+      { status: MinerTrusteeStatus.REPLACED, shouldRevert: true }
+    ];
+
+    statuses.forEach(({ status, shouldRevert }) => {
+      it(`trust.status == ${Object.keys(MinerTrusteeStatus)[status]}, ${
+        shouldRevert ? "reverts" : "does not revert"
+      } with EUnauthorized`, async function () {
+
+        // create TrustStorage with the current status
+        const minerTrust = new TrustStorage(addr1.address, status, 0);
+        const myMinerOwnership = new MinerOwnershipStorage();
+        myMinerOwnership.trust = minerTrust;
+
+        console.log({minerTrust});
+        console.log({myMinerOwnership})
+
+        await tManager.createMinerOwnership(addr1.address, myMinerOwnership);
+
+        const tx = tManager.connect(addr1).setOwnershipTrustee(myMinerOwnerKey);
+
+        if (shouldRevert) {
+          await expect(tx).to.be.revertedWith("EUnauthorized");
+        } else {
+          await expect(tx).to.not.be.reverted;
+        }
+      });
+    });
+
+
+//
+//    it("trust.status == LOCKED, reverts with EUnauthorized",
+//      async function () {
+//
+//      // create TrustStorage with OPEN status
+//      const minerTrust = new TrustStorage(
+//        addr1.address, MinerTrusteeStatus.LOCKED, 0)
+//      const myMinerOwnership = new MinerOwnershipStorage();
+//      myMinerOwnership.trust = minerTrust;
+//
+//      console.log({minerTrust});
+//      console.log({myMinerOwnership})
+//
+//      await tManager.createMinerOwnership(addr1.address, myMinerOwnership);
+//
+//      await expect(tManager.connect(addr1)
+//        .setOwnershipTrustee(myMinerOwnerKey))
+//        .to.be.revertedWith("EUnauthorized");
+//    });
+//
+//    it("trust.status == ACCEPTED, reverts with EUnauthorized",
+//      async function () {
+//
+//
+//      // create TrustStorage with OPEN status
+//      const minerTrust = new TrustStorage(
+//        addr1.address, MinerTrusteeStatus.ACCEPTED, 0)
+//      const myMinerOwnership = new MinerOwnershipStorage();
+//      myMinerOwnership.trust = minerTrust;
+//
+//      await tManager.createMinerOwnership(addr1.address, myMinerOwnership);
+//
+//      await expect(tManager.connect(addr1)
+//        .setOwnershipTrustee(myMinerOwnerKey))
+//        .to.be.revertedWith("EUnauthorized");
+//    });
+
     it("test 1", async function () {
         await expect(0, "not implemented").to.be.equal(1);
     });
+
+
   }); // end "setOwnershipTrustee Tests"
 
   describe("removeMiner Tests", function () {
@@ -807,6 +902,34 @@ describe("Trust Manager Contract", function () {
   }); // end "removeMiner tests"
 
 }); // // end "Trust Manager Contract"
+
+
+// genft ability
+
+// TODO --
+  describe("assignmentLock Tests", function () {
+    it("test 1", async function () {
+        await expect(0, "not implemented").to.be.equal(1);
+    });
+  }); // end "assignmentLock Tests"
+
+
+// TODO --
+  describe("replaceBeneficiary Tests", function () {
+    it("test 1", async function () {
+        await expect(0, "not implemented").to.be.equal(1);
+    });
+  }); // end "replaceBeneficiary Tests"
+
+
+// TODO --
+  describe("enableOnchainData Tests", function () {
+    it("test 1", async function () {
+        await expect(0, "not implemented").to.be.equal(1);
+    });
+  }); // end "enableOnchainData Tests"
+
+
 
 // Internal functions
 
