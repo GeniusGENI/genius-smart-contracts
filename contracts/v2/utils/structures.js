@@ -569,7 +569,8 @@ class MinerOwnerKey {
 }
 
 class PackedAbilitySetTrust {
-  constructor(owner = ethers.constants.AddressZero,
+  constructor(
+    owner = ethers.constants.AddressZero,
     key = 0,
     ruAccess = 0,
     autoAccept = 0,

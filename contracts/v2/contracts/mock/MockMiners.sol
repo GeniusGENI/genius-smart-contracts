@@ -250,6 +250,21 @@ contract MockMiners is Miners {
      *
      **************************************************************************/
 
+    /**
+     * @notice Updates the miner storage with new data.
+     * @param _owner The address of the miner's owner.
+     * @param _key The key associated with the miner.
+     * @param _newMinerStorage The new MinerStorage structure to update.
+     */
+    function updateMinerStorageMock(
+        address _owner,
+        uint256 _key,
+        LibGenius.MinerStorage calldata _newMinerStorage
+    ) external {
+        // Update the minerStorage mapping with the new data
+        minerStorage[_owner][_key] = _newMinerStorage;
+    }
+
     function removeMinerStorageMock(
         bool _decreasePopulation,
         address _owner,

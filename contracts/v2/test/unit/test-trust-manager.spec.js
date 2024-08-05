@@ -439,6 +439,7 @@ describe("Trust Manager Contract", function () {
     const myPackedAbilitySetTrust = new PackedAbilitySetTrust();
     // _miner
     const myMinerStorage = new MinerStorage();
+    const minerStorageForced = new MinerStorage(0, 10000, 4444, 0, 100, 0,0);
 
     it("if caller isn't miners, reverts w/ EUnauthorized", async function () {
       const myMinerOwnerKey = new MinerOwnerKey();
@@ -446,53 +447,82 @@ describe("Trust Manager Contract", function () {
         .to.be.revertedWith("EUnauthorized");
     });
 
-    // TODO -- update scenarios
-    // Potentially loop over two cases of ruAccess
-    const setTrusteeScenarios = [
-      { description: "trustee and beneficiary addresses set",
-        beneficiary: true,
-        trust: true
-      },
-      { description: "no addresses set",
-        beneficiary: false,
-        trust: false
-      },
-      { description: "beneficiary address set",
-        beneficiary: true,
-        trust: false
-      },
-      { description: "trust address set",
-        beneficiary: false,
-        trust: true
-      }
-    ];
+//
+//    const setTrusteeScenarios = [
+//      { description: "trustee and beneficiary addresses set",
+//        beneficiary: true,
+//        trustee: true
+//      },
+//      { description: "no addresses set",
+//        beneficiary: false,
+//        trustee: false
+//      },
+//      { description: "beneficiary address set",
+//        beneficiary: true,
+//        trustee: false
+//      },
+//      { description: "trustee address set",
+//        beneficiary: false,
+//        trustee: true
+//      }
+//    ];
 
-    Object.values(MinerTrusteeStatus).forEach((trusteeStatus) => {
-      [true, false].forEach((ruAccess) => {
-        setTrusteeScenarios.forEach((scenario) => {
-          describe(`${scenario.description}`, function () {
+//const myAddresses = [NULL_ADDRESS, addr1.address, addr2.address, addr[0].address];
+  // fill with null values and populate in 'before' when addrs is defined
+  let myAddresses = Array(4).fill(null);
+
+//    Object.values(MinerTrusteeStatus).forEach((trusteeStatus) => {
+//      setTrusteeScenarios.forEach((scenario) => {
+  myAddresses.forEach((beneficiary, beneficiaryIndex) => {
+    myAddresses.forEach((trustee, trusteeIndex) => {
+        [true, false].forEach((ruAccess) => {
+
+          describe(`beneficiary: ${beneficiary}, trustee: ${trustee}`, function () {
             let minerTwo, myMinerOwnershipBefore, myMinerOwnershipAfter, tx,
               myMinerStorageBefore, myMinerStorageAfter, param;
 
+            before(async function () {
+              myAddresses = [NULL_ADDRESS, addr1.address, addr2.address, addrs[0].address];
+            });
+
             beforeEach(async function () {
+
+              // update beneficiary
+              beneficiary = myAddresses[beneficiaryIndex];
+
+              // update trustee
+              trustee = myAddresses[trusteeIndex];
+
               // adjust params base off of base values
               param = { ...myPackedAbilitySetTrust,
                 owner: addr1.address,
-                beneficiary: scenario.beneficiary ? addr2.address : NULL_ADDRESS,
-                trust: scenario.trust ? addrs[0].address : NULL_ADDRESS,
-                status: trusteeStatus
+                beneficiary: beneficiary,
+                trustee: trustee,
               };
 
+              console.log("-----------_A");
               miner = { ...myMinerStorage, ruAccess: ruAccess };
+
+              console.log("-----------B");
+              // Force a particular minerStorage state
+              await miners.updateMinerStorageMock(
+                addr1.address,   // The owner's address
+                0,                  // The key
+                minerStorageForced  // The MinerStorage structure
+              );
+              console.log("-----------C");
 
               myMinerOwnershipBefore = new MinerOwnershipStorage(
                   ... await tManager.minerOwnership(param.owner));
               myMinerStorageBefore = new MinerStorage(
                   ... await miners.minerStorage(param.owner, param.key));
 
+              console.log({param});
+              console.log({myMinerStorage});
 
               tx = await miners.newMinerDirectMock(
                 param, myMinerStorage);
+              console.log("-----------D");
 
               myMinerOwnershipAfter = new MinerOwnershipStorage(
                   ... await tManager.minerOwnership(param.owner));
@@ -507,73 +537,68 @@ describe("Trust Manager Contract", function () {
                 await expect(myMinerStorageAfter.state).to.be.equal(expectedFlags);
             });
 
-// TODO -- this needs to be in an "it" as it is undefined otherwise
-            if(param.trustee != NULL_ADDRESS && param.trustee != param.owner){
-
-              it("minerStorage updated as...", async function () {
-                await expect(0, "not implemented").to.be.equal(1);
-              });
-
-              it("minerTrust updated as...", async function () {
-                await expect(0, "not implemented").to.be.equal(1);
-              });
-
-              if (trust.status == MinerTrusteeStatus.MINER_TRUSTEE_ASSIGNED) {
-
-                it("MinerTrusteeAssigned event emitted correctly",
-                  async function () {
-
-                  await expect(0, "not implemented").to.be.equal(1);
-                });
-
+            it("minerStorage updated as...", async function () {
+              console.log({myMinerStorageBefore});
+              console.log({myMinerStorageAfter});
+              console.log({param});
+              // updated
+              if(param.trustee != NULL_ADDRESS && param.trustee != param.owner){
+                expected = {... myMinerStorageBefore};
+                console.log({expected})
+                await expect(0, "case A").to.be.equal(1);
               } else {
-
-                it("MinerTrusteeAccepted event emitted correctly",
-                  async function () {
-
-                  await expect(0, "not implemented").to.be.equal(1);
-                });
-
+              // not updated
+                await expect(myMinerStorageBefore, "case B").to.deep.equal(myMinerStorageAfter);
               }
+            });
 
-            } else{
+            it("minerTrust updated as...", async function () {
+              if(param.trustee != NULL_ADDRESS && param.trustee != param.owner){
+                await expect(0, "not implemented").to.be.equal(1);
+              } else {
+                await expect(0, "not implemented").to.be.equal(1);
+              }
+            });
 
-              it("MinerTrusteeAssigned NOT emitted ",
-                async function () {
+            it("MinerTrusteeAssigned event emitted correctly",
+              async function () {
+
+              if(param.trustee != NULL_ADDRESS && param.trustee != param.owner){
+                if (trust.status == MinerTrusteeStatus.MINER_TRUSTEE_ASSIGNED) {
+                  await expect(0, "not implemented").to.be.equal(1);
+                } else {
+                  await expect(0, "not implemented").to.be.equal(1);
+                }
+              } else {
+                await expect(0, "not implemented").to.be.equal(1);
+              }
+            });
+
+            it("MinerTrusteeAccepted event emitted correctly",
+              async function () {
+
+              if(param.trustee != NULL_ADDRESS && param.trustee != param.owner){
+                if (trust.status != MinerTrusteeStatus.MINER_TRUSTEE_ASSIGNED) {
+                  await expect(0, "not implemented").to.be.equal(1);
+                } else {
+
+                };
+              };
+
+            });
+
+            it("RewardsBeneficiaryAssigned event emitted correctly",
+              async function () {
+
+              if(param.beneficiary != NULL_ADDRESS
+                && param.beneficiary != param.owner){
 
                 await expect(0, "not implemented").to.be.equal(1);
-              });
 
-              it("MinerTrusteeAccepted NOT emitted ",
-                async function () {
-
-                await expect(0, "not implemented").to.be.equal(1);
-              });
-
-              it("minerStorage not updated ...", async function () {
-                await expect(myMinerStorageBefore).to.deep
-                .equal(myMinerStorageAfter);
-              });
-            }
-
-            if(param.beneficiary != NULL_ADDRESS
-              && param.beneficiary != param.owner){
-
-
-              it("RewardsBeneficiaryAssigned event emitted correctly",
-                async function () {
-
-                await expect(0, "not implemented").to.be.equal(1);
-              });
-
-            } else{
-
-              it("RewardsBeneficiaryAssigned NOT emitted ",
-                async function () {
-
-                await expect(0, "not implemented").to.be.equal(1);
-              });
-            }
+                } else {
+                  await expect(0, "not implemented").to.be.equal(1);
+                }
+            });
 
           }); // end < scenario description >
 
