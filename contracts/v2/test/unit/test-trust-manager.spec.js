@@ -711,8 +711,6 @@ describe("Trust Manager Contract", function () {
 
     });
 
-
-// TODO -- if replaced, need to check two cases.
     const statuses = [
       { status: MinerTrusteeStatus.OPEN, shouldRevert: false },
       { status: MinerTrusteeStatus.LOCKED, shouldRevert: true },
