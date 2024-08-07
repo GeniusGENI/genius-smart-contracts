@@ -705,16 +705,15 @@ describe("Trust Manager Contract", function () {
         myMinerOwnerKey;
 
     beforeEach(async function () {
-//        let trust = new TrustStorage(
-//            ... await tManager.minerTrust(addr1.address, 0));
-        myMinerOwnerKey = new MinerOwnerKey(addr2.address, 0, 0);
+      myMinerOwnerKey = new MinerOwnerKey(
+        mockTrustee.address, 0, 0);
 
-        myMinerTrustBefore = new TrustStorage(
-            ... await tManager.minerTrust(
-              myMinerOwnerKey.owner, myMinerOwnerKey.key));
+      myMinerTrustBefore = new TrustStorage(
+          ... await tManager.minerTrust(
+            myMinerOwnerKey.owner, myMinerOwnerKey.key));
 
-        myMinerOwnershipAfter = new MinerOwnershipStorage(
-            ... await tManager.minerOwnership(myMinerOwnerKey.owner));
+      myMinerOwnershipAfter = new MinerOwnershipStorage(
+          ... await tManager.minerOwnership(myMinerOwnerKey.owner));
 
     });
 
@@ -732,9 +731,13 @@ describe("Trust Manager Contract", function () {
     [true, false].forEach((reserved) => {
       [true, false].forEach((autoAcceptPolicy) => {
         statuses.forEach(({ status, shouldRevert, afterSevenDays }) => {
-          describe(`trust.status == ${Object.keys(MinerTrusteeStatus)[status]}`, function () {
+          describe(`trust.status == ${Object.keys(MinerTrusteeStatus)[status]},
+            reserved: ${reserved}, autoAcceptPolicy: ${autoAcceptPolicy},
+            afterSevenDays: ${afterSevenDays}`, function () {
             let tx,
-              eStatus;
+              eStatus,
+              txPromise,
+              myMinerOwnership;
 
             beforeEach(async function () {
 
@@ -744,11 +747,13 @@ describe("Trust Manager Contract", function () {
               const replacedOn = ts - (afterSevenDays ? 8*24*3600 : 0);
 
               // create TrustStorage with the current status
-              const minerTrust = new TrustStorage(addr1.address, status, replacedOn);
+              // set current trust as different than the mockTrustee contract
+              const minerTrust = new TrustStorage(
+                addr2.address, status, replacedOn);
 
-              const myMinerOwnership = new MinerOwnershipStorage();
+              myMinerOwnership = new MinerOwnershipStorage();
               myMinerOwnership.trust = minerTrust;
-              myMinerOwnership.reserved = reserved;
+              myMinerOwnership.reserved = reserved ? 1 : 0;
 
               await tManager.createMinerOwnership(addr1.address, myMinerOwnership);
 
@@ -773,7 +778,7 @@ describe("Trust Manager Contract", function () {
                 }
               }
 
-              tx = tManager.connect(addr1).setOwnershipTrustee(myMinerOwnerKey);
+              txPromise = tManager.connect(addr1).setOwnershipTrustee(myMinerOwnerKey);
 
             });
 
@@ -781,137 +786,75 @@ describe("Trust Manager Contract", function () {
               , async function () {
 
               if (shouldRevert) {
-                await expect(tx).to.be.revertedWith("EUnauthorized");
+                await expect(txPromise).to.be.revertedWith("EUnauthorized");
               } else {
-                await expect(tx).to.not.be.reverted;
+                await expect(txPromise).to.not.be.reverted;
               }
 
             });
 
             it(`TrusteeAssigned emitted if expectedStatus == ASSIGNED`, async function () {
+
+              if(shouldRevert){
+                return;
+              }
+
               if (expectedStatus == MinerTrusteeStatus.ASSIGNED) {
-                await expect(tx)
+                await expect(txPromise)
                   .to.emit(tManager, "TrusteeAssigned")
                   .withArgs(addr1.address, myMinerOwnerKey.owner);
-              } else if (trust.status == MinerTrusteeStatus.OPEN ||
-                         trust.status == MinerTrusteeStatus.ASSIGNED) {
-                await expect(tx)
-                  .to.be.revertedWith("EUnauthorized");
               } else {
                 // Check that TrusteeAssigned was not emitted
-                await expect(tx)
+                await expect(txPromise)
                   .to.not.emit(tManager, "TrusteeAssigned");
               }
             });
 
             it(`TrusteeAccepted emitted if expectedStatus != ASSIGNED`, async function () {
+
+              if(shouldRevert){
+                return;
+              }
+
               if (expectedStatus != MinerTrusteeStatus.ASSIGNED) {
-                await expect(tx)
+                await expect(txPromise)
                   .to.emit(tManager, "TrusteeAccepted")
                   .withArgs(addr1.address, myMinerOwnerKey.owner);
-              } else if (trust.status == MinerTrusteeStatus.OPEN ||
-                         trust.status == MinerTrusteeStatus.ASSIGNED) {
-                await expect(tx)
-                  .to.be.revertedWith("EUnauthorized");
               } else {
                 // Check that TrusteeAccepted was not emitted
-                await expect(tx)
+                await expect(txPromise)
                   .to.not.emit(tManager, "TrusteeAccepted");
               }
             });
 
+            it(`SDF minerOwnership[msg.sender].trust modified `, async function () {
 
+              if(shouldRevert){
+                return;
+              }
 
+              const tx = await txPromise;
 
-            it(`minerOwnership[msg.sender].trust modified `, async function () {
+              // set expTrustee to either original status or new trustee
+              const expTrustee = ( expectedStatus == MinerTrusteeStatus.ASSIGNED
+                || expectedStatus == MinerTrusteeStatus.OPEN )
+                ? myMinerOwnerKey.owner : myMinerOwnership.trust.trustee;
+
               const myMinerOwnershipAfter = new MinerOwnershipStorage(
                   ... await tManager.minerOwnership(addr1.address))
+              const myTrustAfter = myMinerOwnershipAfter.trust;
 
-              await expect(0, "not implemented").to.be.equal(1);
+              await expect(myTrustAfter.trustee, "trustee mismatch")
+                .to.be.equal(expTrustee);
+              await expect(myTrustAfter.status, "status mismatch")
+                .to.be.equal(expectedStatus);
 
             });
 
-          });
+          }); // end describe: "trust.status =="
         }); // end forEach status
       }); // end forEach autoAcceptPolicy
     }); // end forEach reserved
-
-//
-//// TODO -- we should make this into another loop
-//// as status changes depending on param.reserved == 0 => MINER_TRUSTEE_ASSIGNED
-//// and != 0 => _autoAccept(param.owner, msg.sender);
-//    describe("trust.status == OPEN", function () {
-//      let tx, myMinerOwnershipBefore;
-//
-//      beforeEach(async function () {
-//
-//        // create TrustStorage with the current status
-//        const minerTrust = new TrustStorage(
-//          addr1.address, MinerTrusteeStatus.OPEN, 0);
-//
-//        const myMinerOwnership = new MinerOwnershipStorage();
-//        myMinerOwnership.trust = minerTrust;
-//
-//        await tManager.createMinerOwnership(addr1.address, myMinerOwnership);
-//
-//        myMinerOwnershipBefore = new MinerOwnershipStorage(
-//            ... await tManager.minerOwnership(addr1.address))
-//
-//        tx = tManager.connect(addr1).setOwnershipTrustee(myMinerOwnerKey);
-//
-//      });
-//
-//      it("minerOwnership updated", async function () {
-//        const myMinerOwnershipAfter = new MinerOwnershipStorage(
-//            ... await tManager.minerOwnership(addr1.address))
-//
-//        await expect(0, "not implemented").to.be.equal(1);
-//      });
-//
-//      it("TrusteeAccepted emitted", async function () {
-//        await expect(tx)
-//          .to.emit(tManager, "TrusteeAccepted")
-//          .withArgs(addr1.address, myMinerOwnerKey.owner);
-//      });
-//
-//    }); // end "OPEN"
-//
-//    describe("trust.status == ASSIGNED, reserved==0", function () {
-//      let tx, myMinerOwnershipBefore;
-//
-//      beforeEach(async function () {
-//
-//        // create TrustStorage with the current status
-//        const minerTrust = new TrustStorage(
-//          addr1.address, MinerTrusteeStatus.ASSIGNED, 0);
-//
-//        const myMinerOwnership = new MinerOwnershipStorage();
-//        myMinerOwnership.trust = minerTrust;
-//
-//        await tManager.createMinerOwnership(addr1.address, myMinerOwnership);
-//
-//        myMinerOwnershipBefore = new MinerOwnershipStorage(
-//            ... await tManager.minerOwnership(addr1.address))
-//
-//        tx = tManager.connect(addr1).setOwnershipTrustee(myMinerOwnerKey);
-//
-//      });
-//
-//      it("minerOwnership updated", async function () {
-//        const myMinerOwnershipAfter = new MinerOwnershipStorage(
-//            ... await tManager.minerOwnership(addr1.address))
-//
-//        await expect(0, "not implemented").to.be.equal(1);
-//      });
-//
-//      it("TrusteeAssigned emitted", async function () {
-//        await expect(tx)
-//          .to.emit(tManager, "TrusteeAssigned")
-//          .withArgs(addr1.address, myMinerOwnerKey.owner);
-//      });
-//
-//    }); // end "ASSIGNED"
-
   }); // end "setOwnershipTrustee Tests"
 
   describe("removeMiner Tests", function () {
