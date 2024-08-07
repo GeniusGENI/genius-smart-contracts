@@ -26,6 +26,9 @@ const path = require('path');
 
 require('dotenv').config();
 
+const TRUST_PARAM_MINER_BASIS = 2 ** 1;
+
+
 describe("Trust Manager Contract", function () {
   let myContracts;
   let Gift, Miners, Genius;
@@ -673,11 +676,92 @@ describe("Trust Manager Contract", function () {
   }); // end "transferToTrustee Tests"
 
 
-
   describe("acceptAssignment Tests", function () {
-    it("test 1", async function () {
-        await expect(0, "not implemented").to.be.equal(1);
+    let myMinerOwnerKey,
+        minerTrustBefore,
+        myMinerOwnershipBefore;
+
+    beforeEach(async function () {
+      myMinerOwnerKey = new MinerOwnerKey(
+        mockTrustee.address, 0, 0);
+
+      minerTrustBefore = new TrustStorage(... await tManager.minerTrust(
+        myMinerOwnerKey.owner, 0));
+
+      myMinerOwnershipBefore = new MinerOwnershipStorage(
+          ... await tManager.minerOwnership(myMinerOwnerKey.owner));
+
     });
+
+
+//TRUST_PARAM_MINER_BASIS
+
+// trust =
+// if TRUST_PARAM_MINER_BASIS ==> minerTrust[param.owner][param.key]
+// else: ==>minerOwnership[param.owner].trust
+
+
+    [true, false].forEach((minerBasis) => {
+      describe(`minerBasis: ${minerBasis}`, function () {
+        let trust,
+            expectRevert,
+            sender,
+            txPromise;
+
+        beforeEach(async function () {
+          sender = addr1;
+
+          if(minerBasis==false) {
+            trust = (new MinerOwnershipStorage(
+            ... await tManager.minerOwnership(myMinerOwnerKey.owner))).trust;
+          } else {
+            trust = new TrustStorage(... await tManager.minerTrust(
+              myMinerOwnerKey.owner, 0));
+          }
+
+          expectRevert = !(sender.address == trust.trustee
+            && (trust.status == MinerTrusteeStatus.ASSIGNED ||
+              trust.status == MinerTrusteeStatus.REPLACED))
+
+          txPromise = tManager.connect(addr1).setOwnershipTrustee(myMinerOwnerKey);
+
+        });
+
+
+// TODO -- need to loop over the status
+// TODO -- need to loop over different senders
+// TODO -- need to loop over different trustee
+        it("Reverts w/ EUnauthorized if !(msg.sender==trustee && " +
+           "(status==ASSIGNED or REPLACED))", async function () {
+
+            if(expectRevert){
+              await expect(txPromise).to.be.revertedWith("EUnauthorized");
+            }
+            else{
+              await txPromise;
+            }
+
+        });
+
+
+        it("test 1", async function () {
+            await expect(0, "not implemented").to.be.equal(1);
+            await expect(txPromise).to.be.revertedWith("EUnauthorized");
+        });
+
+        it("test 2", async function () {
+            await expect(0, "not implemented").to.be.equal(1);
+            await expect(txPromise).to.be.revertedWith("EUnauthorized");
+        });
+
+        it("test 3", async function () {
+            await expect(0, "not implemented").to.be.equal(1);
+            await expect(txPromise).to.be.revertedWith("EUnauthorized");
+        });
+
+      }); // end minerBasis describe
+    }); // end forEach loop over minerBasis
+
   }); // end "acceptAssignment Tests"
 
   describe("declineAssignment Tests", function () {
@@ -698,6 +782,8 @@ describe("Trust Manager Contract", function () {
     });
   }); // end "replaceTrustee Tests"
 
+
+// TODO -- _autoAccept and related functionality will likely need to be adjusted
   describe("setOwnershipTrustee Tests", function () {
     let myMinerTrustBefore,
         myMinerOwnershipBefore,
