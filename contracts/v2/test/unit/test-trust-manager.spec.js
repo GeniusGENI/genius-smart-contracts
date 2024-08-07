@@ -692,8 +692,6 @@ describe("Trust Manager Contract", function () {
                 myMinerOwnerKey,
                 myMinerTrustBefore,
                 myMinerOwnershipBefore,
-                myMinerTrustAfter,
-                myMinerOwnershipAfter,
                 expectedTrust;
 
             beforeEach(async function () {
@@ -745,14 +743,9 @@ describe("Trust Manager Contract", function () {
 
               txPromise = tManager.connect(addr1).acceptAssignment(myMinerOwnerKey);
 
-              myMinerTrustAfter = new TrustStorage(
-                  ... await tManager.minerTrust(
-                    myMinerOwnerKey.owner, myMinerOwnerKey.key));
-              myMinerOwnershipAfter = new MinerOwnershipStorage(
-                  ... await tManager.minerOwnership(myMinerOwnerKey.owner));
             });
 
-            it("SDF Reverts w/ EUnauthorized if !(msg.sender==trustee && " +
+            it("Reverts w/ EUnauthorized if !(msg.sender==trustee && " +
                "(status==ASSIGNED or REPLACED))", async function () {
 
                 if(expectRevert){
@@ -764,7 +757,9 @@ describe("Trust Manager Contract", function () {
 
             });
 
-            it("TrusteeAccepted emitted as needed", async function () {
+            it("TrusteeAccepted emitted when MINER_BASIS set",
+              async function () {
+
                 if(expectRevert){
                   return;
                 }
@@ -781,7 +776,9 @@ describe("Trust Manager Contract", function () {
 
             });
 
-            it("MinerTrusteeAccepted emitted as needed", async function () {
+            it("MinerTrusteeAccepted emitted when MINER_BASIS not set",
+              async function () {
+
                 if(expectRevert){
                   return;
                 }
@@ -801,35 +798,77 @@ describe("Trust Manager Contract", function () {
 
             });
 
-            // when trust updates, only status is changed
-            it("when MINER_BASIS set, minerTrust is updated",
-              async function () {
 
-                await expect(myMinerTrustAfter).to.deep
-                  .equal(expectedTrust);
-            });
+            describe("After Transaction", function () {
+              let myMinerTrustAfter,
+                  myMinerOwnershipAfter;
 
-            it("when MINER_BASIS set, minerOwnership is NOT updated",
-              async function () {
+              beforeEach(async function () {
+
+                if(expectRevert){
+                  return;
+                }
+
+                await txPromise;
+
+                myMinerTrustAfter = new TrustStorage(
+                    ... await tManager.minerTrust(
+                      myMinerOwnerKey.owner, myMinerOwnerKey.key));
+                myMinerOwnershipAfter = new MinerOwnershipStorage(
+                    ... await tManager.minerOwnership(myMinerOwnerKey.owner));
+
+              });
+
+
+              // when trust updates, only status is changed
+              it("SDF when MINER_BASIS set, minerTrust is updated",
+                async function () {
+
+                  if(expectRevert){
+                    return;
+                  }
+
+                  await expect(myMinerTrustAfter).to.deep
+                    .equal(expectedTrust);
+              });
+
+              it("when MINER_BASIS set, minerOwnership is NOT updated",
+                async function () {
+
+                if(expectRevert){
+                  return;
+                }
+
 
                 await expect(myMinerOwnershipBefore).to.deep
                   .equal(myMinerOwnershipAfter);
-            });
+              });
 
 
-            it("when MINER_BASIS NOT set, minerOwnership is updated",
-              async function () {
+              it("when MINER_BASIS NOT set, minerOwnership is updated",
+                async function () {
+
+                if(expectRevert){
+                  return;
+                }
+
 
                 await expect(myMinerOwnershipAfter.trust).to.deep
                   .equal(expectedTrust);
-            });
+              });
 
-            it("when MINER_BASIS NOT set, minerTrust is NOT updated",
-              async function () {
+              it("when MINER_BASIS NOT set, minerTrust is NOT updated",
+                async function () {
+
+                if(expectRevert){
+                  return;
+                }
 
                 await expect(myMinerTrustBefore).to.deep
                   .equal(myMinerTrustAfter);
-            });
+              });
+
+            }); // end After Transaction
 
           }); // end minerBasis describe
         }); // end forEach loop over minerBasis
