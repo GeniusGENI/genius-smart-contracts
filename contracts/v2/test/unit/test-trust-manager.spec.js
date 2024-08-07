@@ -693,9 +693,8 @@ describe("Trust Manager Contract", function () {
   describe("setOwnershipTrustee Tests", function () {
     let myMinerTrustBefore,
         myMinerOwnershipBefore,
-        myMinerOwnershipAfter;
-
-    let myMinerOwnerKey;
+        myMinerOwnershipAfter,
+        myMinerOwnerKey;
 
     beforeEach(async function () {
 //        let trust = new TrustStorage(
@@ -723,32 +722,65 @@ describe("Trust Manager Contract", function () {
     ];
 
     statuses.forEach(({ status, shouldRevert, afterSevenDays }) => {
-      it(`trust.status == ${Object.keys(MinerTrusteeStatus)[status]}, ${
-        shouldRevert ? "reverts" : "does not revert"
-      } with EUnauthorized`, async function () {
+      describe(`trust.status == ${Object.keys(MinerTrusteeStatus)[status]}`, function () {
+        let tx,
+          expectedStatus;
 
-        // get current timestamp
-        const block = await ethers.provider.getBlock("latest");
-        const ts = block.timestamp;
-        const replacedOn = ts - (afterSevenDays ? 8*24*3600 : 0);
+        beforeEach(async function () {
 
-        // create TrustStorage with the current status
-        const minerTrust = new TrustStorage(addr1.address, status, replacedOn);
+          // get current timestamp
+          const block = await ethers.provider.getBlock("latest");
+          const ts = block.timestamp;
+          const replacedOn = ts - (afterSevenDays ? 8*24*3600 : 0);
 
-        const myMinerOwnership = new MinerOwnershipStorage();
-        myMinerOwnership.trust = minerTrust;
+          // create TrustStorage with the current status
+          const minerTrust = new TrustStorage(addr1.address, status, replacedOn);
 
-        await tManager.createMinerOwnership(addr1.address, myMinerOwnership);
+          const myMinerOwnership = new MinerOwnershipStorage();
+          myMinerOwnership.trust = minerTrust;
 
-        const tx = tManager.connect(addr1).setOwnershipTrustee(myMinerOwnerKey);
+          await tManager.createMinerOwnership(addr1.address, myMinerOwnership);
 
-        if (shouldRevert) {
-          await expect(tx).to.be.revertedWith("EUnauthorized");
-        } else {
-          await expect(tx).to.not.be.reverted;
-        }
+          tx = tManager.connect(addr1).setOwnershipTrustee(myMinerOwnerKey);
+
+          expectedStatus = status;
+          // if status == MINER_TRUSTEE_REPLACED && block.timestamp > trust.replacedOn + 7 days
+          // ==> status = MINER_TRUSTEE_ASSIGNED
+
+          // then,
+          // if status == MINER_TRUSTEE_OPEN, MINER_TRUSTEE_ASSIGNED
+            // if param.reserved == 0
+            // ==> status = MINER_TRUSTEE_ASSIGNED
+            // else,
+            // ==> status = _autoAccept(param.owner, msg.sender);
+        });
+
+        it(`${shouldRevert ? "reverts" : "does not revert"} with EUnauthorized`
+          , async function () {
+
+          if (shouldRevert) {
+            await expect(tx).to.be.revertedWith("EUnauthorized");
+          } else {
+            await expect(tx).to.not.be.reverted;
+          }
+
+        });
+
+        it(`TrusteeAssigned for ... `, async function () {
+
+        });
+
+        it(`TrusteeAccepted for ... `, async function () {
+
+        });
+
+
+        it(`minerOwnership[msg.sender].trust modified `, async function () {
+
+        });
+
       });
-    });
+    }); // end forEach status
 
 
 // TODO -- we should make this into another loop
