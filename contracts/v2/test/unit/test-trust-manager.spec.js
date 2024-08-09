@@ -678,12 +678,16 @@ describe("Trust Manager Contract", function () {
 
   describe("acceptAssignment Tests", function () {
 
+    // we will populate these with addr1.address and mockTrustee.address
+    // with the beforeEach statement
     let trustees = [null, null];
 
     trustees.forEach((trustee, trusteeIndex) => {
       Object.entries(MinerTrusteeStatus).forEach(([statusName, status]) => {
         [true, false].forEach((minerBasis) => {
-          describe(`minerBasis: ${minerBasis}`, function () {
+          describe(`minerBasis: ${minerBasis}, statusName: ${statusName},
+            trusteeIndex: ${trusteeIndex} `, function () {
+
             let trust,
                 expectRevert,
                 sender,
@@ -700,7 +704,7 @@ describe("Trust Manager Contract", function () {
               trustee = trusteeIndex == 0 ? sender : mockTrustee;
 
               myMinerOwnerKey = new MinerOwnerKey(
-                mockTrustee.address,
+                trustee.address,
                 0,
                 minerBasis ? TRUST_PARAM_MINER_BASIS : 0);
 
@@ -708,14 +712,16 @@ describe("Trust Manager Contract", function () {
                 trustee.address, status, 0);
 
               expectedTrust = new TrustStorage(
-                trustee.address, MinerTrusteeStatus.ASSIGNED, 0);
+                trustee.address, MinerTrusteeStatus.ACCEPTED, 0);
 
+              let trust;
               if(minerBasis==false) {
                 // store expected value in minerOwnership
                 let myMinerOwnership = new MinerOwnershipStorage();
                 myMinerOwnership.trust = myTrustStorage;
 
-                await tManager.createMinerOwnership(addr1.address, myMinerOwnership);
+                await tManager.createMinerOwnership(
+                  myMinerOwnerKey.owner, myMinerOwnership);
 
 
                 trust = (new MinerOwnershipStorage(
@@ -724,7 +730,7 @@ describe("Trust Manager Contract", function () {
 
                   // store expected value in minerTrust
                   await tManager.createMinerTrust(
-                    addr1.address, 0, myTrustStorage);
+                    myMinerOwnerKey.owner, 0, myTrustStorage);
 
                 trust = new TrustStorage(... await tManager.minerTrust(
                   myMinerOwnerKey.owner, 0));
@@ -757,14 +763,14 @@ describe("Trust Manager Contract", function () {
 
             });
 
-            it("TrusteeAccepted emitted when MINER_BASIS set",
+            it("TrusteeAccepted emitted when MINER_BASIS not set",
               async function () {
 
                 if(expectRevert){
                   return;
                 }
 
-                if(minerBasis){
+                if(minerBasis==false){
                   await expect(txPromise)
                     .to.emit(tManager, "TrusteeAccepted")
                     .withArgs(myMinerOwnerKey.owner, sender.address);
@@ -776,7 +782,7 @@ describe("Trust Manager Contract", function () {
 
             });
 
-            it("MinerTrusteeAccepted emitted when MINER_BASIS not set",
+            it("MinerTrusteeAccepted emitted when MINER_BASIS set",
               async function () {
 
                 if(expectRevert){
@@ -821,15 +827,21 @@ describe("Trust Manager Contract", function () {
 
 
               // when trust updates, only status is changed
-              it("SDF when MINER_BASIS set, minerTrust is updated",
+              it("when MINER_BASIS set, minerTrust is updated",
                 async function () {
 
-                  if(expectRevert){
-                    return;
-                  }
+                if(expectRevert){
+                  return;
+                }
 
+                if(minerBasis){
                   await expect(myMinerTrustAfter).to.deep
                     .equal(expectedTrust);
+                }
+                else {
+                  await expect(myMinerTrustBefore).to.deep
+                    .equal(myMinerTrustAfter);
+                }
               });
 
               it("when MINER_BASIS set, minerOwnership is NOT updated",
@@ -839,48 +851,217 @@ describe("Trust Manager Contract", function () {
                   return;
                 }
 
-
-                await expect(myMinerOwnershipBefore).to.deep
-                  .equal(myMinerOwnershipAfter);
-              });
-
-
-              it("when MINER_BASIS NOT set, minerOwnership is updated",
-                async function () {
-
-                if(expectRevert){
-                  return;
+                if(minerBasis){
+                  await expect(myMinerOwnershipBefore).to.deep
+                    .equal(myMinerOwnershipAfter);
+                }
+                else {
+                  await expect(myMinerOwnershipAfter.trust).to.deep
+                    .equal(expectedTrust);
                 }
 
-
-                await expect(myMinerOwnershipAfter.trust).to.deep
-                  .equal(expectedTrust);
               });
-
-              it("when MINER_BASIS NOT set, minerTrust is NOT updated",
-                async function () {
-
-                if(expectRevert){
-                  return;
-                }
-
-                await expect(myMinerTrustBefore).to.deep
-                  .equal(myMinerTrustAfter);
-              });
-
             }); // end After Transaction
 
           }); // end minerBasis describe
         }); // end forEach loop over minerBasis
       }); // end forEach loop over MinerTrusteeStatus
     }); // end forEach loop over trustee
-
   }); // end "acceptAssignment Tests"
 
+
+
   describe("declineAssignment Tests", function () {
-    it("test 1", async function () {
-        await expect(0, "not implemented").to.be.equal(1);
-    });
+
+    // we will populate these with addr1.address and mockTrustee.address
+    // with the beforeEach statement
+    let trustees = [null, null];
+
+    trustees.forEach((trustee, trusteeIndex) => {
+      Object.entries(MinerTrusteeStatus).forEach(([statusName, status]) => {
+        [true, false].forEach((minerBasis) => {
+          describe(`minerBasis: ${minerBasis}, statusName: ${statusName},
+            trusteeIndex: ${trusteeIndex} `, function () {
+
+            let trust,
+                expectRevert,
+                sender,
+                txPromise,
+                myTrustStorage,
+                myMinerOwnerKey,
+                myMinerTrustBefore,
+                myMinerOwnershipBefore,
+                expectedTrust;
+
+            beforeEach(async function () {
+              sender = addr1;
+              // update trustee after
+              trustee = trusteeIndex == 0 ? sender : mockTrustee;
+
+              myMinerOwnerKey = new MinerOwnerKey(
+                trustee.address,
+                0,
+                minerBasis ? TRUST_PARAM_MINER_BASIS : 0);
+
+              myTrustStorage = new TrustStorage(
+                trustee.address, status, 0);
+
+              expectedTrust = new TrustStorage(
+                trustee.address, MinerTrusteeStatus.ASSIGNED, 0);
+
+              let trust;
+              if(minerBasis==false) {
+                // store expected value in minerOwnership
+                let myMinerOwnership = new MinerOwnershipStorage();
+                myMinerOwnership.trust = myTrustStorage;
+
+                await tManager.createMinerOwnership(
+                  myMinerOwnerKey.owner, myMinerOwnership);
+
+
+                trust = (new MinerOwnershipStorage(
+                ... await tManager.minerOwnership(myMinerOwnerKey.owner))).trust;
+              } else {
+
+                  // store expected value in minerTrust
+                  await tManager.createMinerTrust(
+                    myMinerOwnerKey.owner, 0, myTrustStorage);
+
+                trust = new TrustStorage(... await tManager.minerTrust(
+                  myMinerOwnerKey.owner, 0));
+              }
+
+              expectRevert = !(sender.address == trust.trustee
+                && (trust.status == MinerTrusteeStatus.ASSIGNED ||
+                  trust.status == MinerTrusteeStatus.REPLACED))
+
+              // get initial values
+              myMinerTrustBefore = new TrustStorage(
+                  ... await tManager.minerTrust(
+                    myMinerOwnerKey.owner, myMinerOwnerKey.key));
+              myMinerOwnershipBefore = new MinerOwnershipStorage(
+                  ... await tManager.minerOwnership(myMinerOwnerKey.owner));
+
+              txPromise = tManager.connect(addr1).declineAssignment(myMinerOwnerKey);
+
+            });
+
+            it("Reverts w/ EUnauthorized if !(msg.sender==trustee && " +
+               "(status==ASSIGNED or REPLACED))", async function () {
+
+                if(expectRevert){
+                  await expect(txPromise).to.be.revertedWith("EUnauthorized");
+                }
+                else{
+                  await txPromise;
+                }
+
+            });
+
+            it("TrusteeDeclined emitted when MINER_BASIS not set",
+              async function () {
+
+                if(expectRevert){
+                  return;
+                }
+
+                if(minerBasis==false){
+                  await expect(txPromise)
+                    .to.emit(tManager, "TrusteeDeclined")
+                    .withArgs(myMinerOwnerKey.owner, sender.address);
+                }
+                else {
+                  await expect(txPromise)
+                    .to.not.emit(tManager, "TrusteeDeclined");
+                }
+
+            });
+
+            it("MinerTrusteeDeclined emitted when MINER_BASIS set",
+              async function () {
+
+                if(expectRevert){
+                  return;
+                }
+
+                if(minerBasis){
+                  await expect(txPromise)
+                    .to.emit(tManager, "MinerTrusteeDeclined")
+                    .withArgs(
+                      myMinerOwnerKey.owner,
+                      sender.address,
+                      myMinerOwnerKey.key);
+                }
+                else {
+                  await expect(txPromise)
+                    .to.not.emit(tManager, "MinerTrusteeDeclined");
+                }
+
+            });
+
+
+            describe("After Transaction", function () {
+              let myMinerTrustAfter,
+                  myMinerOwnershipAfter;
+
+              beforeEach(async function () {
+
+                if(expectRevert){
+                  return;
+                }
+
+                await txPromise;
+
+                myMinerTrustAfter = new TrustStorage(
+                    ... await tManager.minerTrust(
+                      myMinerOwnerKey.owner, myMinerOwnerKey.key));
+                myMinerOwnershipAfter = new MinerOwnershipStorage(
+                    ... await tManager.minerOwnership(myMinerOwnerKey.owner));
+
+              });
+
+
+              // when trust updates, only status is changed
+              it("when MINER_BASIS set, minerTrust is updated",
+                async function () {
+
+                if(expectRevert){
+                  return;
+                }
+
+                if(minerBasis){
+                  await expect(myMinerTrustAfter).to.deep
+                    .equal(expectedTrust);
+                }
+                else {
+                  await expect(myMinerTrustBefore).to.deep
+                    .equal(myMinerTrustAfter);
+                }
+              });
+
+              it("when MINER_BASIS set, minerOwnership is NOT updated",
+                async function () {
+
+                if(expectRevert){
+                  return;
+                }
+
+                if(minerBasis){
+                  await expect(myMinerOwnershipBefore).to.deep
+                    .equal(myMinerOwnershipAfter);
+                }
+                else {
+                  await expect(myMinerOwnershipAfter.trust).to.deep
+                    .equal(expectedTrust);
+                }
+
+              });
+            }); // end After Transaction
+
+          }); // end minerBasis describe
+        }); // end forEach loop over minerBasis
+      }); // end forEach loop over MinerTrusteeStatus
+    }); // end forEach loop over trustee
   }); // end "declineAssignment Tests"
 
   describe("resign Tests", function () {

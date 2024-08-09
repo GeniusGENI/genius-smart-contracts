@@ -532,6 +532,10 @@ class MinerOwnershipStorage {
         nextMinerKey = 0,
         minerCount = 0
     ) {
+        // Check if trust is an array. If so, get the first item
+        if (Array.isArray(trust)) {
+            trust = new TrustStorage(...trust); // Spread array to constructor
+        }
         this.trust = trust;              // TrustStorage type in Solidity
         this.nextMinerKey = nextMinerKey; // uint24 type in Solidity
         this.minerCount = minerCount;    // uint24 type in Solidity
@@ -542,7 +546,6 @@ class MinerOwnershipStorage {
         return `MinerOwnershipStorage(trust: ${this.trust.toString()}, nextMinerKey: ${this.nextMinerKey.toString()}, minerCount: ${this.minerCount.toString()})`;
     }
 }
-
 
 class MinerOwnerKey {
     constructor(owner = NULL_ADDRESS, key = 0, reserved = 0) {
