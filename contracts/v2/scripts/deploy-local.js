@@ -33,6 +33,7 @@ const main = async () => {
     {signer: GENIUS_CONTRACT_REWARDS, name: 'Rewards'},
     {signer: GENIUS_CONTRACT_TOKEN, name: 'Token'},
   ];
+  // this is the deployer
   const GENIUS_OA = process.env.GENIUS_OA;
 
   const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
