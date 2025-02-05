@@ -7,6 +7,10 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 // TODO: consider adding the IERC1618
 import "./Core.sol";
 
+// TODO: implement
+// Needs functionality for Auctioning Permit.  But before we think of that,
+// let's consider merging both contracts.
+
 /*******************************************************************************
  *
  * Collateral Auctions
@@ -264,6 +268,8 @@ contract CollateralAuctions is GeniusCore {
      * @dev Offers the msg.sender's miner for auction bidding for any token
      * currently allowed in the Genius Vault.
      */
+// TODO: this needs to be updated to support everything that Auctions now supports :(
+// For example, the Trustee stuff!
     function offerMiner(uint256 minerKey, address token, uint256 genftId)
         external nonReentrant
     {
@@ -287,7 +293,10 @@ contract CollateralAuctions is GeniusCore {
 // Look at the OwnerCappedDistCredit for more information
 
         // STEP 2: burn the GENFT as "payment" for this special feature :D
-        _v2nftController.burnGenft(msg.sender, genftId);
+// It's no-longer necessary to burn a GENFT!  However, a payment of 1 GENFT
+// should be required in the future to do an auction for GENI token.
+//        _v2nftController.burnGenft(msg.sender, genftId);
+// TODO: re-do step numbering :)
 
         // STEP 3: add the Auction to storage
         MinerCollateralAuctionStorage memory auction;
@@ -295,8 +304,17 @@ contract CollateralAuctions is GeniusCore {
         auction.minerKey = uint24(minerKey);
         // Remember: {auctionOfferMiner} will revert if the collateral vault is
         // not actively issuing credit for the collateral token.
-        auction.highestBid = uint104(_v2miners.auctionOfferMiner(msg.sender,
-            minerKey, token));
+        auction.highestBid = uint104(_v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
+            owner: msg.sender,
+            key: uint24(minerKey),
+// Set to 0 for now to have the code compile -- will need to update this contract to mimick
+// Auctions.sol ! //uint72(permitExpiration),
+            permitExpiration: 0,
+            token: token
+        })));
+
+//        msg.sender,
+//            minerKey, token));
         auction.collateral = token;
         collateralAuction.push(auction);
 

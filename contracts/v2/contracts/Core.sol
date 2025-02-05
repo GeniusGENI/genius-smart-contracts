@@ -100,6 +100,10 @@ interface ICalendarAccess is ICalendarPublic {
     // Required for the NFT Controller
     function shareWeight(uint256 shares) external returns(uint256 weight);
 
+    function makeGeniusSummary(
+        LibGenius.PackedCalendarSummarize calldata packed
+    ) external returns(uint256 rewards);
+
 // TODO -- review if this should be here
     function getCurrentGeniusDay() external view returns (uint256);
 }
@@ -291,8 +295,6 @@ interface IGeniusAccess is IGeniusPublic {
         uint256 params,
         bool mintNft
     ) external;
-
-    function PHI() external view returns (uint256);
 }
 
 interface IRewards {
@@ -306,17 +308,71 @@ interface IGiftAccess is IGiftPublic {
         external returns(uint88 genius);
 }
 
+struct PackedAuctionOfferMiner {
+    // Slot 1
+    address owner;
+    uint24 key;
+    uint72 permitExpiration;
+    // Slot 2
+    address token;
+}
+
+// Non-public interface functions specifically implemented by IMinersAccess
+interface ITrustManagerAccess is ITrustManagerPublic {
+    function assignmentLock(LibGenius.MinerOwnerKey calldata param) external;
+
+    function setTrustees(
+        LibGenius.MinerStorage memory miner,
+        LibGenius.PackedAbilitySetTrust calldata param
+    ) external;
+
+    function auctionMiningTransfer(
+        LibGenius.MinerOwnerKey calldata _param,
+        address _receiver
+    ) external returns(uint24 nextMinerKey);
+
+    function newMiner(
+        LibGenius.PackedAbilitySetTrust calldata _param,
+        LibGenius.MinerStorage memory _miner
+    ) external returns(uint256 minerKey);
+
+    function removeMiner(LibGenius.MinerOwnerKey calldata param) external;
+}
+
 interface IMinersAccess is IMinersPublic {
     // Required for (Collateral) Auction
-    function auctionOfferMiner(address owner, uint256 key, address collateral)
+    function auctionOfferMiner(PackedAuctionOfferMiner calldata param)
         external returns(uint256 firstBid);
+//    function auctionOfferMiner(address owner, uint256 key, address collateral)
+//        external returns(uint256 firstBid);
+
     function auctionCancel(address owner, uint256 key) external;
     function auctionMiningTransfer(address owner, uint256 key, address receiver)
         external returns(uint24 nextMinerKey);
 
-    // Required for Nft Controller contract
+    // Required for NFT Controller contract
 // TODO: discuss: we may not need this at all... if v2 can successfully work with RRC / Editions / Etc :(
     function delegateBurnGenft(address _account, uint256 _genftId) external;
+
+    function extendMiner(LibGenius.PackedAbilityExtendMiner calldata param)
+        external returns(
+            LibGenius.MinerStorage memory miner,
+            uint256 originalPromise
+        );
+
+    function cancelMiner(LibGenius.MinerOwnerKey calldata packed)
+        external returns(LibGenius.MinerStorage memory miner);
+
+    function upgradeToAdvanced(LibGenius.MinerOwnerKey calldata packed)
+        external returns(LibGenius.MinerStorage memory miner);
+
+    function setComment(LibGenius.MinerOwnerKey calldata packed) external;
+
+    function setTrustee(LibGenius.PackedAbilitySetTrust calldata param)
+        external;
+
+    function setGuaranteed(LibGenius.MinerOwnerKey calldata param)
+        external returns(LibGenius.MinerStorage memory miner);
 
     // Required for the Calendar contract
     function calendarSummarize(uint256 increase) external;
@@ -324,11 +380,6 @@ interface IMinersAccess is IMinersPublic {
     function increaseShareRate(uint64 increase) external;
 
     // Required for Vault contract
-    function newGeniusMiner(
-        LibGenius.PackedNewGeniusMiner calldata params,
-        address owner,
-        uint96 credit
-    ) external returns(uint256 minerKey);
 
     // Required for Rewards
     function endMiningData(address owner, uint256 minerKey)
@@ -352,8 +403,8 @@ interface IMinersAccess is IMinersPublic {
         uint256 rewards
     );
 
-    function getMiners(address owner, uint256 offset, uint256 length)
-        external view returns(LibGenius.MinerStorage[] memory);
+//    function getMiners(address owner, uint256 offset, uint256 length)
+//        external view returns(LibGenius.MinerStorage[] memory);
 
 //    function activeGetMiner(PackedMinersActiveGetMiner calldata packed)
 //        external view returns(LibGenius.MinerStorage memory miner);
@@ -439,6 +490,8 @@ uint8 constant MODE_SHARES = 2;
  ******************************************************************************/
 
 // Default permit deadlines
+// TODO: the permit deadlines should NOT be constant!  Instead, automatically
+// calculate a deadline.  The gas is cheap, and the security will be worth it!
 uint256 constant DEADLINE
     = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 
@@ -660,6 +713,7 @@ struct CalendarResults {
     // The actual maximum amount minted is specified in ERC1618 as an amount
     // smaller than 128 bits.  For the calendar summarizations, the maximum
     // per day is 64 bits, and for multiple days, this can be >64 bits.
+    // NOTE: for a 1,000-year period, the sum of the minted amounts is <2^83
     uint128 minted;
 
     // The amount that the share rate increased as a result of summarizing the
@@ -668,7 +722,7 @@ struct CalendarResults {
     // a value no greater than 64 bits.
     uint64 shareRateInc;
 
-    // For the 1-, 10-, 100-, or 1,000-day summary, how many of those periods
+    // The max number of periods (supported) is 1,000 years, or ~365,000 days.
     // were summarized?
     uint32 numPeriods;
     uint32 premiumLevel;
@@ -906,6 +960,13 @@ abstract contract GeniusCore is ReentrancyGuard {
         // TODO -- _v2genius.grantor is no longer implemented
         /// implement _v2genius.grantor() or similar
         if (msg.sender != _v2genius.grantor()) {
+            revert EUnauthorized();
+        }
+        _;
+    }
+
+    modifier genftAbility {
+        if (msg.sender != GENIUS_CONTRACT_NFT_CONTROLLER) {
             revert EUnauthorized();
         }
         _;

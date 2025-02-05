@@ -3,6 +3,7 @@
 // Genius (C) 2022-2024. All Rights Reserved.
 pragma solidity 0.8.26;
 import "../Core.sol";
+import "../vendors/solady/ERC721.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
 import "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 
@@ -61,9 +62,18 @@ uint40 constant NFT_001_EDITION_LAUNCH = 1691900147;
  *
  ******************************************************************************/
 
-contract NftController is GeniusCore, IERC1155Receiver {
+// TODO: research
+// Why does this need to be a "receiver"?  As far as I am concerned, this NFT
+// controller uses no ERC1155 functionality.
+//
+// TODO: research
+// Does this need to be a 'receiver' for anything with ERC721...? o.O  My guess
+// is that any "receiver" is merely a contract that receives ERC721s, right?
+// And what about implementing the "interface implemented" function?
+contract NftController is GeniusCore, ERC721 { //, IERC1155Receiver {
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
+        _v2trust = ITrustManagerAccess(GENIUS_CONTRACT_TRUST);
         _v2vault = IVaultPublic(GENIUS_CONTRACT_VAULT);
 
         // Migrate prior Genius NFT editions to this new contract
@@ -77,6 +87,93 @@ contract NftController is GeniusCore, IERC1155Receiver {
     /***************************************************************************
      *
      *
+     * ERC-721 Abstract
+     *
+     *
+     **************************************************************************/
+
+    function name() public pure override returns (string memory) {
+        return "Genius AI Controller Key";
+    }
+
+    function symbol() public pure override returns (string memory) {
+// TODO: make it specific that there are keys that can unlock Trust
+// Registrations and there are keys that can unlock a GENFT ability :D
+        return "GKEY";
+    }
+
+    function tokenURI(uint256 id) public pure override returns (string memory) {
+// TODO:
+    }
+
+    /**
+     * @notice Locks to prevent a Genius Trustee from being registered
+     * @param _receiver (if not null) will automatically receive the NFT key :)
+     */
+    function abilityLockRegistration(address _receiver) external {
+        // STEP 1: Lock trustee registration!  Call will revert if trustee
+        // registration is NOT already open.
+//        _v2miners.lockRegistration(msg.sender);
+        _v2trust.assignmentLock(LibGenius.MinerOwnerKey({
+            owner: msg.sender,
+            key: MINER_TRUSTEE_LOCKED,
+            reserved: MINER_TRUSTEE_OPEN
+        }));
+
+//        // STEP 2: verify that the account is not already locked
+//// TODO: cannot we just attempt to mint?  Won't the mint fail if the token ID already exists?
+//        if (account.status != MINER_ACCOUNT_LOCKED) {
+//            revert EUnauthorized();
+//        }
+
+        // STEP 2: mint the Genius AI Key NFT so the user can later unlock!
+        //
+        // If the `_receiver` is blank, then the account owner receives the key.
+        // The account owner is going to want to transfer this to some other
+        // account right away!  In the case that their account becomes
+        // compromised, they definitely do not want the hacker to have access to
+        // this key!
+        _mint(
+            _receiver == address(0) ? msg.sender : _receiver,
+            uint256(uint160(msg.sender))
+        );
+
+        // FINALLY: let the world know!
+        emit AbilityLockRegistration(msg.sender, _receiver);
+    }
+
+    /**
+     * @notice Unlocks the ability for Genius Trustees to be registered
+     * @param _keyId is the ID of the key (NFT) that unlocks the account
+     */
+    function abilityUnlockRegistration(uint256 _keyId) external {
+        // STEP 1: ensure that this user is the owner of the account key
+        if (_ownerOf(_keyId) != msg.sender) {
+            revert EUnauthorized();
+        }
+
+        // STEP 2: Unlock trustee registration! :)  Call will revert if trustee
+        // registration is NOT already locked.
+// TODO: gas optimization
+// Is it better on gas to simply save _keyId as address owner?  We won't have to
+// do this twice: uint256 -> uint160 -> address
+//        _v2miners.unlockRegistration(address(uint160(_keyId)));
+        _v2trust.assignmentLock(LibGenius.MinerOwnerKey({
+            owner: address(uint160(_keyId)),
+            key: MINER_TRUSTEE_OPEN,
+            reserved: MINER_TRUSTEE_LOCKED
+        }));
+
+        // STEP 3: burn the key so it cannot be used again :D
+        _burn(_keyId);
+
+        // FINALLY: let the world know!
+        emit AbilityUnlockRegistration(address(uint160(_keyId)), msg.sender);
+    }
+
+    /***************************************************************************
+     *
+     *
      * GENIUS CONTRACTS
      *
      *
@@ -84,6 +181,7 @@ contract NftController is GeniusCore, IERC1155Receiver {
 
     // Genius v2
     ICalendarAccess internal immutable _v2calendar;
+    ITrustManagerAccess internal immutable _v2trust;
     IVaultPublic internal immutable _v2vault;
 
     /***************************************************************************
@@ -117,6 +215,58 @@ contract NftController is GeniusCore, IERC1155Receiver {
     event GenftClaimed(address indexed account, uint256 genftId);
     // NOTE: no event is emitted if the end user's claim does not yield a GENFT
     event GenftClaimedBatch(address indexed account, uint256[] genftId);
+
+    /***************************************************************************
+     *
+     *
+     * GENFT Ability Events
+     *
+     * TODO: is it possible to put events into the Genius Library?  This will
+     * allow us to publicize all events.  Then again, maybe that's not a good
+     * idea for people to use our events...?  Could it mess with our UIs
+     *
+     **************************************************************************/
+// TODO: consider putting this into an NFT Controller interface?  That could be
+// passed around as public code...
+
+    event AbilityLockRegistration(address indexed account, address receiver);
+    event AbilityUnlockRegistration(address indexed account, address caller);
+
+    event AbilityExtendMiner(
+        address indexed powner,
+        uint24 minerKey,
+        uint16 originalPromise,
+        uint16 newPromise
+    );
+
+    event AbilityMinerCancel(
+        address indexed powner,
+        uint24 minerKey,
+        uint64 genius,
+        uint16 promiseDays,
+        uint8 shareFlags,
+        uint88 shares
+    );
+
+    event AbilityMinerUpgraded(address indexed powner, uint24 minerKey,
+        uint64 genius, uint88 shares);
+
+// TODO: we have no event for SetComment; should there be one?
+    event AbilitySetTrust(
+        address indexed powner,
+// TODO: gas optimization
+// When indexed, this will take up all 256 bits, right?
+// That is the reasining for `minerKey` and `ruAccess` being placed at the end
+        // 64 bits unused???
+// TODO: consider making all addresses here 'indexed' so that they can be easily
+// discovered by the other account!
+        address trustee,
+        address beneficiary,
+        uint24 minerKey,
+        uint8 ruAccess
+    );
+
+    event AbilityMinerGuaranteed(address indexed powner, uint24 minerKey);
 
     /***************************************************************************
      *
@@ -301,14 +451,6 @@ contract NftController is GeniusCore, IERC1155Receiver {
         _;
     }
 
-    /***************************************************************************
-     *
-     *
-     * GRANTOR OR CONTRACT PRIVILEGE FUNCTIONALITY
-     *
-     *
-     **************************************************************************/
-
 // TODO: also, instead of using this, can also gate *only* the contracts that
 // call these functions -- if contract byte size permits.
     modifier onlyGeniusContracts {
@@ -340,88 +482,13 @@ contract NftController is GeniusCore, IERC1155Receiver {
         }
     }
 
-    /**
-     * @dev Privileged function for Genius contracts that need to burn a GENFT.
-     * @param account of the GENFT owner
-     * @param id of the LATEST EDITION'S GENFT to burn
+    /***************************************************************************
      *
-     * Burning GENFTs to activate a GENFT's ability is super expensive because
-     * there will always be the overhead of calling this Controller contract to
-     * read the latest GENFT Edition address from storage.
-     */
-// TODO: discuss: is there a way to lessen CCCs by having the GENFT Editions contract
-// call the Controller directly and activate functionalitie? ;x  Maybe not but, worth
-// a chat!
-//
-// Eureka!  There is a way to avoid calling this Controller contract!  GENFT Editions
-// will simply be required to store whether or not they are the "current edition".
-// Granted, a contract could always "fake" that it is the current edition, but that
-// should result in the contract being denied entry as a Genius NFT.  Here's what
-// needs to happen...
-//
-//      1. When the new edition is set, the Controller tells the GENFT to turn
-//          on its 'current edition' status.
-//
-//      2. When another new edition is set, the current new edition (the one
-//          that will soon no-longer be the current edition) is called to turn
-//          off its 'current edition' status.
-//
-//      3. Functions that burn the GENFT will need an additional parameter to
-//          receive the address of the edition to burn the GENFT for.
-//
-//      4. There needs to be a separate function for burning a GENFT called, for
-//          example, {activate}(address owner, address tokenId).  This function
-//          and its batch equivalent will revert if their 'current edition'
-//          status is off, and they must only permit the core Genius contracts
-//          to call the function.
-//
-//      5. {batchActivate}(address owner, address[] tokenIds) then also needs to
-//          be created so that 2 or more GENFTs can be burned to activate an
-//          ability.
-//
-// DISCUSS: is there anything else that needs to be set?
-
-// TODO: discuss
-// Maybe have a version of this function that allows approved Apps to (batch)
-// burn GENFTs?
-// TODO: consider renaming to burn()
-    function burnGenft(address account, uint256 id) external onlyGeniusContracts
-    {
-// TODO: does this even need to be non-reentrant?
-// TODO: consider renaming interface so that it is less ambiguous between a
-// GENFT (Genius Edition NFT) and the Genius Edition NFT Contract.  Wait.  They
-// are the same, linguistically, right?
-// TODO: gas optimization?  better to cast here?  Probably since the latest
-// edition always changes...
-        IGenftAccess(_latestEdition).burn(account, id, 1);
-    }
-
-    /**
-     * @dev Privileged function for Genius contracts that need to burn a GENFT.
-     * @param account of the GENFT owner
-     * @param ids for all of the LATEST EDITION'S GENFT to burn
-     * @param amounts for each id that will be burned
-     */
-// TODO: consider renaming to burnBatch()
-    function burnGenftBatch(
-        address account,
-        uint256[] calldata ids,
-        uint256[] calldata amounts
-    ) external onlyGeniusContracts {
-// TODO: does this even need to be non-reentrant?
-// TODO: GENFTs only need to allow the NFT Controller to have access...ahh :D
-        IGenftAccess(_latestEdition).burnBatch(account, ids, amounts);
-
-// TODO: security
-// Serious question: if someone "guessed" the vanity private key for any of the
-// Genius Contracts, can they execute this function?  That'd be a huge problem!
-// I know that EVMs will not allow contracts to execute functions as an EOA,
-// which greatly prevents security issues related to private key discovery;
-// however, does the gated function also know how to tell whether or not the
-// `msg.sender` is an EOA or a contract?
-//
-// https://www.rareskills.io/post/solidity-code-length
-    }
+     *
+     * GRANTOR(S) PRIVILEGE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
 
     /**
      * @dev add a new edition
@@ -552,6 +619,663 @@ contract NftController is GeniusCore, IERC1155Receiver {
         editionStorage[_edition].reserved = uint216(_reserved);
     }
 
+    /***************************************************************************
+     *
+     *
+     * ECOSYSTEM CONTRACT PRIVILEGE FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @dev Privileged function for Genius contracts that need to burn a GENFT.
+     * @param account of the GENFT owner
+     * @param id of the LATEST EDITION'S GENFT to burn
+     *
+     * Burning GENFTs to activate a GENFT's ability is super expensive because
+     * there will always be the overhead of calling this Controller contract to
+     * read the latest GENFT Edition address from storage.
+     */
+// TODO: discuss: is there a way to lessen CCCs by having the GENFT Editions contract
+// call the Controller directly and activate functionalitie? ;x  Maybe not but, worth
+// a chat!
+//
+// Eureka!  There is a way to avoid calling this Controller contract!  GENFT Editions
+// will simply be required to store whether or not they are the "current edition".
+// Granted, a contract could always "fake" that it is the current edition, but that
+// should result in the contract being denied entry as a Genius NFT.  Here's what
+// needs to happen...
+//
+//      1. When the new edition is set, the Controller tells the GENFT to turn
+//          on its 'current edition' status.
+//
+//      2. When another new edition is set, the current new edition (the one
+//          that will soon no-longer be the current edition) is called to turn
+//          off its 'current edition' status.
+//
+//      3. Functions that burn the GENFT will need an additional parameter to
+//          receive the address of the edition to burn the GENFT for.
+//
+//      4. There needs to be a separate function for burning a GENFT called, for
+//          example, {activate}(address owner, address tokenId).  This function
+//          and its batch equivalent will revert if their 'current edition'
+//          status is off, and they must only permit the core Genius contracts
+//          to call the function.
+//
+//      5. {batchActivate}(address owner, address[] tokenIds) then also needs to
+//          be created so that 2 or more GENFTs can be burned to activate an
+//          ability.
+//
+// DISCUSS: is there anything else that needs to be set?
+
+// TODO: discuss
+// Maybe have a version of this function that allows approved Apps to (batch)
+// burn GENFTs?
+// TODO: consider renaming to burn()
+    function burnGenft(address account, uint256 id) external onlyGeniusContracts
+    {
+// TODO: does this even need to be non-reentrant?
+// TODO: consider renaming interface so that it is less ambiguous between a
+// GENFT (Genius Edition NFT) and the Genius Edition NFT Contract.  Wait.  They
+// are the same, linguistically, right?
+// TODO: gas optimization?  better to cast here?  Probably since the latest
+// edition always changes...
+        IGenftAccess(_latestEdition).burn(account, id, 1);
+    }
+
+    /**
+     * @dev Privileged function for Genius contracts that need to burn a GENFT.
+     * @param account of the GENFT owner
+     * @param ids for all of the LATEST EDITION'S GENFT to burn
+     * @param amounts for each id that will be burned
+     */
+// TODO: consider renaming to burnBatch()
+    function burnGenftBatch(
+        address account,
+        uint256[] calldata ids,
+        uint256[] calldata amounts
+    ) external onlyGeniusContracts {
+// TODO: does this even need to be non-reentrant?
+// TODO: GENFTs only need to allow the NFT Controller to have access...ahh :D
+        IGenftAccess(_latestEdition).burnBatch(account, ids, amounts);
+
+// TODO: security
+// Serious question: if someone "guessed" the vanity private key for any of the
+// Genius Contracts, can they execute this function?  That'd be a huge problem!
+// I know that EVMs will not allow contracts to execute functions as an EOA,
+// which greatly prevents security issues related to private key discovery;
+// however, does the gated function also know how to tell whether or not the
+// `msg.sender` is an EOA or a contract?
+//
+// https://www.rareskills.io/post/solidity-code-length
+    }
+
+    /***************************************************************************
+     *
+     *
+     * GENIUS EDITION NFT ABILITIES
+     *
+     * Public Manual:
+     *      https://geni.to/nft-guide
+     *
+     * All abilities have a...
+     *      Phrase: the word to "call" to activate the ability.  This is the
+     *          function name :)
+     *      Effect: the result of calling the Phrase.
+     *      Target: the thing that is effected by the Effect.  Base abilities
+     *          can only affect the following targets: Royalty Receiver, Token,
+     *          and Genius Miner.
+     *      Cost: the number of (current edition) NFTs that will be sent to the
+     *          incinerator to call the Phrase and reach the desired Effect.
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @notice Extend the Advanced Miner's Promise beyond the blackout period
+     * @param param is a struct of the Ability's parameters
+     * @param genftId to burn as ability cost
+     */
+    function abilityExtendMiner(
+        LibGenius.PackedAbilityExtendMiner memory param,
+        uint256 genftId
+    ) external {
+// TODO: nonreentrant?
+// TODO: also consider these values to be a constant for LibGenius
+
+// TODO: discuss
+//
+// How about having a callback and params? a GENFT project could call
+// this and have some cool things happen...  Soooo how about having any
+// GENFT Edition contract be able to implement the function (optionally)
+//  extendMinerPromiseResponse ?  We can have a try/catch to prevent
+// anything from crashing.
+//
+// ANOTHER DISCUSSION:
+//
+// How about for any contract that can be 'upgraded' (GAN / GENFTs) we
+// have all of their function calls (from Genius) wrap the function call
+// in a try/catch?  This would have allowed everyone to "exodus" their
+// Miners even though there was that issue >.<
+
+// TODO: discussion.  Should the miner NOT be allowed to be transfered
+// after this?  Auctions may be a little misleading...  For example,
+// someone could try to make their Miner seem more valuable since it has
+// been running for so long... maybe that's not a problem.  The idea is:
+// do we disable the miner's ability to be transferable after someone
+// extends the promise?
+//
+// ANSWER: No, do not make miner non-transferable.
+// (keep this answer until end of upgrades.)
+
+        // STEP 1: phrase target and effect
+        param.owner = msg.sender;
+        (LibGenius.MinerStorage memory miner, uint256 originalPromise)
+            = _v2miners.extendMiner(param);
+
+        // STEP 2: Ability Rules
+        //
+        //  1. Since the blackout period is for the first 180 days of Mining,
+        //      and because the minimum extra days cannot be less than 30 days,
+        //      the `newDays` amount cannot be less than 180 + 30 (210) days.
+        //
+        if (param.newDays < 210 || param.newDays < miner.promiseDays + 30 ||
+            param.newDays > 4444
+        ) {
+            revert EPromiseDays();
+        }
+
+// TODO: alert the UI devs of this --v
+//
+// NOTE: if the miner was created on the very first day for 4,444 promise days,
+// their Miner was actually coded to have 4,445 days.  This was necessary since
+// "Day 0" had no earnings.  Logically, this was a complicated decision for
+// implementation; however, it was deemed best.
+//
+// Therefore, Miners with 4,445 days will be able to end 1 day early (and maybe
+// they can be incentivized to do so?  That will be so exciting!) -- but they
+// miss the extra day of revenue :(  BUT!  They don't get potentially a massive
+// loss penalty for mission out on 1 day xD
+//
+// Ultimately, the end user needs to be informed!
+
+        //  2. The miner must exist, still have its shares, and have NOT been
+        //      Proof of Exodus.
+        if (miner.promiseDays == 0 ||
+// TODO: gas optimization
+// It's less gas to do GT(x, 0) versus NOT(ISZERO), right?  Does the solidity compiler already do this?
+// It's hard to tell...
+// TODO: ^-- consider adding that to gas policies
+            miner.state & MINER_SHARE_RELEASED != 0
+// ||
+//            miner.state & MINER_STATE_EXODUS != 0
+        ) {
+// TODO: consider putting ALL ERRORS into LibGenius
+// ...in another commit :)  a single commit so the scope is well defined for review.
+            revert EMinerNotActive();
+        }
+
+        //  3. Miner cannot be in the auction pool.  This way, people who are
+        //      bidding on the auction do not get any surprises, such as a
+        //      longer Promise Period than they have expected!
+        if (miner.state & MINER_STATE_AUCTION != 0) {
+            revert EAuctionNotAllowed();
+        }
+
+        //  4. Policy must be Advanced!  Basic miners may try to "game" their
+        //      Promise Period so that they can get their miner outside of the
+        //      Blackout Period, which prevents them from ending early.
+        if (miner.share & MINER_SHARE_POLICY == 0) {
+            revert EBasicNotEligible();
+        }
+
+        // STEP 3: accept the ability cost
+        _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+        emit AbilityExtendMiner(
+            msg.sender,
+            param.key,
+// TODO: discuss
+// Do we really need the extra gas to know the original promise?  PROBABLY!  Good data
+// for others to know...
+            uint16(originalPromise),
+            miner.promiseDays
+        );
+    }
+
+    /**
+     * @notice Cancels a Miner
+     * @param minerKey of the owner's Miner
+     * @param genftIds must be <= 2 IDs
+     * @param amounts must be a sum of 2
+     */
+    function abilityCancelMiner(
+        uint256 minerKey,
+        uint256[] calldata genftIds,
+        uint256[] calldata amounts
+    ) external {
+        // STEP 0: validate the amount of GENFTs being burn
+// TODO: test
+// Is the case handled where amounts sums to 2 but there are multiple GENFT IDs specified?
+// ...and the IDs and amounts arrays are not the same size?  Let's not assume that the
+// ERC1155 implementation handles this....let's also test it!
+        uint256 i;
+        uint256 total;
+        do {
+            unchecked {
+                total += amounts[i];
+                ++i;
+            }
+        } while(i < amounts.length);
+
+        if (total != 2) {
+            revert EMustTotal2();
+        }
+
+        // STEP 1: phrase target and effect
+        LibGenius.MinerStorage memory miner = _v2miners.cancelMiner(
+            LibGenius.MinerOwnerKey({
+                owner: msg.sender,
+                key: uint24(minerKey),
+                reserved: 0
+            })
+        );
+
+        // STEP 2: Ability Rules
+        //
+        //  1. The miner must exist and have NOT been Proof of Exodus
+        //
+//        if (miner.state & MINER_STATE_EXODUS != 0 || miner.promiseDays == 0) {
+        if (miner.promiseDays == 0) {
+            revert EMinerNotActive();
+        }
+
+        //  2. Miner cannot be in the auction pool.  This way, people who are
+        //      bidding on the auction do not get any surprises, such as having
+        //      placed a bid on a Miner that ends up getting canceled!
+        //
+        if (miner.state & MINER_STATE_AUCTION != 0) {
+            revert EAuctionNotAllowed();
+        }
+
+        //  3. The Miner's creation (or new state) should not have been Guaranteed
+        //      by the owner.  Remember: a guaranteed Miner is GUARANTEED to serve
+        //      its promise days, which means that it is guaranteed to not cancel
+        //      at any time.
+        //
+        //  4. The same is true for Credit Miners: Credit Miners cannot be canceled
+        //      because their creation involved putting up liquidity for the Genius
+        //      token.  It's too complicating to cancel it.  And we don't want to
+        //      do all of that programming work.
+        //
+        if (miner.share & MINER_SHARE_CREDIT != 0 ||
+            miner.state & MINER_STATE_GUARANTEED != 0
+        ) {
+            revert ECancelNotEligible();
+        }
+
+        //  5. The Miner has not started yet!
+        //
+        if (currentGeniusDay() >= miner.startDay) {
+            revert EMinerAlreadyStarted();
+        }
+
+        // STEP 3: accept the ability cost
+        if (amounts[0] == 2) {
+            IGenftAccess(_latestEdition).burn(msg.sender, genftIds[0], 2);
+        }
+        else {
+            _burnGenftBatch(msg.sender, genftIds, amounts);
+        }
+
+//        if (genftId1 == genftId2) {
+//            // save some gas :)
+//            IGenftAccess(_latestEdition).burn(msg.sender, genftId1, 2);
+//        }
+//        else {
+//// TODO: CCC policy
+//            uint256[] memory ids = new uint256[](2)[genftId1, genftId2
+//            uint256[] memory amounts = new uint256[](2)[genftId1, genftId2
+//            _burnGenftBatch(msg.sender, [genftId1, genftId2], [1, 1]);
+////            _burnGenft(msg.sender, genftId1);
+////            _burnGenft(msg.sender, genftId2);
+//        }
+
+        // FINALLY: log the ability result
+        emit AbilityMinerCancel(
+            msg.sender,
+            uint24(minerKey),
+            uint64(miner.genius),
+            uint16(miner.promiseDays),
+            unpackShareFlags(miner.share),
+            uint88(miner.share & MINER_SHARE_MASK_AMOUNT)
+        );
+    }
+
+    /**
+     * @notice Upgrades the caller's Basic Miner to an Advanced Miner.  Reverts
+     * if there is a problem.
+     * @param minerKey of the owner's Miner
+     * @param genftId to burn
+     */
+    function abilityUpgradeToAdvanced(uint256 minerKey, uint256 genftId) external {
+// TODO !!!!
+// Checklist of things to be sure this remains compatible...
+//        //  -> Exodus
+//        //  -> Non Transferable
+//        //  -> Policy?
+//        //  -> Auctioned?
+//        //  -> startDay?
+//        //  -> promiseDays?
+//        //  -> rsPremiumDay? -- -- -- not possible for rsPremiumDay to be set!
+//        //  -> rewardShares?
+//        //  -> penaltyDelta?
+//        //  -> ended? -- -- -- not possible for 'ended' to be set!
+//        //  -> principal?
+//        //  -> debtIssueRate?
+
+        // STEP 1: phrase target and effect
+        LibGenius.MinerStorage memory miner = _v2miners.upgradeToAdvanced(
+            LibGenius.MinerOwnerKey({
+                owner: msg.sender,
+                key: uint24(minerKey),
+                reserved: 0
+            })
+        );
+
+        // STEP 2: Ability Rules
+        //
+        //  1. The Miner must exist
+        //
+        if (miner.promiseDays == 0) {
+            // If they are upgrading an Exodus'd miner, then that's cool!  This
+            // will net more benefit to the entire Genius economy.
+            revert EMinerNotActive();
+        }
+
+        // - Upgrade can only happen before the miner starts!
+
+        //  2. Miner cannot be in the auction pool.  This way, people who are
+        //      bidding on the auction do not get any surprises, such as having
+        //      placed a bid on a Miner that ends up getting canceled!
+        //
+        if (miner.state & MINER_STATE_AUCTION != 0) {
+            revert EAuctionNotAllowed();
+        }
+
+        //  3. Only Basic Miners are allowed!  This is checked within the Miners
+        //      contract.
+        //
+        //  4. Upgrade can only happen before the miner starts!
+        //
+        if (currentGeniusDay() >= miner.startDay) {
+            revert EMinerAlreadyStarted();
+        }
+
+        // STEP 3: accept the ability cost
+        _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+        emit AbilityMinerUpgraded(
+            msg.sender,
+            uint24(minerKey),
+            uint64(miner.genius),
+            uint88(miner.share & MINER_SHARE_MASK_AMOUNT)
+        );
+    }
+
+    /**
+     * @notice Set Miner Comment
+     * @param minerKey of the owner's Miner
+     * @param genftId to burn as ability cost
+     */
+    function abilitySetComment(uint256 minerKey, uint256 genftId) external {
+        // STEP 1: phrase target and effect
+        _v2miners.setComment(
+            LibGenius.MinerOwnerKey({
+                owner: msg.sender,
+                key: uint24(minerKey),
+                reserved: 0
+            })
+        );
+
+        // STEP 2: accept the ability cost
+        _burnGenft(msg.sender, genftId);
+    }
+
+    /**
+     * @notice Allows the user to change their Miner to a Guaranteed Miner
+     * @param minerKey of the owner's Miner
+     * @param genftId to burn as ability cost
+     */
+    function abilitySetGuaranteed(uint256 minerKey, uint256 genftId) external {
+
+        // TODO !!!!
+        // Checklist of things to be sure this remains compatible...
+//        //  -> Exodus
+//        //  -> Non Transferable
+//        //  -> Policy?
+//        //  -> Auctioned?
+//        //  -> startDay?
+//        //  -> promiseDays?
+//        //  -> rsPremiumDay? -- -- -- not possible for rsPremiumDay to be set!
+//        //  -> rewardShares?
+//        //  -> penaltyDelta?
+//        //  -> ended? -- -- -- not possible for 'ended' to be set!
+//        //  -> principal?
+//        //  -> debtIssueRate?
+
+        // STEP 1: phrase target and effect
+        LibGenius.MinerStorage memory miner
+            = _v2miners.setGuaranteed(LibGenius.MinerOwnerKey({
+                owner: msg.sender,
+                key: uint24(minerKey),
+                reserved: 0
+            }));
+
+        // STEP 2: Ability Rules
+        //
+        //  1. Miner must exist
+        //
+        if (miner.promiseDays == 0) {
+            revert EMinerNotActive();
+        }
+
+        //  2. Miner cannot be in the auction pool.  Auctioned Miners are never
+        //      allowed to have any of their properties changed.
+        //
+        if (miner.state & MINER_STATE_AUCTION != 0) {
+            revert EAuctionNotAllowed();
+        }
+
+        //  3. Miners with a Registered User or a Co-Owner are disallowed to use
+        //      the Guaranteed flag because that will allow them to prevent
+        //      transfers.  Guaranteed Miners are guaranteed to remain under the
+        //      same account and not end early!
+        //
+        if (miner.state & MINER_STATE_RUACCESS != 0 ||
+            miner.share & MINER_SHARE_COACCESS != 0
+        ) {
+            revert EOwnerExclusiveRequired();
+        }
+
+        // STEP 3: accept the ability cost
+        _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+        emit AbilityMinerGuaranteed(msg.sender, uint24(minerKey));
+    }
+
+    /**
+     * @notice When user opts to wait until later to set a Miner's trustee, the
+     * user must use a GENFT to set that information later.
+     * @param param with Trustee information
+     * @param genftId to burn as ability cost
+     */
+    function abilitySetTrustee(
+        LibGenius.PackedAbilitySetTrust calldata param,
+        uint256 genftId
+    ) external {
+        // NOTE: This Ability is going out of the usual steps by necessity
+
+        // STEP 1: Ability Rules
+        //
+        //  1. The Message Sender must be the owner
+        //
+        if (msg.sender == param.owner) {
+            //  2. The Trustee and Beneficiary cannot be the owner!
+            //
+            if (msg.sender == param.trustee || msg.sender == param.beneficiary)
+            {
+                revert EInvalidTrustee();
+            }
+        }
+        else {
+            revert EUnauthorized();
+        }
+
+        // STEP 2: phrase target and effect
+        _v2miners.setTrustee(param);
+
+        // STEP 3: accept the ability cost
+        //
+        _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+// TODO: WAIT!  Isn't the UI going to look for other things to know that a Trust
+// is activated?  For example, if someone will be the Beneficiary, they're going
+// to want to know.  Also, if someone is going to have Trust access, they want
+// to know, too!
+        emit AbilitySetTrust(msg.sender, param.trustee, param.beneficiary,
+            param.key, param.ruAccess);
+    }
+
+    /**
+     * @notice Ability Template
+     * @param minerKey of the owner's Miner
+     * @param genftId to burn as ability cost
+     */
+// TODO: REMOVE THIS FUNCTION before deployment
+    function abilityTemplate(uint256 minerKey, uint256 genftId) external {
+        // STEP 1: phrase target and effect
+        // e.g. _v2miners.function();
+
+        // STEP 2: Ability Rules
+        //
+        //  1.
+        //
+        // e.g. if (miner.state & FLAG == 0) {
+
+        // STEP 3: accept the ability cost
+        // e.g. _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+        // e.g. emit Ability...
+    }
+
+    /**
+     * @notice Summarize Genius Day for the reward payment
+     * @param genftId to burn as ability cost
+     */
+    function abilitySummarizeDay(uint256 genftId) external {
+        // STEP 1: phrase target and effect
+        _v2calendar.makeGeniusSummary(
+            LibGenius.PackedCalendarSummarize({
+                mintNft: 0,
+                summarizer: msg.sender,
+                // Set to zero to grab the supply automatically (1 CCC)
+                miningSupply: 0,
+                // Set to zero to do all of the work possible.  So the more work
+                // there is, the less GENFTs it will cost the user.  It only
+                // costs 1 GENFT to do alllll of the work :)
+                maxWork: 0,
+// TODO: `period` will be deprecated
+                period: 1,
+                // Set to zero to grab the supply automatically (1 CCC)
+                reserveSupply: 0
+            })
+        );
+
+        // STEP 2: accept the ability cost
+        _burnGenft(msg.sender, genftId);
+
+        // FINALLY: log the ability result
+// TODO: Johnathan
+// Do we want an event?  I think we'd only want an event if we wanted to count
+// the number of GENFTs burned in attempt to summarize the day... >)
+    }
+
+    /***************************************************************************
+     *
+     *
+     * LATEST EDITION ONLY FUNCTIONALITY
+     *
+     *
+     **************************************************************************/
+
+    /**
+     * @notice Allows the latest GENFT to remove Claims to get gas rebates.
+     * This will be very useful for expensive functions like minting from packs.
+     * @dev Developer will need to consider the extra costs of the CCC.  DO NOT
+     * WASTE GAS by passing an empty calldata array!
+     * @param _account that owns the claims to be used for the gas rebate
+     * @param _deadClaims that will be deleted for the gas rebate
+     */
+    function gasRebateLatestEdition(
+        address _account,
+        uint256[] calldata _deadClaims
+    ) external {
+// TODO: if the contract has extra byte size remaining, then how about copy/
+// paste {_deleteClaims} instead of having that internal function?  Sure, the
+// code will be less dry, but ONLY CONSIDER DOING THIS if it will actually have
+// an useful impact on gas fees.
+        if (msg.sender == _latestEdition) {
+            _deleteClaims(_account, _deadClaims);
+        }
+        else {
+            // The developer should use {gasRebatePriorEdition}
+            revert EUnauthorized();
+        }
+    }
+
+// TODO: research
+// What's the difference between the two?  (The function above and below.)  And
+// should the function below (and above) have a modifier to gate it?
+
+    /**
+     * @notice Allows a PRIOR GENFT contract to remove Claims to get gas
+     * rebates.  This will be very useful for expensive functions like minting
+     * from packs.
+     * @dev Developer will need to consider the extra costs of the CCC.  DO NOT
+     * WASTE GAS by passing an empty calldata array!
+     * @param _account that owns the claims to be used for the gas rebate
+     * @param _deadClaims that will be deleted for the gas rebate
+     */
+    function gasRebatePriorEdition(
+        address _account,
+        uint256[] calldata _deadClaims
+    ) external {
+// TODO: if the contract has extra byte size remaining, then how about copy/
+// paste {_deleteClaims} instead of having that internal function?  Sure, the
+// code will be less dry, but ONLY CONSIDER DOING THIS if it will actually have
+// an useful impact on gas fees.
+        if (editionStorage[msg.sender].startTime == 0) {
+            // Caller is not a prior edition contract
+            revert EUnauthorized();
+        }
+
+        _deleteClaims(_account, _deadClaims);
+    }
+
+    /***************************************************************************
+     *
+     *
+     * EXTERNAL FUNCTIONALITY for the user's interface
+     *
+     *
+     **************************************************************************/
+
     /**
      * @dev Mint's a Genius NFT that can later be claimed.  If the latest
      * edition is the NULL address, then this function is still permitted to add
@@ -614,13 +1338,15 @@ contract NftController is GeniusCore, IERC1155Receiver {
         // or Shares weight.
         if (_packed.weight != 0) {
             if (_packed.mode == MODE_GENIUS) {
-                // Step 1: Get the Share Rate (cached)
-                DayShare memory ds = _dayShare;
-                if (currentGeniusDay() > ds.day) {
-                    ds.day = uint24(currentGeniusDay());
-                    ds.shareRate = _v2miners.shareRate();
-                    _dayShare = ds;
-                }
+//                // Step 1: Get the Share Rate (cached)
+// TODO: research
+// I DO NOT BELIEVE THIS IS NECESSARY!  Remove it if that is the case :)
+//                DayShare memory ds = _dayShare;
+//                if (currentGeniusDay() > ds.day) {
+//                    ds.day = uint24(currentGeniusDay());
+//                    ds.shareRate = _v2miners.shareRate();
+//                    _dayShare = ds;
+//                }
 
                 // Step 2: Convert the Genius amount to Shares.  Of course, this
                 // is merely an estimate, and that is OK.  The Shares amount
@@ -675,64 +1401,6 @@ contract NftController is GeniusCore, IERC1155Receiver {
                 claim.readyBlock
             );
         }
-    }
-
-    /***************************************************************************
-     *
-     *
-     * EXTERNAL FUNCTIONALITY for the user's interface
-     *
-     *
-     **************************************************************************/
-
-    /**
-     * @notice Allows the latest GENFT to remove Claims to get gas rebates.
-     * This will be very useful for expensive functions like minting from packs.
-     * @dev Developer will need to consider the extra costs of the CCC.  DO NOT
-     * WASTE GAS by passing an empty calldata array!
-     * @param _account that owns the claims to be used for the gas rebate
-     * @param _deadClaims that will be deleted for the gas rebate
-     */
-    function gasRebateLatestEdition(
-        address _account,
-        uint256[] calldata _deadClaims
-    ) external {
-// TODO: if the contract has extra byte size remaining, then how about copy/
-// paste {_deleteClaims} instead of having that internal function?  Sure, the
-// code will be less dry, but ONLY CONSIDER DOING THIS if it will actually have
-// an useful impact on gas fees.
-        if (msg.sender == _latestEdition) {
-            _deleteClaims(_account, _deadClaims);
-        }
-        else {
-            // The developer should use {gasRebatePriorEdition}
-            revert EUnauthorized();
-        }
-    }
-
-    /**
-     * @notice Allows a PRIOR GENFT contract to remove Claims to get gas
-     * rebates.  This will be very useful for expensive functions like minting
-     * from packs.
-     * @dev Developer will need to consider the extra costs of the CCC.  DO NOT
-     * WASTE GAS by passing an empty calldata array!
-     * @param _account that owns the claims to be used for the gas rebate
-     * @param _deadClaims that will be deleted for the gas rebate
-     */
-    function gasRebatePriorEdition(
-        address _account,
-        uint256[] calldata _deadClaims
-    ) external {
-// TODO: if the contract has extra byte size remaining, then how about copy/
-// paste {_deleteClaims} instead of having that internal function?  Sure, the
-// code will be less dry, but ONLY CONSIDER DOING THIS if it will actually have
-// an useful impact on gas fees.
-        if (editionStorage[msg.sender].startTime == 0) {
-            // Caller is not a prior edition contract
-            revert EUnauthorized();
-        }
-
-        _deleteClaims(_account, _deadClaims);
     }
 
     /**
@@ -1013,71 +1681,83 @@ contract NftController is GeniusCore, IERC1155Receiver {
         // No event will be logged if no GENFTs were minted
     }
 
-    /**
-     * @dev Handles the receipt of a single ERC1155 token type. This function is
-     * called at the end of a `safeTransferFrom` after the balance has been updated.
-     *
-     * NOTE: To accept the transfer, this must return
-     * `bytes4(keccak256("onERC1155Received(address,address,uint256,uint256,bytes)"))`
-     * (i.e. 0xf23a6e61, or its own function selector).
-     *
-     * @param operator The address which initiated the transfer (i.e. msg.sender)
-     * @param from The address which previously owned the token
-     * @param id The ID of the token being transferred
-     * @param value The amount of tokens being transferred
-     * @param data Additional data with no specified format
-     * @return `bytes4(keccak256("onERC1155Received(address,address,uint256,uint256,bytes)"))` if transfer is allowed
-     */
-    function onERC1155Received(
-// TODO: this gives compiler warnings.  What are we to do about them?
-        address operator,
-        address from,
-        uint256 id,
-        uint256 value,
-        bytes calldata data
-    ) external pure override returns(bytes4) {
-        return IERC1155Receiver.onERC1155Received.selector;
-    }
+// TODO: research
+// The following functions were commented out because it is believed that they
+// are not necessary.  Is this true?
 
-    /**
-     * @dev Handles the receipt of a multiple ERC1155 token types. This function
-     * is called at the end of a `safeBatchTransferFrom` after the balances have
-     * been updated.
-     *
-     * NOTE: To accept the transfer(s), this must return
-     * `bytes4(keccak256("onERC1155BatchReceived(address,address,uint256[],uint256[],bytes)"))`
-     * (i.e. 0xbc197c81, or its own function selector).
-     *
-     * @param operator The address which initiated the batch transfer (i.e. msg.sender)
-     * @param from The address which previously owned the token
-     * @param ids An array containing ids of each token being transferred (order and length must match values array)
-     * @param values An array containing amounts of each token being transferred (order and length must match ids array)
-     * @param data Additional data with no specified format
-     * @return `bytes4(keccak256("onERC1155BatchReceived(address,address,uint256[],uint256[],bytes)"))` if transfer is allowed
-     */
-    function onERC1155BatchReceived(
-// TODO: this gives compiler warnings.  What are we to do about them?
-        address operator,
-        address from,
-        uint256[] calldata ids,
-        uint256[] calldata values,
-        bytes calldata data
-    ) external pure override returns(bytes4) {
-        return IERC1155Receiver.onERC1155BatchReceived.selector;
-    }
+//    /**
+//     * @dev Handles the receipt of a single ERC1155 token type. This function is
+//     * called at the end of a `safeTransferFrom` after the balance has been updated.
+//     *
+//     * NOTE: To accept the transfer, this must return
+//     * `bytes4(keccak256("onERC1155Received(address,address,uint256,uint256,bytes)"))`
+//     * (i.e. 0xf23a6e61, or its own function selector).
+//     *
+//     * @param operator The address which initiated the transfer (i.e. msg.sender)
+//     * @param from The address which previously owned the token
+//     * @param id The ID of the token being transferred
+//     * @param value The amount of tokens being transferred
+//     * @param data Additional data with no specified format
+//     * @return `bytes4(keccak256("onERC1155Received(address,address,uint256,uint256,bytes)"))` if transfer is allowed
+//     */
+//    function onERC1155Received(
+//// TODO: this gives compiler warnings.  What are we to do about them?
+//        address operator,
+//        address from,
+//        uint256 id,
+//        uint256 value,
+//        bytes calldata data
+//    ) external pure override returns(bytes4) {
+//        return IERC1155Receiver.onERC1155Received.selector;
+//    }
 
-    /**
-     * @dev See {IERC165-supportsInterface}.
-     */
-    function supportsInterface(bytes4 interfaceId)
-        public
-        view
-        virtual
-        override
-        returns(bool)
-    {
-        return interfaceId == type(IERC1155).interfaceId;
-    }
+//    /**
+//     * @dev Handles the receipt of a multiple ERC1155 token types. This function
+//     * is called at the end of a `safeBatchTransferFrom` after the balances have
+//     * been updated.
+//     *
+//     * NOTE: To accept the transfer(s), this must return
+//     * `bytes4(keccak256("onERC1155BatchReceived(address,address,uint256[],uint256[],bytes)"))`
+//     * (i.e. 0xbc197c81, or its own function selector).
+//     *
+//     * @param operator The address which initiated the batch transfer (i.e. msg.sender)
+//     * @param from The address which previously owned the token
+//     * @param ids An array containing ids of each token being transferred (order and length must match values array)
+//     * @param values An array containing amounts of each token being transferred (order and length must match ids array)
+//     * @param data Additional data with no specified format
+//     * @return `bytes4(keccak256("onERC1155BatchReceived(address,address,uint256[],uint256[],bytes)"))` if transfer is allowed
+//     */
+//    function onERC1155BatchReceived(
+//// TODO: this gives compiler warnings.  What are we to do about them?
+//        address operator,
+//        address from,
+//        uint256[] calldata ids,
+//        uint256[] calldata values,
+//        bytes calldata data
+//    ) external pure override returns(bytes4) {
+//        return IERC1155Receiver.onERC1155BatchReceived.selector;
+//    }
+
+//    /**
+//     * @dev See {IERC165-supportsInterface}.
+//     */
+//    function supportsInterface(bytes4 interfaceId)
+//        public
+//        view
+//        virtual
+//        override
+//        returns(bool)
+//    {
+//        return interfaceId == type(IERC1155).interfaceId;
+//    }
+
+    /***************************************************************************
+     *
+     *
+     * PUBLIC ACCESS FUNCTIONALITY for the user and this contract
+     *
+     *
+     **************************************************************************/
 
     /***************************************************************************
      *
@@ -1086,6 +1766,24 @@ contract NftController is GeniusCore, IERC1155Receiver {
      *
      *
      **************************************************************************/
+
+    function _burnGenft(address account, uint256 id) internal {
+        IGenftAccess(_latestEdition).burn(account, id, 1);
+    }
+
+    /**
+     * @dev Burns a batch of the latest edition's GENFTs
+     * @param account of the GENFT owner
+     * @param ids for all of the LATEST EDITION'S GENFT to burn
+     * @param amounts for each id that will be burned
+     */
+    function _burnGenftBatch(
+        address account,
+        uint256[] calldata ids,
+        uint256[] calldata amounts
+    ) internal {
+        IGenftAccess(_latestEdition).burnBatch(account, ids, amounts);
+    }
 
     /**
      * @notice Removes the `_account`'s ClaimStorage from storage

@@ -620,8 +620,7 @@ contract RoyaltyReceiver is GeniusCore {
                             | MINER_SHARE_PACK16_POLICY),
                         promiseDays: 90,
                         unused1: 0,
-                        coAccess: address(0),
-                        unused2: 0
+                        coAccess: address(0)
                     })
                 );
             }
@@ -656,8 +655,7 @@ contract RoyaltyReceiver is GeniusCore {
                         | MINER_SHARE_PACK16_POLICY),
                     promiseDays: 90,
                     unused1: 0,
-                    coAccess: address(0),
-                    unused2: 0
+                    coAccess: address(0)
                 }));
             }
 

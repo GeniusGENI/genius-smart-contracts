@@ -87,6 +87,7 @@ module.exports = {
   },
   networks: {
     hardhat: {
+//      allowUnlimitedContractSize: true,
       blockGasLimit: 352450000,
       allowUnlimitedContractSize: true,
 //      loggingEnabled: true, // Enable detailed logging

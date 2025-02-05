@@ -605,12 +605,17 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     }
 
     function exile(address owner, uint256 amount) external {
+// TODO: find these long, complicating gated function conditionals, and then
+// change to the easy conditional of if(msg.sender == addy || addy2 || addy3,
+// and we do not revert <3
+//
 // TODO: do not use address(v2miners) for any function gates!  instead,
 // use the constant address itself.
         if (
             msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_MINERS &&
-            msg.sender != GENIUS_CONTRACT_GIFT_TOKEN
+            msg.sender != GENIUS_CONTRACT_GIFT_TOKEN &&
+            msg.sender != GENIUS_CONTRACT_VAULT
         ) {
             revert EUnauthorized();
         }

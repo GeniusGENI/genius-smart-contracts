@@ -131,6 +131,23 @@ contract Auctions is GeniusCore {
         uint80 extraRevenue
     );
 
+    event AuctionPermitRequested(
+        address indexed powner,
+        uint24 key
+    );
+
+    event AuctionPermitGranted(
+        address indexed powner,
+        address trustee,
+        uint24 key
+    );
+
+    event AuctionPermitRescinded(
+        address indexed powner,
+        address trustee,
+        uint24 key
+    );
+
     /***************************************************************************
      *
      *
@@ -203,19 +220,167 @@ contract Auctions is GeniusCore {
      *
      **************************************************************************/
 
+// TODO: implement
+// Cannot we put this in a more centralized location?  Or combine the Auction
+// and Collateral Auction contracts?
+    // trusteePermit[minerOwner][minerKey] = timestamp of when that trustee's
+    // permission expires.
+    mapping(address => mapping(uint256 => uint256)) public trusteePermit;
+
+    /**
+     * @notice Miners that need the trustee's permission may request it via logs
+     * @dev This will not check whether or not the Miner has a trustee!
+     * @param _key is the Miner's key that will receive the Permit
+// TODO: is this function even necessary?
+     */
+    function requestPermit(uint256 _key) external {
+// TODO: discuss
+// Should we allow this function to call an external contract?  Will it be useful
+// for the ecosystem?
+//    function requestPermit(LibGenius.MinerOwnerKey calldata param) external {
+//     * @param param is NOT the Miner owner/key; instead, it is the Trustee
+//     * CONTRACT to hook into (trigger) along with emitting the event for all
+//     * app visibility.
+//        // There's nothing else the user can do other than call the Trustee over
+//        // the phone and be like, "HEY!  Do this!"  However, if the end user is
+//        // using a special contract, then hook into that contract! :)
+//        if (param.owner != address(0)) {
+//            IGeniusTrustAbstract(param.owner).requestPermit(
+//                LibGenius.MinerOwnerKey({
+//                    owner: msg.sender,
+//                    key: param.key
+//                })
+//            );
+//        }
+
+//        emit AuctionPermitRequested(msg.sender, param.key);
+        emit AuctionPermitRequested(msg.sender, uint24(_key));
+    }
+
+    /**
+     * @notice Permits the Miner to be offered for auction; expires in 24 hours
+     * @param param for the Miner's owner/key.  The `reserved` property is used
+     * to save gas by allowing the UI to pass a preference on verifying the
+     * Trustee as the Co Access user instead of the Registered User.
+     */
+    function createPermit(LibGenius.MinerOwnerKey calldata param) external {
+// TODO: CCC Policy
+// Only call the Miners contract ONCE if we have enough space in the Miners
+// contract to do this!
+        // STEP 1: verify that Miner even has a trust
+        LibGenius.MinerStorage memory miner
+            = _v2miners.minerStorage(param.owner, param.key);
+        _verifyTrustee(param, miner);
+
+        // STEP 2: create the Permit
+        trusteePermit[param.owner][param.key] = block.timestamp + 24 hours;
+        emit AuctionPermitGranted(param.owner, msg.sender, param.key);
+    }
+
+    /**
+     * @notice Removes Miner's permit to be offered for auction
+     * @param param for the Miner's owner/key.  The `reserved` property is used
+     * to save gas by allowing the UI to pass a preference on verifying the
+     * Trustee as the Co Access user instead of the Registered User.
+     */
+    function rescindPermit(LibGenius.MinerOwnerKey calldata param) external {
+// TODO: CCC Policy
+// Only call the Miners contract ONCE if we have enough space in the Miners
+// contract to do this!
+        // STEP 1: verify that Miner even has a trust
+        LibGenius.MinerStorage memory miner
+            = _v2miners.minerStorage(param.owner, param.key);
+        _verifyTrustee(param, miner);
+
+        // STEP 2: rescind the Permit
+        delete trusteePermit[param.owner][param.key];
+        emit AuctionPermitRescinded(param.owner, msg.sender, param.key);
+    }
+
+    /**
+     * @dev Passes if the Trustee is verified, otherwise this will revert
+     * @param param for the Miner's owner/key.  The `reserved` property is used
+     * to save gas by allowing the UI to pass a preference on verifying the
+     * Trustee as the Co Access user instead of the Registered User.
+     * @param miner data
+     */
+    function _verifyTrustee(
+        LibGenius.MinerOwnerKey calldata param,
+        LibGenius.MinerStorage memory miner
+    ) internal {
+        // STEP 2: verify that this user is an authorized trustee
+        if (miner.state & MINER_STATE_RUACCESS == 0 &&
+            miner.share & MINER_SHARE_COACCESS == 0)
+        {
+            revert EUnauthorized();
+        }
+
+        // STEP 3: verify that this user is the authorized trustee
+        if (param.reserved == 0) {
+            // Check that this is the Registered Trustee
+            LibGenius.MinerOwnershipStorage memory ownership
+                = _v2miners.minerOwnership(param.owner);
+            if (ownership.trust.status != MINER_TRUSTEE_ACCEPTED ||
+                msg.sender != ownership.trust.trustee)
+            {
+                revert EUnauthorized();
+            }
+        }
+        else {
+            // Check that this is the Co-Access user
+            LibGenius.TrustStorage memory trust
+                = _v2miners.minerTrust(param.owner, param.key);
+            if (trust.status != MINER_TRUSTEE_ACCEPTED ||
+                msg.sender != trust.trustee)
+            {
+                revert EUnauthorized();
+            }
+        }
+    }
+
     /**
      * @dev offers the msg.sender's miner for auction to the public
+     * @param _minerKey the Miner's Key
+     * @param _fetchPermit set to True if the Miner has a Trustee, otherwise the
+     * call will fail.
      */
-    function offerMiner(uint256 _minerKey) external nonReentrant {
+    function offerMiner(
+        uint256 _minerKey,
+        uint256 _fetchPermit
+    ) external nonReentrant {
+// TODO: pack parameters?
+// TODO: gas optimization
+// Non-Reentrant probably not necessary
         MinerAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(_minerKey);
+
+        // If the Miner's owner will need the Trustee's permission to auction
+        // their Miner, then load that information because it will be necessary
+        // to prevent the Miners contract from reverting!
+        uint256 permitExpiration;
+        if (_fetchPermit > 0) {
+            permitExpiration = trusteePermit[msg.sender][_minerKey];
+            // Get that gas refund!
+            delete trusteePermit[msg.sender][_minerKey];
+        }
+
 // TODO: is it better on gas for the CCC function to return uint80?
-        auction.highestBid = uint80(_v2miners.auctionOfferMiner(msg.sender,
-            _minerKey, GENIUS_CONTRACT_TOKEN));
+        auction.highestBid = uint80(_v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
+            owner: msg.sender,
+            key: uint24(_minerKey),
+            permitExpiration: uint72(permitExpiration),
+            token: GENIUS_CONTRACT_TOKEN
+        })));
+// TODO: pack the parameters? ;x
+//            msg.sender,
+//            _minerKey,
+//            GENIUS_CONTRACT_TOKEN,
+//            permitExpiration
+//        ));
         auctionStorage.push(auction);
 
-        emit MinerAuctionOffered(msg.sender, uint24(_minerKey));
+        emit MinerAuctionOffered(msg.sender, auction.minerKey);
     }
 
     /**

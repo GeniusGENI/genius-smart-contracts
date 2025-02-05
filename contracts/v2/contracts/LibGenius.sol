@@ -25,6 +25,9 @@ error ERequiresGrantor();
 // was supplied when setting up the Genius contracts.
 error ENullAddress();
 error EInvalidGenius();
+// This operation can only be done as a GENFT Ability, and therefore, the
+// Dapp developer should use the GENFT Ability function instead.
+error EGenftAbilityOnly();
 
 // Error codes specific to ERC1618
 
@@ -119,6 +122,10 @@ error ECannotForceShutdown();
 // ERA Mining
 // TODO: this could be used for any Miner that is "ineligible" for the function
 error EIneligibleMiner();
+// TODO: ^-- rename
+error EMinerNotEligible();
+error EMinerNotPermitted();
+
 // The owner has already collected all of the Miner's available rewards
 error ENoRewards();
 
@@ -133,7 +140,7 @@ error EMinerNotActive();
 error ENoDaysServed();
 error ESubscriptionRequiresGenfts();
 // Neither sub account can be the Mining primary owner
-error EInvalidSubAccount();
+error EInvalidTrustee();
 
 error EAlreadyAuctioned();
 error EAlreadyExodused();
@@ -147,7 +154,9 @@ error ErrorDaysLate();
 
 // The maximum number of Basic Shares has been reached, and this error reports
 // the amount of share capacity remaining.
-error EOverBasicSharesLimit(uint256 capacityRemaining);
+error EMaxBasicShares();
+error EMaxBasicSharesPending();
+error EMaxBasicMining();
 
 // Miners + GENFT Abilities
 error EAuctionNotAllowed();
@@ -155,6 +164,7 @@ error EMinerAlreadyStarted();
 error EBasicNotEligible();
 error ECancelNotEligible();
 error EOwnerExclusiveRequired();
+error EMustTotal2();
 
 // NFT Controller and Genius NFT Editions
 // TODO: grep to find all 'error Dev' ... they need to be removed before launch!
@@ -192,8 +202,14 @@ error EClaimExpired();
  *
  ******************************************************************************/
 
+//interface IGeniusTrustAbstract {
+//    function requestPermit(LibGenius.MinerOwnerKey calldata param) external;
+//}
+
 // TODO: upgrade all interfaces to have external/public functions in here for the public to use <3
 // TODO: abc-order these babies!
+
+// TODO: all of these GENFT interfaces should be imported from an IGenft.sol file !!!
 
 interface IGenftAbstract {
     // Standard ERC1155 -- Abstract
@@ -338,11 +354,6 @@ interface ICalendarPublic {
 // NOTE: ^-- that may need to be there for backwards compatibility with RRC / Editions v2...
 }
 
-// TODO: remove?  (from auctions v2)
-interface IPenaltyPublic {
-    function minerWeight(uint256 principal) external view returns (uint256);
-}
-
 interface ICollateralAuctionsPublic {
     function cancel(uint256 index, address owner, uint256 minerKey)
         external returns(uint256);
@@ -430,15 +441,74 @@ interface IVaultPublic {
     function newMinerCollateralToken(address owner, address token, uint256 minerKey) external;
 }
 
-interface IMinersPublic {
-    function active(address owner, uint256 key) external view returns(uint8 act);
-    function shareRate() external returns(uint64 rate);
+// These are the expected implementations of any Genius Trustee contract
+interface ITrusteePublic {
+    // Automatically accept the trustee assignment on a per ownership level
+    function autoAcceptTrust(address owner)
+        external returns(uint256 accepted);
+
+    // Automatically accept the trustee assignment on a per Miner level.
+    // The Trustee Contract should know to truncate the `key` to 24 bits to
+    // prevent any unexpected issues!
+    function autoAcceptTrust(address owner, uint256 key)
+        external returns(uint256 accepted);
+
+    // Returns True (not zero) if the contract will accept, automatically,
+    // the trustee assignment for the owner.  Reasons why the Trust Contract may
+    // now automatically accept a trust: the caller is not from Genius AI, the
+    // owner must register first with the Trust Contract, and anything else that
+    // the developers imagine!
+    function willAcceptTrust(address owner) external returns(uint8 answer);
+}
+
+// Trust Management functions
+interface ITrustManagerPublic {
+    function minerOwnership(address owner)
+        external view returns(LibGenius.MinerOwnershipStorage memory);
+
+    function minerTrust(address owner, uint256 minerKey)
+        external view returns(LibGenius.TrustStorage memory);
+
+    function minerBeneficiary(address owner, uint256 minerKey)
+        external view returns(address);
+
+    function setOwnershipTrustee(LibGenius.MinerOwnerKey calldata param)
+        external;
+
+    function acceptAssignment(LibGenius.MinerOwnerKey calldata param)
+        external;
+
+    function declineAssignment(LibGenius.MinerOwnerKey calldata param)
+        external;
+
+    function resign(LibGenius.MinerOwnerKey calldata param) external;
+
+    function replaceTrustee(
+        LibGenius.MinerOwnerKey calldata param,
+        address newTrustee
+    ) external;
+
+    function transferToTrustee(LibGenius.MinerOwnerKey calldata param) external;
+}
+
+interface IMinersPublic is ITrustManagerPublic {
+    // To get the current share rate, this function is used
+// TODO: consider renaming to "ShareStorage", and then also have the BasicStorage
+    function g_share() external returns(LibGenius.AdvShareStorage memory);
+
+// TODO: consider removing this from Miners entirely!
     function shareSummary() external returns(LibGenius.ShareSummary memory);
     function minerEndResults(address owner, uint256 minerKey)
         external view returns(LibGenius.MinerEndResults memory miner);
 
     function minerStorage(address owner, uint256 key)
         external view returns(LibGenius.MinerStorage memory);
+
+    function newGeniusMiner(
+        LibGenius.PackedNewGeniusMiner calldata params,
+        LibGenius.PackedNewGeniusMinerMeta calldata meta,
+        bytes32 comment
+    ) external returns(uint256 minerKey);
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
@@ -618,12 +688,15 @@ uint64 constant MAX_SHARE_RATE = type(uint64).max;
 // a value that is sufficiently held by 89 bits.  Since the Basic Mining Share
 // population counter is stored as uint88, the Miners contract will not allow
 // more than this number of Basic Mining Shares to enter the ecosystem.
-uint256 constant MAX_TOTAL_BASIC_SHARES = type(uint88).max;
+uint256 constant MAX_BASIC_SHARES = type(uint88).max;
+uint256 constant MAX_BASIC_SHARES_PENDING = type(uint80).max;
+uint256 constant MAX_BASIC_MINING = type(uint88).max;
 
 // Genius IQ Feature Token
 // The Minimum GIFT amount of atomic units that will yield 1 Genito.  Review the
 // Genius Math Proofs for more information.
 uint256 constant MIN_GIFT = 375786;
+// TODO: make functionality that will combine GIFT cards
 
 /**
  * @dev Constants regarding Genius NFTs
@@ -690,18 +763,13 @@ address constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
  * @dev Miner State Logs - State Flags (8 bits)
  */
 
-// TODO: discuss
-// Do we even need the ERA flag?  We can simply determine if the Miner has ERA
-// by checking whether the Miner data `eraStart` is non zero.
-uint8 constant MINER_STATE_ERA = 2**0;
-uint8 constant MINER_STATE_EXODUS = 2**1;
+// TODO: go through code and ensure that all usage of these constants does not need uint8()
+uint8 constant MINER_STATE_COMMENT = 2**0;
+uint8 constant MINER_STATE_LOCK_RB = 2**1;
 // Flag marking to allow access to reserved data
-uint8 constant MINER_STATE_RESERVED = 2**2;
+uint8 constant MINER_STATE_EXTRA_DATA = 2**2;
 uint8 constant MINER_STATE_RSPREMIUM = 2**3;
-// Flag marking "do not transfer"
-// TODO: discuss
-// This may not even be necessary
-uint8 constant MINER_STATE_NOTX = 2**4;
+uint8 constant MINER_STATE_WAIT_TRUST = 2**4;
 // Flag marking to allow Registered User access
 uint8 constant MINER_STATE_RUACCESS = 2**5;
 uint8 constant MINER_STATE_AUCTION = 2**6;
@@ -709,6 +777,16 @@ uint8 constant MINER_STATE_AUCTION = 2**6;
 // If it is "guaranteed" that no Miner data will ever change, should we be
 // allowed to grab rewards early?
 uint8 constant MINER_STATE_GUARANTEED = 2**7;
+
+// TODO: research
+// Consider creating these combinations for all other logical scenarios, and
+// also Event Log packing...
+// Combinations of flags -- this is used to reduce gas when working with many
+//
+// Consider calling this "COMBO_RUACCESS_OR,etc..." since we are OR-ING.
+
+uint8 constant COMBO_STATE_WAIT_TRUST_AUCTION_GUARANTEED
+    = MINER_STATE_WAIT_TRUST | MINER_STATE_AUCTION | MINER_STATE_GUARANTEED;
 
 /**
  * @dev Miner Storage - Bit Masks to extract values from stored data.
@@ -729,6 +807,14 @@ uint88 constant MINER_SHARE_COACCESS = 2**84;
 uint88 constant MINER_SHARE_RELEASED = 2**85;
 uint88 constant MINER_SHARE_CREDIT = 2**86;
 uint88 constant MINER_SHARE_POLICY = 2**87;
+
+// TODO: replace in-code values with this.  Makes it MUCH easier to switch over
+// the policy types... (the plan is for "advanced" to be the default value of 0)
+// TODO: or remove this because it's not used yet :(  could easily be set by
+// & MINER_SHARE_POLICY == POLICY_BASIC/ADVANCED; ... if the _BASIC or _ADVANCED
+// value is set, it should be valued at 2**(position).
+uint256 constant MINER_SHARE_POLICY_BASIC = 0;
+uint256 constant MINER_SHARE_POLICY_ADVANCED = 1;
 
 /**
  * @dev Miner Event Logs - State Flags (8 bits) that override the meaning of
@@ -793,12 +879,199 @@ uint8 constant MINER_SHARE_LOG_RSPREMIUM = 2**5;
 // pip of gas.
 // TODO: DO THE SAME FOR ALL OTHER FLAGS / MASKS: if we save gas by casting the
 // constants to another value, then change the type of the constant.
-uint256 constant MINER_SHARE_PACK16_MINT_NFT = 2**8;
-uint256 constant MINER_SHARE_PACK16_BENEFICIARY = 2**11;
-uint256 constant MINER_SHARE_PACK16_COACCESS = 2**12;
-uint256 constant MINER_SHARE_PACK16_RELEASED = 2**13;
-uint256 constant MINER_SHARE_PACK16_CREDIT = 2**14;
-uint256 constant MINER_SHARE_PACK16_POLICY = 2**15;
+
+// Note that these packed parameters are ONLY FOR MINER CREATION.  Parameters
+// like PACK16_MINT_NFT (and others) should be turned off or ignored during
+// Miner creation so that unexpected Mining flags are not set in the Miner's
+// Share flag.
+uint16 constant MINER_SHARE_PACK16_MINT_NFT = 2**8;
+
+// When a Mining Trustee contract is assigned as the Trustee, use this flag to
+// ask the Trustee contract to automatically accept its assignment.
+uint16 constant MINER_SHARE_PACK16_AUTO_TRUST = 2**9;
+
+// Unused, but this can be used as a 3rd parameter :)
+// uint256 constant MINER_SHARE_PACK16_RESERVED = 2**10;
+
+uint16 constant MINER_SHARE_PACK16_BENEFICIARY = 2**11;
+uint16 constant MINER_SHARE_PACK16_COACCESS = 2**12;
+uint16 constant MINER_SHARE_PACK16_RELEASED = 2**13;
+uint16 constant MINER_SHARE_PACK16_CREDIT = 2**14;
+uint16 constant MINER_SHARE_PACK16_POLICY = 2**15;
+
+// When creating Miners, these flags represent the STORED VALUES THAT ARE
+// ALLOWED TO BE INFLUENCED BY THE END USER.  Every other flag is ignored and
+// set by the contract's Transfer functionality.  Note that any of the ignored
+// flags may still be used to influence the function's flow; however, the
+// ignored flags never obey the end user's influence on them when Miner data is
+// saved for creating new miners or transferring existing Miners.
+//
+// Notice that CO Access and Beneficiary are not allowed to be set within the
+// flags!  This is because they are set via {newGeniusMiner} parameter by
+// specifying their address, instead.
+//
+// Share:
+//      (8) policy: specified by the user
+//      (7) credit: only set by the Vault contract
+//      (6) shares released: set by contracts upon shares being released
+//      (5) co owner: set by this contract if the CO's address is specified
+//      (4) beneficiary: set by this contract if the Beneficiary address is set
+//      (3) unused: this is only used when logging the miner's end scenario
+//      (2) auto trust: only used as a parameter when initiating the trust
+//      (1) mint nft: only used as a parameter to attempt NFT minting
+//
+// State:
+//      (8) guaranteed: specified by the user
+//      (7) auction: set by the contracts upon the Miner being offered (auction)
+//      (6) ru access: specified by the user
+//      (5) wait trust: specified by the user
+//      (4) rs premium: set by the contracts upon release shares caller
+//          receiving a premium.
+//      (3) extra data: specified by the user
+//      (2) lock rb: specified by the user
+//      (1) comment: specified by the user
+//
+// Share        State
+// 10000000     10110111
+
+//uint16 constant MINER_PARAM_ALLOW_CREATE_MASK = 0x80b7;
+uint16 constant MINER_SHARE_PARAM_ALLOW_CREATE_MASK = 0x8000;
+// NOTE: ^-- this is PACK16, so therefore, shouldn't it be explicit within the
+// constant name?
+uint8 constant MINER_STATE_PARAM_ALLOW_CREATE_MASK = 0xb7;
+
+/**
+ * @dev Miner Transfer that is initiated by the Trustee
+ *
+ * Upon Miner ownership Transfer, these are the ONLY FLAGS PERMITTED TO BE SET
+ * BY THE END USER.  All other flags will be 0'd-out.  There are 2 types of
+ * transfers: 1 that is initiated by the Trustee (below), and the other that is
+ * initiated after an Auction ends (further below).
+ */
+
+// Share:
+//      (8) policy: PRESERVED (cannot be set by the user)
+//      (7) credit: PRESERVED
+//      (6) shares released: PRESERVED
+//      (5) co access: permitted to be set by the user
+//      (4) beneficiary: if State Flag LOCK_RB is not set, then this flag may be
+//          set by the user.
+//      (3) unused: PRESERVED
+//      (2) unused: PRESERVED -- if this is set, it will be set to communicate
+//          that any specified Trust SHOULD ATTEMPT TO AUTO ACCEPT THE TRUSTEE
+//          ASSIGNMENT.  Ultimately, this flag is ignored so that the Share data
+//          in storage remains preserved and unaltered.
+//      (1) unused: PRESERVED
+//
+// State:
+//      (8) guaranteed: PRESERVED, otherwise it's specified by the user
+//      (7) auction: set to zero by the contract
+//      (6) ru access: specified by the user
+//      (5) wait trust: specified by the user
+//      (4) rs premium: PRESERVED
+//      (3) extra data: PRESERVED
+//      (2) lock rb: PRESERVED, otherwise it's specified by the user
+//      (1) comment: specified by the user
+//
+// Share        State
+// 00010000     00110001
+uint16 constant MINER_TRUSTEE_TRANSFER_ALLOW_MASK = 0x1031;
+uint16 constant MINER_TRUSTEE_TRANSFER_AUTO_ACCEPT = 2**8;
+uint16 constant MINER_TRUSTEE_TRANSFER_VIA_RU = 2**9;
+uint16 constant MINER_TRUSTEE_TRANSFER_VIA_CO = 2**10;
+
+/**
+ * @dev Auction Transfer flags that are specified by the user.  This Transfer is
+ * is initiated after an Auction ends
+ *
+ * Upon Miner ownership Transfer, these are the ONLY FLAGS PERMITTED TO BE SET
+ * BY THE END USER.  All other flags will be 0'd-out.  There are 2 types of
+ * transfers: 1 that is initiated by the Trustee (above), and the other that is
+ * initiated after an Auction ends (below).
+ */
+
+// Share:
+//      (8) policy: PRESERVED (cannot be set by the user)
+//      (7) credit: PRESERVED
+//      (6) shares released: PRESERVED
+//      (5) co access: permitted to be set by the user
+//      (4) beneficiary: permitted to be set by the user
+//      (3) unused: PRESERVED
+//      (2) unused: PRESERVED -- if this is set, it will be set to communicate
+//          that any specified Trust SHOULD ATTEMPT TO AUTO ACCEPT THE TRUSTEE
+//          ASSIGNMENT.  Ultimately, this flag is ignored so that the Share data
+//          in storage remains preserved and unaltered.
+//      (1) unused: PRESERVED
+//
+// State:
+//      (8) guaranteed: permitted to be set by the user
+//      (7) auction: set to zero by the contract
+//      (6) ru access: specified by the user
+//      (5) wait trust: specified by the user
+//      (4) rs premium: PRESERVED
+//      (3) extra data: PRESERVED
+//      (2) lock rb: specified by the user
+//      (1) comment: specified by the user
+//
+// Share        State
+// 00011000     10110011
+uint16 constant MINER_AUCTION_TRANSFER_ALLOW_MASK = 0x18b3;
+
+/**
+ * @dev The DEFAULT Auction Transfer flags.  These are the default flags when
+ * the winner of the auction is not the one who performs the transfer.
+ */
+
+// Share:
+//      (8) policy: PRESERVED (cannot be set by the user)
+//      (7) credit: PRESERVED
+//      (6) shares released: PRESERVED
+//      (5) co access: DEFAULT NO
+//      (4) beneficiary: DEFAULT NO
+//      (3) unused: PRESERVED
+//      (2) unused: PRESERVED
+//      (1) unused: PRESERVED
+//
+// State:
+//      (8) guaranteed: DEFAULT NO
+//      (7) auction: set to zero by the contract
+//      (6) ru access: DEFAULT NO
+//      (5) wait trust: this is set to whether or not the owner has a trustee
+//          setup on an ownership level.
+//      (4) rs premium: PRESERVED
+//      (3) extra data: PRESERVED
+//      (2) lock rb: DEFAULT NO
+//      (1) comment: DEFAULT NO
+//
+// Share        State
+// 00000000     00000000
+
+// ^-- No need to set any default flags since WAIT_TRUST will depend on whether
+// the user has an account-level trust setup.  Additionally, we can have it also
+// depend on if the status for the ownership Trust status is LOCKED, meaning the
+// user is possibly already familiar with Genius NFTs and may configure this
+// later.
+//uint16 constant MINER_AUCTION_TRANSFER_DEFAULTS = ;
+
+/**
+ * @dev Miner Account -- Trustee Registration Statuses
+ */
+
+// TODO: gas optimization
+// Will it be more optimal for the end user if we implement this using enum?
+uint8 constant MINER_TRUSTEE_OPEN = 0;
+// The Miner Account RU is locked and cannot be assigned, accepted, or replaced.
+// A basic Genius NFT must be burned to unlock setting the RU.
+uint8 constant MINER_TRUSTEE_LOCKED = 1;
+// With this status, the account owner can still re-assign the registered user,
+// i.e. the "trustee".
+uint8 constant MINER_TRUSTEE_ASSIGNED = 2;
+// This is the ony status where the trustee can Transfer the Miner.
+uint8 constant MINER_TRUSTEE_ACCEPTED = 3;
+uint8 constant MINER_TRUSTEE_REPLACED = 4;
+
+uint64 constant TRUST_PARAM_AUTO_ACCEPT = 2 ** 0;
+uint64 constant TRUST_PARAM_MINER_BASIS = 2 ** 1;
 
 /**
  * @dev The different types of Active Reward contexts for LibGenius'
@@ -907,6 +1180,14 @@ library LibGenius {
      *
      **************************************************************************/
 
+    // This is a common structure where the miner's owner and key are packed
+    // together in anticipation of needing a 24 bit key.
+    struct MinerOwnerKey {
+        address owner;
+        uint24 key;
+        uint72 reserved;
+    }
+
     struct PackedClaimNft {
         uint128 index;
 
@@ -923,16 +1204,52 @@ library LibGenius {
         uint128 flag;
     }
 
-// TODO: remove this and embed `activeKey` into the packed calendar summarize struct
-    struct PackedActiveMiner {
+    struct PackedAbilityExtendMiner {
         address owner;
-        uint32 minerKey;
-        // This is the Message Sender's active Miner
-        uint32 activeKey;
-        // Boolean uint: 0 if false
-        uint32 mintNft;
+        uint24 key;
+        uint16 newDays;
+// TODO: implement
+// Enforce that the genftIds can only be 128 bits.  Sorry "unlimited" peeps!  This supports
+// like 1 trillion people on earth having more than a quintillion GENFTs!!! xD
+//
+// TODO: implement
+// Packs and shit (special NFTs with special functionality) will be in the "lower IDs"
+// ...then there will be an offset for the randos.
+//        uint128 genftId;
+        // TODO:
+        // Available bits: 56
     }
 
+    struct PackedAbilitySetTrust {
+        // SLOT 1
+        address owner;
+        // Miner Key
+        uint24 key;
+        // Flag set to True if we are turning on RU Access
+        uint8 ruAccess;
+        // Attempt to have the trust auto accept the trustee assignment
+        uint64 autoAccept;
+
+        // SLOT 2: set to non-zero address to set the CO Access Trustee
+        address trustee;
+
+        // SLOT 3: set to non-zero address to set the Beneficiary
+        address beneficiary;
+    }
+
+//// TODO: remove this and embed `activeKey` into the packed calendar summarize struct
+//    struct PackedActiveMiner {
+//        address owner;
+//        uint32 minerKey;
+//        // This is the Message Sender's active Miner
+//        uint32 activeKey;
+//        // Boolean uint: 0 if false
+//        uint32 mintNft;
+//    }
+
+// TODO: rename
+// Should also just be Packed Ability?  This is gunna require some minor
+// refactoring since things have changed with Summarizing...
     struct PackedCalendarSummarize {
         // slot 1
         uint8 mintNft;
@@ -1035,16 +1352,17 @@ library LibGenius {
 // remove it!  Or have it as `reserved1` for future stuff.
 // TODO: remove this.  unused1 won't be used anyways and coAccess will go to another slot
         uint64 unused1;
+// TODO: gas optimization
+// ^-- have flags uint32 and promiseDays uint64? may cost less with packing
 
         // slot 3
         address coAccess;
-// TODO: gas optimization: do we save gas by having this here?  if not... let's
-// remove it!  Or have it as `reserved2` for future stuff.
-        uint96 unused2;
-// ^-- credit?
+    }
 
-// TODO: perhaps add 'owner'?  cause, why not allow anyone to just create a
-// Miner for someone else?
+    struct PackedNewGeniusMinerMeta {
+        // NOTE: only the Vault is allowed to set the `owner`
+        address owner;
+        uint96 credit;
     }
 
     struct PackedSettleGeniusCredit {
@@ -1080,6 +1398,9 @@ library LibGenius {
 // ^-- in regards to this TODO, we cannot turn boolean into uint256 for the sake
 // of backwards compatibility with RRC.  If RRC is turned into a v2, then yes,
 // we can even remove LegacyMiner :)
+
+// TODO: consider removing all cached structures -- unless they actually help
+// with a meaningful amount of gas for the end user!
 
     // Fundamental data for Miners created by the existing Dapp UI.  This data will
     // not help developers become aware of more complicated states for the Genius
@@ -1207,18 +1528,6 @@ library LibGenius {
         uint256 creditIssueRate;
     }
 
-    struct MinerAccount {
-        address registeredUser;
-        // The miner keys, and miner count, are at a maximum of a 24-bit value.
-        uint256 nextMinerKey;
-        uint256 oldestMinerKey;
-        uint256 minerCount;
-        // 24 bits of data that is currently unused
-// TODO: 'unused' information should not be cached.  Instead, omit caching this
-// value when loading/saving to disk.
-        uint256 unused;
-    }
-
     /**
      * @dev Miner Storage structure
      *
@@ -1315,6 +1624,44 @@ library LibGenius {
 //        bool policy;
 //>>>>>>> cv-fixes-views-dev
 
+    // This Share structure will always be read, and it specifically holds only
+    // information on advanced shares and the actual share rate.
+    struct AdvShareStorage {
+// So what will the total amount of shares be? :(
+// For advanced shares, this will be ~2^86.556
+// I propose that we have a max Basic Locked supply!!!
+// As for Advanced Shares, we are already at ~2^86.4, which is almost 100% capacity!
+// Don't chance it by lowering the storage size for advanced shares...
+        uint96 amount;
+        uint96 pending;
+        // The rate that shares can be acquired in GENI tokens, with Genius
+        // decimal precision.  This is the same regardless of the Miner Policy.
+        uint64 rate;
+    }
+
+    // Since Basic Miners are limited, make them do the extra read!  Fuckers.
+    struct BasicShareStorage {
+// TODO: implement a system-wide max of uint88 basic shares
+        uint88 amount;
+
+// TODO: implement a max of uint80 basic shares per day being added to the
+// system.  Therefore, the Mining contract will check this variable when adding
+// Basic shares to the system.  If the amount of shares goes over, then the
+// function needs to revert with a message stating so *AND* supply the amount of
+// basic mining shares REMAINING that may be allotted.
+        uint80 pending;
+
+// TODO: the max BASIC locked up in 1,000 years will be ~2^82.35
+// For advanced supply locked, since this number can include Genius Credit that
+// is locked up, that will be (in 1,000 years) ~2^83.05
+//
+// Therefore, this number should not be... uint88
+//
+// TODO: since there is a cap on Basic Miner shares, then the amount locked may
+// be lesser than uint88... research needed!
+        uint88 mining;
+    }
+
     struct MinerStorage {
         uint8 state;
         uint64 genius;
@@ -1324,6 +1671,50 @@ library LibGenius {
         uint24 eraStart;
         uint32 premiumStart;
     }
+
+// TODO: discuss
+// If it is determined that this can be a struct inside of MinerAccountStorage
+// and keep its small 168-bit size, then embed this into the MinerAccountStorage
+// data structure :)  Wooohoo!  I hope we save data :D
+    struct TrustStorage {
+        address trustee;
+        // The Registered User's status
+        uint8 status;
+        uint40 replacedOn;
+// TODO: what about the remaining 48 bits?
+// TODO: we are likely going to need to put a timestamp in here so 'replaced'
+// status doesn't stay for too long :(  that will be uint40
+    }
+
+    // When creating miners, you will have to grab the Next Miner Key from here.
+    // When ending a miner, you may avoid reading this from storage by looking
+    // at the Miner State Flag for `ruAccess`.
+// TODO: gas optimization
+// NEW GAS POLICY???
+// When we can default many values to 0, set the value as...
+//      memory = Struct(); param1 = _, param2 = _, etc.
+// instead of setting it as...
+//      memory = Struct({ param1: _, param2: _, etc. });
+// Less gas? :) Dunno...research :D
+//    struct MinerAccountStorage {
+    struct MinerOwnershipStorage {
+// TODO: research
+// Is TrustStorage here 1 full slot?  Or is it just 208 bits?
+        TrustStorage trust;
+//        address trustee;
+//        // The Registered User's status
+//        uint8 status;
+//        uint40 replacedOn;
+
+        uint24 nextMinerKey;
+        uint24 minerCount;
+    }
+
+//    struct MinerCoAccessStorage {
+//        address trustee;
+//        // The Registered User's status
+//        uint96 status;
+//    }
 
 // TODO: clean up the many unused items within Lib Genius
 
@@ -2157,4 +2548,12 @@ function newShareRate(uint256 commitment, uint256 shares, uint256 payout)
     if (newRate > MAX_SHARE_RATE) {
         newRate = MAX_SHARE_RATE;
     }
+}
+
+/**
+ * @dev Unpacks only the "share flags" from the LibGenius.MinerStorage `share`.
+ * @param s is the `share` property in LibGenius.MinerStorage
+ */
+function unpackShareFlags(uint256 s) pure returns(uint8 shareFlags) {
+    shareFlags = uint8(s >> 80);
 }

@@ -441,7 +441,7 @@ contract Rewards is GeniusCore {
         //          bidding on :)
         if (miner.data.share & MINER_SHARE_POLICY == 0 ||
             miner.data.share & MINER_SHARE_CREDIT != 0 ||
-            miner.data.state & MINER_STATE_EXODUS != 0 ||
+//            miner.data.state & MINER_STATE_EXODUS != 0 ||
             miner.data.state & MINER_STATE_AUCTION != 0)
         {
             revert EIneligibleMiner();
@@ -2697,9 +2697,9 @@ contract Rewards is GeniusCore {
 // THE AUCTION POOL and must be removed before it ends.
             revert EAlreadyAuctioned();
         }
-        if (miner.data.state & MINER_STATE_EXODUS != 0) {
-            revert EAlreadyExodused();
-        }
+//        if (miner.data.state & MINER_STATE_EXODUS != 0) {
+//            revert EAlreadyExodused();
+//        }
 
 //        unchecked {
 //            uint256 forcedEndDay = miner.data.startDay + miner.data.promiseDays;
