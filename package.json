@@ -45,7 +45,7 @@
     "deploy-mainnet-avax": "npx hardhat run scripts/deploy-mainnet-avax.js --network avax",
     "predeploy-prompt-localhost-v2": "node contracts/v2/scripts/helpers/apply-deploy-config.js hardhat",
     "deploy-prompt-localhost-v2": "yarn hardhat run ./contracts/v2/scripts/deploy-prompt.js --network localhost",
-    "deploy-local-v2": "node contracts/v2/scripts/helpers/apply-deploy-config.js hardhat && yarn hardhat run ./contracts/v2/scripts/deploy-local.js --network localhost",
+    "deploy-local-v2": "./start.sh",
     "increment-days": "yarn hardhat increment-days --network localhost --days",
     "pretest": "node contracts/v2/scripts/helpers/apply-deploy-config.js hardhat",
     "test": "npx hardhat test",
@@ -60,14 +60,15 @@
     "chai": "^4.3.6",
     "ethereum-waffle": "^3.4.4",
     "ethers": "^5.6.9",
-    "hardhat": "^2.9.9",
+    "hardhat": "^2.22.18",
     "hardhat-contract-sizer": "^2.6.1",
     "hardhat-gas-reporter": "^1.0.8",
     "prettier": "^2.7.1",
-    "prettier-plugin-solidity": "^1.0.0-beta.19"
+    "prettier-plugin-solidity": "latest"
   },
   "dependencies": {
     "@openzeppelin/contracts": "4.6.0",
+    "bignumber.js": "^9.1.2",
     "dotenv": "^16.0.2",
     "hardhat-prettier": "^0.0.1",
     "keccak256": "^1.0.6",
