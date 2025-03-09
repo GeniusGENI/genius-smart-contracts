@@ -4,6 +4,8 @@ WEB3_DIR=~/dev/gsfc-web3
 LOCALHOST_URL="http://localhost:5173"
 echo "Starting Genius V2..."
 echo "Killing existing Hardhat and bun processes..."
+echo "Killing all iTerm instances..."
+pkill -f iTerm
 ports=(5173 8545)
 for port in "${ports[@]}"; do
     pid=$(lsof -ti tcp:$port)
@@ -23,13 +25,8 @@ osascript -e "tell application \"iTerm\"
 end tell" &&
 sleep 5 &&
 echo "Deploying Contracts..."
-<<<<<<< HEAD
-node "$PROJECT_DIR/$DEPLOY_SCRIPT" hardhat &&
-yarn hardhat run "$PROJECT_DIR/$DEPLOY_LOCAL_SCRIPT" --network localhost &&
-=======
-node "$PROJECT_DIR/contracts/v2/scripts/deploy-local.js" hardhat &&
-yarn hardhat run "$PROJECT_DIR/contracts/v2/scripts/helpers/apply-deploy-config.js" --network localhost &&
->>>>>>> local-dev-script
+yarn deploy-local-v2 &&
+yarn predeploy-prompt-localhost-v2 &&
 echo "Starting UI..."
 osascript -e "tell application \"iTerm\"
     create window with default profile

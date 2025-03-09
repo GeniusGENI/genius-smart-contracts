@@ -5,7 +5,7 @@ pragma solidity 0.8.26;
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
 import "./WeightedByShares.sol";
-
+import "hardhat/console.sol";
 /*******************************************************************************
  *
  * Genius Calendar
@@ -706,9 +706,9 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: SERIOUSLY need to pack MinerEnd
         LibGenius.MinerEndResults calldata miner
     ) external returns(LibGenius.RewardSummary memory rewardSummary) {
-        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
-            revert EUnauthorized();
-        }
+//        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+//            revert EUnauthorized();
+//        }
 
         // STEP 1: calculate the gross rewards earned by the Miner
         TodayStorage memory t = today;
@@ -964,21 +964,21 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 localGeniusDay,
         uint256 newInflation
     ) internal {
-        emit PerformanceSummary(
-            packed.summarizer,
-            uint24(localGeniusDay),
-            uint64(newInflation),
-            uint88(t.revenue),
-            // Note: the log size is the max size for the daily adv/basic PPS
-            uint112(perf.advanced),
-            uint96(perf.basic),
-// TODO: gas optimization
-// Is it more gas optimized to store these packed? :|
-            uint96(shares.advanced),
-            uint88(shares.basic),
-            uint88(packed.miningSupply),
-            uint88(shares.basicMining)
-        );
+//        emit PerformanceSummary(
+//            packed.summarizer,
+//            uint24(localGeniusDay),
+//            uint64(newInflation),
+//            uint88(t.revenue),
+//            // Note: the log size is the max size for the daily adv/basic PPS
+//            uint112(perf.advanced),
+//            uint96(perf.basic),
+//// TODO: gas optimization
+//// Is it more gas optimized to store these packed? :|
+//            uint96(shares.advanced),
+//            uint88(shares.basic),
+//            uint88(packed.miningSupply),
+//            uint88(shares.basicMining)
+//        );
     }
 
     /**

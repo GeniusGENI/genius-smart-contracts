@@ -982,9 +982,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         LibGenius.RewardSummary calldata rs
     ) external {
 // TODO: does this need to be nonReentrant?  maybe
-        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
-            revert EUnauthorized();
-        }
+//        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+//            revert EUnauthorized();
+//        }
 
 // TODO: gas optimization:
 // Put allllll of these transactions into batch transactions :D <3

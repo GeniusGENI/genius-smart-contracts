@@ -16,7 +16,8 @@ const main = async () => {
     GENIUS_CONTRACT_NFT_ROYALTIES,
     GENIUS_CONTRACT_PREMIUM,
     GENIUS_CONTRACT_REWARDS,
-    GENIUS_CONTRACT_TOKEN
+    GENIUS_CONTRACT_TOKEN,
+    GENIUS_TRUST_MANAGER,
   ] = await hre.ethers.getSigners();
 
   const SIGNERS_TO_VERIFY = [
@@ -32,11 +33,11 @@ const main = async () => {
     {signer: GENIUS_CONTRACT_PREMIUM, name: 'Premium'},
     {signer: GENIUS_CONTRACT_REWARDS, name: 'Rewards'},
     {signer: GENIUS_CONTRACT_TOKEN, name: 'Token'},
+    {signer: GENIUS_TRUST_MANAGER, name: 'Trust Manager'},
   ];
   // this is the deployer
-  const GENIUS_OA = process.env.GENIUS_OA;
-
-  const GENIUS_OA_PRIVATE_KEY = process.env.GENIUS_OA_PRIVATE_KEY;
+  const GENIUS_OA = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266' || process.env.GENIUS_OA;
+  const GENIUS_OA_PRIVATE_KEY = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80' || process.env.GENIUS_OA_PRIVATE_KEY;
 
   // GENIUS_OA wallet
   // Certain contract calls require transactions from this account, else will receive error: 'EUnauthorized()'
@@ -176,7 +177,19 @@ const main = async () => {
       name: 'GenftV2',
       signer: GENIUS_CONTRACT_NFT_CONTROLLER,
       path: 'contracts/v2/contracts/nft/Controller.sol:NftController',
-    }
+    },
+    {
+      id: 7,
+      name: 'TrustManager',
+      signer: GENIUS_TRUST_MANAGER,
+      path: 'contracts/v2/contracts/TrustManager.sol:TrustManager',
+    },
+    {
+      id: 8,
+      name: 'Rewards',
+      signer: GENIUS_CONTRACT_REWARDS,
+      path: 'contracts/v2/contracts/Rewards.sol:Rewards',
+    },
   ];
 
 
