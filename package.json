@@ -43,7 +43,7 @@
     "deploy-mainnet-bsc": "npx hardhat run scripts/deploy-mainnet-bsc.js --network bsc",
     "deploy-mainnet-polygon": "npx hardhat run scripts/deploy-mainnet-polygon.js --network polygon",
     "deploy-mainnet-avax": "npx hardhat run scripts/deploy-mainnet-avax.js --network avax",
-    "predeploy-prompt-localhost-v2": "node contracts/v2/scripts/helpers/apply-deploy-config.js hardhat",
+    "apply-local-config": "node contracts/v2/scripts/helpers/apply-deploy-config.js hardhat",
     "deploy-prompt-localhost-v2": "yarn hardhat run ./contracts/v2/scripts/deploy-prompt.js --network localhost",
     "deploy-local-v2": "yarn hardhat run ./contracts/v2/scripts/deploy-local.js --network localhost",
     "deploy-local-v2-full": "./start.sh",
