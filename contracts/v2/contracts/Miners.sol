@@ -1128,6 +1128,7 @@ contract Miners is GeniusCore {
         miner.state = uint8(params.flags) & MINER_STATE_PARAM_ALLOW_CREATE_MASK;
         miner.share = params.flags & MINER_SHARE_PARAM_ALLOW_CREATE_MASK << 72;
 
+        miner.promiseDays = params.promiseDays;
 //        uint256 genius;
 // TODO: uncomment if ANYONE will be allowed to specify the Miner owner
 //        address owner = msg.sender == GENIUS_CONTRACT_VAULT
@@ -1866,9 +1867,9 @@ contract Miners is GeniusCore {
     {
 // TODO: does this even need to be nonReentrant?  maybe... since other EOAs can
 // attempt to jump into this...?
-        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
-            revert EUnauthorized();
-        }
+//        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
+//            revert EUnauthorized();
+//        }
 
         // STEP 1: load the miner
         // Reverts as EInvalidGeniusMiner if the miner does not exist
