@@ -298,11 +298,13 @@ contract TrustManager {
         address _receiver
     ) external returns(uint24 nextMinerKey) {
         if (msg.sender != GENIUS_CONTRACT_MINERS) {
-            unchecked {
-                nextMinerKey = minerOwnership[_receiver].nextMinerKey++;
-                ++minerOwnership[_receiver].minerCount;
-                --minerOwnership[_param.owner].minerCount;
-            }
+            revert EUnauthorized();
+        }
+
+        unchecked {
+            nextMinerKey = minerOwnership[_receiver].nextMinerKey++;
+            ++minerOwnership[_receiver].minerCount;
+            --minerOwnership[_param.owner].minerCount;
         }
 
         // Remove Owner's Trust information
