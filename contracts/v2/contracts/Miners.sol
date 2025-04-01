@@ -552,6 +552,8 @@ contract Miners is GeniusCore {
 // reset when transferring ownership by auction, co-owner, registered user, etc.
 
         LibGenius.MinerStorage memory miner = minerStorage[owner][key];
+        // clear the auction flag
+        miner.state &= ~MINER_STATE_AUCTION;
 //        uint256 nextMinerKey = minerAccount[receiver].nextMinerKey;
 
         // STEP X: update Miner Account
