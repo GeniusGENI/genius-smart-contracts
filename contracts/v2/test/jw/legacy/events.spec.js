@@ -1,5 +1,5 @@
 const {expect} = require('chai');
-const {beginCollateral} = require('../../utils');
+const {beginCollateral} = require('../../../utils');
 const hre = require('hardhat');
 
 describe('Events', async () => {

@@ -1,6 +1,6 @@
 const {ethers} = require('hardhat');
 const {expect} = require('chai');
-const {parse} = require('../../utils');
+const {parse} = require('../../../utils');
 const hre = require('hardhat');
 
 const REGISTRATION_BASE_FEE = 5555444400000;
