@@ -7,6 +7,10 @@ coverage
 coverage.json
 package-lock.json
 typechain
+yarn.lock
+
+#contracts
+/contracts/v2/contracts/AllContracts.sol
 
 #Hardhat files
 cache
