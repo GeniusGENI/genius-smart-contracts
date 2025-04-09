@@ -45,6 +45,8 @@ import "./Core.sol";
  *
  ******************************************************************************/
 
+error NotEnoughWeight();
+
 contract Auctions is GeniusCore {
 
     constructor() {
@@ -346,11 +348,22 @@ contract Auctions is GeniusCore {
      */
     function offerMiner(
         uint256 _minerKey,
-        uint256 _fetchPermit
+        uint256 _fetchPermit,
+        uint256 _genftId
     ) external nonReentrant {
 // TODO: pack parameters?
 // TODO: gas optimization
 // Non-Reentrant probably not necessary
+
+        //Discussion in comments of PR: 1069
+        LibGenius.MinerStorage memory m = _v2miners.minerStorage(msg.sender,_minerKey);
+
+        uint80 shares = uint80(m.share & 0xFFFFFFFFFFFFFFFFFFFF);
+        uint256 weight = _v2calendar.shareWeight(uint256(shares));
+        if(weight < 500) {
+            revert NotEnoughWeight();
+        }
+        
         MinerAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(_minerKey);
@@ -379,6 +392,8 @@ contract Auctions is GeniusCore {
 //            permitExpiration
 //        ));
         auctionStorage.push(auction);
+
+        _v2nftController.burnGenft(msg.sender, _genftId);
 
         emit MinerAuctionOffered(msg.sender, auction.minerKey);
     }
