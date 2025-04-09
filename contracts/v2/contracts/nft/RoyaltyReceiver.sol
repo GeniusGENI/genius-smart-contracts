@@ -671,7 +671,7 @@ contract RoyaltyReceiver is GeniusCore {
 
 // TODO -- review. This was condensed because of a request to remove try/catch.
 // POB will be updated to accept parameters in the future...
-        _v2genius.proofOfBenevolence(balance, address(0), false);
+        _v2genius.proofOfBenevolence(balance, 0, address(0), false);
     }
 
     /**
