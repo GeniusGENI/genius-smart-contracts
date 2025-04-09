@@ -97,7 +97,7 @@ const deployAllContracts = async ({verbose = false}) => {
       address: ethers.constants.AddressZero,
       rate: 1098039216000
     },
-  ], true);
+  ], verbose);
 
   const V2_CONFIG = [
     {
@@ -156,33 +156,64 @@ const deployAllContracts = async ({verbose = false}) => {
       signer: GENIUS_CONTRACT_REWARDS,
       path: 'contracts/v2/contracts/Rewards.sol:Rewards',
     },
+    {
+      id: 9,
+      name: 'RoyaltyReceiver',
+      signer: GENIUS_CONTRACT_NFT_ROYALTIES,
+      path: 'contracts/v2/contracts/nft/RoyaltyReceiver.sol:RoyaltyReceiver',
+    },
+    {
+      id: 11,
+      name: 'CollateralAuctions',
+      signer: GENIUS_CONTRACT_COLLATERAL_AUCTIONS,
+      path: 'contracts/v2/contracts/CollateralAuctions.sol:CollateralAuctions',
+    },
+    {
+      id: 10,
+      name: 'Editions',
+      signer: GENIUS_CONTRACT_NFT_EDITION,
+      path: 'contracts/v2/contracts/nft/Edition001-2023q3.sol:Edition001V2',
+    },
   ];
-
 
   for (const config of V2_CONFIG) {
     let contract = await ethers.getContractFactory(config.path, {signer: config.signer});
-    const params = config.params || [];
-    contract = await contract.deploy(...params);
-    await contract.deployed();
-    console.log(`${config.name} deployed to: ${contract.address}`);
+    let params = config.params || [];
 
-    // dev
-    if (config.name === 'VaultV2') {
-      if (Dai) {
-        const tx = await contract.connect(geniusOAWallet).beginCreditIssuance(Dai.address, 1400000000000000);
-        await waitForTx(tx);
-        console.log('beginCreditIssuance DAI');
-      }
+    if (config.name === 'Editions') {
+      const requiredContracts = {};
+      Object.values(contracts).forEach(c => {
+        if (['GeniusV2', 'GenftV2', 'MinersV2', 'RoyaltyReceiver'].includes(c.name)) {
+          requiredContracts[c.name] = c.address;
+        }
+      });
+      const {GeniusV2, GenftV2, MinersV2, RoyaltyReceiver} = requiredContracts;
+      params = [
+        GeniusV2, GenftV2, GenftV2, MinersV2, RoyaltyReceiver, 'replace me'];
     }
 
+    console.log(params);
+    contract = await contract.deploy(...params);
+    await contract.deployed();
     contracts[config.name] = {
       id: config.id,
       name: config.name,
       address: contract.address,
-      signer: config.signer.address,
+      signer: config.signer,
       contract: contract
     };
   }
+
+  const VaultContract = contracts.VaultV2.contract;
+  const GenftV2Contract = contracts.GenftV2.contract;
+  const EditionContract = contracts.Editions.contract;
+
+  let tx = await VaultContract.connect(geniusOAWallet).beginCreditIssuance(Dai.address, 1400000000000000);
+  await waitForTx(tx);
+
+  tx = await GenftV2Contract.connect(geniusOAWallet).newEdition(EditionContract.address, 0);
+  await waitForTx(tx);
+
 
 
   if (verbose) {
