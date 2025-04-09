@@ -430,7 +430,7 @@ contract CollateralAuctions is GeniusCore {
 // TODO: need firstBid that is a PERMIT!
 // ...and the DAI permit :)
 
-    function bid(uint256 index, uint256 _bid)
+    function newBid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
 // TODO: implement the max bid!  Is a bid amount of the max of 104 bits for any
@@ -471,8 +471,16 @@ contract CollateralAuctions is GeniusCore {
             }
         }
 
+        uint256 step = PHI_PRECISION / (PHI * 1000);
+        uint256 minBid = (auction.highestBid * (PHI_PRECISION + step) + (PHI_PRECISION - 1)) / PHI_PRECISION;
+
+        if (_bid < minBid) {
+        revert EMustBidHigher();
+        }
+
+
         // STEP 3: update the auction's highest bid(der)
-        if (_bid > auction.highestBid) {
+        // if (_bid > auction.highestBid) {
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea versus reading packed variables :(
             address priorBidder = auction.highestBidder;
@@ -531,10 +539,10 @@ contract CollateralAuctions is GeniusCore {
                 uint104(_bid),
                 auction.endingOn
             );
-        }
-        else {
-            revert EMustBidHigher();
-        }
+        // }
+        // else {
+        //     revert EMustBidHigher();
+        // }
     }
 
     function transfer(
