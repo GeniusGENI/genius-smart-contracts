@@ -1,6 +1,7 @@
-const {waitForTx} = require('../../../v1/scripts/helpers/misc-utils');
+
 const {ethers} = require('hardhat');
-const {beginCollateral} = require('../../utils');
+const {beginCollateral} = require('../utils');
+const {waitForTx} = require('../../v1/scripts/helpers/misc-utils');
 
 const deployAllContracts = async ({verbose = false}) => {
   let Dai;
