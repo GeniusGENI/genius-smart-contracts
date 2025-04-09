@@ -1,6 +1,6 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
-const {deployAllContracts} = require('../utils/deploymentUtils');
+const {deployAllContracts} = require('../../utils/deployment');
 
 describe("Local Deployment", function () {
 
