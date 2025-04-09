@@ -61,6 +61,10 @@ interface IGeniusV1 {
     function oaBeneficiary() external returns(address);
 }
 
+interface IPoBReceiver {
+    function pob(uint256 amount, uint256 flags) external;
+}
+
 /*******************************************************************************
  *
  * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
@@ -1950,6 +1954,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //     *         callback contract--the receiver.
     function proofOfBenevolence(
         uint256 tokenAmount,
+        uint256 flags,
 // TODO V2: removed
 //        address settleCollateral,
         address callbackContract,
@@ -1971,6 +1976,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             return;
         }
 
+        IPoBReceiver(callbackContract).pob(tokenAmount, flags);
         // TODO V2:
         // the spaces need to be removed, because this "callback" contract is
         // unable to be executed.
