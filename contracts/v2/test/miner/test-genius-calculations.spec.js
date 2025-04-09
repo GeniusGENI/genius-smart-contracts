@@ -1,6 +1,6 @@
 const { expect } = require('chai');
 const { PackedNewGeniusMiner  } = require('../../utils/structures.js');
-const { GeniusCalculator } = require('../../utils/index');
+const { GeniusCalculator } = require('../../utils');
 const { deploy, deployAll } = require("../../utils/deployment")
 
 describe('GeniusCalculator', function () {

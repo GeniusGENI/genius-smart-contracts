@@ -14,10 +14,10 @@
 
 
 const hre = require('hardhat');
-const {beginCollateral} = require('../utils');
+const {beginCollateral} = require('../../utils');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
-const { deploy, deployAll } = require("../utils/deployment")
+const { deploy, deployAll } = require("../../utils/deployment")
 
 describe('example', async () => {
     let snapshotId, myContracts;
@@ -30,6 +30,7 @@ describe('example', async () => {
       // deploy all contracts
       myContracts = await deployAll(false);
       genius = myContracts.v2.geniusContractV2;
+      editionContractV2 = myContracts.v2.editionContractV2;
 
       // snapshot of evm to save time. Do all intial setup before here
       snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
@@ -41,20 +42,22 @@ describe('example', async () => {
         snapshotId = await hre.ethers.provider.send('evm_snapshot', []);
     });
 
-    describe('Descriptive Name For Test Grouping', async () => {
-        it('Unimplemented Test', async () => {
-            await expect(1, "test not implemented").to.equal(0);
-        });
+    describe('Edition', async () => {
+        it('Should mint an nft to alice', async () => {
+            const nftId = 2;
+            const value = 1;
+            const alice = addrs[0];
 
-        it('Can mint free', async () => {
-            await genius.connect(owner).mintFree();
-            const bal = await genius.balanceOf(owner.address);
+            const tx = await editionContractV2.freeMint(alice.address, nftId, value);
+            const rec = await tx.wait();
+            const myEvent = rec.events.find(event => event.event === "TransferSingle");
 
-            await expect(bal, "has balance").to.gt(0);
-        });
+            expect(myEvent.args.id, "id mismatch").to.equal(nftId); // assuming id is nft id
+            expect(myEvent.args.value, "value mismatch").to.equal(value);
 
-        it('Implimented Test', async () => {
-            await expect(1+1, "sum of one and one should equal two").to.equal(2);
+            const tokens = await editionContractV2.tokensByAccount(alice.address);
+            expect(tokens.length, "amount mismatch").to.equal(1);
         });
-    });
+    }); // end "Edition"
+
 })

@@ -1,6 +1,6 @@
 // TODO -- this file can be deleted when we fully transition to deployment as a function
 const hre = require('hardhat');
-const {beginCollateral} = require('../utils');
+const {beginCollateral} = require('../../utils');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
 
