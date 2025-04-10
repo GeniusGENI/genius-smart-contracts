@@ -44,6 +44,7 @@ import "./Core.sol";
  * Genius Library.
  *
  ******************************************************************************/
+error ENotEnoughWeight();
 
 contract Auctions is GeniusCore {
 
@@ -346,11 +347,29 @@ contract Auctions is GeniusCore {
      */
     function offerMiner(
         uint256 _minerKey,
-        uint256 _fetchPermit
+        uint256 _fetchPermit,
+        uint256 _genftId
     ) external nonReentrant {
 // TODO: pack parameters?
 // TODO: gas optimization
 // Non-Reentrant probably not necessary
+
+        //Discussion in comments of PR: 1069
+// The _v2miners contract encapsulates its storage and only exposes the result of its internal calculations via the return value of auctionOfferMiner.
+//In other words, the miner’s storage (and thus the shares value) is loaded inside _v2miners and remains private to it. 
+//Even though the auctionOfferMiner function reads the storage (including the shares), it only returns the first bid value (as it is programmed to return).
+
+//So I had two options:
+//1. Call _v2miners.minerStorage separately, which causes the contract to be read twice (once in Auctions contract and once within auctionOfferMiner)
+//2. Modify _v2miners.auctionOfferMiner so that it either performs the weight check internally or returns additional information.
+        LibGenius.MinerStorage memory m = _v2miners.minerStorage(msg.sender,_minerKey);
+
+        uint80 shares = uint80(m.share & 0xFFFFFFFFFFFFFFFFFFFF);
+        uint256 weight = _v2calendar.shareWeight(uint256(shares));
+        if(weight < 500) {
+            revert ENotEnoughWeight();
+        }
+        
         MinerAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(_minerKey);
@@ -379,6 +398,8 @@ contract Auctions is GeniusCore {
 //            permitExpiration
 //        ));
         auctionStorage.push(auction);
+
+        _v2nftController.burnGenft(msg.sender, _genftId);
 
         emit MinerAuctionOffered(msg.sender, auction.minerKey);
     }
