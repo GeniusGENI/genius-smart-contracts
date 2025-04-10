@@ -1972,7 +1972,10 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             return;
         }
 
-        IPobReceiver(callbackContract).pob(tokenAmount, flags);
+        bool success = IPobReceiver(callbackContract).pob(tokenAmount, flags);
+        if (!success) {
+            revert EInvalidBenevolenceContract();
+        }
         // TODO V2:
         // the spaces need to be removed, because this "callback" contract is
         // unable to be executed.

@@ -117,6 +117,7 @@ error DevMustUseEraReleaseShares();
 
 error EInvalidMinerFlags();
 error EInvalidGeniusMiner();
+error EInvalidBenevolenceContract();
 error ECannotForceShutdown();
 
 // ERA Mining
@@ -568,7 +569,7 @@ interface IRewardsPublic {
 interface IExodusReceiverPublic {}
 
 interface IPobReceiver {
-    function pob(uint256 amount, uint256 flags) external;
+    function pob(uint256 amount, uint256 flags) external returns(bool);
 }
 
 /**
