@@ -61,10 +61,6 @@ interface IGeniusV1 {
     function oaBeneficiary() external returns(address);
 }
 
-interface IPoBReceiver {
-    function pob(uint256 amount, uint256 flags) external;
-}
-
 /*******************************************************************************
  *
  * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
@@ -1976,7 +1972,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             return;
         }
 
-        IPoBReceiver(callbackContract).pob(tokenAmount, flags);
+        IPobReceiver(callbackContract).pob(tokenAmount, flags);
         // TODO V2:
         // the spaces need to be removed, because this "callback" contract is
         // unable to be executed.

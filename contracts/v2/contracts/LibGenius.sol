@@ -566,7 +566,10 @@ interface IRewardsPublic {
 }
 
 interface IExodusReceiverPublic {}
-interface IBenevolenceReceiverPublic {}
+
+interface IPobReceiver {
+    function pob(uint256 amount, uint256 flags) external;
+}
 
 /**
  * @dev For Genius NFT Edition Interfaces, see:
