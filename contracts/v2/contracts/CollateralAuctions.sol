@@ -6,6 +6,7 @@ pragma solidity 0.8.26;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 // TODO: consider adding the IERC1618
 import "./Core.sol";
+import "./helpers/Console.sol";
 
 // TODO: implement
 // Needs functionality for Auctioning Permit.  But before we think of that,
@@ -304,14 +305,15 @@ contract CollateralAuctions is GeniusCore {
         auction.minerKey = uint24(minerKey);
         // Remember: {auctionOfferMiner} will revert if the collateral vault is
         // not actively issuing credit for the collateral token.
-        auction.highestBid = uint104(_v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
+        (uint256 firstBid, ) = _v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
             owner: msg.sender,
             key: uint24(minerKey),
 // Set to 0 for now to have the code compile -- will need to update this contract to mimick
 // Auctions.sol ! //uint72(permitExpiration),
             permitExpiration: 0,
             token: token
-        })));
+        }));
+        auction.highestBid = uint104(firstBid);
 
 //        msg.sender,
 //            minerKey, token));
@@ -411,6 +413,7 @@ contract CollateralAuctions is GeniusCore {
 
         // STEP 4: send the user's token collateral to this contract! :)
 // TODO: implement: if the collateral is the Native Token, handle that instead!
+        console.log("Collateral: ",auction.collateral);
         if (!IERC20(auction.collateral)
             .transferFrom(msg.sender, address(this), auction.highestBid))
         {

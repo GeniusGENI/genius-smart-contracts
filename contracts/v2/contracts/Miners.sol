@@ -403,7 +403,7 @@ contract Miners is GeniusCore {
 //        uint40 trustPermitExpiration
 // NOTE: keep the 'firstBid' as uint256 -- because Collateral auctions will need
 // to cast to a larger size.
-    ) external returns(uint256 firstBid) {
+    ) external returns(uint256 firstBid, uint80 shares) {
 // TODO: non reentrant?  may not be necessary considering Auctions is calling this, and
 // auctions may be nonReentrant...
 
@@ -514,6 +514,9 @@ contract Miners is GeniusCore {
             firstBid |= 1;
         }
         } // end unchecked
+
+        shares = uint80(miner.share & 0xFFFFFFFFFFFFFFFFFFFF);
+        return (firstBid, shares);
     }
 
     /**

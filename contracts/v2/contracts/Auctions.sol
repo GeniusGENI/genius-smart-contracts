@@ -45,7 +45,7 @@ import "./Core.sol";
  *
  ******************************************************************************/
 
-error NotEnoughWeight();
+error ENotEnoughWeight();
 
 contract Auctions is GeniusCore {
 
@@ -355,15 +355,6 @@ contract Auctions is GeniusCore {
 // TODO: gas optimization
 // Non-Reentrant probably not necessary
 
-        //Discussion in comments of PR: 1069
-        LibGenius.MinerStorage memory m = _v2miners.minerStorage(msg.sender,_minerKey);
-
-        uint80 shares = uint80(m.share & 0xFFFFFFFFFFFFFFFFFFFF);
-        uint256 weight = _v2calendar.shareWeight(uint256(shares));
-        if(weight < 500) {
-            revert NotEnoughWeight();
-        }
-        
         MinerAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(_minerKey);
@@ -379,12 +370,20 @@ contract Auctions is GeniusCore {
         }
 
 // TODO: is it better on gas for the CCC function to return uint80?
-        auction.highestBid = uint80(_v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
+        (uint256 firstBid, uint80 shares) = _v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
             owner: msg.sender,
             key: uint24(_minerKey),
             permitExpiration: uint72(permitExpiration),
             token: GENIUS_CONTRACT_TOKEN
-        })));
+        }));
+
+        uint256 weight = _v2calendar.shareWeight(uint256(shares));
+        if (weight < 500) {
+            revert ENotEnoughWeight();
+        }
+
+        auction.highestBid = uint80(firstBid);
+
 // TODO: pack the parameters? ;x
 //            msg.sender,
 //            _minerKey,
