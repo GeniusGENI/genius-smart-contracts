@@ -7,9 +7,10 @@
     "compile": "npx hardhat compile",
     "format": "prettier --write 'contracts/**/*.sol' && prettier --write 'test/*/*' && prettier --write 'utils/*'",
     "size": "npx hardhat size-contracts",
-    "deploy-prompt-localhost-v2": "yarn hardhat run ./contracts/v2/scripts/deploy-prompt.js --network localhost",
-    "deploy-local-v2-full": "./start.sh",
     "increment-days": "yarn hardhat increment-days --network localhost --days",
+    "apply-hardhat-deployment-config": "node contracts/v2/scripts/apply-deploy-config.js hardhat",
+    "deploy-local-v2": "yarn hardhat run ./contracts/v2/scripts/deploy-local.js",
+    "deploy-local-v2-with-ui": "./start.sh",
     "test": "npx hardhat test"
   },
   "keywords": [],

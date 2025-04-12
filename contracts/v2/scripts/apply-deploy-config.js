@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const dotenv = require('dotenv');
-let config = require('../config/deploy-config');
+let config = require('./config/deploy-config');
 const args = process.argv.slice(2);
 const env = args[0];
 config = config[env];

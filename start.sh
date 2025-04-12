@@ -26,7 +26,6 @@ end tell" &&
 sleep 5 &&
 echo "Deploying Contracts..."
 yarn deploy-local-v2 &&
-yarn predeploy-prompt-localhost-v2 &&
 echo "Starting UI..."
 osascript -e "tell application \"iTerm\"
     create window with default profile
