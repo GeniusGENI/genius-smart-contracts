@@ -8,7 +8,7 @@ config = config[env];
 
 console.log('applying config for env:', env);
 
-const filePathGeniusAll = path.join(__dirname, '../../contracts/AllContracts.sol');
+const filePathGeniusAll = path.join(__dirname, '../contracts/AllContracts.sol');
 
 let fileContentGeniusAll = fs.readFileSync(filePathGeniusAll, 'utf8');
 
