@@ -1,7 +1,7 @@
-import {deployAllContracts} from '../utils/deployment';
+ const {deployAllContracts} = require('../utils/deployment');
 
 const main = async () => {
- await deployAllContracts();
+ await deployAllContracts({verbose: true});
 }
 
 main()
