@@ -560,7 +560,7 @@ contract Auctions is GeniusCore {
     }
 
 // TODO: do we save gas by using a Packed struct for the parameters??
-    function bid(uint256 index, uint256 _bid)
+    function newBid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
 // TODO: implement the maximum bid!!  It's 80 bits...  what do we do when the
@@ -588,6 +588,13 @@ contract Auctions is GeniusCore {
             revert EAuctionEnded();
         }
 
+        uint256 step = (PHI_PRECISION * PHI_PRECISION) / (PHI * 1000);
+        uint256 minBid = (auction.highestBid * (PHI_PRECISION + step) + (PHI_PRECISION - 1)) / PHI_PRECISION;
+
+        if (_bid < minBid) {
+            revert EMustBidHigher();
+        }
+
         // STEP 2A: if someone placed the maximum possible bid, then allow them
         // to automatically win the auction.  This is done by setting the end
         // time of the auction to now.
@@ -608,7 +615,7 @@ contract Auctions is GeniusCore {
         }
 
         // STEP 3: update the auction's highest bid(der)
-        if (_bid > auction.highestBid) {
+        // if (_bid > auction.highestBid) {
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea :(
             address priorBidder = auction.highestBidder;
@@ -669,10 +676,10 @@ contract Auctions is GeniusCore {
 
             emit AuctionBid(auction.owner, auction.minerKey, priorBidder,
                 msg.sender, uint80(_bid), auction.endingOn);
-        }
-        else {
-            revert EMustBidHigher();
-        }
+        // }
+        // else {
+        //     revert EMustBidHigher();
+        // }
     }
 
     /**
