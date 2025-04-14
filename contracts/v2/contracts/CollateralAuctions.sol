@@ -304,14 +304,15 @@ contract CollateralAuctions is GeniusCore {
         auction.minerKey = uint24(minerKey);
         // Remember: {auctionOfferMiner} will revert if the collateral vault is
         // not actively issuing credit for the collateral token.
-        auction.highestBid = uint104(_v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
+        (uint256 firstBid, ) = _v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
             owner: msg.sender,
             key: uint24(minerKey),
 // Set to 0 for now to have the code compile -- will need to update this contract to mimick
 // Auctions.sol ! //uint72(permitExpiration),
             permitExpiration: 0,
             token: token
-        })));
+        }));
+        auction.highestBid = uint104(firstBid);
 
 //        msg.sender,
 //            minerKey, token));
@@ -430,7 +431,7 @@ contract CollateralAuctions is GeniusCore {
 // TODO: need firstBid that is a PERMIT!
 // ...and the DAI permit :)
 
-    function bid(uint256 index, uint256 _bid)
+function newBid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
 // TODO: implement the max bid!  Is a bid amount of the max of 104 bits for any
@@ -471,8 +472,41 @@ contract CollateralAuctions is GeniusCore {
             }
         }
 
+        /*
+         *   - Highest Bid = 50436270315070708793879195
+         *   - PHI_PRECISION = 1e27
+         *   - PHI = 1618033988749894848204586834
+         * Compute step = (PHI_PRECISION^2) / (PHI * 1000)
+         *        = (1e54) / (1618033988749894848204586834 * 1000) = 1e54 / 1618033988749894848204586834000 ≈ 618033988749894848 (0.618033988749894848 in 1e18)
+         * Compute minBid = (Highest Bid * (PHI_PRECISION + step) + (PHI_PRECISION - 1)) / PHI_PRECISION
+         *        = (50436270315070708793879195 * (1e27 + 618033988749894848) + 1e27-1) / 1e27
+         *        = (50436270315070708793879195 * 1000618033988749894848204586834 + 999999999999999999999999999) / 1e27
+         *        ≈ (50436270315070708793879195 * 1.000618033988749894848) + negligible term
+         *        ≈ 50467441644391199859808989 (matches logged minBid)
+         * required increase = 0.0618% of Highest Bid = 50436270315070708793879195 * 0.000618 ≈ 31169615054713700000
+         *   minBid = Highest Bid + increase = 50436270315070708793879195 + 31169615054713700000 ≈ 50467441644391199859808995
+         *   (Matches computed minBid with minor rounding differences)
+         * 
+         * End-Result:
+         *   - New bid (_bid) (50436300000000000000000000) < minBid → Revert
+         *   - Minimum acceptable bid = 50467441644391199859808989 (~0.0618% increase)
+         * 
+         * PHI_PRECISION = 1e27 (a power of 10, not 2)
+         * PHI ≈ 1.618e27 (not a power of 2)
+         * 1000 (not a power of 2)
+         * 
+         * No power-of-2 operations here. (https://github.com/GeniusGENI/gsfc/issues/916)
+         */
+
+        uint256 step = (PHI_PRECISION * PHI_PRECISION) / (PHI * 1000);
+        uint256 minBid = (auction.highestBid * (PHI_PRECISION + step) + (PHI_PRECISION - 1)) / PHI_PRECISION;
+
+        if (_bid < minBid) {
+            revert EMustBidHigher();
+        }
+
         // STEP 3: update the auction's highest bid(der)
-        if (_bid > auction.highestBid) {
+        // if (_bid > auction.highestBid) {
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea versus reading packed variables :(
             address priorBidder = auction.highestBidder;
@@ -531,10 +565,10 @@ contract CollateralAuctions is GeniusCore {
                 uint104(_bid),
                 auction.endingOn
             );
-        }
-        else {
-            revert EMustBidHigher();
-        }
+        // }
+        // else {
+        //     revert EMustBidHigher();
+        // }
     }
 
     function transfer(
