@@ -102,20 +102,20 @@ describe("Auctions Contract", function () {
             expect(auctionStorageLength.gt(0)).to.be.true;
         });
 
-        it("cacheTreasury ...", async function () {
-            let cacheTreasury = await auctions.cacheTreasury();
-            expect(ethers.utils.isAddress(cacheTreasury)).to.be.true;
-        });
-
-        it("arbitrary user can updateTreasuryCache to change cacheTreasure...", async function () {
-            const initialCacheTreasury = await auctions.cacheTreasury();
-            const targetTreasury = addrs[4].address;
-            expect(initialCacheTreasury, "initialCacheTreasury should not equal target").to.not.equal(targetTreasury);
-
-            await auctions.updateTreasuryCache(targetTreasury);
-            let finalCacheTreasury = await auctions.cacheTreasury();
-            expect(finalCacheTreasury, "finalCacheTreasury should equal targetTreasury").to.not.equal(targetTreasury);
-        });
+//        it("cacheTreasury ...", async function () {
+//            let cacheTreasury = await auctions.cacheTreasury();
+//            expect(ethers.utils.isAddress(cacheTreasury)).to.be.true;
+//        });
+//
+//        it("arbitrary user can updateTreasuryCache to change cacheTreasure...", async function () {
+//            const initialCacheTreasury = await auctions.cacheTreasury();
+//            const targetTreasury = addrs[4].address;
+//            expect(initialCacheTreasury, "initialCacheTreasury should not equal target").to.not.equal(targetTreasury);
+//
+//            await auctions.updateTreasuryCache(targetTreasury);
+//            let finalCacheTreasury = await auctions.cacheTreasury();
+//            expect(finalCacheTreasury, "finalCacheTreasury should equal targetTreasury").to.not.equal(targetTreasury);
+//        });
     }); // end "Basic Tests"
 
     describe("offerMiner", function () {
@@ -730,7 +730,7 @@ describe("Auctions Contract", function () {
             // give genius to addr2
             await genius.connect(addr2).mintFree();
 
-            treasuryAddress = await auctions.callStatic.updateTreasuryCache(nullAddress);
+            treasuryAddress = await genius.treasury();
         });
 
         describe("prohibited", function () {
@@ -743,7 +743,6 @@ describe("Auctions Contract", function () {
                 await expect(auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address,
                              0)).to.be.revertedWith("EInvalidAuction");
             });
-
 
             it("transferring with index out of range reverts with ErrorNoAuction", async function () {
                 await expect(auctions.connect(addr1).transfer(9301985999, ruAccess, addr1.address, addr2.address,
@@ -847,8 +846,9 @@ describe("Auctions Contract", function () {
                              0)).to.be.revertedWith("EInvalidAuction");
             });
 
+            // this test likely not needed after removing treasury
             it("transferring does not change the treasury", async function () {
-                treasuryAddress = addr1.address;
+//                treasuryAddress = addr1.address;
 
                 // first bid
                 const auctionStorage = new MinerCollateralAuctionStorage(
@@ -859,15 +859,12 @@ describe("Auctions Contract", function () {
                 // advance time until auction has ended
                 await advanceBlockchainTime(ethers.provider, 6*24*3600);
 
-
                 // transfer the auction
                 let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, addr1.address, addr2.address, 0);
 
-                const newTreasuryAddress = await auctions.callStatic.updateTreasuryCache(nullAddress);
-                const cacheTreasury = await auctions.cacheTreasury();
+                const newTreasuryAddress = await genius.treasury();
 
-                expect(newTreasuryAddress, "treasuryAddress has changed").to.not.equal(treasuryAddress);
-                expect(cacheTreasury, "treasuryAddress has changed").to.not.equal(treasuryAddress);
+                expect(newTreasuryAddress, "treasuryAddress has changed").to.equal(treasuryAddress);
             });
 
             it("can not use reentrancy attack after calling transfer", async function () {

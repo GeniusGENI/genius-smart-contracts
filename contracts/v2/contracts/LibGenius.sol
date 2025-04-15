@@ -862,6 +862,75 @@ library LibGenius {
      *
      **************************************************************************/
 
+    // Auctions Events
+
+    event MinerCollateralAuctionOffered(
+        address collateral,
+// TODO: JOHNATHAN: what are your thoughts on this... since auctions are loaded
+// by index, why not just emit the index?  Or how about include the index?
+        address powner,
+        uint24 minerKey
+    );
+
+    event MinerCollateralAuctionCancel(
+        address collateral,
+        address powner,
+        uint24 minerKey
+    );
+
+//  To filter events in Ethers.js, if the `collateral`
+//  parameter is indexed, you can directly specify its
+//  address in the filter to efficiently listen for events.
+//  However, if `collateral` is not indexed, you need to
+//  retrieve all relevant events and manually filter them
+//  in your code. This involves creating a general filter
+//  for the event and then checking the `collateral` value
+//  in the event listener, which is less efficient but
+//  necessary for non-indexed parameters.
+    event CollateralAuctionFirstBid(
+// TODO: do we really need to index this?  any why?
+        address indexed collateral,
+// TODO: do we really need to index this?  any why?
+        address indexed powner,
+        uint24 minerKey,
+// TODO: do we really need to index this?  any why?
+        address indexed bidder,
+        uint104 amount,
+        uint40 expiration
+    );
+
+    event CollateralAuctionBid(
+// TODO: do we really need to index this?  any why?
+        address indexed collateral,
+// TODO: do we really need to index this?  any why?
+        address indexed powner,
+        uint24 minerKey,
+// TODO: maybe we do care about the prior Bidder?  can show auctions that
+// someone was a part of...
+        address indexed priorBidder,
+// TODO: update documentation on indexes
+        address bidder,
+        uint104 amount,
+        uint40 newExpiration
+    );
+
+// TODO: this may make more sense to be in the Miners contract
+    event MinerCollateralAuctionTransfer(
+// TODO: do we really need to index this?  any why?
+        address indexed collateral,
+// TODO: do we really need to index this?  any why?
+        address indexed powner,
+        uint24 minerKey,
+// TODO: do we really need to index this?  any why?
+        address indexed newOwner,
+        uint24 newMinerKey,
+        uint104 winningBid,
+        uint104 pownerTokens,
+        uint104 extraRevenue
+    );
+
+
+
     // Sacrifice Claims -- both of these logs are for participants (and helpers)
     // who claimed their tokens from the sacrifice event.  The `helper` is some-
     // one who paid the gas on behalf of the participant for the participant to

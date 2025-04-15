@@ -29,7 +29,7 @@ const GENIUS_CONTRACT_NFT_ROYALTIES = '0x0165878A594ca255338adfa4d48449f69242Eb8
 
 describe("Collateral Auctions Contract", function () {
     let Gift, Miners, Genius;
-    let gift, miners, genius, calendar, cAuctions, vault, dai, nftContract, rewardsContract, v2Contracts;
+    let gift, miners, genius, calendar, vault, dai, nftContract, rewardsContract, v2Contracts;
     let owner, addr1, addr2, addrs;
     let snapshotId, amountForMiner, packedNewGeniusMiner, packedMintNft, editionContractV2;
 
@@ -47,7 +47,7 @@ describe("Collateral Auctions Contract", function () {
         const myContracts = await deployAll(false);
         genius = myContracts.v2.geniusContractV2;
         miners = myContracts.v2.minersContractV2;
-        cAuctions = myContracts.v2.collateralAuctionsContractV2;
+        auctions = myContracts.v2.auctionsContractV2;
         calendar = myContracts.v2.calendarContractV2;
         vault = myContracts.v2.vaultContractV2
         dai = myContracts.v2.daiContract;
@@ -55,12 +55,8 @@ describe("Collateral Auctions Contract", function () {
         editionContractV2 = myContracts.v2.editionContractV2;
         v2Contracts = myContracts.v2;
 
-        console.log(cAuctions.address)
+        console.log(auctions.address)
         console.log(editionContractV2.address)
-
-//        token = await hre.ethers.getContractFactory('contracts/v2/contracts/mocks/simpleToken.sol:SimpleToken', {signer: owner});
-//        token = await token.deploy();
-//        await token.deployed();
 
         // mint free genius
         await genius.connect(owner).mintFree();
@@ -84,7 +80,7 @@ describe("Collateral Auctions Contract", function () {
             dai.address, // token address
             amountForMiner,            // amount (uint96)
             addr1.address,  // beneficiary address
-            49152,                // flags (uint16) auctions: 32768; cAuctions: 49152
+            49152,                // flags (uint16) auctions: 32768; auctions: 49152
             4444,              // promiseDays (uint16)
             0,                // unused1 (uint64)
             nullAddress,     // coAccess address
@@ -103,7 +99,7 @@ describe("Collateral Auctions Contract", function () {
     describe("Basic Tests", function () {
         it("auctionStorage(0) initialized with ....", async function () {
             let auctionStorage = new MinerCollateralAuctionStorage(...
-                                     (await cAuctions.connect(owner).collateralAuction(0)));
+                                     (await auctions.connect(owner).collateralAuction(0)));
 
             expect(auctionStorage.highestBidder, "highestBidder incorrect").to.be.equal(nullAddress);
             expect(auctionStorage.highestBid, "highestBid incorrect").to.be.equal(0);
@@ -117,7 +113,7 @@ describe("Collateral Auctions Contract", function () {
 
 
         it("auctionStorageLength returns non-zero length", async function () {
-            let auctionStorageLength = await cAuctions.auctionStorageLength();
+            let auctionStorageLength = await auctions.auctionStorageLength();
             expect(auctionStorageLength.gt(0)).to.be.true;
         });
     }); // end "Basic Tests"
@@ -165,7 +161,7 @@ describe("Collateral Auctions Contract", function () {
         });
 
         it("vault.issueGeniusCredit for genius token fails", async function () {
-            let auctionStorageLength = await cAuctions.auctionStorageLength();
+            let auctionStorageLength = await auctions.auctionStorageLength();
             let modifiedMiner = {... packedNewGeniusMiner};
             modifiedMiner.token = genius.address;
 
@@ -287,8 +283,8 @@ describe("Collateral Auctions Contract", function () {
 //            const minerKey = events.find(event => event.event === "MinerNew").args.minerKey;
 //            const minerKey = events.find(event => event.event === "MiningCreditIssued").args.minerKey;
 
-            await expect(await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId))
-                .to.emit(cAuctions, "MinerCollateralAuctionOffered")
+            await expect(await auctions.connect(addr1).offerMiner(minerKey, dai.address, nftId))
+                .to.emit(auctions, "MinerCollateralAuctionOffered")
                 .withArgs(dai.address, addr1.address, minerKey);
         });
 
@@ -300,7 +296,7 @@ describe("Collateral Auctions Contract", function () {
             const issueRate = await vault.issueRate(dai.address);
             const dPrice = await vault.price(dai.address);
 
-            const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+            const txOfferMiner = await auctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
             const recOfferMiner = await txOfferMiner.wait(1);
             const offerMinerEvents = recOfferMiner.events;
 
@@ -309,11 +305,11 @@ describe("Collateral Auctions Contract", function () {
 
             // get details of minerStorage
             let minerStorage = new MinerStorage(... (await miners.connect(addr1).minerStorage(addr1.address, minerKey)));
-            let auctionStorageLength = await cAuctions.auctionStorageLength();
+            let auctionStorageLength = await auctions.auctionStorageLength();
             let auctionIndex = auctionStorageLength.sub(1);
 
             // get details of minerStorage
-            auctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+            auctionStorage = new MinerCollateralAuctionStorage(... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
 
 
             console.log({dPrice})
@@ -355,16 +351,16 @@ describe("Collateral Auctions Contract", function () {
 
         it("nft burnt", async function () {
             const initialTokens = await editionContractV2.tokensByAccount(addr1.address);
-            await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+            await auctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
             const finalTokens = await editionContractV2.tokensByAccount(addr1.address);
 
             await expect(finalTokens.length, "account still has nft").to.be.equal(initialTokens.length - 1);
         });
 
         it("auctionStorageLength increased to 2", async function () {
-            const initialAuctionStorageLength = await cAuctions.auctionStorageLength();
-            await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
-            const finalAuctionStorageLength = await cAuctions.auctionStorageLength();
+            const initialAuctionStorageLength = await auctions.auctionStorageLength();
+            await auctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+            const finalAuctionStorageLength = await auctions.auctionStorageLength();
 
             await expect(finalAuctionStorageLength).to.be.equal(2);
             await expect(finalAuctionStorageLength).to.be.equal(initialAuctionStorageLength.add(1));
@@ -374,7 +370,7 @@ describe("Collateral Auctions Contract", function () {
         describe("reverts: ", function () {
             it("should revert with EInvalidMinerForAuction when non-owner offers miner", async function () {
                 // This reverts this way because it looks for this miningIndex for the user who calls it
-                await expect(cAuctions.connect(addrs[6]).offerMiner(minerKey, dai.address, nftId))
+                await expect(auctions.connect(addrs[6]).offerMiner(minerKey, dai.address, nftId))
                              .to.be.revertedWith("EInvalidMinerForAuction");
             });
 
@@ -382,7 +378,7 @@ describe("Collateral Auctions Contract", function () {
                 await editionContractV2.freeMint(addrs[6].address, nftId+1, nftValue);
 
                 // This reverts this way because it looks for this miningIndex for the user who calls it
-                await expect(cAuctions.connect(addrs[6]).offerMiner(minerKey, dai.address, nftId+1))
+                await expect(auctions.connect(addrs[6]).offerMiner(minerKey, dai.address, nftId+1))
                              .to.be.revertedWith("EInvalidMinerForAuction");
             });
 
@@ -405,7 +401,7 @@ describe("Collateral Auctions Contract", function () {
                 geniusDay = currentGeniusDayGivenTempo(tempo, ts.timestamp);
 
                 await expect(geniusDay, "genius day should be gte minerEndDay").to.be.gte(minerEndDay);
-                await expect(cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId))
+                await expect(auctions.connect(addr1).offerMiner(minerKey, dai.address, nftId))
                              .to.be.revertedWith("EInvalidMinerForAuction");
             });
 
@@ -437,41 +433,41 @@ describe("Collateral Auctions Contract", function () {
             await editionContractV2.freeMint(addr1.address, nftId, nftValue);
 
             // offer miner for auction
-            const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+            const txOfferMiner = await auctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
 
             // get auctionIndex
-            let auctionStorageLength = await cAuctions.auctionStorageLength();
+            let auctionStorageLength = await auctions.auctionStorageLength();
             auctionIndex = auctionStorageLength.sub(1);
         });
 
         describe("prohibited:", function () {
             it("cancelling with index 0 reverts with EFirstIndexProhibited", async function () {
-                await expect(cAuctions.connect(addr1).cancel(0, addr1.address, minerKey))
+                await expect(auctions.connect(addr1).cancel(0, addr1.address, minerKey))
                       .to.be.revertedWith("EFirstIndexProhibited");
             });
 
             it("canceling with index out of range reverts with ErrorNoAuction", async function () {
-                await expect(cAuctions.connect(addr1).cancel(auctionIndex.add(1), addr1.address, minerKey + 1))
+                await expect(auctions.connect(addr1).cancel(auctionIndex.add(1), addr1.address, minerKey + 1))
                       .to.be.revertedWith("ErrorNoAuction");
             });
 
             it("canceling with non-matching minerKey and index reverts with EUnauthorized", async function () {
-                await expect(cAuctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey + 1))
+                await expect(auctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey + 1))
                       .to.be.revertedWith("EUnauthorized");
             });
 
             it("canceling bid-on auction reverts with EUnauthorized", async function () {
-                const auctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                const auctionStorage = new MinerCollateralAuctionStorage(... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
                 const actualMinerStorage = await miners.connect(addr1).minerStorage(addr1.address, minerKey)
 
                 const bal1 = await dai.balanceOf(addr1.address);
                 const bal2 = await dai.balanceOf(addr2.address);
 
-                await dai.connect(addr2).approve(cAuctions.address, auctionStorage.highestBid);
+                await dai.connect(addr2).approve(auctions.address, auctionStorage.highestBid);
 
                 await genius.connect(addr2).mintFree();
-                await cAuctions.connect(addr2).firstBid(auctionIndex);
-                await expect(cAuctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey))
+                await auctions.connect(addr2).firstBid(auctionIndex);
+                await expect(auctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey))
                       .to.be.revertedWith("EUnauthorized");
             });
 
@@ -483,7 +479,7 @@ describe("Collateral Auctions Contract", function () {
             });
 
             it("canceling with non-owner reverts with EUnauthorized", async function () {
-                await expect(cAuctions.connect(addr2).cancel(auctionIndex, addr1.address, minerKey))
+                await expect(auctions.connect(addr2).cancel(auctionIndex, addr1.address, minerKey))
                       .to.be.revertedWith("EUnauthorized");
             });
 
@@ -511,23 +507,23 @@ describe("Collateral Auctions Contract", function () {
                 await editionContractV2.freeMint(addr1.address, nftId, nftValue);
 
                 // offer miner for auction
-                await cAuctions.connect(addr1).offerMiner(secondMinerKey, dai.address, nftId);
+                await auctions.connect(addr1).offerMiner(secondMinerKey, dai.address, nftId);
 
                 // minerKey mismatch results in EUnauthorized
-                await expect(cAuctions.connect(addr1).cancel(auctionIndex, addr1.address, secondMinerKey))
+                await expect(auctions.connect(addr1).cancel(auctionIndex, addr1.address, secondMinerKey))
                       .to.be.revertedWith("EUnauthorized");
             });
 
-            it("can not remove cAuctions by sending in null data to cancel function", async function () {
-                let auctionStorageLength = await cAuctions.auctionStorageLength();
+            it("can not remove auctions by sending in null data to cancel function", async function () {
+                let auctionStorageLength = await auctions.auctionStorageLength();
 
                 // this reverts, which we are not testing -- hence try
                 try {
-                    await cAuctions.cancel(9999, nullAddress, 0);
+                    await auctions.cancel(9999, nullAddress, 0);
                 }
                 catch {}
 
-                let newAuctionStorageLength = await cAuctions.auctionStorageLength();
+                let newAuctionStorageLength = await auctions.auctionStorageLength();
                 expect(auctionStorageLength).to.equal(newAuctionStorageLength);
             });
 
@@ -535,8 +531,8 @@ describe("Collateral Auctions Contract", function () {
 
         it("should emit MinerCollateralAuctionCancel event when an auction is cancelled", async function () {
             // Expect the function call to emit the MinerCollateralAuctionCancel event with the specified arguments
-            await expect(cAuctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey))
-                .to.emit(cAuctions, "MinerCollateralAuctionCancel")
+            await expect(auctions.connect(addr1).cancel(auctionIndex, addr1.address, minerKey))
+                .to.emit(auctions, "MinerCollateralAuctionCancel")
                 .withArgs(dai.address, addr1.address, minerKey);
         });
     }); // end "cancel (function)"
@@ -568,48 +564,48 @@ describe("Collateral Auctions Contract", function () {
             await editionContractV2.freeMint(addr1.address, nftId, nftValue);
 
             // offer miner for auction
-            const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+            const txOfferMiner = await auctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
 
             // get auctionIndex, auctionStorage
-            let auctionStorageLength = await cAuctions.auctionStorageLength();
+            let auctionStorageLength = await auctions.auctionStorageLength();
             auctionIndex = auctionStorageLength.sub(1);
 
             let auctionStorage = new MinerCollateralAuctionStorage(
-                                        ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                                        ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
 
-            // approve cAuctions to transfer dai
+            // approve auctions to transfer dai
             minBid = auctionStorage.highestBid;
-            await dai.connect(addr2).approve(cAuctions.address, minBid);
+            await dai.connect(addr2).approve(auctions.address, minBid);
         });
 
         describe("prohibited", function () {
             it("bidding on index 0 reverts with EFirstIndexProhibited", async function () {
-                await expect(cAuctions.connect(addr2).firstBid(0)).to.be.revertedWith("EFirstIndexProhibited");
+                await expect(auctions.connect(addr2).firstBid(0)).to.be.revertedWith("EFirstIndexProhibited");
             });
 
             it("bidding with index out of range reverts with ErrorNoAuction", async function () {
-                await expect(cAuctions.connect(addr1).firstBid(auctionIndex.add(1)))
+                await expect(auctions.connect(addr1).firstBid(auctionIndex.add(1)))
                       .to.be.revertedWith("ErrorNoAuction");
             });
 
             it("bidding after already bidded-on reverts with EMustBid", async function () {
-                await cAuctions.connect(addr2).firstBid(auctionIndex);
-                await expect(cAuctions.connect(addr2).firstBid(auctionIndex)).to.be.revertedWith("EMustBid");
+                await auctions.connect(addr2).firstBid(auctionIndex);
+                await expect(auctions.connect(addr2).firstBid(auctionIndex)).to.be.revertedWith("EMustBid");
             });
 
 //            it("bidding 0 reverts with EInvalidBid", async function () {
-//                await expect(cAuctions.connect(addr2).firstBid(auctionIndex)).to.be.revertedWith("EInvalidBid");
+//                await expect(auctions.connect(addr2).firstBid(auctionIndex)).to.be.revertedWith("EInvalidBid");
 //            });
 
             // This is "OK". Checks can be put in place if there is gas benefit
             it("firstBid without funds reverts with 'ERC20: insufficient allowance'", async function () {
-                await expect(cAuctions.connect(addrs[0]).firstBid(auctionIndex))
+                await expect(auctions.connect(addrs[0]).firstBid(auctionIndex))
                       .to.be.revertedWith("ERC20: insufficient allowance");
             });
 
             it("firstBid w/ bal w/o approve reverts with ''ERC20: insufficient allowance'", async function () {
                 await dai.connect(addr2).transfer(addrs[0].address, minBid);
-                await expect(cAuctions.connect(addrs[0]).firstBid(auctionIndex))
+                await expect(auctions.connect(addrs[0]).firstBid(auctionIndex))
                      .to.be.revertedWith("'ERC20: insufficient allowance");
             });
 
@@ -621,20 +617,20 @@ describe("Collateral Auctions Contract", function () {
         }); // end "prohibited"
 
         it("auction owner can firstBid", async function () {
-            await dai.connect(addr1).approve(cAuctions.address, minBid);
-            await cAuctions.connect(addr1).firstBid(auctionIndex);
+            await dai.connect(addr1).approve(auctions.address, minBid);
+            await auctions.connect(addr1).firstBid(auctionIndex);
         });
 
 
         it("auctionStorage updated correctly after firstBid", async function () {
             let auctionStorage = new MinerCollateralAuctionStorage(
-                                        ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                                        ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
 
             const highestBid = auctionStorage.highestBid;
-            await cAuctions.connect(addr2).firstBid(auctionIndex);
+            await auctions.connect(addr2).firstBid(auctionIndex);
 
             auctionStorage = new MinerCollateralAuctionStorage(
-                                        ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                                        ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
             const block = (await ethers.provider.getBlock("latest"));
             const expectedEndingOn = block.timestamp + 24*3600;
 
@@ -650,14 +646,14 @@ describe("Collateral Auctions Contract", function () {
 
         it("should emit CollateralAuctionFirstBid event when the first bid is placed", async function () {
             const auctionStorage = new MinerCollateralAuctionStorage(
-                                        ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                                        ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
 
 //            const bidAmount = auctionStorage.highestBid.add(1);
             const block = (await ethers.provider.getBlock("latest"));
             const expectedEndingOn = block.timestamp + 24*3600;
 
             // Place the first bid
-            const tx = await cAuctions.connect(addr2).firstBid(auctionIndex);
+            const tx = await auctions.connect(addr2).firstBid(auctionIndex);
 
             // Wait for the transaction to be mined and get the receipt
             const receipt = await tx.wait();
@@ -684,23 +680,23 @@ describe("Collateral Auctions Contract", function () {
             // get initial values
             let initialSupply = new ERC1618Supply(... (await genius.supply()));
             const initialBalBidder = await dai.balanceOf(addr2.address);
-            const initialBalAuctions = await dai.balanceOf(cAuctions.address);
+            const initialBalAuctions = await dai.balanceOf(auctions.address);
 
             // bid
             const auctionStorage = new MinerCollateralAuctionStorage(
-                                        ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
-            await cAuctions.connect(addr2).firstBid(auctionIndex);
+                                        ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
+            await auctions.connect(addr2).firstBid(auctionIndex);
 
             // get final values
             let finalSupply = new ERC1618Supply(... (await genius.supply()));
             const finalBalBidder = await dai.balanceOf(addr2.address);
-            const finalBalAuctions = await dai.balanceOf(cAuctions.address);
+            const finalBalAuctions = await dai.balanceOf(auctions.address);
 
             // bidder dai balance decreases by bid
             expect(initialBalBidder.sub(auctionStorage.highestBid), "bidder collateral balance should decrease")
                   .to.be.equal(finalBalBidder);
 
-            // cAuctions dai balance decreases by bid
+            // auctions dai balance decreases by bid
             expect(initialBalAuctions.add(auctionStorage.highestBid), "vault collateral balance should decrease")
                   .to.be.equal(finalBalAuctions);
         });
@@ -711,8 +707,8 @@ describe("Collateral Auctions Contract", function () {
 
             // first bid
             const auctionStorage = new MinerCollateralAuctionStorage(
-                                        ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
-            await cAuctions.connect(addr2).firstBid(auctionIndex);
+                                        ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
+            await auctions.connect(addr2).firstBid(auctionIndex);
 
             let finalSupply = new ERC1618Supply(... (await genius.supply()));
 
@@ -754,21 +750,21 @@ describe("Collateral Auctions Contract", function () {
             await editionContractV2.freeMint(addr1.address, nftId, nftValue);
 
             // offer miner for auction
-            const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+            const txOfferMiner = await auctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
 
             // get auctionIndex, auctionStorage
-            let auctionStorageLength = await cAuctions.auctionStorageLength();
+            let auctionStorageLength = await auctions.auctionStorageLength();
             auctionIndex = auctionStorageLength.sub(1);
 
             let auctionStorage = new MinerCollateralAuctionStorage(
-                                        ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                                        ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
 
-            // approve cAuctions to transfer dai
+            // approve auctions to transfer dai
             highestBid = auctionStorage.highestBid;
-            await dai.connect(addr2).approve(cAuctions.address, highestBid);
+            await dai.connect(addr2).approve(auctions.address, highestBid);
 
             //  first bid
-            await cAuctions.connect(addr2).firstBid(auctionIndex);
+            await auctions.connect(addr2).firstBid(auctionIndex);
 
             // assign new bidder
             newBidder = addrs[0];
@@ -778,7 +774,7 @@ describe("Collateral Auctions Contract", function () {
             await dai.transfer(newBidder.address, daiBal.div(2));
 
             // set allowance
-            await dai.connect(newBidder).approve(cAuctions.address, highestBid.add(1));
+            await dai.connect(newBidder).approve(auctions.address, highestBid.add(1));
         });
 
         describe("griefing and exploiting", function () {
@@ -790,10 +786,10 @@ describe("Collateral Auctions Contract", function () {
                 let elapsedTime = 0;
 
                 // set allowance
-                await dai.connect(newBidder).approve(cAuctions.address, highestBid.mul(1000));
+                await dai.connect(newBidder).approve(auctions.address, highestBid.mul(1000));
 
                 // advance time to two minutes before auction ends
-                let initialAuctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                let initialAuctionStorage = new MinerCollateralAuctionStorage(... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
                 let block = (await ethers.provider.getBlock("latest"));
                 const expectedEndingOn = block.timestamp + 24*3600;
                 const timeRemaining = initialAuctionStorage.endingOn - block.timestamp
@@ -804,7 +800,7 @@ describe("Collateral Auctions Contract", function () {
                 while(elapsedTime < testPeriod) {
                     bid = bid.add(1);
                     elapsedTime = elapsedTime + timeExtension;
-                    await cAuctions.connect(newBidder).bid(auctionIndex, bid);
+                    await auctions.connect(newBidder).bid(auctionIndex, bid);
                     await advanceBlockchainTime(ethers.provider, timeExtension);
                 }
                 await expect(elapsedTime, "did not extend long enough").to.be.gte(testPeriod);
@@ -818,16 +814,16 @@ describe("Collateral Auctions Contract", function () {
 
         describe("prohibited", function () {
             it("bidding on index 0 reverts with EFirstIndexProhibited", async function () {
-                await expect(cAuctions.connect(newBidder).bid(0, 1)).to.be.revertedWith("EFirstIndexProhibited");
+                await expect(auctions.connect(newBidder).bid(0, 1)).to.be.revertedWith("EFirstIndexProhibited");
             });
 
             it("bidding with index out of range reverts with ErrorNoAuction", async function () {
-                await expect(cAuctions.connect(addr2).bid(auctionIndex+1, 1)).to.be.revertedWith("ErrorNoAuction");
+                await expect(auctions.connect(addr2).bid(auctionIndex+1, 1)).to.be.revertedWith("ErrorNoAuction");
             });
 
             it("bidding over 2^104 - 1 reverts with EInvalidBid ", async function () {
                 let invalidBidAmount = ethers.BigNumber.from(2).pow(104);
-                await expect(cAuctions.connect(newBidder).bid(auctionIndex, invalidBidAmount)).to.be.revertedWith("EInvalidBid");
+                await expect(auctions.connect(newBidder).bid(auctionIndex, invalidBidAmount)).to.be.revertedWith("EInvalidBid");
             });
 
             it("bidding before firstBid reverts with EMustTxFirstBid", async function () {
@@ -853,49 +849,49 @@ describe("Collateral Auctions Contract", function () {
                 await editionContractV2.freeMint(addr1.address, nftId, nftValue);
 
                 // offer miner for auction
-                const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+                const txOfferMiner = await auctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
 
                 // get auctionIndex, auctionStorage
-                const auctionStorageLength = await cAuctions.auctionStorageLength();
+                const auctionStorageLength = await auctions.auctionStorageLength();
                 const auctionIndex = auctionStorageLength.sub(1);
 
-                await dai.connect(addr2).approve(cAuctions.address, highestBid);
+                await dai.connect(addr2).approve(auctions.address, highestBid);
 
                 let bidAmount = highestBid.add(1);
-                await expect(cAuctions.connect(addr2).bid(auctionIndex, bidAmount)).to.be.revertedWith("EMustTxFirstBid");
+                await expect(auctions.connect(addr2).bid(auctionIndex, bidAmount)).to.be.revertedWith("EMustTxFirstBid");
             });
 
             it("bidding after auction ends reverts with EAuctionEnded", async function () {
                 await advanceBlockchainTime(ethers.provider, 24*3600);
-                await expect(cAuctions.connect(newBidder).bid(auctionIndex, highestBid.add(1))).to.be.revertedWith("EAuctionEnded");
+                await expect(auctions.connect(newBidder).bid(auctionIndex, highestBid.add(1))).to.be.revertedWith("EAuctionEnded");
             });
 
             it("lower bid reverts with EMustBidHigher", async function () {
-                await expect(cAuctions.connect(newBidder).bid(auctionIndex, 1)).to.be.revertedWith("EMustBidHigher");
+                await expect(auctions.connect(newBidder).bid(auctionIndex, 1)).to.be.revertedWith("EMustBidHigher");
             });
 
             // this is causing underflow in ERC1618, which seems problematic
             // However, it was seen as better to save on gas and not check the accounts
             it("bidding without funds reverts with ...", async function () {
                 console.log("Panic happens here -- not ERC1618InsufficientBalance.")
-                await expect(cAuctions.connect(addrs[3]).bid(auctionIndex, highestBid.add(1)))
+                await expect(auctions.connect(addrs[3]).bid(auctionIndex, highestBid.add(1)))
                       .to.be.reverted;
             });
 
             it("bidding w/ bal w/o approve reverts with 'ERC20: insufficient allowance'", async function () {
                 await dai.connect(addr2).transfer(addrs[3].address, highestBid.add(1));
-                await expect(cAuctions.connect(addrs[3]).bid(auctionIndex, highestBid.add(1)))
+                await expect(auctions.connect(addrs[3]).bid(auctionIndex, highestBid.add(1)))
                      .to.be.revertedWith("'ERC20: insufficient allowance");
             });
 
             it("bidding w/o bal w/o approve reverts with 'ERC20: insufficient allowance'", async function () {
-                await expect(cAuctions.connect(addrs[3]).bid(auctionIndex, highestBid.add(1)))
+                await expect(auctions.connect(addrs[3]).bid(auctionIndex, highestBid.add(1)))
                      .to.be.revertedWith("'ERC20: insufficient allowance");
             });
 
             it("bidding when already have highest bid reverts with ???", async function () {
-                await dai.connect(addr2).approve(cAuctions.address, highestBid.add(2));
-                await expect(cAuctions.connect(addr2).bid(auctionIndex, highestBid.add(2))).to.be.revertedWith("E-????");
+                await dai.connect(addr2).approve(auctions.address, highestBid.add(2));
+                await expect(auctions.connect(addr2).bid(auctionIndex, highestBid.add(2))).to.be.revertedWith("E-????");
             });
         }); // end "prohibited"
 
@@ -911,18 +907,18 @@ describe("Collateral Auctions Contract", function () {
                 this.skip();
             }
             // set allowance
-            await dai.connect(newBidder).approve(cAuctions.address, maxBid);
-            await cAuctions.connect(newBidder).bid(auctionIndex, maxBid);
+            await dai.connect(newBidder).approve(auctions.address, maxBid);
+            await auctions.connect(newBidder).bid(auctionIndex, maxBid);
 
             let block = (await ethers.provider.getBlock("latest"));
-            let initialAuctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+            let initialAuctionStorage = new MinerCollateralAuctionStorage(... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
 
             await expect(initialAuctionStorage.endingOn < block.timestamp).to.be.true;
         });
 
         it("last-minute bid extends auction 5 minutes", async function () {
             // advance time to two minutes before auction ends
-            let initialAuctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+            let initialAuctionStorage = new MinerCollateralAuctionStorage(... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
             let block = (await ethers.provider.getBlock("latest"));
             const expectedEndingOn = block.timestamp + 24*3600;
             const timeRemaining = initialAuctionStorage.endingOn - block.timestamp
@@ -937,9 +933,9 @@ describe("Collateral Auctions Contract", function () {
 
             // check 2 -- bid and extend time
             const bidAmount = highestBid.add(1);
-            await cAuctions.connect(newBidder).bid(auctionIndex, bidAmount);
+            await auctions.connect(newBidder).bid(auctionIndex, bidAmount);
 
-            let finalAuctionStorage = new MinerCollateralAuctionStorage(... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+            let finalAuctionStorage = new MinerCollateralAuctionStorage(... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
             await expect(finalAuctionStorage.endingOn - block.timestamp).to.be.closeTo(300, 10); // near 5 minutes
         });
 
@@ -950,22 +946,22 @@ describe("Collateral Auctions Contract", function () {
             beforeEach(async function () {
                 // get values before bid
                 initialAuctionStorage = new MinerCollateralAuctionStorage(
-                                        ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                                        ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
                 initialSupply = new ERC1618Supply(... (await genius.supply()));
                 initialBalFirstBidder = await dai.balanceOf(addr2.address);
                 initialBalBidder = await dai.balanceOf(newBidder.address);
-                initialBalAuctions = await dai.balanceOf(cAuctions.address);
+                initialBalAuctions = await dai.balanceOf(auctions.address);
 
 
                 // New Bid
                 bidAmount = highestBid.add(1);
-                let tx = await cAuctions.connect(newBidder).bid(auctionIndex, bidAmount);
+                let tx = await auctions.connect(newBidder).bid(auctionIndex, bidAmount);
                 txReceipt = await tx.wait();
 
                 // get values after bid
                 finalBalFirstBidder = await dai.balanceOf(addr2.address);
                 finalBalBidder = await dai.balanceOf(newBidder.address);
-                finalBalAuctions = await dai.balanceOf(cAuctions.address);
+                finalBalAuctions = await dai.balanceOf(auctions.address);
 
                 expectedDeltaExile = bidAmount.sub(initialAuctionStorage.highestBid.mul(9999).div(10000).add(1));
                 expectedDeltaGenius = -expectedDeltaExile;
@@ -993,7 +989,7 @@ describe("Collateral Auctions Contract", function () {
 
                 it("0.1% of firstBid goes to bidding fees", async function () {
                     finalAuctionStorage = new MinerCollateralAuctionStorage(
-                                            ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                                            ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
                     const amountReturned = highestBid.mul(999).div(1000).add(1);
 
                     expect(finalAuctionStorage.biddingFees).to.be.equal(highestBid.sub(amountReturned));
@@ -1016,7 +1012,7 @@ describe("Collateral Auctions Contract", function () {
 
             it("updates auctionStorage", async function () {
                 const auctionStorage = new MinerCollateralAuctionStorage(
-                                            ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                                            ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
                 const block = (await ethers.provider.getBlock("latest"));
                 const expectedEndingOn = block.timestamp + 24*3600;
 
@@ -1035,7 +1031,7 @@ describe("Collateral Auctions Contract", function () {
             it("should emit CollateralAuctionBid event when the first bid is placed", async function () {
                 const event = txReceipt.events.find(event => event.event === "CollateralAuctionBid");
                 const auctionStorage = new MinerCollateralAuctionStorage(
-                                            ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                                            ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
                 // Check if the CollateralAuctionBid event was emitted
                 expect(event, "CollateralAuctionBid event not found").to.not.be.undefined;
 
@@ -1084,20 +1080,20 @@ describe("Collateral Auctions Contract", function () {
             await editionContractV2.freeMint(addr1.address, nftId, nftValue);
 
             // offer miner for auction
-            const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
+            const txOfferMiner = await auctions.connect(addr1).offerMiner(minerKey, dai.address, nftId);
 
             // get auctionIndex, auctionStorage
-            let auctionStorageLength = await cAuctions.auctionStorageLength();
+            let auctionStorageLength = await auctions.auctionStorageLength();
             auctionIndex = auctionStorageLength.sub(1);
         });
 
         it("transferring with index out of range reverts with ErrorNoAuction", async function () {
-            await expect(cAuctions.connect(addr1).transfer(999, ruAccess, acct,
+            await expect(auctions.connect(addr1).transfer(999, ruAccess, acct,
                          beneficiary, 0)).to.be.revertedWith("ErrorNoAuction");
         });
 
         it("transferring auction with null endingOn reverts with EInvalidAuction", async function () {
-            await expect(cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, acct,
+            await expect(auctions.connect(addr1).transfer(auctionIndex, ruAccess, acct,
                          beneficiary, 0)).to.be.revertedWith("EInvalidAuction");
         });
 
@@ -1106,14 +1102,14 @@ describe("Collateral Auctions Contract", function () {
             beforeEach(async function () {
                 // get auctionStorage
                 let auctionStorage = new MinerCollateralAuctionStorage(
-                                            ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                                            ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
 
-                // approve cAuctions to transfer dai
+                // approve auctions to transfer dai
                 firstBid = auctionStorage.highestBid;
-                await dai.connect(addr2).approve(cAuctions.address, firstBid);
+                await dai.connect(addr2).approve(auctions.address, firstBid);
 
                 //  first bid
-                await cAuctions.connect(addr2).firstBid(auctionIndex);
+                await auctions.connect(addr2).firstBid(auctionIndex);
 
                 // assign new bidder
                 newBidder = addrs[0];
@@ -1124,24 +1120,24 @@ describe("Collateral Auctions Contract", function () {
 
                 // set allowance
                 secondBid = firstBid.add(1000);
-                await dai.connect(newBidder).approve(cAuctions.address, secondBid);
+                await dai.connect(newBidder).approve(auctions.address, secondBid);
 
                 // second bid
-                await cAuctions.connect(newBidder).bid(auctionIndex, secondBid);
+                await auctions.connect(newBidder).bid(auctionIndex, secondBid);
             });
 
             describe("prohibited", function () {
                 it("transferring index 0 reverts with EFirstIndexProhibited", async function () {
-                    await expect(cAuctions.connect(addr1).transfer(0, ruAccess, acct,
+                    await expect(auctions.connect(addr1).transfer(0, ruAccess, acct,
                                  beneficiary, 0)).to.be.revertedWith("EFirstIndexProhibited");
                 });
 
                 it("transferring active auction reverts with EAuctionInProgress", async function () {
                     // first bid
                     const auctionStorage = new MinerCollateralAuctionStorage(
-                                                ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                                                ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
 
-                    await expect(cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, acct,
+                    await expect(auctions.connect(addr1).transfer(auctionIndex, ruAccess, acct,
                                  beneficiary, 0)).to.be.revertedWith("EAuctionInProgress");
                 });
 
@@ -1149,32 +1145,32 @@ describe("Collateral Auctions Contract", function () {
                     // wait until auction is over
                     await advanceBlockchainTime(ethers.provider, 24*3600);
 
-                    await expect(cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, acct,
+                    await expect(auctions.connect(addr1).transfer(auctionIndex, ruAccess, acct,
                                  beneficiary, 0), "auction owner should not be able to transfer yet")
                                  .to.be.revertedWith("EUnauthorized");
 
-                    await expect(cAuctions.connect(addrs[5]).transfer(auctionIndex, ruAccess,acct,
+                    await expect(auctions.connect(addrs[5]).transfer(auctionIndex, ruAccess,acct,
                                  beneficiary, 0), "arbitrary account should not be able to transfer yet")
                                  .to.be.revertedWith("EUnauthorized");
                 });
 
                 it("transferring auction as non-owner > 24 hrs after auction ends does not revert", async function () {
                     await advanceBlockchainTime(ethers.provider, 2*24*3600);
-                    await cAuctions.connect(addrs[5]).transfer(auctionIndex, ruAccess, acct,
+                    await auctions.connect(addrs[5]).transfer(auctionIndex, ruAccess, acct,
                                  beneficiary, 0);
                     // If here, success
                 });
 
                 it("transferring twice reverts with EInvalidAuction", async function () {
                     await advanceBlockchainTime(ethers.provider, 2*24*3600);
-                    cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, acct,
+                    auctions.connect(addr1).transfer(auctionIndex, ruAccess, acct,
                                  beneficiary, 0);
-                    await expect(cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, acct,
+                    await expect(auctions.connect(addr1).transfer(auctionIndex, ruAccess, acct,
                                  beneficiary, 0)).to.be.revertedWith("ErrorNoAuction");
                 });
 
                 // maybe not an error, but an example of potential issues
-                it("transferring twice, with added cAuctions, reverts with EInvalidAuction", async function () {
+                it("transferring twice, with added auctions, reverts with EInvalidAuction", async function () {
                     // approve vault to transfer dai
                     await dai.approve(vault.address, amountForMiner);
                     await dai.connect(addr1).approve(vault.address, amountForMiner);
@@ -1196,26 +1192,26 @@ describe("Collateral Auctions Contract", function () {
                     await editionContractV2.freeMint(addr1.address, nftId, nftValue);
 
                     // offer miner for auction
-                    const txOfferMiner = await cAuctions.connect(addr1).offerMiner(minerKeyTwo, dai.address, nftId);
+                    const txOfferMiner = await auctions.connect(addr1).offerMiner(minerKeyTwo, dai.address, nftId);
 
                     // get auctionIndex, auctionStorage
-                    let auctionStorageLength = await cAuctions.auctionStorageLength();
+                    let auctionStorageLength = await auctions.auctionStorageLength();
                     const secondAuctionIndex = auctionStorageLength.sub(1);
 
                     // firstBid of auction 2
                     await dai.connect(addr2).approve(vault.address, firstBid);
-                    await dai.connect(addr2).approve(cAuctions.address, firstBid);
-                    await cAuctions.connect(addr2).firstBid(secondAuctionIndex);
+                    await dai.connect(addr2).approve(auctions.address, firstBid);
+                    await auctions.connect(addr2).firstBid(secondAuctionIndex);
 
                     // advance to end of auction 1
                     await advanceBlockchainTime(ethers.provider, 2*24*3600);
 
                     // first transfer of auction 1
-                    cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, acct,
+                    auctions.connect(addr1).transfer(auctionIndex, ruAccess, acct,
                                  beneficiary, 0);
 
                     // second transfer of auction 1
-                    await expect(cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, acct,
+                    await expect(auctions.connect(addr1).transfer(auctionIndex, ruAccess, acct,
                                  beneficiary, 0)).to.be.revertedWith("EInvalidAuction");
                 });
 
@@ -1236,7 +1232,7 @@ describe("Collateral Auctions Contract", function () {
                     let highestBid, distValues, outflow;
                     beforeEach(async function () {
                         const auctionStorage = new MinerCollateralAuctionStorage(
-                                                    ... (await cAuctions.connect(owner).collateralAuction(auctionIndex)));
+                                                    ... (await auctions.connect(owner).collateralAuction(auctionIndex)));
 
                         // override non-local
                         highestBid = auctionStorage.highestBid;
@@ -1263,7 +1259,7 @@ describe("Collateral Auctions Contract", function () {
                         initialBalFirstBidder, finalBalFirstBidder, txReceipt;
                     beforeEach(async function () {
                         const auctionStorage = new MinerCollateralAuctionStorage(
-                                                    ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                                                    ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
                         // override non-local
                         const highestBid = auctionStorage.highestBid;
                         distValues = ownerCappedDistCredit(highestBid);
@@ -1282,7 +1278,7 @@ describe("Collateral Auctions Contract", function () {
                                                  PHASE_THREE ? vault.address : GENIUS_CONTRACT_NFT_ROYALTIES);
 
                         // transfer the auction
-                        let myTx = await cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, acct, beneficiary, 0);
+                        let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, acct, beneficiary, 0);
 
                         // get events
                         txReceipt = await myTx.wait();
@@ -1331,12 +1327,12 @@ describe("Collateral Auctions Contract", function () {
 
                         const expectedReturns = [
                                 {
-                                  from: cAuctions.address,
+                                  from: auctions.address,
                                   to: addr1.address,
                                   value: distValues.owner
                                 },
                                 {
-                                  from: cAuctions.address,
+                                  from: auctions.address,
                                   to: PHASE_THREE ? vault.address : GENIUS_CONTRACT_NFT_ROYALTIES,
                                   value: distValues.vault.add(fees)
                                 }
@@ -1380,14 +1376,14 @@ describe("Collateral Auctions Contract", function () {
                     });
 
                     it("auction removed", async function () {
-                        const auctionLength = await cAuctions.auctionStorageLength();
+                        const auctionLength = await auctions.auctionStorageLength();
 
                         // if no new miner created and auctionIndex no longer is valid
                         if(auctionLength <= auctionIndex) {
                         }
                         else{
                             let auctionStorage = new MinerCollateralAuctionStorage(...
-                                                 (await cAuctions.connect(owner).collateralAuction(auctionIndex)));
+                                                 (await auctions.connect(owner).collateralAuction(auctionIndex)));
                             await expect(auctionStorage.minerKey).to.be.equal(minerKey);
                         }
                     });
@@ -1419,7 +1415,7 @@ describe("Collateral Auctions Contract", function () {
                         treasuryFinalBal, finalSupply, events, initialTodayStorage;
                     beforeEach(async function () {
                         const auctionStorage = new MinerCollateralAuctionStorage(
-                                                    ... (await cAuctions.connect(addr1).collateralAuction(auctionIndex)));
+                                                    ... (await auctions.connect(addr1).collateralAuction(auctionIndex)));
                         // override non-local
                         const highestBid = auctionStorage.highestBid;
                         distValues = ownerCappedDistCredit(highestBid);
@@ -1439,7 +1435,7 @@ describe("Collateral Auctions Contract", function () {
                     // TODO -- this is failing because collateral Auctions is not whitelisted in nft controller
                     it("should emit GenftNewClaim event when msg.sender is auction non-owner, nft option=true", async function () {
                          // transfer the auction
-                        let myTx = await cAuctions.connect(addr2).transfer(auctionIndex, ruAccess, acct, beneficiary, 1);
+                        let myTx = await auctions.connect(addr2).transfer(auctionIndex, ruAccess, acct, beneficiary, 1);
 
                         // get events
                         let txReceipt = await myTx.wait();
@@ -1455,7 +1451,7 @@ describe("Collateral Auctions Contract", function () {
 
                         const block = (await ethers.provider.getBlock("latest"));
 
-                        const expectedSender = cAuctions.address;
+                        const expectedSender = auctions.address;
     //                    const expectedIndex =  0;
                         const expectedReadyBlock = block.number + GENFT_READY_BLOCKS;
 
@@ -1468,7 +1464,7 @@ describe("Collateral Auctions Contract", function () {
 
                     it("should NOT emit GenftNewClaim event when msg.sender is auction owner, nft option=true", async function () {
                          // transfer the auction
-                        let myTx = await cAuctions.connect(addr1).transfer(auctionIndex, ruAccess, acct, beneficiary, 1);
+                        let myTx = await auctions.connect(addr1).transfer(auctionIndex, ruAccess, acct, beneficiary, 1);
 
                         // get events
                         let txReceipt = await myTx.wait();
@@ -1487,7 +1483,7 @@ describe("Collateral Auctions Contract", function () {
 
                     it("should NOT emit GenftNewClaim event when when msg.sender is auction owner, nft option=false", async function () {
                          // transfer the auction
-                        let myTx = await cAuctions.connect(addr2).transfer(auctionIndex, ruAccess, acct, beneficiary, 0);
+                        let myTx = await auctions.connect(addr2).transfer(auctionIndex, ruAccess, acct, beneficiary, 0);
 
                         // get events
                         let txReceipt = await myTx.wait();
@@ -1505,7 +1501,7 @@ describe("Collateral Auctions Contract", function () {
 
                     it("should NOT emit GenftNewClaim event when when msg.sender is auction non-owner, nft option=false", async function () {
                          // transfer the auction
-                        let myTx = await cAuctions.connect(addr2).transfer(auctionIndex, ruAccess, acct, beneficiary, 0);
+                        let myTx = await auctions.connect(addr2).transfer(auctionIndex, ruAccess, acct, beneficiary, 0);
 
                         // get events
                         let txReceipt = await myTx.wait();
