@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.23;
+pragma solidity 0.8.26;
 
 /**
  * @dev Standard ERC1618 Errors
@@ -52,9 +52,9 @@ interface IERC1618Errors {
     error ERC1618InvalidOwner(address owner);
 
     /**
-     * @dev Indicates that the supply.genius overflowed (85 bits) or the unminted
+     * @dev Indicates that the supply.normal overflowed (85 bits) or the unminted
      * supply overflowed (86 bits).  Note that the supply accounts values have
-     * bit sizes 85, 85, and 86 for supply accounts genius, mining, and exiled,
+     * bit sizes 85, 85, and 86 for supply accounts normal, mining, and exiled,
      * respectively.
      */
     error ERC1618Overflow();
@@ -92,7 +92,7 @@ interface IERC1618Errors {
      */
     error ERC1618EntryNotBalanced();
 
-    // With Batched accounting, when the Genius Supply will be modified, an
+    // With Batched accounting, when the Normal Supply will be modified, an
     // account must be specified the debit or credit its balance.
     error ERC1618EntryGeniusRequiresAccount();
 
@@ -108,4 +108,5 @@ interface IERC1618Errors {
     error ERC1618InvalidSystemAddress();
 
 
+    error ERC1618EntryNormalRequiresAccount();
 }

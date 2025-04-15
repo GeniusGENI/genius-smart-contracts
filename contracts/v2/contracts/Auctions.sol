@@ -363,6 +363,7 @@ contract Auctions is GeniusCore {
 //            auction.highestBid = uint80(_bid);
 //        }
 
+
         // STEP 3: accept the first bid amount!  There is no need to set the
         // highest bid because it was already set by the Miners contract when
         // the owner initially offered the Miner for auction.
@@ -571,7 +572,6 @@ contract Auctions is GeniusCore {
         //   will revert.
         // - Auction must be in progress with active bids (`endingOn` is not 0)
         // - Auction must have ended
-
         if (block.timestamp < auction.endingOn) {
             revert EAuctionInProgress();
         }
@@ -584,7 +584,10 @@ contract Auctions is GeniusCore {
         if (msg.sender != auction.highestBidder
             && (block.timestamp < auction.endingOn + 1 days) ) {
                 revert EUnauthorized();
-        }
+            }
+
+            // TODO:
+            // Add the Registered User in the first CCC!
 
 // Transfer Option 1: set the Registered User to have access
 // Transfer Option 2: set a Rewards Beneficiary
@@ -753,6 +756,9 @@ contract Auctions is GeniusCore {
             uint256 phiNpow2 = amount * PHI_NPOW_2;
             uint256 phiNpow4 = amount * PHI_NPOW_4;
 
+// TODO: gas optimization
+// Convert this to the the OWNER receiving the bias atomic unit (currently, Revenue
+// receives any extra unit).
             dist = OwnerCappedDistGenius({
                 owner: phiNpow2 / PHI_PRECISION,
                 exile: phiNpow2 / PHI_PRECISION,

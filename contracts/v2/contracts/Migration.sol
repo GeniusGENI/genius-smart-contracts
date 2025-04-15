@@ -1,10 +1,41 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2023. All Rights Reserved.
-pragma solidity 0.8.23;
+// Genius (C) 2023-2024. All Rights Reserved.
+pragma solidity 0.8.26;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "./Core.sol";
 import "./LibGenius.sol";
+
+/*******************************************************************************
+ *
+ * Exodus Wish List
+ *
+ * 1 -- For people who do not get to burn their tokens on time, Special Access
+ *      people can "report" a balance ANY TIME before the deadline.  When the
+ *      deadline comes, MIN(reported balance, deadline balance) can still be
+ *      claimed by the user or the reporter/claimer :)
+ *
+ *      Reporter gets 10% of the tokens!
+ *
+ *      Claimer gets the other 10% of the tokens!
+ *
+ * 2 -- Allow the "crowd" to unlock miners for people?  They gotta get something
+ *      for doing that tho... some of the principal? ;x  It can be done!
+ *
+ * 3 -- Is there a way to "report" a Miner that hasn't been registered?
+ *      Maybe someone can "upgrade" a miner for someone else?
+ *      *AND* if they registered the miner (without the original account owner
+ *      registering it after them!), then they reserve the ability to be the
+ *      one to "unlock" the miner.  Unlocking the Miner will set them (the non-
+ *      account owner) as the Beneficiary to the rewards.  So ya, the person
+ *      better do it!!!
+ *
+ * 4 -- Calendar Summary migrations -- need a special reward to people for doing
+ *      that shiz... maybe for each one they do, they get extra GENI, the "first
+ *      right of refusal" to Mine a Genius v2 day before the deadline (of course,
+ *      new/end miners will get precendence).
+ *
+ ******************************************************************************/
 
 // TODO: put this into the new ERC Standard for Genius.
 //
@@ -774,7 +805,7 @@ struct PackedUnlockMinersBatch {
                 era: false,
                 exodus: false,
                 allowReserved: false,
-                lemClaimed: miner.lemClaimDay > 0,
+                lemClaimed: miner.rsPremiumDay > 0,
                 nonTransferable: false,
                 ruAccess: (registeredUser != address(0)),
                 auction: false,
@@ -799,7 +830,9 @@ struct PackedUnlockMinersBatch {
                 miner.premiumStart / PREMIUM_NEW_CONVERSION)),
 
             reserved: LibGenius.MinerReserved({
-                lemClaimDay: miner.lemClaimDay,
+                rsPremiumDay: miner.rsPremiumDay,
+// TODO: set creation data
+                creation: 0,
                 reserved: 0
             }),
 
