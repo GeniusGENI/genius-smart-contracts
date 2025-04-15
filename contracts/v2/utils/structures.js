@@ -1,4 +1,6 @@
 const {BigNumber} = require('ethers');
+const { NULL_ADDRESS }
+        = require("./constants.js");
 
 class PackedNewGeniusMiner {
   constructor(token, amount, beneficiary, flags, promiseDays, unused1, coAccess, unused2) {
@@ -60,15 +62,54 @@ class ERC1618Supply {
 }
 
 class MinerAuctionStorage {
-  constructor(owner, minerKey, endingOn, unused, highestBidder, highestBid, totalBids) {
-    this.owner = owner;
-    this.minerKey = minerKey;
-    this.endingOn = endingOn;
-    this.unused = unused;
-    this.highestBidder = highestBidder;
-    this.highestBid = highestBid;
-    this.totalBids = totalBids;
-  }
+    constructor(owner = NULL_ADDRESS,
+                minerKey = 0,
+                endingOn = 0,
+                unused = 0,
+                highestBidder = NULL_ADDRESS,
+                highestBid = 0,
+                totalBids = 0,
+                amountClaimed = 0,
+                unusedTwo = 0
+                ) {
+
+        this.owner = owner;
+        this.highestBidder = highestBidder;
+        this.minerKey = BigNumber.from(minerKey);
+        this.endingOn = BigNumber.from(endingOn);
+        this.unused = BigNumber.from(unused);
+        this.highestBid = BigNumber.from(highestBid);
+        this.totalBids = BigNumber.from(totalBids);
+        this.amountClaimed = BigNumber.from(amountClaimed);
+        this.unusedTwo = BigNumber.from(unusedTwo);
+    }
+
+    // Function to validate Ethereum addresses
+    validateAddress(value) {
+        if (ethers.utils.isAddress(value)) {
+            return value;
+        } else {
+            throw new Error(`Invalid address: ${value}`);
+        }
+    }
+
+    // Setter for owner with validation
+    set owner(value) {
+        this._owner = this.validateAddress(value);
+    }
+
+//    get owner() {
+//        return this._owner;
+//    }
+
+    // Setter for highestBidder with validation
+    set highestBidder(value) {
+        this._highestBidder = this.validateAddress(value);
+    }
+
+//    get highestBidder() {
+//        return this._highestBidder;
+//    }
 }
 
 class OwnerCappedDistGenius {
@@ -309,19 +350,75 @@ class OwnerCappedDistCredit {
 
 }
 
+const { ethers } = require("ethers");
 
 class MinerCollateralAuctionStorage {
-  constructor(highestBidder, highestBid, biddingFees, totalBids, endingOn, minerKey, owner, collateral) {
-    this.highestBidder = highestBidder;
-    this.highestBid = highestBid;
-    this.biddingFees = biddingFees;
-    this.totalBids = totalBids;
-    this.endingOn = endingOn;
-    this.minerKey = minerKey;
-    this.owner = owner;
-    this.collateral = collateral;
-  }
+    constructor(
+        highestBidder = ethers.constants.AddressZero,
+        highestBid = ethers.BigNumber.from(0),
+        biddingFees = ethers.BigNumber.from(0),
+        totalBids = 0,
+        endingOn = ethers.BigNumber.from(0),
+        minerKey = 0,
+        owner = ethers.constants.AddressZero,
+        collateral = ethers.constants.AddressZero,
+        amountClaimed = ethers.BigNumber.from(0),
+        unusedTwo = ethers.BigNumber.from(0)
+    ) {
+        this._highestBidder = this.validateAddress(highestBidder);
+        this.highestBid = ethers.BigNumber.from(highestBid);
+        this.biddingFees = ethers.BigNumber.from(biddingFees);
+        this.totalBids = totalBids;
+        this.endingOn = ethers.BigNumber.from(endingOn);
+        this.minerKey = minerKey;
+        this._owner = this.validateAddress(owner);
+        this._collateral = this.validateAddress(collateral);
+        this.amountClaimed = ethers.BigNumber.from(amountClaimed);
+        this.unusedTwo = ethers.BigNumber.from(unusedTwo);
+    }
+
+    // Validate Ethereum address
+    validateAddress(value) {
+        if (ethers.utils.isAddress(value)) {
+            return value;
+        } else {
+            throw new Error(`Invalid address: ${value}`);
+        }
+    }
+
+    // Setter for highestBidder with validation
+    set highestBidder(value) {
+        this._highestBidder = this.validateAddress(value);
+    }
+
+    // Getter for highestBidder
+//    get highestBidder() {
+//        return this._highestBidder;
+//    }
+
+    // Setter for owner with validation
+    set owner(value) {
+        this._owner = this.validateAddress(value);
+    }
+
+    // Getter for owner
+//    get owner() {
+//        return this._owner;
+//    }
+
+    // Setter for collateral with validation
+    set collateral(value) {
+        this._collateral = this.validateAddress(value);
+    }
+
+    // Getter for collateral
+//    get collateral() {
+//        return this._collateral;
+//    }
 }
+
+module.exports = MinerCollateralAuctionStorage;
+
 
 class MinerCredit {
   constructor(collateral = '0x0000000000000000000000000000000000000000', creditIssueRate = 0) {
@@ -401,6 +498,55 @@ class PpsCalculationParams {
   }
 }
 
+class PackedNewGeniusMinerMeta {
+    constructor(owner = null, credit = null) {
+        if (owner && !ethers.utils.isAddress(owner)) {
+            throw new Error('Invalid address');
+        }
+        this.owner = owner;
+        this.credit = credit ? BigNumber.from(credit) : null;
+    }
+}
+
+
+class TrustStorage {
+    constructor(trustee = ethers.constants.AddressZero, status = 0, replacedOn = ethers.BigNumber.from(0)) {
+        this.setTrustee(trustee);
+        this.status = status;        // uint8 type in Solidity
+        this.replacedOn = replacedOn; // uint40 type in Solidity
+    }
+
+    // Method to set the trustee address with validation
+    setTrustee(trustee) {
+        if (!ethers.utils.isAddress(trustee)) {
+            throw new Error('Invalid Ethereum address');
+        }
+        this.trustee = trustee;
+    }
+
+    // Method to represent the object as a string (for debugging/logging)
+    toString() {
+        return `TrustStorage(trustee: ${this.trustee}, status: ${this.status}, replacedOn: ${this.replacedOn.toString()})`;
+    }
+}
+
+class MinerOwnershipStorage {
+    constructor(
+        trust = new TrustStorage(),
+        nextMinerKey = 0,
+        minerCount = 0
+    ) {
+        this.trust = trust;              // TrustStorage type in Solidity
+        this.nextMinerKey = ethers.BigNumber.from(nextMinerKey); // uint24 type in Solidity
+        this.minerCount = ethers.BigNumber.from(minerCount);    // uint24 type in Solidity
+    }
+
+    // Method to represent the object as a string (for debugging/logging)
+    toString() {
+        return `MinerOwnershipStorage(trust: ${this.trust.toString()}, nextMinerKey: ${this.nextMinerKey.toString()}, minerCount: ${this.minerCount.toString()})`;
+    }
+}
+
 
 module.exports = {
   PackedNewGeniusMiner,
@@ -429,4 +575,7 @@ module.exports = {
   BasicShareStorage,
   RewardSummary,
   PpsCalculationParams,
+  PackedNewGeniusMinerMeta,
+  TrustStorage,
+  MinerOwnershipStorage
 };
