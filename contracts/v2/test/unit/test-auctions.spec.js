@@ -45,12 +45,6 @@ describe("Auctions Contract", function () {
         controller = myContracts.v2.genftContractV2;
         editionContractV2 = myContracts.v2.editionContractV2;
 
-//        auctions = await hre.ethers.getContractFactory('contracts/v2/contracts/AuctionsUnified.sol:AuctionsUnified', {signer: owner});
-//        auctions = await auctions.deploy();
-//        await auctions.deployed();
-
-//        console.log(auctions.address)
-
         // mint free genius
         await genius.connect(owner).mintFree();
         await genius.connect(addr1).mintFree();
