@@ -588,12 +588,7 @@ contract Auctions is GeniusCore {
             revert EAuctionEnded();
         }
 
-        uint256 step = (PHI_PRECISION * PHI_PRECISION) / (PHI * 1000);
-        uint256 minBid = (auction.highestBid * (PHI_PRECISION + step) + (PHI_PRECISION - 1)) / PHI_PRECISION;
-
-        if (_bid < minBid) {
-            revert EMustBidHigher();
-        }
+        uint256 minBid = _getMinBid(auction.highestBid);
 
         // STEP 2A: if someone placed the maximum possible bid, then allow them
         // to automatically win the auction.  This is done by setting the end
@@ -615,7 +610,7 @@ contract Auctions is GeniusCore {
         }
 
         // STEP 3: update the auction's highest bid(der)
-        // if (_bid > auction.highestBid) {
+        if (_bid > minBid) {
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea :(
             address priorBidder = auction.highestBidder;
@@ -676,10 +671,10 @@ contract Auctions is GeniusCore {
 
             emit AuctionBid(auction.owner, auction.minerKey, priorBidder,
                 msg.sender, uint80(_bid), auction.endingOn);
-        // }
-        // else {
-        //     revert EMustBidHigher();
-        // }
+        }
+        else {
+            revert EMustBidHigher();
+        }
     }
 
     /**
@@ -948,6 +943,16 @@ contract Auctions is GeniusCore {
         }
         else {
             treasury = updateTreasuryCache(_treasury);
+        }
+    }
+
+    function _getMinBid(uint80 highestBid) internal pure returns (uint256 minBid) {
+        unchecked {
+            // Computes 1/(PHI * 1000) scaled to PHI_PRECISION (1e27)
+            uint256 step = (PHI_PRECISION * PHI_PRECISION) / (PHI * 1000);
+            
+            // Calculates highestBid * 1.000618 (0.0618% increase)
+            minBid = (highestBid * (PHI_PRECISION + step) + (PHI_PRECISION - 1)) / PHI_PRECISION;
         }
     }
 

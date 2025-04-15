@@ -498,15 +498,10 @@ function newBid(uint256 index, uint256 _bid)
          * No power-of-2 operations here. (https://github.com/GeniusGENI/gsfc/issues/916)
          */
 
-        uint256 step = (PHI_PRECISION * PHI_PRECISION) / (PHI * 1000);
-        uint256 minBid = (auction.highestBid * (PHI_PRECISION + step) + (PHI_PRECISION - 1)) / PHI_PRECISION;
-
-        if (_bid < minBid) {
-            revert EMustBidHigher();
-        }
+        uint256 minBid = _getMinBid(auction.highestBid);
 
         // STEP 3: update the auction's highest bid(der)
-        // if (_bid > auction.highestBid) {
+        if (_bid > minBid) {
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea versus reading packed variables :(
             address priorBidder = auction.highestBidder;
@@ -519,8 +514,8 @@ function newBid(uint256 index, uint256 _bid)
             unchecked {
                 // We add 1 so that the amount received is at least 1.  Without
                 // this addition, it's possible that the user receives 0 tokens.
-                // ~0.1% will go to the Collateral Vault
-                receiving = auction.highestBid * 999 / 1000 + 1;
+                // ~0.01% will go to the Collateral Vault
+                receiving = auction.highestBid * 9999 / 10000 + 1;
 
                 // Keep track of the total amount of collateral that is not
                 // returned to the prior bidder.  This will be transferred to
@@ -565,10 +560,10 @@ function newBid(uint256 index, uint256 _bid)
                 uint104(_bid),
                 auction.endingOn
             );
-        // }
-        // else {
-        //     revert EMustBidHigher();
-        // }
+        }
+        else {
+            revert EMustBidHigher();
+        }
     }
 
     function transfer(
@@ -747,6 +742,16 @@ function newBid(uint256 index, uint256 _bid)
                 collateralAuction[index] = collateralAuction[length - 1];
             }
             collateralAuction.pop();
+        }
+    }
+
+    function _getMinBid(uint104 highestBid) internal pure returns (uint256 minBid) {
+        unchecked {
+            // Computes 1/(PHI * 1000) scaled to PHI_PRECISION (1e27)
+            uint256 step = (PHI_PRECISION * PHI_PRECISION) / (PHI * 1000);
+            
+            // Calculates highestBid * 1.000618 (0.0618% increase)
+            minBid = (highestBid * (PHI_PRECISION + step) + (PHI_PRECISION - 1)) / PHI_PRECISION;
         }
     }
 
