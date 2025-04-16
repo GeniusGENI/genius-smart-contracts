@@ -348,7 +348,7 @@ interface IMinersAccess is IMinersPublic {
 
     function auctionCancel(address owner, uint256 key) external;
     function auctionMiningTransfer(address owner, uint256 key, address receiver)
-        external returns(uint24 nextMinerKey);
+        external returns(uint24 nextMinerKey, uint256 weight);
 
     // Required for NFT Controller contract
 // TODO: discuss: we may not need this at all... if v2 can successfully work with RRC / Editions / Etc :(

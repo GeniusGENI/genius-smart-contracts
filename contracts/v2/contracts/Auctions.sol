@@ -733,10 +733,20 @@ contract Auctions is GeniusCore {
         // STEP 2: who can end the auction right now?  For the first 24 hours,
         // only the original owner of the Miner may transfer -- this allows them
         // to set any transfer variables now instead of later :D
+        // Changed to the new specs BUG: there’s a mistake allowing the Miner’s owner to transfer the auction first.  
+        // Only the Auction’s highest bidder may transfer the auction within the first 24 hours.  Why?  
+        // Because they are the ones who are first permitted to create the Miner securely, allowing them the opportunity to specify Trustees.
         if (block.timestamp < auction.endingOn + 1 days) {
-            if (msg.sender != auction.owner) {
+            if (msg.sender != auction.highestBidder) {
                 revert EUnauthorized();
             }
+        }
+
+        (uint24 nextMinerKey, uint256 weight) = _v2miners.auctionMiningTransfer(
+            auction.owner,
+            auction.minerKey,
+            auction.highestBidder
+        );
 
             // TODO:
             // Add the Registered User in the first CCC!
@@ -744,12 +754,12 @@ contract Auctions is GeniusCore {
 // Transfer Option 1: set the Registered User to have access
 // Transfer Option 2: set a Rewards Beneficiary
 // Transfer Option 3: set a Co-Access account for the Miner
-        }
+        
         // Since we are beyond the first day, anyone is allowed to transfer
 
         // STEP 3: calculate and distribute the auction's winnings
         OwnerCappedDistGenius memory dist
-            = _ownerCappedDistGenius(auction.highestBid);
+            = _ownerCappedDistGenius(auction.highestBid, weight);
 // TODO: this is the net amount to be removed from the exiled supply
 
         // NOTE: Since the supply is coming *from* the Exiled Supply, the net
@@ -823,11 +833,12 @@ contract Auctions is GeniusCore {
             auction.highestBidder,
 
             // FINALLY: handle ownership transfer; returns the Next Miner Key
-            _v2miners.auctionMiningTransfer(
-                auction.owner,
-                auction.minerKey,
-                auction.highestBidder
-            ),
+            // _v2miners.auctionMiningTransfer(
+            //     auction.owner,
+            //     auction.minerKey,
+            //     auction.highestBidder
+            // ),
+            nextMinerKey,
 
             auction.highestBid,
             uint80(dist.owner),
@@ -884,7 +895,7 @@ contract Auctions is GeniusCore {
      * Genius economy.
      */
 // TODO: move to Lib Genius
-    function _ownerCappedDistGenius(uint256 amount)
+    function _ownerCappedDistGenius(uint256 amount, uint256 weight)
         internal pure returns(OwnerCappedDistGenius memory dist)
     {
 //        uint256 rtd = auction.highestBid - auction.firstBid;
@@ -897,20 +908,26 @@ contract Auctions is GeniusCore {
         // Overflow not possible since amount is capped in the calling function
         // (maxvalue = 2^104-1 * 10^27 = ~193 bits
         unchecked {
-            uint256 phiNpow1 = amount * PHI_NPOW_1;
-            uint256 phiNpow4 = amount * PHI_NPOW_4;
+            // uint256 phiNpow1 = amount * PHI_NPOW_1;
+            // uint256 phiNpow4 = amount * PHI_NPOW_4;
+
+            uint256 penaltyNumerator = PHI_NPOW_3 * (weight + (618 * 10**24)); // 0.618 in 1e27 term
+            uint256 penalty = penaltyNumerator / PHI_PRECISION / PHI_PRECISION;
+            uint256 ownerAmount = (amount * (PHI_PRECISION - penalty)) / PHI_PRECISION;
+            uint256 treasuryAmount = (amount * PHI_NPOW_4) / PHI_PRECISION;
+            uint256 revenueAmount = amount - ownerAmount - treasuryAmount;
 
 // TODO: gas optimization
 // Convert this to the the OWNER receiving the bias atomic unit (currently, Revenue
 // receives any extra unit).
             dist = OwnerCappedDistGenius({
-                owner: phiNpow1 / PHI_PRECISION,
-                exile: phiNpow1 / PHI_PRECISION,
-                treasury: phiNpow4 / PHI_PRECISION,
+                owner: ownerAmount,
+                exile: ownerAmount,
+                treasury: treasuryAmount,
                 // Prioritize `revenue` by giving it the remainder, which will
                 // be a number slightly larger than its proper share, due to
                 // non-floating numbers in solidity.
-                revenue: amount - ((phiNpow1 << 1) + phiNpow4) / PHI_PRECISION
+                revenue: revenueAmount
             });
         }
     }

@@ -541,7 +541,7 @@ contract Miners is GeniusCore {
 // TODO: we may have a pretty useful packed struct pair: _owner/_key
 // TODO: AHHHH yes, we can definitely 'internalize' a DRY _miningTransfer() :)
     function auctionMiningTransfer(address owner, uint256 key, address receiver)
-        external returns(uint24 nextMinerKey)
+        external returns(uint24 nextMinerKey, uint256 weight)
     {
 // TODO: non reentrant?
         if (
@@ -605,6 +605,9 @@ contract Miners is GeniusCore {
         // FINALLY: delete the owner's miner using local (internal) function:)
         minerStorage[receiver][nextMinerKey] = miner;
         delete minerStorage[owner][key];
+
+        uint80 prevMinerShares = uint80(miner.share & 0xFFFFFFFFFFFFFFFFFFFF);
+        weight = _v2calendar.shareWeight(uint256(prevMinerShares));
 
         // Return to the Auction contract, which will emit the log :)
 // TODO: finish implementing handle miner ownership transfer...
