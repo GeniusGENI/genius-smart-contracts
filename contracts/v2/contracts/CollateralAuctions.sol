@@ -430,7 +430,7 @@ contract CollateralAuctions is GeniusCore {
 // TODO: need firstBid that is a PERMIT!
 // ...and the DAI permit :)
 
-function newBid(uint256 index, uint256 _bid)
+    function newBid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
 // TODO: implement the max bid!  Is a bid amount of the max of 104 bits for any
@@ -476,7 +476,9 @@ function newBid(uint256 index, uint256 _bid)
          *   - PHI_PRECISION = 1e27
          *   - PHI = 1618033988749894848204586834
          * Compute step = (PHI_PRECISION^2) / (PHI * 1000)
-         *        = (1e54) / (1618033988749894848204586834 * 1000) = 1e54 / 1618033988749894848204586834000 ≈ 618033988749894848 (0.618033988749894848 in 1e18)
+         *        = (1e54) / (1618033988749894848204586834 * 1000) 
+         *        = 1e54 / 1618033988749894848204586834000
+         *        ≈ 618033988749894848 (0.618033988749894848 in 1e18 precision)
          * Compute minBid = (Highest Bid * (PHI_PRECISION + step) + (PHI_PRECISION - 1)) / PHI_PRECISION
          *        = (50436270315070708793879195 * (1e27 + 618033988749894848) + 1e27-1) / 1e27
          *        = (50436270315070708793879195 * 1000618033988749894848204586834 + 999999999999999999999999999) / 1e27
@@ -497,7 +499,11 @@ function newBid(uint256 index, uint256 _bid)
          * No power-of-2 operations here. (https://github.com/GeniusGENI/gsfc/issues/916)
          */
 
-        uint256 minBid = _getMinBid(auction.highestBid);
+        uint256 minBid;
+        unchecked {
+            minBid = (auction.highestBid * MIN_BID_MULTIPLIER + MIN_BID_MULTIPLIER_DENOMINATOR - 1) / MIN_BID_MULTIPLIER_DENOMINATOR;
+
+        }
 
         // STEP 3: update the auction's highest bid(der)
         if (_bid > minBid) {
