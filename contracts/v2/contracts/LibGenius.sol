@@ -178,6 +178,7 @@ error EClaimDoesNotExist();
 error EAlreadyClaimed();
 error EClaimNotReady();
 error EClaimExpired();
+error ENotEnoughWeight();
 
 //error ESaltIsZero();
 //error EEditionAddress();
@@ -1072,6 +1073,13 @@ uint8 constant MINER_TRUSTEE_REPLACED = 4;
 
 uint64 constant TRUST_PARAM_AUTO_ACCEPT = 2 ** 0;
 uint64 constant TRUST_PARAM_MINER_BASIS = 2 ** 1;
+
+/**
+ * @dev Minimum Bid calculations as per new specs
+ */
+
+uint256 constant MIN_BID_MULTIPLIER = 1000618; // Represents 1.000618
+uint256 constant MIN_BID_MULTIPLIER_DENOMINATOR = 1000000;
 
 /**
  * @dev The different types of Active Reward contexts for LibGenius'

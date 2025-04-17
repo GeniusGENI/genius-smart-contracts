@@ -304,15 +304,14 @@ contract CollateralAuctions is GeniusCore {
         auction.minerKey = uint24(minerKey);
         // Remember: {auctionOfferMiner} will revert if the collateral vault is
         // not actively issuing credit for the collateral token.
-        (uint256 firstBid, ) = _v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
+        auction.highestBid = uint104(_v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
             owner: msg.sender,
             key: uint24(minerKey),
 // Set to 0 for now to have the code compile -- will need to update this contract to mimick
 // Auctions.sol ! //uint72(permitExpiration),
             permitExpiration: 0,
             token: token
-        }));
-        auction.highestBid = uint104(firstBid);
+        })));
 
 //        msg.sender,
 //            minerKey, token));

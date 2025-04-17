@@ -30,28 +30,41 @@ describe("CollateralAuctions",  () => {
     await geniusV2.connect(minerOwner).mintFree();
     await geniusV2.connect(bidder).mintFree();
 
-    const params = {
-      token: geniusV2.address,  // Using GENI token
-      amount: 1000 * 10**9,  // 1000 GENI (9 decimal places)
-      beneficiary: ethers.constants.AddressZero,  // No beneficiary
-      flags: 0,  // No special flags
-      promiseDays: 100,  // Number of days promised
-      unused1: 0,  // Required by struct but unused
-      coAccess: ethers.constants.AddressZero  // No co-access
-    };
-  
-    const meta = {
-      owner: minerOwner.address,
-      credit: 0  // No credit since using GENI directly
-    };
+    // Create the miners
+    console.log("Creating 100 miners...");
 
-        // Create the miner
-    const tx = await minersV2.connect(minerOwner).newGeniusMiner(
-      params,
-      meta,
-      ethers.constants.HashZero  // No comment
-    );
-    await tx.wait();
+    //creating 100 miners
+    for (let i = 0; i < 100; i++) {
+      const params = {
+        token: geniusV2.address,  // Using GENI token
+        amount: ethers.utils.parseUnits("1000", 9),  // 1000 GENI (9 decimals)
+        beneficiary: ethers.constants.AddressZero,
+        flags: 0,
+        promiseDays: 100,
+        unused1: 0,
+        coAccess: ethers.constants.AddressZero
+      };
+    
+      const meta = {
+        owner: minerOwner.address,
+        credit: 0
+      };
+    
+      try {
+        const tx = await minersV2.connect(minerOwner).newGeniusMiner(
+          params,
+          meta,
+          ethers.constants.HashZero
+        );
+        await tx.wait();
+      } 
+      catch (err) {
+        console.error(`Failed to create miner ${i + 1}:`, err);
+        break;
+      }
+    }
+    
+    console.log("Miners created successfuly!!");
 
     // Increment time by 10 days
     await ethers.provider.send("evm_increaseTime", [10 * 24 * 60 * 60]);
@@ -93,28 +106,39 @@ describe("CollateralAuctions",  () => {
     await geniusV2.connect(minerOwner).mintFree();
     await geniusV2.connect(bidder).mintFree();
 
-    const params = {
-      token: geniusV2.address,  // Using GENI token
-      amount: 1000 * 10**9,  // 1000 GENI (9 decimal places)
-      beneficiary: ethers.constants.AddressZero,  // No beneficiary
-      flags: 0,  // No special flags
-      promiseDays: 100,  // Number of days promised
-      unused1: 0,  // Required by struct but unused
-      coAccess: ethers.constants.AddressZero  // No co-access
-    };
-  
-    const meta = {
-      owner: minerOwner.address,
-      credit: 0  // No credit since using GENI directly
-    };
+    // Create the miners
+    console.log("Creating 100 miners...");
 
-        // Create the miner
-    const tx = await minersV2.connect(minerOwner).newGeniusMiner(
-      params,
-      meta,
-      ethers.constants.HashZero  // No comment
-    );
-    await tx.wait();
+    //creating 100 miners
+    for (let i = 0; i < 100; i++) {
+      const params = {
+        token: geniusV2.address,  // Using GENI token
+        amount: ethers.utils.parseUnits("1000", 9),  // 1000 GENI (9 decimals)
+        beneficiary: ethers.constants.AddressZero,
+        flags: 0,
+        promiseDays: 100,
+        unused1: 0,
+        coAccess: ethers.constants.AddressZero
+      };
+    
+      const meta = {
+        owner: minerOwner.address,
+        credit: 0
+      };
+    
+      try {
+        const tx = await minersV2.connect(minerOwner).newGeniusMiner(
+          params,
+          meta,
+          ethers.constants.HashZero
+        );
+        await tx.wait();
+      } 
+      catch (err) {
+        console.error(`Failed to create miner ${i + 1}:`, err);
+        break;
+      }
+    }
     
     // const miner = await minersV2.minerStorage(minerOwner.address, 0);
     // console.log('Miner details:', miner);
@@ -155,7 +179,7 @@ describe("CollateralAuctions",  () => {
     const requestTokensNewBidder = await dai.connect(newBidder).requestTokens();
     await requestTokensNewBidder.wait();
 
-    // increase the new bid more than (0.0618%)
+    // increase the new bid by (0.0618%)
     const newBidIncrease = BigInt(bidAmount) * BigInt(1000618n) / BigInt(1000000n)
 
     const approveTxNewBidder = await dai.connect(newBidder).approve(collateralAuctions.address, BigInt(newBidIncrease) + BigInt(100));
@@ -181,28 +205,39 @@ describe("CollateralAuctions",  () => {
     await geniusV2.connect(minerOwner).mintFree();
     await geniusV2.connect(bidder).mintFree();
 
-    const params = {
-      token: geniusV2.address,  // Using GENI token
-      amount: 1000 * 10**9,  // 1000 GENI (9 decimal places)
-      beneficiary: ethers.constants.AddressZero,  // No beneficiary
-      flags: 0,  // No special flags
-      promiseDays: 100,  // Number of days promised
-      unused1: 0,  // Required by struct but unused
-      coAccess: ethers.constants.AddressZero  // No co-access
-    };
-  
-    const meta = {
-      owner: minerOwner.address,
-      credit: 0  // No credit since using GENI directly
-    };
+    // Create the miners
+    console.log("Creating 100 miners...");
 
-        // Create the miner
-    const tx = await minersV2.connect(minerOwner).newGeniusMiner(
-      params,
-      meta,
-      ethers.constants.HashZero  // No comment
-    );
-    await tx.wait();
+    //creating 100 miners
+    for (let i = 0; i < 100; i++) {
+      const params = {
+        token: geniusV2.address,  // Using GENI token
+        amount: ethers.utils.parseUnits("1000", 9),  // 1000 GENI (9 decimals)
+        beneficiary: ethers.constants.AddressZero,
+        flags: 0,
+        promiseDays: 100,
+        unused1: 0,
+        coAccess: ethers.constants.AddressZero
+      };
+    
+      const meta = {
+        owner: minerOwner.address,
+        credit: 0
+      };
+    
+      try {
+        const tx = await minersV2.connect(minerOwner).newGeniusMiner(
+          params,
+          meta,
+          ethers.constants.HashZero
+        );
+        await tx.wait();
+      } 
+      catch (err) {
+        console.error(`Failed to create miner ${i + 1}:`, err);
+        break;
+      }
+    }
     
     // const miner = await minersV2.minerStorage(minerOwner.address, 0);
     // console.log('Miner details:', miner);
