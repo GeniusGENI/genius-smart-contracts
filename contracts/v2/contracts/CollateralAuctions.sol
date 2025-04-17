@@ -749,17 +749,7 @@ contract CollateralAuctions is GeniusCore {
             collateralAuction.pop();
         }
     }
-
-    function _getMinBid(uint104 highestBid) internal pure returns (uint256 minBid) {
-        unchecked {
-            // Computes 1/(PHI * 1000) scaled to PHI_PRECISION (1e27)
-            uint256 step = (PHI_PRECISION * PHI_PRECISION) / (PHI * 1000);
-            
-            // Calculates highestBid * 1.000618 (0.0618% increase)
-            minBid = (highestBid * (PHI_PRECISION + step) + (PHI_PRECISION - 1)) / PHI_PRECISION;
-        }
-    }
-
+    
     /***************************************************************************
      *
      * PRIVATE FUNCTIONALITY -- Abstract Contracts ONLY!!!
