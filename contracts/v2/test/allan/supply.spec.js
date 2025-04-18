@@ -66,6 +66,33 @@ describe("Local Deployment", function () {
     const gasEstimate = await supplyAccountingTest.estimateGas.supplyReturnTuple();
 
     console.log("Estimated Gas for supplyReturnTuple():", gasEstimate.toString());
-  })
+  });
+
+  it("gas estimate for saveSupply()", async function () {
+    let supplyAccountingData = {
+      normal: 100000000000000,
+      mining: 100000000000000,
+      exiled: 100000000000000,
+  }
+
+  const gasEstimate = await supplyAccountingTest.estimateGas.saveSupply(supplyAccountingData);
+
+  console.log("Estimated Gas for saveSupply():", gasEstimate.toString());
+  });
+
+  it("gas estimates for saveSupplyTuple()", async function () {
+
+    
+
+    let normal = 100000000000000;
+    let mining = 100000000000000;
+    let exiled = 100000000000000;
+
+    const gasEstimate = await supplyAccountingTest.estimateGas.saveSupplyTuple(normal, mining, exiled);
+
+    console.log("Estimated Gas for saveSupplyTuple():", gasEstimate.toString());
+  });
+
+
 
 });

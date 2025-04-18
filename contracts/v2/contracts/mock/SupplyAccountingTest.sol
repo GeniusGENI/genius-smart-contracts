@@ -16,6 +16,10 @@ contract SupplyAccountingTest {
         _saveSupply(s);
     }
 
+    function saveSupplyTuple(uint256 normal, uint256 mining, uint256 exiled) public {
+        _saveSupplyTuple(normal, mining, exiled);
+    }
+
     function _saveSupply(SupplyAccounting memory s) internal {
         // Extract the first 85 bits of each value
         // Pack the bits into _encapsulatedSupply
@@ -24,6 +28,17 @@ contract SupplyAccountingTest {
             _encapsulatedSupply = (s.normal & ((1 << 85) - 1))
                 | ((s.mining & ((1 << 85) - 1)) << 85)
                 | ((s.exiled & ((1 << 86) - 1)) << 170);
+        }
+    }
+
+    function _saveSupplyTuple(uint256 normal, uint256 mining, uint256 exiled) internal {
+        // Extract the first 85 bits of each value
+        // Pack the bits into _encapsulatedSupply
+// TODO: probably must better to use (supply & mask) << placement
+        unchecked {
+            _encapsulatedSupply = (normal & ((1 << 85) - 1))
+                | ((mining & ((1 << 85) - 1)) << 85)
+                | ((exiled & ((1 << 86) - 1)) << 170);
         }
     }
 
