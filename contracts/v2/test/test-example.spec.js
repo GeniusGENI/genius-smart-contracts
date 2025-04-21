@@ -12,8 +12,6 @@
  *
  ******************************************************************************/
 
-
-const hre = require('hardhat');
 const {beginCollateral} = require('../utils');
 const { ethers } = require("hardhat");
 const { expect } = require("chai");
@@ -28,7 +26,9 @@ describe('example', async () => {
         [owner, addr1, addr2, ...addrs] = await ethers.getSigners();
 
       // deploy all contracts
-      myContracts = await deployAll(false);
+      console.log("deploying...")
+      myContracts = await deployAll(true);
+      console.log("deployed...")
       genius = myContracts.v2.geniusContractV2;
 
       // snapshot of evm to save time. Do all intial setup before here
