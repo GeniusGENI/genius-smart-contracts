@@ -505,8 +505,13 @@ contract CollateralAuctions is GeniusCore {
 
         }
 
+        if (_bid < minBid) {
+            unchecked {
+                _bid = (auction.highestBid * MIN_BID_MULTIPLIER + MIN_BID_MULTIPLIER_DENOMINATOR - 1) / MIN_BID_MULTIPLIER_DENOMINATOR;
+            }
+        }
         // STEP 3: update the auction's highest bid(der)
-        if (_bid > minBid) {
+        // if (_bid > minBid) {
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea versus reading packed variables :(
             address priorBidder = auction.highestBidder;
@@ -565,10 +570,10 @@ contract CollateralAuctions is GeniusCore {
                 uint104(_bid),
                 auction.endingOn
             );
-        }
-        else {
-            revert EMustBidHigher();
-        }
+        // }
+        // else {
+        //     revert EMustBidHigher();
+        // }
     }
 
     function transfer(

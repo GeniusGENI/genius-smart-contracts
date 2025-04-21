@@ -424,11 +424,9 @@ contract Miners is GeniusCore {
         // STEP 1: verify that this Miner may be offered for auction
         LibGenius.MinerStorage memory miner
             = minerStorage[param.owner][param.key];
-        
-        uint256 shares = miner.share & MINER_SHARE_MASK_AMOUNT;
 
-        uint256 weight = _v2calendar.shareWeight(shares);
-        if(weight < 500) {
+        uint256 weight = _v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT);
+        if (weight < 500) {
             revert ENotEnoughWeight();
         }
 
