@@ -3,8 +3,9 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
 const {deployAllContracts} = require('../../utils/deployment');
+const { addDays } = require("../../../v1/scripts/helpers/misc-utils");
 
-describe("Local Deployment", function () {
+describe("Auction", function () {
 
   let contracts = {};
   let snapshotId;
@@ -70,9 +71,8 @@ describe("Local Deployment", function () {
     
         const miner = await minersV2.minerStorage(minerOwner.address, 0);
         console.log('Miner details:', miner);
-        
-        await ethers.provider.send("evm_increaseTime", [10 * 24 * 60 * 60]);
-        await ethers.provider.send("evm_mine");
+
+        await addDays(10);
     
         await expect(auctionsV2.connect(minerOwner).offerMiner(
           0,  // minerKey - using index 1
@@ -136,9 +136,8 @@ describe("Local Deployment", function () {
       }
       
       console.log("Miners created successfuly!!");
-  
-      await ethers.provider.send("evm_increaseTime", [10 * 24 * 60 * 60]);
-      await ethers.provider.send("evm_mine");
+      
+      await addDays(10);
   
       await expect(auctionsV2.connect(minerOwner).offerMiner(
         0,  // minerKey at first index.
@@ -190,8 +189,7 @@ describe("Local Deployment", function () {
       
       console.log("Miners created successfuly!!");
   
-      await ethers.provider.send("evm_increaseTime", [10 * 24 * 60 * 60]);
-      await ethers.provider.send("evm_mine");
+      await addDays(10);
 
       await expect(auctionsV2.connect(minerOwner).offerMiner(
         0,  // minerKey at first index.

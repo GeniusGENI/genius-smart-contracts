@@ -403,7 +403,7 @@ contract Miners is GeniusCore {
 //        uint40 trustPermitExpiration
 // NOTE: keep the 'firstBid' as uint256 -- because Collateral auctions will need
 // to cast to a larger size.
-    ) external returns(uint256 firstBid)  {
+    ) external returns(uint256 firstBid) {
 // TODO: non reentrant?  may not be necessary considering Auctions is calling this, and
 // auctions may be nonReentrant...
 
@@ -425,10 +425,9 @@ contract Miners is GeniusCore {
         LibGenius.MinerStorage memory miner
             = minerStorage[param.owner][param.key];
 
-        uint256 shares = miner.share & MINER_SHARE_MASK_AMOUNT;
-        uint256 weight = _v2calendar.shareWeight(shares);
+        uint256 weight = _v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT);
 
-        if(weight < 500) {
+        if (weight < 500) {
             revert ENotEnoughWeight();
         }
 

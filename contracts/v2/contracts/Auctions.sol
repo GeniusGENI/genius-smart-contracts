@@ -385,7 +385,6 @@ contract Auctions is GeniusCore {
 
         emit MinerAuctionOffered(msg.sender, auction.minerKey);
     }
-    
     /**
      * @notice Cancels the auction -- must have zero bids!  If this is a
      * privileged Genius contract, then we may cancel the auction if there are
