@@ -426,6 +426,7 @@ contract Miners is GeniusCore {
             = minerStorage[param.owner][param.key];
 
         uint256 weight = _v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT);
+
         if (weight < 500) {
             revert ENotEnoughWeight();
         }
