@@ -1,6 +1,8 @@
 #!/bin/bash
-PROJECT_DIR=~/dev/genius-v2
-WEB3_DIR=~/dev/gsfc-web3
+#! replace these with the path to your projects
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$SCRIPT_DIR/../genius-v2"
+WEB3_DIR="$SCRIPT_DIR/../gsfc-web3"
 LOCALHOST_URL="http://localhost:5173"
 echo "Starting Genius V2..."
 echo "Killing existing Hardhat and bun processes..."
