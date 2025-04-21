@@ -754,7 +754,6 @@ contract CollateralAuctions is GeniusCore {
             collateralAuction.pop();
         }
     }
-    
     /***************************************************************************
      *
      * PRIVATE FUNCTIONALITY -- Abstract Contracts ONLY!!!
