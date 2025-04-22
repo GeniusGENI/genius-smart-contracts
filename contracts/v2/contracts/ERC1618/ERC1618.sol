@@ -2,7 +2,6 @@
 pragma solidity 0.8.26;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
-// TODO -- consider making ERC1618 stripped of Genius
 import "../LibGenius.sol";
 
 /*******************************************************************************
@@ -104,16 +103,16 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
     // TODO -- I think this can be removed, but there are lots of notes that may want to be saved
     struct SupplyAccountingStorage {
-        // The Genius Supply's max storage size (with `overage`) is 85 bits.
+        // The Normal Supply's max storage size (with `overage`) is 85 bits.
         // If the digit precision is 18, then the maximum value is a little over
         // ~38.6 Million fungible tokens.  It is recommended to use a precision
-        // of 8 or 9 digits, maximum.  Using 9 digits gives a maximum Genius
+        // of 8 or 9 digits, maximum.  Using 9 digits gives a maximum Normal
         // Supply of ~38.6 Quintillion fungible tokens.
         // TODO: for the ERC1618 standard, this will simply be called the
         // "transferable" supply.  It is the supply that is transferable in only
         // 1 transaction.  The other supplies take more than 1 transaction:
         //
-        //      1. Genius Supply: requires only 1 transaction to transfer.
+        //      1. Normal Supply: requires only 1 transaction to transfer.
         //          Transfer time takes 1 network block.
         //      2. Mining Supply: requires 2-3 transactions to transfer.
         //          Transfer time can take 24-25 hours.
@@ -152,7 +151,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         //
         // If we keep this behavior (instead of what is proposed below), can we have an
         // implemented function:
-        //      {_lockExiledAndGenius}(A, B)
+        //      {_lockExiledAndNormal}(A, B)
         //      Moves the A tokens from the mining supply to the exiled supply and the
         //          B tokens from the mining supply to the normal supply.
         //
@@ -166,7 +165,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // https://lucid.app/lucidchart/4daebc97-9dfe-4fa4-9ff8-809f0e89eba6/edit?viewport_loc=-1640%2C-194%2C3154%2C1746%2C0_0&invitationId=inv_539d3c90-a214-4d57-bdd2-be6ee5d0e367
         //
         // which will remove a supply from the
-        // minted Genius Supply and put it into the exiled supply.  Note that
+        // minted Normal Supply and put it into the exiled supply.  Note that
         // there is also {_burn}, which simply removes from the normal supply and
         // affects the values of no other account.
         //
@@ -175,7 +174,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // This is the amount of bits that are allowed to go over the uint80
         // storage amount.
         //
-        // Bits 1-5: the Genius Supply's bits 81 through 85 (+5 bits extra)
+        // Bits 1-5: the Normal Supply's bits 81 through 85 (+5 bits extra)
         // Bits 6-10: the Mining Supply's bits 81 through 85 (+5 bits extra)
         // Bits 11-16: the Exiled Supply's bits 81 through 86 (+6 bits extra)
         uint16 overage;
@@ -453,12 +452,12 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * "Total supply = Total coins created - coins that have been burned (if
      * any).  It is comparable to outstanding shares in the stock market."
      *
-     * Therefore, this is sum of the following supplies: Genius and Mining.  In
+     * Therefore, this is sum of the following supplies: Normal and Mining.  In
      * the formula, below, the {virtualSupply} amount is removed because this is
      * a "virtual" supply of tokens that is represented by the deposit of other
      * tokens.  These virtual tokens are never part of the Total Supply.
      *
-     *      Genius Supply + Mining Supply - Virtual Supply
+     *      Normal Supply + Mining Supply - Virtual Supply
      *
      * For ERC1618, virtual supply is expected to be accounted in the contract
      * that implements this abstract or accounting in the contract supporting
@@ -488,7 +487,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * "The amount of coins that are circulating in the market and are in
      * public hands. It is analogous to the flowing shares in the stock market."
      *
-     * By definition, this is also an ERC1618's "total supply".  The Genius
+     * By definition, this is also an ERC1618's "total supply".  The Normal
      * Supply and the Mining Supply are both in circulation until the supply is
      * Exiled, where it will remain out of supply until it is extracted by a
      * Genius Miner.
@@ -1176,7 +1175,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
                 }
 
                 uint256 amount = _positive(j.normal);
-                // Overflow check on Genius Supply will be done with the ERC1618
+                // Overflow check on Normal Supply will be done with the ERC1618
                 // internal function.
                 if (j.normal < 0) {
                     // Overflow check required on balances
@@ -1290,7 +1289,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @param valueA is the amount that will go to Exile
      * @param valueB is the amount that will go to the user's account
      */
-    function _lockExiledAndGenius(address to, uint256 valueA, uint256 valueB)
+// TODO: it appears this is NOT USED.  So delete it, if that's the case...
+    function _lockExiledAndNormal(address to, uint256 valueA, uint256 valueB)
         internal notToSystem(to)
     {
         // STEP 1: check that account balances are sufficient.
@@ -1490,7 +1490,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
         if (from == address(0)) {
             SupplyAccounting memory s = supply();
-            // Overflow check required: The rest of the code assumes that the Genius supply never overflows
+            // Overflow check required: The rest of the code assumes that the Normal supply never overflows
             s.normal += value;
             _checkOverflow(s);
             _saveSupply(s);
