@@ -674,6 +674,8 @@ uint256 constant EXODUS_DEADLINE_DAY = 554;
 // This is *not* a contract, but a pseudo-EOA for accounting
 address constant GENIUS_EXILED_ACCOUNT
     = 0x11ED000000000000000000000000000000000000;
+
+address constant NULL_ACCOUNT = address(0);
 // TODO: test case:
 // Ensure that not even the Exiled Account can transfer tokens using the public
 // transfer function ;)  The EVM will not protect this if someone figures out

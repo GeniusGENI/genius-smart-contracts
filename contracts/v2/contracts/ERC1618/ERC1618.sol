@@ -233,7 +233,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
     modifier notToSystem(address to) {
         if (
-            to == address(0) ||
+            to == NULL_ACCOUNT ||
             to == EXILED_ACCOUNT ||
             to == MINING_ACCOUNT
         ) {
@@ -250,7 +250,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
     modifier notFromSystem(address from) {
         if (
-            from == address(0) ||
+            from == NULL_ACCOUNT ||
             from == EXILED_ACCOUNT ||
             from == MINING_ACCOUNT
         ) {
@@ -290,7 +290,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
         _checkOverflow(s);
         _saveSupply(s);
-        emit Transfer(address(0), MINING_ACCOUNT, value);
+        emit Transfer(NULL_ACCOUNT, MINING_ACCOUNT, value);
     }
 
 /**
@@ -335,7 +335,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // NOTE: we will not _checkOverflow(s) because any other overflow here
         // is not possible.
         _saveSupply(s);
-        emit Transfer(MINING_ACCOUNT, address(0), value);
+        emit Transfer(MINING_ACCOUNT, NULL_ACCOUNT, value);
     }
 
     /***************************************************************************
@@ -740,7 +740,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             // Only the Mining Account is permitted to spend ("unlock") its tokens
             revert ERC1618DeveloperMustUnlock();
         }
-        else if (from != address(0) && to == MINING_ACCOUNT) {
+        else if (from != NULL_ACCOUNT && to == MINING_ACCOUNT) {
             // In this scenario, tokens are coming from an account other than
             // a reserved account (null address / Mining Account) to the Lock
             // Account.
@@ -837,7 +837,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 //            // Only the Mining Account is permitted to spend ("unlock") its tokens
 //            revert ERC1618DeveloperMustUnlock();
 //        }
-//        else if (from != address(0) && address(uint160(packed >> 96)) == MINING_ACCOUNT) {
+//        else if (from != NULL_ACCOUNT && address(uint160(packed >> 96)) == MINING_ACCOUNT) {
 //            // In this scenario, tokens are coming from an account other than
 //            // a reserved account (null address / Mining Account) to the Lock
 //            // Account.
@@ -896,7 +896,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     /**
-     * @dev Creates a `value` amount of tokens and assigns them to `account`, by transferring it from address(0).
+     * @dev Creates a `value` amount of tokens and assigns them to `account`, by transferring it from NULL_ACCOUNT.
      * Relies on the `_update` mechanism
      *
      * Emits a {Transfer} event with `from` set to the zero address.
@@ -904,7 +904,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * NOTE: This function is not virtual, {_update} should be overridden instead.
      */
     function _mint(address account, uint256 value) internal notToSystem(account) {
-        _update(address(0), account, value);
+        _update(NULL_ACCOUNT, account, value);
     }
 
     /**
@@ -914,7 +914,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * Emits a {Transfer} event with `to` set to the zero address.
      */
     function _burn(address account, uint256 value) internal notToSystem(account) {
-        _update(account, address(0), value);
+        _update(account, NULL_ACCOUNT, value);
     }
 
     /**
@@ -1024,9 +1024,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
         // STEP 2: check that account balances are sufficient.
         uint256 accountBalance;
-        // NOTE: if the account is the address(0), then we are minting a new
+        // NOTE: if the account is the NULL_ACCOUNT, then we are minting a new
         // supply into the Exiled Account, such as with Genius inflation.
-        if (account != address(0)) {
+        if (account != NULL_ACCOUNT) {
             accountBalance = _balances[account];
             if (accountBalance < value) {
                 revert ERC1618InsufficientBalance(
@@ -1037,7 +1037,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // STEP 3: transact and adjust accounting
         SupplyAccounting memory s = supply();
 
-        if (account != address(0)) {
+        if (account != NULL_ACCOUNT) {
             // Overflow not possible: value <= accountBalance <= normalSupply.
             unchecked {
                 _balances[account] = accountBalance - value;
@@ -1064,7 +1064,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // FINALLY: save and log data updates
         _saveSupply(s);
         // NOTE: when reserving a supply that can (possibly) be minted in the
-        // future, the from 'account' will also be address(0).  See above notes.
+        // future, the from 'account' will also be NULL_ACCOUNT.  See above notes.
 // TODO:
 // maybe the exile address is something like...
 // 0x17e00000... or 0x11e 00000 ?  Use this account so that people know it was
@@ -1168,7 +1168,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             if (j.normal != 0) {
                 // TODO : the null account is not always the zero address -- REVIEW
                 // decide what to do with zero adress and null account
-                if (j.account == address(0) || j.account == MINING_ACCOUNT ||
+                if (j.account == NULL_ACCOUNT || j.account == MINING_ACCOUNT ||
                     j.account == EXILED_ACCOUNT)
                 {
                     revert ERC1618InvalidSender(j.account);
@@ -1384,11 +1384,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
 // TODO: integrate the Exiled Supply
     function _approve(address owner, address spender, uint256 value, bool emitEvent) internal virtual {
-        if (owner == address(0)) {
+        if (owner == NULL_ACCOUNT) {
             revert ERC1618InvalidApprover(owner);
         }
 
-        if (spender == address(0)) {
+        if (spender == NULL_ACCOUNT) {
             revert ERC1618InvalidSpender(owner);
         }
 
@@ -1438,7 +1438,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // are both not special accounts such as the Null Address or the Lock
         // Account.
         if (
-            owner == address(0) ||
+            owner == NULL_ACCOUNT ||
             owner == MINING_ACCOUNT ||
             owner == EXILED_ACCOUNT
         ) {
@@ -1446,7 +1446,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
 
         if (
-            spender == address(0) ||
+            spender == NULL_ACCOUNT ||
             spender == MINING_ACCOUNT ||
             spender == EXILED_ACCOUNT
         ) {
@@ -1488,7 +1488,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             revert ERC1618DeveloperMustUnlock();
         }
 
-        if (from == address(0)) {
+        if (from == NULL_ACCOUNT) {
             SupplyAccounting memory s = supply();
             // Overflow check required: The rest of the code assumes that the Normal supply never overflows
             s.normal += value;
@@ -1507,7 +1507,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             }
         }
 
-        if (to == address(0)) {
+        if (to == NULL_ACCOUNT) {
             SupplyAccounting memory s = supply();
             unchecked {
                 // Overflow not possible: value <= normalSupply or value <= fromBalance <= normalSupply.
@@ -1600,13 +1600,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // Instead of using this function directly, the developer should have
         // the ERC1618 contract use the {_lock} and {_unlock} functions.
 
-        // if (from == address(0) || from == MINING_ACCOUNT || from == EXILED_ACCOUNT) {
-        if (from == address(0) || from == EXILED_ACCOUNT) {
+        // if (from == NULL_ACCOUNT || from == MINING_ACCOUNT || from == EXILED_ACCOUNT) {
+        if (from == NULL_ACCOUNT || from == EXILED_ACCOUNT) {
             revert ERC1618InvalidSender(from);
         }
 
-        // if (to == address(0) || to == MINING_ACCOUNT || to == EXILED_ACCOUNT) {
-        if (to == address(0) || to == EXILED_ACCOUNT) {
+        // if (to == NULL_ACCOUNT || to == MINING_ACCOUNT || to == EXILED_ACCOUNT) {
+        if (to == NULL_ACCOUNT || to == EXILED_ACCOUNT) {
             revert ERC1618InvalidReceiver(to);
         }
         _update(from, to, value);

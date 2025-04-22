@@ -89,7 +89,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         ERC1618("Genius AI", "GENI")
         ERC1618Permit("Genius AI")
     {
-        if (_grantors == address(0) || _treasury == address(0)) {
+        if (_grantors == NULL_ACCOUNT || _treasury == NULL_ACCOUNT) {
             revert ENullAddress();
         }
 
@@ -101,7 +101,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             // be no issue once we launch to production :)
 // TODO:
 // I believe this is no-longer an issue, and we can remove it now :)
-            _exile(address(0), 1000000000000000000);
+            _exile(NULL_ACCOUNT, 1000000000000000000);
         }
 
         _v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
@@ -217,9 +217,6 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      * change) is useful.
      *
      **************************************************************************/
-
-    address private constant NULL_ACCOUNT = address(0);
-
 
     // Genius v2
 // TODO: we may need to have the oaGrantor and oaBeneficiary functions publicly
@@ -349,7 +346,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // real account.  I think in order for this to happen, there has to be proof
 // that 1) it is an EOA, or 2) it is a contract with the proper functionality
 // to spend native tokens, ERC20s, and ERC-1155's (GENFTs).
-        if (_treasury == address(0)) revert ENullAddress();
+        if (_treasury == NULL_ACCOUNT) revert ENullAddress();
         if (msg.sender != grantors) revert EUnauthorized();
         treasury = _treasury;
         emit NewTreasury(_treasury);
@@ -362,7 +359,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      */
 // TODO: Johnathan abi change
     function changeGrantor(address _newGrantor) external {
-        if (_newGrantor == address(0)) revert ENullAddress();
+        if (_newGrantor == NULL_ACCOUNT) revert ENullAddress();
         if (msg.sender != grantors) revert EUnauthorized();
         grantors = _newGrantor;
         emit NewGrantor(_newGrantor);
