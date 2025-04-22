@@ -428,6 +428,19 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      */
     function virtualSupply() public view virtual returns(uint256) {
         return 0;
+// TODO: research:
+//
+// We have a big problem.  When the Release Shares function is executed for a
+// Miner, the Miner's Genius is moved to the exiled supply.  The purpose of this
+// is so that the APY calculations are as accurate as possible.  This becomes
+// problematic and inaccurate when calculating performance by APY.
+//
+// Proposal: when someone Releases Shares, keep the Genius Credit in the Mining
+// Supply!  This simplifies things; however, the APY calculations will be
+// inaccurate, unfortunately :(
+//
+// Research: is there a solution for being able to calculate the APY?  We can
+// possibly just give an estimate with the PerformanceDay event.
     }
 
     /**
