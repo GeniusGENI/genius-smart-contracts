@@ -1,6 +1,8 @@
 #!/bin/bash
-PROJECT_DIR=~/dev/genius-v2
-WEB3_DIR=~/dev/gsfc-web3
+#! replace these with the path to your projects
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$SCRIPT_DIR/../genius-v2"
+WEB3_DIR="$SCRIPT_DIR/../gsfc-web3"
 LOCALHOST_URL="http://localhost:5173"
 echo "Starting Genius V2..."
 echo "Killing existing Hardhat and bun processes..."
@@ -26,7 +28,6 @@ end tell" &&
 sleep 5 &&
 echo "Deploying Contracts..."
 yarn deploy-local-v2 &&
-yarn predeploy-prompt-localhost-v2 &&
 echo "Starting UI..."
 osascript -e "tell application \"iTerm\"
     create window with default profile
