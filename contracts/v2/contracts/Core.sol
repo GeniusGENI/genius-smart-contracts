@@ -291,8 +291,6 @@ interface IGeniusAccess is IGeniusPublic {
         uint256 params,
         bool mintNft
     ) external;
-
-    function PHI() external view returns (uint256);
 }
 
 interface IRewards {

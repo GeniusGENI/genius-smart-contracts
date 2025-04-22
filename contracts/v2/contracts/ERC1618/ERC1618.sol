@@ -48,38 +48,51 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * PRIVATE CONSTANTS SPECIFIC TO THIS CONTRACT
      *
      * Only put constants here if there's a reason to not show the constant
-     * data, such as Migration-specific functions within other contracts or
+     * data, such as Exodus-specific functions within other contracts or
      * interfaces only for Genius v1.  Genius v1 information will not be made
      * public in the Genius Library.
      *
      **************************************************************************/
 
-    // internal values
-    uint256 constant OVERAGE_MASK_GENIUS = 0x1f;
-    uint256 constant OVERAGE_MASK_MINING = 0x3e0;
-    uint256 constant OVERAGE_MASK_EXILED = 0xfc00;
-    uint256 constant OVERAGE_BITS = 80;
-    uint256 constant OVERAGE_BITS_GENIUS = 85;
-    uint256 constant OVERAGE_BITS_MINING = 85;
-    uint256 constant OVERAGE_BITS_EXILED = 86;
-    // The position for the Genius overage bits is 0.
-    uint256 constant OVERAGE_BITS_POSITION_MINING = 5;
-    uint256 constant OVERAGE_BITS_POSITION_EXILED = 10;
-
-    // This is the maximum bit size for the supply variables before they must
-    // use the overflow bits.
-    uint256 internal constant MAX_SUPPLY_BITS = 2**OVERAGE_BITS - 1;
-
     // If any values go over this, they will be considered to have "overflown"
-    uint256 internal constant MAX_GENIUS_SUPPLY = 2**OVERAGE_BITS_GENIUS - 1;
-    uint256 internal constant MAX_MINING_SUPPLY = 2**OVERAGE_BITS_MINING - 1;
+    uint256 internal constant MAX_NORMAL_SUPPLY = 2**85 - 1;
+    uint256 internal constant MAX_MINING_SUPPLY = 2**85 - 1;
     // Look carefully: this max bits is 86, not 85 like the prior 2 maxes
-    uint256 internal constant MAX_EXILED_SUPPLY = 2**OVERAGE_BITS_EXILED - 1;
+    uint256 internal constant MAX_EXILED_SUPPLY = 2**86 - 1;
+
+// TODO: double check the math!  The ERC1618 supply is packed into a 256-bit
+// integer, where:
+//
+//      bits[84:0] is the NORMAL, erc20 compliant supply that is influenced only
+//          by humans and their bots, totaling 85 bits.
+//      bits[169:85] is the MINING supply, which is a dynamic supply that is
+//          influenced by humans and the Genius AI, totaling 85 bits.
+//      bits[255:170] is the EXILED supply, which is ultimately controlled by
+//          the Genius AI, influenced by the public decisions and commitments
+//          made by the humans and their bots.
+
+    // ERC1618 Supply Accounting (encapsulated supply)
+    uint256 constant ERC1618_SUPPLY_NORMAL_MASK = MAX_NORMAL_SUPPLY;
+// (1 << 85) - 1;
+//        = 0x0000000000000000000000000000000000000000001FFFFFFFFFFFFFFFFFFFFF;
+
+    uint256 constant ERC1618_SUPPLY_MINING_OFFSET = 85;
+    uint256 constant ERC1618_SUPPLY_MINING_MASK
+        = MAX_MINING_SUPPLY << ERC1618_SUPPLY_MINING_OFFSET;
+// (1 << 170) - 1 - (1 << 85) - 1;
+//        = 0x0000000000000000000003FFFFFFFFFFFFFFFFFFFFE000000000000000000000;
+
+    // NOTE: the + operator is calculated before the << operator, so no need for
+    // parenthesis.
+    uint256 constant ERC1618_SUPPLY_EXILED_OFFSET = 85 + 85;
+    uint256 constant ERC1618_SUPPLY_EXILED_MASK
+        = MAX_EXILED_SUPPLY << ERC1618_SUPPLY_EXILED_OFFSET;
+// (1 << 256) - 1 - (1 << 170) - 1;
+//        = 0xFFFFFFFFFFFFFFFFFFFFFC000000000000000000000000000000000000000000;
 
 // TODO: does this really need to be public?  Just setting this to internal for now...
     address internal immutable EXILED_ACCOUNT;
     address internal immutable MINING_ACCOUNT;
-
 
     /***************************************************************************
      *
@@ -201,7 +214,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
     // This replaces ERC20's uint256 private _totalSupply.  This state variable
     // is private because it's important that the data is unpacked properly.
-    uint256 private _encapsulatedSupply;
+    uint256 private __supply;
     mapping(address => uint256) private _balances;
     mapping(address => mapping(address => uint256)) private _allowances;
 
@@ -383,30 +396,16 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     }
 
     function supply() public view override returns(SupplyAccounting memory) {
-        // Extract the bits for each value
-        uint256 normal;
-        uint256 mining;
-        uint256 exiled;
-
-        unchecked {
-// TODO: gas optimization
-// Wouldn't this be faster to use an & mask and just 1 bit shift?
-// For example, mining = _encapsulatedSupply & ERC1618_MINING_SUPPLY_MASK << 85;
-            normal = _encapsulatedSupply & ((1 << 85) - 1);
-            mining = (_encapsulatedSupply >> 85) & ((1 << 85) - 1);
-            exiled = (_encapsulatedSupply >> 170) & ((1 << 86) - 1);
-        }
-
 // TODO: discuss
 // would probably be better on gas to simply return a tuple of 3 uint256's
 // ....right? ;x Let's do the thing that is less gas ;x
-//
-// Also, we do not need to check the math, right? Please use unchecked here.
         // Return the SupplyAccounting struct
         return SupplyAccounting({
-            normal: normal,
-            mining: mining,
-            exiled: exiled
+            normal: __supply & ERC1618_SUPPLY_NORMAL_MASK,
+            mining: (__supply & ERC1618_SUPPLY_MINING_MASK)
+                >> ERC1618_SUPPLY_MINING_OFFSET,
+            exiled: (__supply & ERC1618_SUPPLY_EXILED_MASK)
+                >> ERC1618_SUPPLY_EXILED_OFFSET
         });
     }
 
@@ -427,8 +426,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * any virtual amount, such as unsettled Genius "Credit", is added to the
      * Mining Supply.
      */
-    function virtualSupply() public view virtual override returns(uint256) {
-        revert ERC1618MustImplement();
+    function virtualSupply() public view virtual returns(uint256) {
+        return 0;
     }
 
     /**
@@ -1514,39 +1513,23 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         emit Transfer(from, to, value);
     }
 
-//    function _saveSupply(SupplyAccounting memory s) internal {
-//        // Extract the first 85 bits of each value
-//        uint256 normalBits = s.normal & ((1 << 85) - 1);
-//        uint256 miningBits = s.mining & ((1 << 85) - 1);
-//        uint256 exiledBits = s.exiled & ((1 << 86) - 1);
-//
-//        // Pack the bits into _encapsulatedSupply
-//        _encapsulatedSupply = (normalBits) | (miningBits << 85) | (exiledBits << 170);
-//    }
-
     /**
      * @notice Saves the supply accounting details by packing them into a single
      * storage slot.  The math is not checked, so if the supply must be checked
      * for overflow, use {_checkOverflow}.
      *
      * @dev This function packs the `normal`, `mining`, and `exiled` supply
-     * values into the `_encapsulatedSupply` storage slot.  Each value is
+     * values into the `__supply` storage slot.  Each value is
      * truncated to fit into its allocated space within the 256-bit storage
      * slot.
      *
      * @param s The supply accounting details to be saved
      */
     function _saveSupply(SupplyAccounting memory s) internal {
-        // Extract the first 85 bits of each value
-        // Pack the bits into _encapsulatedSupply
-// TODO: probably must better to use (supply & mask) << placement
-        unchecked {
-            _encapsulatedSupply = (s.normal & ((1 << 85) - 1))
-                | ((s.mining & ((1 << 85) - 1)) << 85)
-                | ((s.exiled & ((1 << 86) - 1)) << 170);
-        }
+        __supply = (s.normal & MAX_NORMAL_SUPPLY)
+            | ((s.mining & MAX_MINING_SUPPLY) << ERC1618_SUPPLY_MINING_OFFSET)
+            | ((s.exiled & MAX_EXILED_SUPPLY) << ERC1618_SUPPLY_EXILED_OFFSET);
     }
-
 
     /***************************************************************************
      *
@@ -1562,11 +1545,20 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * supply.  Ultimately, this prevents the Total supply from ever overflowing
      * its 85-bit limit.
      */
+// TODO: yes, I vote this will not be needed since Genius AI's supply is
+// designed to exist for over 1,000 years.  The true check is whether or not
+// an initial supply overflows, which should not be possible within the code.
     function _checkOverflow(SupplyAccounting memory s) internal pure {
-        if (
-            MAX_EXILED_SUPPLY <
-            s.normal + s.mining + s.exiled
+        if (s.normal > MAX_NORMAL_SUPPLY ||
+            s.mining > MAX_MINING_SUPPLY ||
+            s.exiled > MAX_EXILED_SUPPLY
         ) {
+            revert ERC1618Overflow();
+        }
+
+// TODO: which implementation is better on gas?  Choose that if we must do an
+// overflow check...
+        if (MAX_EXILED_SUPPLY < s.normal + s.mining + s.exiled) {
             revert ERC1618Overflow();
         }
     }
