@@ -578,9 +578,18 @@ contract Auctions is GeniusCore {
         }
 
         // Can we make this even more gas efficient? it is saving 283 gas as compared to PHI based calculations
+        // Overflow not possible
+        // auction.highestBid (type(uint80).max)=< 2^80
+        // MIN_BID_MULTIPLIER: 1000618 (20 bit)
+        // MAX value: 2^80 * 1000618 + 999999 (approximately 100 bits)
         uint256 minBid;
         unchecked {
-            minBid = (auction.highestBid * MIN_BID_MULTIPLIER + MIN_BID_MULTIPLIER_DENOMINATOR - 1) / MIN_BID_MULTIPLIER_DENOMINATOR;
+            minBid =
+                (auction.highestBid *
+                    MIN_BID_MULTIPLIER +
+                    MIN_BID_MULTIPLIER_DENOMINATOR -
+                    1) /
+                MIN_BID_MULTIPLIER_DENOMINATOR;
 
         }
 
@@ -605,76 +614,71 @@ contract Auctions is GeniusCore {
 
         if (_bid < minBid) {
             unchecked {
-                _bid = (auction.highestBid * MIN_BID_MULTIPLIER + MIN_BID_MULTIPLIER_DENOMINATOR - 1) / MIN_BID_MULTIPLIER_DENOMINATOR;
+                _bid = minBid;
             }
         }
 
         // STEP 3: update the auction's highest bid(der)
-        // if (_bid > minBid) {
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea :(
-            address priorBidder = auction.highestBidder;
-            uint256 receiving;
+        address priorBidder = auction.highestBidder;
+        uint256 receiving;
 
-            unchecked {
-                // We add 1 so that the amount received is at least 1.  Without
-                // this addition, it is possible for the user to receive 0 GENI.
-                receiving = auction.highestBid * 9999 / 10000 + 1;
-            }
+        unchecked {
+            // We add 1 so that the amount received is at least 1.  Without
+            // this addition, it is possible for the user to receive 0 GENI.
+            receiving = auction.highestBid * 9999 / 10000 + 1;
+        }
 
-            IERC1618.AccountingEntry[] memory journal
-                = new IGeniusAccess.AccountingEntry[](2);
-            IERC1618.TransferEvent[] memory txs
-                = new IGeniusAccess.TransferEvent[](2);
+        IERC1618.AccountingEntry[] memory journal
+            = new IGeniusAccess.AccountingEntry[](2);
+        IERC1618.TransferEvent[] memory txs
+            = new IGeniusAccess.TransferEvent[](2);
 // TODO: yea we could do ERC1618.batchTx :D <3
 
-            journal[0] = IERC1618.AccountingEntry({
-                account: priorBidder,
-                normal: int88(int(receiving)),
-                mining: 0,
-                exiled: -int88(int(receiving)),
-                none: 0
-            });
-            txs[0] = IERC1618.TransferEvent({
-                from: EXILED_ACCOUNT,
-                to: priorBidder,
-                value: receiving
-            });
+        journal[0] = IERC1618.AccountingEntry({
+            account: priorBidder,
+            normal: int88(int(receiving)),
+            mining: 0,
+            exiled: -int88(int(receiving)),
+            none: 0
+        });
+        txs[0] = IERC1618.TransferEvent({
+            from: EXILED_ACCOUNT,
+            to: priorBidder,
+            value: receiving
+        });
 
-            journal[1] = IERC1618.AccountingEntry({
-                account: msg.sender,
-                normal: -int88(int(_bid)),
-                mining: 0,
-                exiled: int88(int(_bid)),
-                none: 0
-            });
-            txs[1] = IERC1618.TransferEvent({
-                from: msg.sender,
-                to: EXILED_ACCOUNT,
-                value: _bid
-            });
+        journal[1] = IERC1618.AccountingEntry({
+            account: msg.sender,
+            normal: -int88(int(_bid)),
+            mining: 0,
+            exiled: int88(int(_bid)),
+            none: 0
+        });
+        txs[1] = IERC1618.TransferEvent({
+            from: msg.sender,
+            to: EXILED_ACCOUNT,
+            value: _bid
+        });
 
-            // STEP 4: handle accounting to return the prior bidder's funds,
-            // minus the fee that will remain in the Exiled Supply, and exile
-            // the tokens for the new bid.
-            _v2genius.batch(journal, txs);
+        // STEP 4: handle accounting to return the prior bidder's funds,
+        // minus the fee that will remain in the Exiled Supply, and exile
+        // the tokens for the new bid.
+        _v2genius.batch(journal, txs);
 
-            // FINALLY: update the Auction data
-            auction.highestBidder = msg.sender;
-            auction.highestBid = uint80(_bid);
-            unchecked {
-                ++auction.totalBids;
-            }
-            auctionStorage[index] = auction;
-            // NOTE: `auction` is a storage pointer, and therefore, we do not
-            // need to save the auction to storage.
+        // FINALLY: update the Auction data
+        auction.highestBidder = msg.sender;
+        auction.highestBid = uint80(_bid);
+        unchecked {
+            ++auction.totalBids;
+        }
+        auctionStorage[index] = auction;
+        // NOTE: `auction` is a storage pointer, and therefore, we do not
+        // need to save the auction to storage.
 
-            emit AuctionBid(auction.owner, auction.minerKey, priorBidder,
-                msg.sender, uint80(_bid), auction.endingOn);
-        // }
-        // else {
-        //     revert EMustBidHigher();
-        // }
+        emit AuctionBid(auction.owner, auction.minerKey, priorBidder,
+            msg.sender, uint80(_bid), auction.endingOn);
     }
 
     /**
