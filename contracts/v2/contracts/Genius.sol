@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.23;
+// Genius (C) 2022-2025. All Rights Reserved.
+pragma solidity 0.8.26;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
@@ -83,15 +83,13 @@ interface IGeniusV1 {
 
 contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     constructor(
-// TODO: JOHNATHAN: remove the grantor/treasury parameters...we will grab them
-// from Genius V1.
-        address _grantor,
+        address _grantors,
         address _treasury
     )
-        ERC1618("Genius", "GENI", GENIUS_EXILED_ACCOUNT, GENIUS_CONTRACT_MINERS)
-        ERC1618Permit("Genius")
+        ERC1618("Genius AI", "GENI")
+        ERC1618Permit("Genius AI")
     {
-        if (_grantor == address(0) || _treasury == address(0)) {
+        if (_grantors == address(0) || _treasury == address(0)) {
             revert ENullAddress();
         }
 
@@ -101,22 +99,25 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             // there being no exiled supply?  This should be documented, here,
             // so that we can 1) fix the issue, or 2) be aware that there will
             // be no issue once we launch to production :)
+// TODO:
+// I believe this is no-longer an issue, and we can remove it now :)
             _exile(address(0), 1000000000000000000);
         }
 
         _v1genius = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN);
-//        grantor = _grantor;
-//        treasury = _treasury;
 
 // TODO: this doesn't work now, but with the upgrade to solidity 0.8.23, this
 // may work!
 //        grantor = _v1genius.oaGrantor();
 //        treasury = _v1genius.oaBeneficiary();
-        grantor = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaGrantor();
-        treasury = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaBeneficiary();
+//        grantor = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaGrantor();
+//        treasury = IGeniusV1(V1_GENIUS_CONTRACT_TOKEN).oaBeneficiary();
+        // Grantor and Treasury will be set, explicitly
+        grantors = _grantors;
+        treasury = _treasury;
 
         _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
-        _v2auction = IAuctionAccess(GENIUS_CONTRACT_AUCTIONS);
+        _v2auction = IAuctionsAccess(GENIUS_CONTRACT_AUCTIONS);
 // TODO: we will likely need the following contracts, too:
 //      - v2colAuction (collateral auction)
 //      - v2rewards
@@ -144,7 +145,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
     IVaultAccess internal immutable _v2vault;
-    IAuctionAccess internal immutable _v2auction;
+// TODO: USER THIS
+// This is not in use yet, but it will be for batch accounting.
+    IAuctionsAccess internal immutable _v2auction;
     ICalendarAccess internal immutable _v2calendar;
 
     /***************************************************************************
@@ -229,7 +232,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //
 // NOTE: we *could* get rid of a Grantor, though... hmmm... explore whether that
 // is a possibility...
-    address public grantor;
+    address public grantors;
     address public treasury;
 
     // Have these users claimed their sacrifice?  This is *only* the V2 claim
@@ -347,7 +350,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // that 1) it is an EOA, or 2) it is a contract with the proper functionality
 // to spend native tokens, ERC20s, and ERC-1155's (GENFTs).
         if (_treasury == address(0)) revert ENullAddress();
-        if (msg.sender != grantor) revert EUnauthorized();
+        if (msg.sender != grantors) revert EUnauthorized();
         treasury = _treasury;
         emit NewTreasury(_treasury);
 
@@ -360,8 +363,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: Johnathan abi change
     function changeGrantor(address _newGrantor) external {
         if (_newGrantor == address(0)) revert ENullAddress();
-        if (msg.sender != grantor) revert EUnauthorized();
-        grantor = _newGrantor;
+        if (msg.sender != grantors) revert EUnauthorized();
+        grantors = _newGrantor;
         emit NewGrantor(_newGrantor);
 
 // TODO: update treasury / grantor cache in each connected contract
@@ -932,7 +935,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
      */
     function phase3() external view returns(bool) {
         SupplyAccounting memory s = supply();
-        return s.genius < _v2vault.virtualSupply();
+        return s.normal < _v2vault.virtualSupply();
     }
 
     /**
@@ -968,12 +971,12 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         claimed[participant] = true;
         if (mintNft) {
 // TODO: test that this guarantees a mint (100% probability)
-            _v2nftController.mintNft(participant, PackedMintNft({
+            _v2nftController.mintNft(PackedMintNft({
+                recipient: participant,
                 chances: uint96(PHI_PRECISION),
                 mode: 0,
                 weight: 0,
-                salt: 1,
-                unused: 0
+                salt: 1
             }));
         }
 

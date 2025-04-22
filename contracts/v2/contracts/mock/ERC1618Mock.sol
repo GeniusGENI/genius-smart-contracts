@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 // Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022-2023. All Rights Reserved.
-pragma solidity 0.8.23;
+// Genius (C) 2022-2025. All Rights Reserved.
+pragma solidity 0.8.26;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "../ERC1618/ERC1618.sol";
 
@@ -14,8 +14,9 @@ import "../ERC1618/ERC1618.sol";
 
 contract ERC1618Mock is ERC1618 {
 
-    constructor(string memory _name, string memory _symbol,  address _exiledAccount, address _miningAccount
-        ) ERC1618(_name, _symbol, _exiledAccount,_miningAccount) {
+    constructor(string memory _name, string memory _symbol)
+        ERC1618(_name, _symbol)
+    {
          _mint(msg.sender, 10**24);
     }
 

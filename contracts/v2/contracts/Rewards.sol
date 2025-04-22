@@ -1753,7 +1753,7 @@ contract Rewards is GeniusCore {
                 msg.sender == _owner,
                 fsPremium,
 // TODO: CCC policy
-                _v2vault.outstandingCredit(),
+                _v2vault.virtualSupply(),
                 miner
             );
         }

@@ -366,7 +366,9 @@ interface IVaultPublic {
     function totalCredit()
         external view returns(IVaultPublic.TotalCreditStorage memory);
     function price(address token) external view returns(uint256 value);
-    function outstandingCredit() external view returns(uint256 supply);
+
+    // Also known as the amount of outstanding credit that needs to be settled
+    function virtualSupply() external view returns(uint256 supply);
 
     function settleGeniusCredit(LibGenius.PackedSettleGeniusCredit calldata p)
         external returns(uint256 effectiveGenius);
@@ -396,9 +398,8 @@ interface IVaultPublic {
         uint256 maxTxDebt
     );
 
-    // TODO: this is 'temporary' functionality to allow Genius v1 to migrate to v2
-    // TODO: replace this functionality once it is upgraded to v2
-
+// TODO: this is 'temporary' functionality to allow Genius v1 to migrate to v2
+// TODO: replace this functionality once it is upgraded to v2
 
     // TODO: remove these because they only temporarily help migrate from v1 -> v2
 
@@ -671,7 +672,8 @@ uint256 constant EXODUS_DEADLINE_DAY = 554;
 // only be spent by the operations of the contract's own byte code.
 
 // This is *not* a contract, but a pseudo-EOA for accounting
-address constant EXILED_ACCOUNT = 0x11ED000000000000000000000000000000000000;
+address constant GENIUS_EXILED_ACCOUNT
+    = 0x11ED000000000000000000000000000000000000;
 // TODO: test case:
 // Ensure that not even the Exiled Account can transfer tokens using the public
 // transfer function ;)  The EVM will not protect this if someone figures out

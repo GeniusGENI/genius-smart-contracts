@@ -6,6 +6,16 @@ pragma solidity 0.8.26;
  */
 interface IERC1618Errors {
     /**
+     * @dev Invalid construction setup: Mining cannot equal Exiled Account
+     */
+    error ERC1618MiningAndExiledMustDiffer();
+
+    /**
+     * @dev The virtual function must be implemented
+     */
+    error ERC1618MustImplement();
+
+    /**
      * @dev Indicates an error related to the current `balance` of a `sender`. Used in transfers.
      * @param sender Address whose tokens are being transferred.
      * @param balance Current balance for the interacting account.
