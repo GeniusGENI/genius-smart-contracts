@@ -117,7 +117,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         treasury = _treasury;
 
         _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
-        _v2auction = IAuctionsAccess(GENIUS_CONTRACT_AUCTIONS);
+        _v2auctions = IAuctionsAccess(GENIUS_CONTRACT_AUCTIONS);
 // TODO: we will likely need the following contracts, too:
 //      - v2colAuction (collateral auction)
 //      - v2rewards
@@ -147,7 +147,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     IVaultAccess internal immutable _v2vault;
 // TODO: USER THIS
 // This is not in use yet, but it will be for batch accounting.
-    IAuctionsAccess internal immutable _v2auction;
+    IAuctionsAccess internal immutable _v2auctions;
     ICalendarAccess internal immutable _v2calendar;
 
     /***************************************************************************
