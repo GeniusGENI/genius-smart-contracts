@@ -601,8 +601,6 @@ bytes32 constant MERKLE_ROOT = 0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f
 uint256 constant GENIUS_PRECISION = 10 ** 9;
 // TODO: remove GIFT_PRECISION if it's not used...
 uint256 constant GIFT_PRECISION = 10 ** 18;
-// 18 Orders of Magnitude
-uint256 constant OOM_18 = 10 ** 18;
 uint256 constant PHI_PRECISION = 10 ** 27;
 // TODO: find where PHI (or any other constant) is multiplied, and then create
 // a new constant that is a multiplied version of it ;D this saves a notable
@@ -613,6 +611,7 @@ uint256 constant PHI_PRECISION_DIV_10 = PHI_PRECISION / 10;
 uint256 constant SHARE_PRECISION = 10 ** 18;
 uint256 constant PREMIUM_PRECISION = 10 ** 6;
 uint256 constant PERCENTILE_PRECISION = 100;
+uint256 constant GENIUS_SIZE_BONUS_REDUCTION = PHI_PRECISION * 10 ** 18;
 
 // The decimal precision of the Vault's Issue Rate and Redeem Rate
 // TODO: verify that this is also the precision for the Redeem Rate!!!
@@ -2076,8 +2075,8 @@ function genitoSizeBonus(uint256 genius)
         cappedSizeBonus = genius
 // TODO: gas optimization
 // Is it more efficient to set 10**18 to a constant?   YES!!!
-            * _min(genius * PHI_PRECISION, PHI_17_EXTRA_DECIMALS) / OOM_18
-            / PHI_PRECISION;
+            * _min(genius * PHI_PRECISION, PHI_17_EXTRA_DECIMALS)
+            / GENIUS_SIZE_BONUS_REDUCTION;
     } // end unchecked
 }
 
