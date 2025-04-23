@@ -581,7 +581,7 @@ contract Auctions is GeniusCore {
         // (2^80-1) * (2^90-1) + (2^90-1) = 170 bits  
         uint256 minBid;
         unchecked {
-            minBid = minBid = auction.highestBid * AUCTION_MIN_INC_MULTIPLE / PHI_PRECISION;
+            minBid  = auction.highestBid * AUCTION_MIN_INC_MULTIPLE / PHI_PRECISION;
         }
 
         // STEP 2A: if someone placed the maximum possible bid, then allow them
