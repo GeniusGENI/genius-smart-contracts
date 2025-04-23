@@ -78,10 +78,6 @@ interface IERC1618Errors {
      */
     error ERC1618TransferNotAllowed();
 
-    error ERC1618MiningAccountApprovalUnnecessary();
-
-    error ERC1618ExiledAccountApprovalUnnecessary();
-
     error ERC1618MiningSupplyInsufficient();
 
     error ERC1618ExiledSupplyInsufficient();

@@ -675,7 +675,10 @@ uint256 constant EXODUS_DEADLINE_DAY = 554;
 address constant GENIUS_EXILED_ACCOUNT
     = 0x11ED000000000000000000000000000000000000;
 
+// This is explicitly defined because some developers in the EVM world consider
+// the "NULL" account to be 0x...dEaD (the "dead" address)
 address constant NULL_ACCOUNT = address(0);
+
 // TODO: test case:
 // Ensure that not even the Exiled Account can transfer tokens using the public
 // transfer function ;)  The EVM will not protect this if someone figures out

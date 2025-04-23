@@ -2,7 +2,24 @@
 pragma solidity 0.8.26;
 import {IERC1618} from "./IERC1618.sol";
 import {IERC1618Errors} from "./IERC1618Errors.sol";
+import "../Core.sol";
 import "../LibGenius.sol";
+
+/*******************************************************************************
+ *
+ * ERC-1618 Wish List
+ *
+ *      1. {balanceOf} always reports 1 less unit (to prevent an account from
+ *          completely draining itself and incurring greater future gas costs)
+ *          -- But how will this work with modern DEXes???
+ *          -- Is it compatible?
+ *      2. "empty" method to empty an account completely, and therefore,
+ *          the caller receives the gas discount...
+ *      3. {distribute} method to save a ton of gas and payout a ton of GENI to
+ *          many people.  Promote it as something merchants can use? ;x  Also
+ *          great with mixing / coin join? ;x (nahhh...)
+ *
+ ******************************************************************************/
 
 /*******************************************************************************
  *
@@ -214,8 +231,10 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     // This replaces ERC20's uint256 private _totalSupply.  This state variable
     // is private because it's important that the data is unpacked properly.
     uint256 private __supply;
-    mapping(address => uint256) private _balances;
     mapping(address => mapping(address => uint256)) private _allowances;
+    // Setting this to 'internal' so that Genius is allowed to perform bulk
+    // accounting operations.
+    mapping(address => uint256) internal _balances;
 
     /***************************************************************************
      *
@@ -279,6 +298,15 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             revert ERC1618MustUseMiningAccount();
         }
 
+        _mintMining(value);
+    }
+
+// TODO -- this was added out of a need to have an internal function
+/// consider adding a virtual class to ERC1618
+    /**
+     * @dev mint to the Mining Supply
+     */
+    function _mintMining(uint256 value) internal {
         if (maxMining() < value) {
             revert ERC1618MaxMiningOverflow();
         }
@@ -305,21 +333,23 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 //
 // TODO: ...does this need entrancy guard?
     /**
-     * @dev burn from the locked supply
+     * @dev burn from the locked supply.  Since any {virtualSupply} will be
+     * stored in the Mining Supply, it may be necessary for the contract that
+     * implements this abstract to be able to have this amount of the supply
+     * be removed from accounting ("burned").
      */
-    function burnMining(uint256 value) external {
+// TODO: move this to the internal section
+    function _burnMining(uint256 amount) internal {
+// TODO: this may be REDUNDANT!  Consider updating 'burn' to handle burning from any supply.
+// TODO: we may need to gate this within the Genius contract
 // TODO: It may be only the Collateral Vault or Rewards contract that can feasibly
 // do this.  Determine the best past with our CCC policy!
-        if (msg.sender != MINING_ACCOUNT) {
-            revert ERC1618MustUseMiningAccount();
-        }
-
-        if (maxMining() < value) {
+        if (maxMining() < amount) {
             revert ERC1618MaxMiningOverflow();
         }
 
         SupplyAccounting memory s = supply();
-        if (s.mining < value) {
+        if (s.mining < amount) {
             revert ERC1618MiningSupplyInsufficient();
         }
 
@@ -329,13 +359,13 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // prevented natively by solidity <3 :)
 
         unchecked {
-            s.mining -= value;
+            s.mining -= amount;
         }
 
         // NOTE: we will not _checkOverflow(s) because any other overflow here
         // is not possible.
         _saveSupply(s);
-        emit Transfer(MINING_ACCOUNT, NULL_ACCOUNT, value);
+        emit Transfer(MINING_ACCOUNT, NULL_ACCOUNT, amount);
     }
 
     /***************************************************************************
@@ -425,6 +455,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * any virtual amount, such as unsettled Genius "Credit", is added to the
      * Mining Supply.
      */
+// TODO: is the 'override' keyword necessary?
     function virtualSupply() public view virtual returns(uint256) {
         return 0;
 // TODO: research:
@@ -469,6 +500,12 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     function totalSupply() public view override returns(uint256) {
         SupplyAccounting memory s = supply();
         unchecked {
+            // Overflow not possible as long as the virtual supply (in the imple
+// TODO: overflow MAY be possible with the Genius implementation!  Why?  Because
+// with how the Rewards moves the Genius Credit supply from Mining -> Exiled...
+// ...how can we handle this?  Perhaps we just show a total supply of 0?  Which would mean that
+// the supply cannot be determined yet because of the virtual supply?  (i.e. because of the
+// Genius Vault's credit settlement status...)
             return s.normal + s.mining - virtualSupply();
         }
     }
@@ -495,6 +532,11 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     function circulatingSupply() public view override returns(uint256) {
 // TODO: gas optimization: will it cost less gas to just paste the {totalSupply}
 // code into this function?
+
+// TODO: shouldn't this be (which is different than the current calculation for
+// {totalSupply} the Normal + Mining - credit issued supply? ;x
+// Credit supply won't be in the supply until the miner is done; however, the
+// is no guarantee that the supply will ever come to the market...
         return totalSupply();
     }
 
@@ -537,10 +579,28 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // any Credit amount issued (and not settled) is added to the Mining
         // Supply.
         unchecked {
+// TODO: test case:
+// Prove that this function is actually calling Genius.virtualSupply() to
+// calculate the Max Supply.
+
+            // This will be the Normal + Mining + Exiled - GROSS CREDIT ISSUED
+            // NOTE: overflow from subtracting {virtualSupply} is not possible
+            // because the {virtualSupply} value is always less than `s.mining`.
             return s.normal + s.mining - virtualSupply() + s.exiled;
         }
     }
 
+// TODO: research:
+// Possible tokenomics vulnerability!
+// What happens to inflation when...
+// --> 1. Inflation is based on the Entire Supply (it already is)
+// --> 2. Issuing Genius Credit Miners inflates the Entire Supply (Genius Credit is added to Mining Supply)
+// -->      NO: THIS CONCLUSION IS FALSE:
+//              3. Settling Genius Credit allows the Entire Supply to be inflated even more (This raises
+//                  the 'maxSystemCredit' further...)
+//          Correction: when Genius Credit is settled, maxSupply doesn't change;
+//              3. Settling Genius Credit does not raise the Entire Supply by allowing more Credit to be
+//                  issued.
     function entireSupply() public view override returns(uint88 reserve) {
         SupplyAccounting memory s = supply();
         unchecked {
@@ -554,10 +614,14 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @dev See {IERC1618-balanceOf}.
      */
     function balanceOf(address account) public view override returns(uint256) {
+// TODO: when checking the 'balance of' an exiled or mining account...should we put
+// 'ifs' in here to handle that?  Or will that just simply cause extra gas? ;(
         // Note: if a system account is specified for `account`, then their
         // balances are never saved, and therefore will return 0.  Developers
         // should know to use the functions {miningSupply} and {exiledSupply}
         // when they want the accounting balance.
+// TODO: research how this affects reporting on block explorer websites like
+// Etherscan.io.
         return _balances[account];
     }
 
@@ -614,6 +678,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 
         return true;
     }
+// TODO: what about implementation a logged event for the transferring of multiple token
+// amounts and destinations?
 
 //    /**
 //     * @dev There is also a packed version of {transfer}, and this version only
@@ -1079,9 +1145,16 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         emit Transfer(account, EXILED_ACCOUNT, value);
     }
 
+// TODO: consider renaming "locked" to "mining" everywhere.  This keeps the
+// implementation language consistent.
+
     /**
      * @dev moves supply from the mining supply to the exiled supply.
      */
+// TODO: consider naming this exileLocked ? (verb + object form)  Or is it better to name the function
+// with _{account1}{account2}, where account 1 is the source account of the tokens, and account 2 is the
+// destination of the tokens.
+// TODO: rename all "lock" to "mining".  Just makes good sense that we need right now!
     function _lockExiled(uint256 value) internal {
         // STEP 1: check that account balances are sufficient.
         SupplyAccounting memory s = supply();
@@ -1131,10 +1204,16 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: do we need a _batchSingle ?
 //    function _batchSingle(AccountingEntry memory entry, TransferEvent
 
+//    function _batch(AccountingEntry memory entry, TransferEvent memory t)
+// (removed)
+
     /**
      * @dev adjusts all supply accounts with values specified in the Accounting
      * Entry data structure.  If multiple accounts are used, then multiple array
      * elements should be used--one account per array element.
+     *
+     * NOTE: the length of the journal does not need to match the array length
+     * of `t`.
      */
 // TODO: inspect code -- are we still even using TransferEvent from the function
 // that calls this?  Or is the calling function implementing its own Transfer?
@@ -1166,8 +1245,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             // WARNING: The developer must not specify the locked account,
             // null account, nor the exiled account!
             if (j.normal != 0) {
-                // TODO : the null account is not always the zero address -- REVIEW
-                // decide what to do with zero adress and null account
                 if (j.account == NULL_ACCOUNT || j.account == MINING_ACCOUNT ||
                     j.account == EXILED_ACCOUNT)
                 {
@@ -1184,6 +1261,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
                         s.normal -= amount;
                     }
                 }
+
+                // Else: entry.normal != 0 was handled in the prior scope
                 else {
                     // Overflow check required on balances
                     _balances[j.account] += amount;
@@ -1289,7 +1368,8 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * @param valueA is the amount that will go to Exile
      * @param valueB is the amount that will go to the user's account
      */
-// TODO: it appears this is NOT USED.  So delete it, if that's the case...
+// TODO: it is more appropriate to implement this function within the contract that
+// implements this abstract!  And rename to _lockedNormalExiled
     function _lockExiledAndNormal(address to, uint256 valueA, uint256 valueB)
         internal notToSystem(to)
     {
@@ -1392,18 +1472,21 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             revert ERC1618InvalidSpender(owner);
         }
 
-        // NOTE: specifying the owner account as the Mining Account is invalid
-        // because it is unnecessary.  Besides, why would a developer ever
-        // need to do this?  They can skip the step.
-        //
-        // Inform the developer that this step is not necessary for ERC1618
-        if (owner == MINING_ACCOUNT || spender == MINING_ACCOUNT) {
-            revert ERC1618MiningAccountApprovalUnnecessary();
-        }
-
-        if (owner == EXILED_ACCOUNT || spender == EXILED_ACCOUNT) {
-            revert ERC1618ExiledAccountApprovalUnnecessary();
-        }
+// TODO: remove in a separate, obvious commit.  This is not necessary since the
+// ERC1618 implementation will permit its own project's contracts to move tokens
+// without the end user's permission.  Makes sense, right? :)
+//        // NOTE: specifying the owner account as the Mining Account is invalid
+//        // because it is unnecessary.  Besides, why would a developer ever
+//        // need to do this?  They can skip the step.
+//        //
+//        // Inform the developer that this step is not necessary for ERC1618
+//        if (owner == MINING_ACCOUNT || spender == MINING_ACCOUNT) {
+//            revert ERC1618MiningAccountApprovalUnnecessary();
+//        }
+//
+//        if (owner == EXILED_ACCOUNT || spender == EXILED_ACCOUNT) {
+//            revert ERC1618ExiledAccountApprovalUnnecessary();
+//        }
 
         // Since the "unlimited" allowance for packed functions is the maximum
         // of uint96, if the allowance is set to the max of uint96, it will be
@@ -1479,9 +1562,18 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      * this function.
      *
      * Emits a {Transfer} event.
+     *
+     * Use "_transfer" when you want to gate sending to/from ALL system accounts.
+     * Use "_update" when you want to gate only the MINING account
+     *
      */
 // TODO: integrate the Exiled Supply
     function _update(address from, address to, uint256 value) internal virtual {
+// TODO: gas optimization
+// When doing a batch transfer, the 'from' account only needs to be deducted once.  Therefore, to save
+// gas, the batchTx should not use {_update}, or perhaps a different _update implementation can be used
+// that only accepts parameters (address to, uint256 value) ?
+
 // TODO: shouldn't 'update' handle the mining account?
         if (from == MINING_ACCOUNT || to == MINING_ACCOUNT) {
 // TODO: ...another solution is to just unlock that shiz here :D
@@ -1544,6 +1636,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             | ((s.exiled & MAX_EXILED_SUPPLY) << ERC1618_SUPPLY_EXILED_OFFSET);
     }
 
+
     /***************************************************************************
      *
      *
@@ -1561,6 +1654,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: yes, I vote this will not be needed since Genius AI's supply is
 // designed to exist for over 1,000 years.  The true check is whether or not
 // an initial supply overflows, which should not be possible within the code.
+//
+// HOWEVER, the normal, mining, and exiled supply may overflow their data limit
+// capacity if a developer implements ERC1618 incorrectly :(
     function _checkOverflow(SupplyAccounting memory s) internal pure {
         if (s.normal > MAX_NORMAL_SUPPLY ||
             s.mining > MAX_MINING_SUPPLY ||
@@ -1584,10 +1680,14 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
      *
      * Emits a {Transfer} event.
      *
+     *
+     * Use "_transfer" when you want to gate sending to/from ALL system accounts.
+     * Use "_update" when you want to gate only the MINING account
+     *
      * NOTE: This function is not virtual, {_update} should be overridden instead.
      */
 // TODO: integrate the Exiled Supply ?  Depends on dev discussion
-    function _transfer(address from, address to, uint256 value) private {
+    function _transfer(address from, address to, uint256 value) internal {
         // NOTE: from OpenZeppelin's ERC20 standard, this function was changed
         // to private (from internal) so that any transfers must go through the
         // non-private functions, where they are prevented from using the Mining
@@ -1600,15 +1700,32 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         // Instead of using this function directly, the developer should have
         // the ERC1618 contract use the {_lock} and {_unlock} functions.
 
-        // if (from == NULL_ACCOUNT || from == MINING_ACCOUNT || from == EXILED_ACCOUNT) {
+        // NOTE: MINING_ACCOUNT must never call {_transfer}; however, this will
+        // only be upheld by developers.  The check is removed (below) to lower
+        // the gas cost.
+//        if (from == NULL_ACCOUNT || from == MINING_ACCOUNT ||
+//            from == EXILED_ACCOUNT)
+//        {
+        // The Developer must also uphold never sending FROM the NULL_ACCOUNT or
+        // the EXILED_ACCOUNT.
+        if (DEVELOPMENT_MODE) {
         if (from == NULL_ACCOUNT || from == EXILED_ACCOUNT) {
             revert ERC1618InvalidSender(from);
         }
 
-        // if (to == NULL_ACCOUNT || to == MINING_ACCOUNT || to == EXILED_ACCOUNT) {
-        if (to == NULL_ACCOUNT || to == EXILED_ACCOUNT) {
+        // The supply idea of ERC1618 is to not allow users to "burn" their
+        // tokens with common means, but rather to explicitly run an ERC1618
+        // function to account for the burning within ERC1618 accounting.
+// TODO: suggestion
+// Before production, how about we remove these checks?  It costs gas.  If this
+// is the case, then we need to implement the DEVELOPMENT_MODE variable, which
+// is removed at the end of the "project" so that everything with DEVELOPMENT_MODE
+// must be destroyed in order to launch.
+        if (to == NULL_ACCOUNT || to == MINING_ACCOUNT || to == EXILED_ACCOUNT)
+        {
             revert ERC1618InvalidReceiver(to);
         }
+        } // end if DEVELOPMENT_MODE
         _update(from, to, value);
     }
 }
