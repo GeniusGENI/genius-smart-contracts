@@ -2073,8 +2073,6 @@ function genitoSizeBonus(uint256 genius)
     // )
     unchecked {
         cappedSizeBonus = genius
-// TODO: gas optimization
-// Is it more efficient to set 10**18 to a constant?   YES!!!
             * _min(genius * PHI_PRECISION, PHI_17_EXTRA_DECIMALS)
             / GENIUS_SIZE_BONUS_REDUCTION;
     } // end unchecked
