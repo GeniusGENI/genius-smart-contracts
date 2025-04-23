@@ -475,7 +475,7 @@ contract CollateralAuctions is GeniusCore {
         // (2^104-1) * (2^90-1) + (2^90-1) = 194 bits
         uint256 minBid;
         unchecked {
-             minBid = minBid = auction.highestBid * AUCTION_MIN_INC_MULTIPLE / PHI_PRECISION;
+            minBid = auction.highestBid * AUCTION_MIN_INC_MULTIPLE / PHI_PRECISION;
         }
 
         if (_bid < minBid) {
