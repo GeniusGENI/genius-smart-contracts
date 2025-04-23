@@ -304,15 +304,14 @@ contract CollateralAuctions is GeniusCore {
         auction.minerKey = uint24(minerKey);
         // Remember: {auctionOfferMiner} will revert if the collateral vault is
         // not actively issuing credit for the collateral token.
-        (uint256 firstBid, ) = _v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
+        auction.highestBid = uint104(_v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
             owner: msg.sender,
             key: uint24(minerKey),
 // Set to 0 for now to have the code compile -- will need to update this contract to mimick
 // Auctions.sol ! //uint72(permitExpiration),
             permitExpiration: 0,
             token: token
-        }));
-        auction.highestBid = uint104(firstBid);
+        })));
 
 //        msg.sender,
 //            minerKey, token));
@@ -431,7 +430,7 @@ contract CollateralAuctions is GeniusCore {
 // TODO: need firstBid that is a PERMIT!
 // ...and the DAI permit :)
 
-function newBid(uint256 index, uint256 _bid)
+    function newBid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
 // TODO: implement the max bid!  Is a bid amount of the max of 104 bits for any
@@ -472,98 +471,82 @@ function newBid(uint256 index, uint256 _bid)
             }
         }
 
-        /*
-         *   - Highest Bid = 50436270315070708793879195
-         *   - PHI_PRECISION = 1e27
-         *   - PHI = 1618033988749894848204586834
-         * Compute step = (PHI_PRECISION^2) / (PHI * 1000)
-         *        = (1e54) / (1618033988749894848204586834 * 1000) = 1e54 / 1618033988749894848204586834000 ≈ 618033988749894848 (0.618033988749894848 in 1e18)
-         * Compute minBid = (Highest Bid * (PHI_PRECISION + step) + (PHI_PRECISION - 1)) / PHI_PRECISION
-         *        = (50436270315070708793879195 * (1e27 + 618033988749894848) + 1e27-1) / 1e27
-         *        = (50436270315070708793879195 * 1000618033988749894848204586834 + 999999999999999999999999999) / 1e27
-         *        ≈ (50436270315070708793879195 * 1.000618033988749894848) + negligible term
-         *        ≈ 50467441644391199859808989 (matches logged minBid)
-         * required increase = 0.0618% of Highest Bid = 50436270315070708793879195 * 0.000618 ≈ 31169615054713700000
-         *   minBid = Highest Bid + increase = 50436270315070708793879195 + 31169615054713700000 ≈ 50467441644391199859808995
-         *   (Matches computed minBid with minor rounding differences)
-         * 
-         * End-Result:
-         *   - New bid (_bid) (50436300000000000000000000) < minBid → Revert
-         *   - Minimum acceptable bid = 50467441644391199859808989 (~0.0618% increase)
-         * 
-         * PHI_PRECISION = 1e27 (a power of 10, not 2)
-         * PHI ≈ 1.618e27 (not a power of 2)
-         * 1000 (not a power of 2)
-         * 
-         * No power-of-2 operations here. (https://github.com/GeniusGENI/gsfc/issues/916)
-         */
+        // overflow not possible
+        // auction.highestBid * 1.000618e27 = 2.029e58 + PHI_PRECISION_MINUS_1 (1e27)
+        // / 1e27 -> 2.029e31 (195-bit < 256-bit) 
+        uint256 minBid;
+        unchecked {
+            minBid =
+                (auction.highestBid *
+                    PHI_PRECISION_PLUS_STEP +
+                    PHI_PRECISION_MINUS_1) /
+                PHI_PRECISION;
+        }
 
-        uint256 minBid = _getMinBid(auction.highestBid);
-
+        if (_bid < minBid) {
+            unchecked {
+                _bid = minBid;
+            }
+        }
         // STEP 3: update the auction's highest bid(der)
-        if (_bid > minBid) {
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea versus reading packed variables :(
-            address priorBidder = auction.highestBidder;
-            uint256 receiving;
+        address priorBidder = auction.highestBidder;
+        uint256 receiving;
 
 // TODO: inspect the accounting for this!  It's possible that an amount of ERC20
 // will remain in the Collateral Auctions contract -- and how do we get that
 // balance to move if there are no more auctions for this Collateral? :(
 
-            unchecked {
-                // We add 1 so that the amount received is at least 1.  Without
-                // this addition, it's possible that the user receives 0 tokens.
-                // ~0.01% will go to the Collateral Vault
-                receiving = auction.highestBid * 9999 / 10000 + 1;
+        unchecked {
+            // We add 1 so that the amount received is at least 1.  Without
+            // this addition, it's possible that the user receives 0 tokens.
+            // ~0.01% will go to the Collateral Vault
+            receiving = auction.highestBid * 9999 / 10000 + 1;
 
-                // Keep track of the total amount of collateral that is not
-                // returned to the prior bidder.  This will be transferred to
-                // the Vault (or the Royalty Receiver) when the auction is won
-                // and the collateral is distributed.
-                auction.biddingFees += uint96(auction.highestBid - receiving);
-            }
+            // Keep track of the total amount of collateral that is not
+            // returned to the prior bidder.  This will be transferred to
+            // the Vault (or the Royalty Receiver) when the auction is won
+            // and the collateral is distributed.
+            auction.biddingFees += uint96(auction.highestBid - receiving);
+        }
 
 // TODO: is there a way to call the contract ONCE (instead of multiple CCCs) to
 // do batch transfers?
 
-            // PART A: receive the auction bid from the new bidder
+        // PART A: receive the auction bid from the new bidder
 // TODO: implement: if the collateral is the Native Token, handle that instead!
-            if (!IERC20(auction.collateral)
-                .transferFrom(msg.sender, address(this), _bid))
-            {
-                revert ETransfer(address(this), _bid);
-            }
+        if (!IERC20(auction.collateral)
+            .transferFrom(msg.sender, address(this), _bid))
+        {
+            revert ETransfer(address(this), _bid);
+        }
 
-            // PART B: return 99.9% of the prior bid back to the prior bidder
+        // PART B: return 99.99% of the prior bid back to the prior bidder
 // TODO: implement: if the collateral is the Native Token, handle that instead!
-            if (!IERC20(auction.collateral).transfer(priorBidder, receiving)) {
-                revert ETransfer(priorBidder, receiving);
-            }
-
-            // FINALLY: update the Auction data
-            auction.highestBidder = msg.sender;
-            auction.highestBid = uint104(_bid);
-            unchecked {
-                ++auction.totalBids;
-            }
-            collateralAuction[index] = auction;
-            // NOTE: `auction` is a storage pointer, and therefore, we do not
-            // need to save the auction to storage.
-
-            emit CollateralAuctionBid(
-                auction.collateral,
-                auction.owner,
-                auction.minerKey,
-                priorBidder,
-                msg.sender,
-                uint104(_bid),
-                auction.endingOn
-            );
+        if (!IERC20(auction.collateral).transfer(priorBidder, receiving)) {
+            revert ETransfer(priorBidder, receiving);
         }
-        else {
-            revert EMustBidHigher();
+
+        // FINALLY: update the Auction data
+        auction.highestBidder = msg.sender;
+        auction.highestBid = uint104(_bid);
+        unchecked {
+            ++auction.totalBids;
         }
+        collateralAuction[index] = auction;
+        // NOTE: `auction` is a storage pointer, and therefore, we do not
+        // need to save the auction to storage.
+
+        emit CollateralAuctionBid(
+            auction.collateral,
+            auction.owner,
+            auction.minerKey,
+            priorBidder,
+            msg.sender,
+            uint104(_bid),
+            auction.endingOn
+        );
     }
 
     function transfer(
@@ -744,17 +727,6 @@ function newBid(uint256 index, uint256 _bid)
             collateralAuction.pop();
         }
     }
-
-    function _getMinBid(uint104 highestBid) internal pure returns (uint256 minBid) {
-        unchecked {
-            // Computes 1/(PHI * 1000) scaled to PHI_PRECISION (1e27)
-            uint256 step = (PHI_PRECISION * PHI_PRECISION) / (PHI * 1000);
-            
-            // Calculates highestBid * 1.000618 (0.0618% increase)
-            minBid = (highestBid * (PHI_PRECISION + step) + (PHI_PRECISION - 1)) / PHI_PRECISION;
-        }
-    }
-
     /***************************************************************************
      *
      * PRIVATE FUNCTIONALITY -- Abstract Contracts ONLY!!!

@@ -44,7 +44,6 @@ import "./Core.sol";
  * Genius Library.
  *
  ******************************************************************************/
-error ENotEnoughWeight();
 
 contract Auctions is GeniusCore {
 
@@ -353,7 +352,6 @@ contract Auctions is GeniusCore {
 // TODO: pack parameters?
 // TODO: gas optimization
 // Non-Reentrant probably not necessary
-
         MinerAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(_minerKey);
@@ -369,20 +367,12 @@ contract Auctions is GeniusCore {
         }
 
 // TODO: is it better on gas for the CCC function to return uint80?
-        (uint256 firstBid, uint80 shares) = _v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
+        auction.highestBid = uint80(_v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
             owner: msg.sender,
             key: uint24(_minerKey),
             permitExpiration: uint72(permitExpiration),
             token: GENIUS_CONTRACT_TOKEN
-        }));
-
-        uint256 weight = _v2calendar.shareWeight(uint256(shares));
-        
-        if (weight < 500) {
-            revert ENotEnoughWeight();
-        }
-
-        auction.highestBid = uint80(firstBid);
+        })));
 // TODO: pack the parameters? ;x
 //            msg.sender,
 //            _minerKey,
@@ -390,12 +380,11 @@ contract Auctions is GeniusCore {
 //            permitExpiration
 //        ));
         auctionStorage.push(auction);
-
+        
         _v2nftController.burnGenft(msg.sender, _genftId);
 
         emit MinerAuctionOffered(msg.sender, auction.minerKey);
     }
-
     /**
      * @notice Cancels the auction -- must have zero bids!  If this is a
      * privileged Genius contract, then we may cancel the auction if there are
@@ -588,7 +577,16 @@ contract Auctions is GeniusCore {
             revert EAuctionEnded();
         }
 
-        uint256 minBid = _getMinBid(auction.highestBid);
+        // auction.highestBid * 1.000618e27 = 1.2007e51 + PHI_PRECISION_MINUS_1 (1e27)
+        // / 1e27 -> 1.2007e24 (170-bit < 256-bit)
+        uint256 minBid;
+        unchecked {
+            minBid =
+                (auction.highestBid *
+                    PHI_PRECISION_PLUS_STEP +
+                    PHI_PRECISION_MINUS_1) /
+                PHI_PRECISION;
+        }
 
         // STEP 2A: if someone placed the maximum possible bid, then allow them
         // to automatically win the auction.  This is done by setting the end
@@ -609,72 +607,73 @@ contract Auctions is GeniusCore {
             }
         }
 
+        if (_bid < minBid) {
+            unchecked {
+                _bid = minBid;
+            }
+        }
+
         // STEP 3: update the auction's highest bid(der)
-        if (_bid > minBid) {
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea :(
-            address priorBidder = auction.highestBidder;
-            uint256 receiving;
+        address priorBidder = auction.highestBidder;
+        uint256 receiving;
 
-            unchecked {
-                // We add 1 so that the amount received is at least 1.  Without
-                // this addition, it is possible for the user to receive 0 GENI.
-                receiving = auction.highestBid * 9999 / 10000 + 1;
-            }
+        unchecked {
+            // We add 1 so that the amount received is at least 1.  Without
+            // this addition, it is possible for the user to receive 0 GENI.
+            receiving = auction.highestBid * 9999 / 10000 + 1;
+        }
 
-            IERC1618.AccountingEntry[] memory journal
-                = new IGeniusAccess.AccountingEntry[](2);
-            IERC1618.TransferEvent[] memory txs
-                = new IGeniusAccess.TransferEvent[](2);
+        IERC1618.AccountingEntry[] memory journal
+            = new IGeniusAccess.AccountingEntry[](2);
+        IERC1618.TransferEvent[] memory txs
+            = new IGeniusAccess.TransferEvent[](2);
 // TODO: yea we could do ERC1618.batchTx :D <3
 
-            journal[0] = IERC1618.AccountingEntry({
-                account: priorBidder,
-                normal: int88(int(receiving)),
-                mining: 0,
-                exiled: -int88(int(receiving)),
-                none: 0
-            });
-            txs[0] = IERC1618.TransferEvent({
-                from: EXILED_ACCOUNT,
-                to: priorBidder,
-                value: receiving
-            });
+        journal[0] = IERC1618.AccountingEntry({
+            account: priorBidder,
+            normal: int88(int(receiving)),
+            mining: 0,
+            exiled: -int88(int(receiving)),
+            none: 0
+        });
+        txs[0] = IERC1618.TransferEvent({
+            from: EXILED_ACCOUNT,
+            to: priorBidder,
+            value: receiving
+        });
 
-            journal[1] = IERC1618.AccountingEntry({
-                account: msg.sender,
-                normal: -int88(int(_bid)),
-                mining: 0,
-                exiled: int88(int(_bid)),
-                none: 0
-            });
-            txs[1] = IERC1618.TransferEvent({
-                from: msg.sender,
-                to: EXILED_ACCOUNT,
-                value: _bid
-            });
+        journal[1] = IERC1618.AccountingEntry({
+            account: msg.sender,
+            normal: -int88(int(_bid)),
+            mining: 0,
+            exiled: int88(int(_bid)),
+            none: 0
+        });
+        txs[1] = IERC1618.TransferEvent({
+            from: msg.sender,
+            to: EXILED_ACCOUNT,
+            value: _bid
+        });
 
-            // STEP 4: handle accounting to return the prior bidder's funds,
-            // minus the fee that will remain in the Exiled Supply, and exile
-            // the tokens for the new bid.
-            _v2genius.batch(journal, txs);
+        // STEP 4: handle accounting to return the prior bidder's funds,
+        // minus the fee that will remain in the Exiled Supply, and exile
+        // the tokens for the new bid.
+        _v2genius.batch(journal, txs);
 
-            // FINALLY: update the Auction data
-            auction.highestBidder = msg.sender;
-            auction.highestBid = uint80(_bid);
-            unchecked {
-                ++auction.totalBids;
-            }
-            auctionStorage[index] = auction;
-            // NOTE: `auction` is a storage pointer, and therefore, we do not
-            // need to save the auction to storage.
-
-            emit AuctionBid(auction.owner, auction.minerKey, priorBidder,
-                msg.sender, uint80(_bid), auction.endingOn);
+        // FINALLY: update the Auction data
+        auction.highestBidder = msg.sender;
+        auction.highestBid = uint80(_bid);
+        unchecked {
+            ++auction.totalBids;
         }
-        else {
-            revert EMustBidHigher();
-        }
+        auctionStorage[index] = auction;
+        // NOTE: `auction` is a storage pointer, and therefore, we do not
+        // need to save the auction to storage.
+
+        emit AuctionBid(auction.owner, auction.minerKey, priorBidder,
+            msg.sender, uint80(_bid), auction.endingOn);
     }
 
     /**
@@ -943,16 +942,6 @@ contract Auctions is GeniusCore {
         }
         else {
             treasury = updateTreasuryCache(_treasury);
-        }
-    }
-
-    function _getMinBid(uint80 highestBid) internal pure returns (uint256 minBid) {
-        unchecked {
-            // Computes 1/(PHI * 1000) scaled to PHI_PRECISION (1e27)
-            uint256 step = (PHI_PRECISION * PHI_PRECISION) / (PHI * 1000);
-            
-            // Calculates highestBid * 1.000618 (0.0618% increase)
-            minBid = (highestBid * (PHI_PRECISION + step) + (PHI_PRECISION - 1)) / PHI_PRECISION;
         }
     }
 
