@@ -667,6 +667,11 @@ uint256 constant PHI_PRECISION_4444 = PHI_PRECISION * 4444;
 uint256 constant PHI_PRECISION_PLUS_PHI_NPOW_3 = PHI_PRECISION + PHI_NPOW_3;
 uint256 constant PHI_17_EXTRA_DECIMALS = PHI * 10**17;
 
+// Additional PHI calculations for minBid
+uint256 constant PHI_STEP = PHI_NPOW_1 / 1000;  //Compute 1/PHI/1000 or 1/(PHI × 1000)
+uint256 constant PHI_PRECISION_PLUS_STEP = PHI_PRECISION + PHI_STEP; //Scaling 1e27 + 6.18e23 -> 1.000618e27
+uint256 constant PHI_PRECISION_MINUS_1 = PHI_PRECISION - 1; // Rounding up
+
 /**
  * @dev Constants regarding Miners
  */

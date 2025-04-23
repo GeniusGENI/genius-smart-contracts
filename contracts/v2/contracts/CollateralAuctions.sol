@@ -472,18 +472,15 @@ contract CollateralAuctions is GeniusCore {
         }
 
         // overflow not possible
-        // auction.highestBid -> type(uint104).max 
-        // MIN_BID_MULTIPLIER: 1000618
-        // Intermediate: (2e31 * 1e6) + 1e6 ≈ 2e37 (125 bits < 256)
+        // auction.highestBid * 1.000618e27 = 2.029e58 + PHI_PRECISION_MINUS_1 (1e27)
+        // / 1e27 -> 2.029e31 (195-bit < 256-bit) 
         uint256 minBid;
         unchecked {
             minBid =
                 (auction.highestBid *
-                    MIN_BID_MULTIPLIER +
-                    MIN_BID_MULTIPLIER_DENOMINATOR -
-                    1) /
-                MIN_BID_MULTIPLIER_DENOMINATOR;
-
+                    PHI_PRECISION_PLUS_STEP +
+                    PHI_PRECISION_MINUS_1) /
+                PHI_PRECISION;
         }
 
         if (_bid < minBid) {
@@ -525,7 +522,7 @@ contract CollateralAuctions is GeniusCore {
             revert ETransfer(address(this), _bid);
         }
 
-        // PART B: return 99.9% of the prior bid back to the prior bidder
+        // PART B: return 99.99% of the prior bid back to the prior bidder
 // TODO: implement: if the collateral is the Native Token, handle that instead!
         if (!IERC20(auction.collateral).transfer(priorBidder, receiving)) {
             revert ETransfer(priorBidder, receiving);

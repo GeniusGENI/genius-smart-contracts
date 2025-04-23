@@ -577,20 +577,15 @@ contract Auctions is GeniusCore {
             revert EAuctionEnded();
         }
 
-        // Can we make this even more gas efficient? it is saving 283 gas as compared to PHI based calculations
-        // Overflow not possible
-        // auction.highestBid (type(uint80).max)=< 2^80
-        // MIN_BID_MULTIPLIER: 1000618 (20 bit)
-        // MAX value: 2^80 * 1000618 + 999999 (approximately 100 bits)
+        // auction.highestBid * 1.000618e27 = 1.2007e51 + PHI_PRECISION_MINUS_1 (1e27)
+        // / 1e27 -> 1.2007e24 (170-bit < 256-bit)
         uint256 minBid;
         unchecked {
             minBid =
                 (auction.highestBid *
-                    MIN_BID_MULTIPLIER +
-                    MIN_BID_MULTIPLIER_DENOMINATOR -
-                    1) /
-                MIN_BID_MULTIPLIER_DENOMINATOR;
-
+                    PHI_PRECISION_PLUS_STEP +
+                    PHI_PRECISION_MINUS_1) /
+                PHI_PRECISION;
         }
 
         // STEP 2A: if someone placed the maximum possible bid, then allow them
