@@ -117,6 +117,7 @@ error DevMustUseEraReleaseShares();
 
 error EInvalidMinerFlags();
 error EInvalidGeniusMiner();
+error EInvalidBenevolenceContract();
 error ECannotForceShutdown();
 
 // ERA Mining
@@ -285,8 +286,8 @@ interface IGeniusPublic is IERC1618 {
     function treasury() external returns(address);
 
     // Used by the Royalty Receiver
-    function proofOfBenevolence(uint256 tokenAmount, address callbackContract,
-        bool mintNft) external;
+    function proofOfBenevolence(uint256 tokenAmount, uint256 flags, 
+        address callbackContract, bool mintNft) external;
 
 // TODO: V1 support.  We may need oaGrantor and oaBeneficiary since RRC and NFTs use
 // them :|  Remove them if we find a way to NOT use them any more :D
@@ -566,7 +567,10 @@ interface IRewardsPublic {
 }
 
 interface IExodusReceiverPublic {}
-interface IBenevolenceReceiverPublic {}
+
+interface IPobReceiver {
+    function pob(uint256 amount, uint256 flags) external returns(bool);
+}
 
 /**
  * @dev For Genius NFT Edition Interfaces, see:
