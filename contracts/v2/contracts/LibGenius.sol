@@ -600,6 +600,8 @@ bytes32 constant MERKLE_ROOT = 0xcad71776a60b1a4ca80bfa5452bfc50beeb645b7f64e97f
 uint256 constant GENIUS_PRECISION = 10 ** 9;
 // TODO: remove GIFT_PRECISION if it's not used...
 uint256 constant GIFT_PRECISION = 10 ** 18;
+// 18 Orders of Magnitude
+uint256 constant OOM_18 = 10 ** 18;
 uint256 constant PHI_PRECISION = 10 ** 27;
 // TODO: find where PHI (or any other constant) is multiplied, and then create
 // a new constant that is a multiplied version of it ;D this saves a notable
@@ -2026,6 +2028,10 @@ function commitmentBonus(uint256 genius, uint256 promiseDays)
     unchecked {
         cappedCommitmentBonus = _min(
             genius * PHI_POW_PHI / PHI_PRECISION,
+// TODO: gas optimization
+// doing (--promiseDays) is faster ... we just gotta make sure we're not
+// modifying the promiseDays value that is used AFTER this function call =X
+// I think we would be..........
             genius * (promiseDays - 1) / 1456
         );
     }
@@ -2051,11 +2057,20 @@ function genitoSizeBonus(uint256 genius)
     // And PHI * 10**17 is...
     //      log2( phi * 10^27 * 10^17 ) = ~146.86
 
+    // Overflow not possible even with Genius's value being the max value of the
+    // variable's size: 2^64-1:
+    //
+    // (2^64-1) * (2^147-1) --> 211 bits!
+    // ^-- genius * ^-- min(A, B) as described below:
+    // min(
+    //  log2((2^64-1) * 10^27) -- 154 bits ,
+    //  log2(10^27*10^17) -- 147 bits)
+    // )
     unchecked {
         cappedSizeBonus = genius
 // TODO: gas optimization
-// Is it more efficient to set 10**18 to a constant?
-            * _min(genius * PHI_PRECISION, PHI_17_EXTRA_DECIMALS) / 10**18
+// Is it more efficient to set 10**18 to a constant?   YES!!!
+            * _min(genius * PHI_PRECISION, PHI_17_EXTRA_DECIMALS) / OOM_18
             / PHI_PRECISION;
     } // end unchecked
 }
