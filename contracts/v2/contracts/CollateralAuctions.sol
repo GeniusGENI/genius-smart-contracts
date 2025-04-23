@@ -472,15 +472,10 @@ contract CollateralAuctions is GeniusCore {
         }
 
         // overflow not possible
-        // auction.highestBid * 1.000618e27 = 2.029e58 + PHI_PRECISION_MINUS_1 (1e27)
-        // / 1e27 -> 2.029e31 (195-bit < 256-bit) 
+        // (2^104-1) * (2^90-1) + (2^90-1) = 194 bits
         uint256 minBid;
         unchecked {
-            minBid =
-                (auction.highestBid *
-                    PHI_PRECISION_PLUS_STEP +
-                    PHI_PRECISION_MINUS_1) /
-                PHI_PRECISION;
+             minBid = minBid = auction.highestBid * AUCTION_MIN_INC_MULTIPLE / PHI_PRECISION;
         }
 
         if (_bid < minBid) {

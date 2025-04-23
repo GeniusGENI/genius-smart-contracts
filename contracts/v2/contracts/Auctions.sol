@@ -577,15 +577,11 @@ contract Auctions is GeniusCore {
             revert EAuctionEnded();
         }
 
-        // auction.highestBid * 1.000618e27 = 1.2007e51 + PHI_PRECISION_MINUS_1 (1e27)
-        // / 1e27 -> 1.2007e24 (170-bit < 256-bit)
+        // overflow not possible
+        // (2^80-1) * (2^90-1) + (2^90-1) = 170 bits  
         uint256 minBid;
         unchecked {
-            minBid =
-                (auction.highestBid *
-                    PHI_PRECISION_PLUS_STEP +
-                    PHI_PRECISION_MINUS_1) /
-                PHI_PRECISION;
+            minBid = minBid = auction.highestBid * AUCTION_MIN_INC_MULTIPLE / PHI_PRECISION;
         }
 
         // STEP 2A: if someone placed the maximum possible bid, then allow them
