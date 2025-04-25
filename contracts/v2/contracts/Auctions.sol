@@ -733,9 +733,12 @@ contract Auctions is GeniusCore {
         // STEP 2: who can end the auction right now?  For the first 24 hours,
         // only the original owner of the Miner may transfer -- this allows them
         // to set any transfer variables now instead of later :D
-        // Changed to the new specs BUG: there’s a mistake allowing the Miner’s owner to transfer the auction first.  
-        // Only the Auction’s highest bidder may transfer the auction within the first 24 hours.  Why?  
-        // Because they are the ones who are first permitted to create the Miner securely, allowing them the opportunity to specify Trustees.
+        // Changed to the new specs BUG: there’s a mistake allowing the Miner’s
+        // owner to transfer the auction first.  
+        // Only the Auction’s highest bidder may transfer the auction within 
+        // the first 24 hours.  Why?  
+        // Because they are the ones who are first permitted to create the
+        // Miner securely, allowing them the opportunity to specify Trustees.
         if (block.timestamp < auction.endingOn + 1 days) {
             if (msg.sender != auction.highestBidder) {
                 revert EUnauthorized();
@@ -747,13 +750,6 @@ contract Auctions is GeniusCore {
             auction.minerKey,
             auction.highestBidder
         );
-
-            // TODO:
-            // Add the Registered User in the first CCC!
-
-// Transfer Option 1: set the Registered User to have access
-// Transfer Option 2: set a Rewards Beneficiary
-// Transfer Option 3: set a Co-Access account for the Miner
         
         // Since we are beyond the first day, anyone is allowed to transfer
 
@@ -831,7 +827,6 @@ contract Auctions is GeniusCore {
             auction.owner,
             auction.minerKey,
             auction.highestBidder,
-
             // FINALLY: handle ownership transfer; returns the Next Miner Key
             // _v2miners.auctionMiningTransfer(
             //     auction.owner,
@@ -839,7 +834,6 @@ contract Auctions is GeniusCore {
             //     auction.highestBidder
             // ),
             nextMinerKey,
-
             auction.highestBid,
             uint80(dist.owner),
             uint80(dist.revenue)
