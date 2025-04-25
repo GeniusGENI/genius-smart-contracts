@@ -369,7 +369,7 @@ contract Auctions is GeniusCore {
         }
 
 // TODO: is it better on gas for the CCC function to return uint80?
-        (uint256 firstBid, uint80 shares) = _v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
+        (uint256 firstBid, uint256 shares) = _v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
             owner: msg.sender,
             key: uint24(_minerKey),
             permitExpiration: uint72(permitExpiration),

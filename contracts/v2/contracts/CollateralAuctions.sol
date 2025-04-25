@@ -304,15 +304,15 @@ contract CollateralAuctions is GeniusCore {
         auction.minerKey = uint24(minerKey);
         // Remember: {auctionOfferMiner} will revert if the collateral vault is
         // not actively issuing credit for the collateral token.
-        auction.highestBid = uint104(_v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
+        (uint256 firstBid, ) = _v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
             owner: msg.sender,
             key: uint24(minerKey),
 // Set to 0 for now to have the code compile -- will need to update this contract to mimick
 // Auctions.sol ! //uint72(permitExpiration),
             permitExpiration: 0,
             token: token
-        })));
-
+        }));
+        auction.highestBid = uint104(firstBid);
 //        msg.sender,
 //            minerKey, token));
         auction.collateral = token;
@@ -549,7 +549,6 @@ contract CollateralAuctions is GeniusCore {
 
         // STEP 0: ensure that the auction index EXISTS has started.  If the
         // auction has not yet started, then `endingOn` will be 0.
-        // Do we need both checks?  Can't we just check if auction.endingOn == 0?
         if (auction.endingOn == 0 || auction.owner == address(0)) {
             revert EInvalidAuction();
         }
@@ -567,18 +566,10 @@ contract CollateralAuctions is GeniusCore {
         // only the original owner of the Miner may transfer -- this allows them
         // to set any transfer variables now instead of later :D
         if (block.timestamp < auction.endingOn + 1 days) {
-            if (msg.sender != auction.highestBidder) {
+            if (msg.sender != auction.owner) {
                 revert EUnauthorized();
             }
-        }
 
-        //TODO: we need to modify auctionMiningTransfer with the ability to set trustee flags
-        //and copy miner w/ acct and/or beneficiary if the ruAccess flag is set to true
-        (uint24 nextMinerKey, uint256 weight) = _v2miners.auctionMiningTransfer(
-            auction.owner,
-            auction.minerKey,
-            auction.highestBidder
-        );
             // TODO:
             // Add the Registered User in the first CCC!
 
@@ -589,7 +580,7 @@ contract CollateralAuctions is GeniusCore {
 // Transfer Option 5: GENFT to amplify the receiving collateral EVEN MORE >D
 // Transfer Option 6: GENFT to directly issue a CV Miner for 90 Days!
 //      --> This can be for people that don't want that shiz immediately ;x
-
+        }
         // Since we are beyond the first day, anyone is allowed to transfer
 
         // STEP 3: calculate and distribute the auction's winnings
@@ -659,15 +650,19 @@ contract CollateralAuctions is GeniusCore {
             }));
         }
 
+        (uint24 nextMinerKey, ) = _v2miners.auctionMiningTransfer(
+            auction.owner,
+            auction.minerKey,
+            auction.highestBidder
+        );
+
         emit MinerCollateralAuctionTransfer(
             auction.collateral,
             auction.owner,
             auction.minerKey,
             auction.highestBidder,
-
             // FINALLY: handle ownership transfer; returns the Next Miner Key
             nextMinerKey,
-
             auction.highestBid,
             uint104(dist.owner),
             uint104(dist.vault)
