@@ -677,6 +677,9 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
     function batchTx(BatchTx[] calldata txs) public override returns(bool) {
         uint256 i;
         do {
+// TODO: gas savings
+// We can do 1 subtraction from the `from` account, saving a lot of gas since
+// even 'warm storage' is relatively expensive.
             transfer(txs[i].to, txs[i].amount);
         } while(i < txs.length);
 
@@ -1210,6 +1213,7 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
 // TODO: do we need a _batchSingle ?
 //    function _batchSingle(AccountingEntry memory entry, TransferEvent
 
+// TODO: we may not even need {_batch} -- use a privileged function, instead!
     function _batch(AccountingEntry memory entry, TransferEvent memory t)
         internal
     {
@@ -1607,10 +1611,14 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
     }
 
+// TODO: gas optimization
+// Remove this function. We don't need it since it always returns msg.sender...
     function _msgSender() internal view virtual returns(address) {
         return msg.sender;
     }
 
+// TODO: gas optimization
+// Remove this function. We don't need it since it always returns msg.sender...
     function _msgData() internal view virtual returns(bytes memory) {
         return msg.data;
     }
@@ -1699,15 +1707,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
         }
     }
 
-
-    /***************************************************************************
-     *
-     *
-     * PRIVATE FUNCTIONALITY
-     *
-     *
-     **************************************************************************/
-
     /**
      * @dev The combined supplies cannot be greater than the maximum exiled
      * supply.  Ultimately, this prevents the Total supply from ever overflowing
@@ -1722,7 +1721,6 @@ abstract contract ERC1618 is IERC1618, IERC1618Errors {
             revert ERC1618Overflow();
         }
     }
-
 
     /**
      * @dev Moves a `value` amount of tokens from `from` to `to`.

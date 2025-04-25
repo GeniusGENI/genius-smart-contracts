@@ -1,7 +1,7 @@
 const { expect } = require('chai');
 const { ethers } = require('hardhat');
 const { PackedNewGeniusMiner, MinerFlags  } = require('../../utils/structures.js');
-const { GeniusCalculator, getSharesFlags, constructShareFlags } = require('../../utils/index');
+const { GeniusCalculator, getSharesFlags, constructShareFlags } = require('../../utils');
 const { NULL_ADDRESS } = require('../../utils/constants');
 const { deploy, deployAll } = require("../../utils/deployment")
 
