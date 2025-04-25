@@ -1,6 +1,6 @@
 const { expect } = require("chai");
-const { beginCollateral } = require("../../../utils");
-const config = require("../../../scripts/config/deploy-config")
+const { beginCollateral } = require("../../utils");
+const config = require("../../scripts/config/deploy-config")
 const hre = require("hardhat");
 
 describe("Create Miner", async () => {
@@ -231,9 +231,9 @@ describe("Create Miner", async () => {
     });
     it("Should successfully create a miner with correct promise days and sufficient genius", async () => {
       const geniusBalanceBefore = await GeniusV2.balanceOf(user1.address);
-      console.log("geniusBalanceBefore", geniusBalanceBefore.toString()); 
+      console.log("geniusBalanceBefore", geniusBalanceBefore.toString());
       await MinersV2.connect(user1).newGeniusMiner(
-        { 
+        {
           genius: 1000n,
           promiseDays: 4444,
           flags: 0,
