@@ -561,49 +561,6 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: update treasury / grantor cache in each connected contract
     }
 
-    /**
-     * @dev only callable by auction contract.  Mints Genius token.
-     */
-    function mint(address owner, uint256 amount) external {
-// TODO: is this 'mint' function even called anymore?  If not, remove it.  But
-// if so, consider refactoring it so the function call does not scare the shit
-// out of paranoid, amateur "security analysts" :D
-        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) revert EUnauthorized();
-        _mint(owner, amount);
-    }
-
-    /**
-     * @dev only callable by stability pool, auction, miners, or hexodus.
-     *      Burns Genius token.
-     */
-    function burn(address owner, uint256 amount) external {
-// TODO: REMOVE THIS!!!  Considering that ERC1618 keeps an account of the burned
-// supply as the Exiled Supply, there are likely no functions that actually want
-// to burn the supply.  Except maybe the Collateral Vault... (check Genius v2
-// accounting policies!)
-//
-// ^-- NO!  The CV needs to 'burn'.
-//
-// Here's a better "TODO" alternative...
-//
-// TODO: look through all 'privileged access' and remove contracts that are no-
-// longer using the privileged access.
-//
-// TODO: for all privileged access, put the most likely (higher traffic) address
-// checks first-most.
-        if (
-            msg.sender != GENIUS_CONTRACT_VAULT &&
-            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
-            msg.sender != GENIUS_CONTRACT_MINERS
-        ) {
-            revert EUnauthorized();
-        }
-        // TODO V2: so eh, this "burn" will reduce the totalSupply(); make sure
-        // that the burnedSupply is increased for every function that calls the
-        // Genius#burn functionality :)
-        _burn(owner, amount);
-    }
-
     function exile(address owner, uint256 amount) external {
 // TODO: find these long, complicating gated function conditionals, and then
 // change to the easy conditional of if(msg.sender == addy || addy2 || addy3,
@@ -1794,8 +1751,11 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: move the market methods to ERC1618
 
     /**
-     * @dev The Price of GENI relative to the `token`.  If the Genius token is
-     * passed as the `token`, then the value will be 1.
+     * @dev The Price of GENI relative to the `token`.  For example, to find the
+     * price of "how much ETH (full atomic units) per GENI", or
+     * "1 GENI = X ETH per GENI", then the function price(0x0) will return the
+     * amount of full ETH units per GENI.  If the GENI token contract is passed
+     * as the `token`, then the value will be 1.
      */
     function price(address token) public view override returns(uint256) {
         if (token == GENIUS_CONTRACT_TOKEN) {

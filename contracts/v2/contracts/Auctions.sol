@@ -44,7 +44,6 @@ import "./Core.sol";
  * Genius Library.
  *
  ******************************************************************************/
-error ENotEnoughWeight();
 
 contract Auctions is GeniusCore {
 
@@ -353,7 +352,6 @@ contract Auctions is GeniusCore {
 // TODO: pack parameters?
 // TODO: gas optimization
 // Non-Reentrant probably not necessary
-
         MinerAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(_minerKey);
@@ -369,20 +367,12 @@ contract Auctions is GeniusCore {
         }
 
 // TODO: is it better on gas for the CCC function to return uint80?
-        (uint256 firstBid, uint256 shares) = _v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
+        auction.highestBid = uint80(_v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
             owner: msg.sender,
             key: uint24(_minerKey),
             permitExpiration: uint72(permitExpiration),
             token: GENIUS_CONTRACT_TOKEN
-        }));
-
-        uint256 weight = _v2calendar.shareWeight(uint256(shares));
-        
-        if (weight < 500) {
-            revert ENotEnoughWeight();
-        }
-
-        auction.highestBid = uint80(firstBid);
+        })));
 // TODO: pack the parameters? ;x
 //            msg.sender,
 //            _minerKey,
@@ -390,12 +380,11 @@ contract Auctions is GeniusCore {
 //            permitExpiration
 //        ));
         auctionStorage.push(auction);
-
+        
         _v2nftController.burnGenft(msg.sender, _genftId);
 
         emit MinerAuctionOffered(msg.sender, auction.minerKey);
     }
-
     /**
      * @notice Cancels the auction -- must have zero bids!  If this is a
      * privileged Genius contract, then we may cancel the auction if there are

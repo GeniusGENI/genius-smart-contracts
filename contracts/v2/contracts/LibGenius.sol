@@ -178,6 +178,7 @@ error EClaimDoesNotExist();
 error EAlreadyClaimed();
 error EClaimNotReady();
 error EClaimExpired();
+error ENotEnoughWeight();
 
 //error ESaltIsZero();
 //error EEditionAddress();

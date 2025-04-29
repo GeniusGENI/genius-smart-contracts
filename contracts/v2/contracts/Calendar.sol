@@ -706,6 +706,8 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: SERIOUSLY need to pack MinerEnd
         LibGenius.MinerEndResults calldata miner
     ) external returns(LibGenius.RewardSummary memory rewardSummary) {
+// TODO: why is this function for any external call?  This should only be
+// called by the Rewards contract to end the Mining...
 //        if (msg.sender != GENIUS_CONTRACT_REWARDS) {
 //            revert EUnauthorized();
 //        }
@@ -832,6 +834,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: gas optimization / CCC policy
 // For any Genius contract functions that use this, is there a way to combine
 // CCCs so that `today` is not read from disk again?
+// Also, why not have this be internal?  or gated?
     function newGeniusDayTimestamp() external view returns(uint256 timestamp) {
         unchecked {
             timestamp = GENIUS_LAUNCH_TIME + today.daySummaries * 1 days;
