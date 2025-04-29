@@ -346,7 +346,8 @@ contract Auctions is GeniusCore {
      */
     function offerMiner(
         uint256 _minerKey,
-        uint256 _fetchPermit
+        uint256 _fetchPermit,
+        uint256 _genftId
     ) external nonReentrant {
 // TODO: pack parameters?
 // TODO: gas optimization
@@ -379,10 +380,11 @@ contract Auctions is GeniusCore {
 //            permitExpiration
 //        ));
         auctionStorage.push(auction);
+        
+        _v2nftController.burnGenft(msg.sender, _genftId);
 
         emit MinerAuctionOffered(msg.sender, auction.minerKey);
     }
-
     /**
      * @notice Cancels the auction -- must have zero bids!  If this is a
      * privileged Genius contract, then we may cancel the auction if there are

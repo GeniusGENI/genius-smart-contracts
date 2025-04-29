@@ -425,6 +425,10 @@ contract Miners is GeniusCore {
         LibGenius.MinerStorage memory miner
             = minerStorage[param.owner][param.key];
 
+        if (500 > _v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT)) {
+            revert ENotEnoughWeight();
+        }
+
         // STEP 2: if there is a Trustee, then we need to ask that Trustee for
         // permission to Auction this Miner!  Their permission is only valid for
         // 24 hours.
