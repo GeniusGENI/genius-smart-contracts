@@ -1,4 +1,4 @@
-// yarn hardhat test contracts/v2/test/auctions/auction.spec.js
+// yarn hardhat test --grep "offerMiner" contracts/v2/test/auctions/auctions-offerMiner.spec.js
 
 const { expect, assert } = require("chai");
 const { ethers } = require("hardhat");
@@ -343,5 +343,178 @@ describe("Auction", function () {
         ).to.be.reverted;
       });
     });
+  });
+
+  describe("newBid functionality to raise the highest bid by (1 + 1/PHI/1000)", function () {  
+    ////////////////////////////////////////////////////////
+    //                                                    //
+    //        Johnathan's input is required here          //
+    //                                                    //
+    ////////////////////////////////////////////////////////
+    // Giving all miners the same values for promiseDays and GENI because I think we need to predict the bid values
+    // When I create random miners with random GENI values. I run into an "overflow revert at ERC1618 _batch function"
+    // at Genius._batch (contracts/v2/contracts/ERC1618/ERC1618.sol:1327)
+
+    describe("Scenario 1: Increases the user's _bid to meet the minimum bid if it's lower.", function () {
+
+      beforeEach(async () => {
+        try {
+          const tx = await editionContractV2.connect(minerOwner).freeMint(minerOwner.address, nftId, 3);
+          await tx.wait();
+          console.log(`freeMint successful: ${minerOwner.address} minted 3 NFTs of ID ${nftId}`);
+        } 
+        catch (err) {
+          console.error('freeMint failed:', err);
+        }
+    
+        await geniusV2.connect(minerOwner).mintFree();
+        await geniusV2.connect(bidder).mintFree();
+        await geniusV2.connect(newBidder).mintFree();
+    
+        // Create the miners
+        console.log("Creating 100 miners...");
+    
+        //creating 100 miners
+        for (let i = 0; i < 100; i++) {
+          const params = {
+            token: geniusV2.address, // Using GENI token
+            amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
+            beneficiary: ethers.constants.AddressZero,
+            flags: 0,
+            promiseDays: 100,
+            unused1: 0,
+            coAccess: ethers.constants.AddressZero,
+          };
+    
+          const meta = {
+            owner: minerOwner.address,
+            credit: 0,
+          };
+    
+          try {
+            const tx = await minersV2
+              .connect(minerOwner)
+              .newGeniusMiner(params, meta, ethers.constants.HashZero);
+            await tx.wait();
+          } 
+          catch (err) {
+            console.error(`Failed to create miner ${i + 1}:`, err);
+            break;
+          }
+        }
+    
+        console.log("Miners created successfuly!!");
+    
+        await addDays(10);
+      });
+
+      it("should increase the _bid to match minBid if the user inputs lesser bid", async () => {
+        const tx = await auctionsV2.connect(minerOwner).offerMiner(
+          3,  // minerKey at 3rd index.
+          0,  //fetch permit
+          1   // GenftId
+        );
+        await tx.wait();
+  
+        const auctionIndex = 1;
+        const bid = BigInt(100) * BigInt(1e9);
+  
+        const firstBidTx = await auctionsV2.connect(bidder).firstBid(auctionIndex, bid);
+        await firstBidTx.wait();
+  
+        const auction = await auctionsV2.auctionStorage(auctionIndex);
+  
+        const bidTx = await auctionsV2.connect(newBidder).newBid(auctionIndex, bid);
+        const bidTxReciept = await bidTx.wait();
+  
+        const bidEvent = bidTxReciept.events.find(e => e.event === "AuctionBid");
+  
+        const bidFromEvent = BigInt(bidEvent.args.amount);
+  
+        assert(BigInt(bidFromEvent) > BigInt(auction.highestBid));
+      });
+    });
+
+    describe("Scenario 2: Executes successfully if the user's _bid exceeds the minimum bid.", function () {
+      
+      beforeEach(async () => {
+        try {
+          const tx = await editionContractV2.connect(minerOwner).freeMint(minerOwner.address, nftId, 3);
+          await tx.wait();
+          console.log(`freeMint successful: ${minerOwner.address} minted 3 NFTs of ID ${nftId}`);
+        } 
+        catch (err) {
+          console.error('freeMint failed:', err);
+        }
+    
+        await geniusV2.connect(minerOwner).mintFree();
+        await geniusV2.connect(bidder).mintFree();
+        await geniusV2.connect(newBidder).mintFree();
+    
+        // Create the miners
+        console.log("Creating 100 miners...");
+    
+        //creating 100 miners
+        for (let i = 0; i < 100; i++) {
+          const params = {
+            token: geniusV2.address, // Using GENI token
+            amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
+            beneficiary: ethers.constants.AddressZero,
+            flags: 0,
+            promiseDays: 100,
+            unused1: 0,
+            coAccess: ethers.constants.AddressZero,
+          };
+    
+          const meta = {
+            owner: minerOwner.address,
+            credit: 0,
+          };
+    
+          try {
+            const tx = await minersV2
+              .connect(minerOwner)
+              .newGeniusMiner(params, meta, ethers.constants.HashZero);
+            await tx.wait();
+          } 
+          catch (err) {
+            console.error(`Failed to create miner ${i + 1}:`, err);
+            break;
+          }
+        }
+    
+        console.log("Miners created successfuly!!");
+    
+        await addDays(10);
+      });
+
+      it("Should pass if the new bid raises the highest bid by at least (1 + 1/PHI/1000)", async () => {
+        const tx = await auctionsV2.connect(minerOwner).offerMiner(
+          1,  // minerKey at first index.
+          0,  //fetch permit
+          1   // GenftId
+        );
+        await tx.wait();
+  
+        const auctionIndex = 1;
+        const bid = BigInt(100) * BigInt(1e9);
+  
+        const firstBidTx = await auctionsV2.connect(bidder).firstBid(auctionIndex, bid);
+        await firstBidTx.wait();
+  
+        const minIncrease = (bid * 618n) / 1000000n; // 0.0618% = 618/1,000,000
+  
+        // Add small buffer (1 unit) to ensure it's slightly over
+        const newBid = bid + minIncrease;
+  
+        const newBidTx = await auctionsV2.connect(newBidder).newBid(auctionIndex, newBid);
+        await newBidTx.wait();
+  
+        const auction = await auctionsV2.auctionStorage(auctionIndex);
+        console.log("Auction: ", BigInt(auction.highestBid));
+  
+        assert.equal(BigInt(newBid), BigInt(auction.highestBid));
+      });
+    })
   });
 });

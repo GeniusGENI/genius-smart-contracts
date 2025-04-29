@@ -430,7 +430,7 @@ contract CollateralAuctions is GeniusCore {
 // TODO: need firstBid that is a PERMIT!
 // ...and the DAI permit :)
 
-    function bid(uint256 index, uint256 _bid)
+    function newBid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
 // TODO: implement the max bid!  Is a bid amount of the max of 104 bits for any
@@ -471,70 +471,77 @@ contract CollateralAuctions is GeniusCore {
             }
         }
 
+        // overflow not possible
+        // (2^104-1) * (2^90-1) + (2^90-1) = 194 bits
+        uint256 minBid;
+        unchecked {
+            minBid = auction.highestBid * AUCTION_MIN_INC_MULTIPLE / PHI_PRECISION;
+        }
+
+        if (_bid < minBid) {
+            unchecked {
+                _bid = minBid;
+            }
+        }
         // STEP 3: update the auction's highest bid(der)
-        if (_bid > auction.highestBid) {
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea versus reading packed variables :(
-            address priorBidder = auction.highestBidder;
-            uint256 receiving;
+        address priorBidder = auction.highestBidder;
+        uint256 receiving;
 
 // TODO: inspect the accounting for this!  It's possible that an amount of ERC20
 // will remain in the Collateral Auctions contract -- and how do we get that
 // balance to move if there are no more auctions for this Collateral? :(
 
-            unchecked {
-                // We add 1 so that the amount received is at least 1.  Without
-                // this addition, it's possible that the user receives 0 tokens.
-                // ~0.1% will go to the Collateral Vault
-                receiving = auction.highestBid * 999 / 1000 + 1;
+        unchecked {
+            // We add 1 so that the amount received is at least 1.  Without
+            // this addition, it's possible that the user receives 0 tokens.
+            // ~0.01% will go to the Collateral Vault
+            receiving = auction.highestBid * 9999 / 10000 + 1;
 
-                // Keep track of the total amount of collateral that is not
-                // returned to the prior bidder.  This will be transferred to
-                // the Vault (or the Royalty Receiver) when the auction is won
-                // and the collateral is distributed.
-                auction.biddingFees += uint96(auction.highestBid - receiving);
-            }
+            // Keep track of the total amount of collateral that is not
+            // returned to the prior bidder.  This will be transferred to
+            // the Vault (or the Royalty Receiver) when the auction is won
+            // and the collateral is distributed.
+            auction.biddingFees += uint96(auction.highestBid - receiving);
+        }
 
 // TODO: is there a way to call the contract ONCE (instead of multiple CCCs) to
 // do batch transfers?
 
-            // PART A: receive the auction bid from the new bidder
+        // PART A: receive the auction bid from the new bidder
 // TODO: implement: if the collateral is the Native Token, handle that instead!
-            if (!IERC20(auction.collateral)
-                .transferFrom(msg.sender, address(this), _bid))
-            {
-                revert ETransfer(address(this), _bid);
-            }
+        if (!IERC20(auction.collateral)
+            .transferFrom(msg.sender, address(this), _bid))
+        {
+            revert ETransfer(address(this), _bid);
+        }
 
-            // PART B: return 99.9% of the prior bid back to the prior bidder
+        // PART B: return 99.99% of the prior bid back to the prior bidder
 // TODO: implement: if the collateral is the Native Token, handle that instead!
-            if (!IERC20(auction.collateral).transfer(priorBidder, receiving)) {
-                revert ETransfer(priorBidder, receiving);
-            }
-
-            // FINALLY: update the Auction data
-            auction.highestBidder = msg.sender;
-            auction.highestBid = uint104(_bid);
-            unchecked {
-                ++auction.totalBids;
-            }
-            collateralAuction[index] = auction;
-            // NOTE: `auction` is a storage pointer, and therefore, we do not
-            // need to save the auction to storage.
-
-            emit CollateralAuctionBid(
-                auction.collateral,
-                auction.owner,
-                auction.minerKey,
-                priorBidder,
-                msg.sender,
-                uint104(_bid),
-                auction.endingOn
-            );
+        if (!IERC20(auction.collateral).transfer(priorBidder, receiving)) {
+            revert ETransfer(priorBidder, receiving);
         }
-        else {
-            revert EMustBidHigher();
+
+        // FINALLY: update the Auction data
+        auction.highestBidder = msg.sender;
+        auction.highestBid = uint104(_bid);
+        unchecked {
+            ++auction.totalBids;
         }
+        collateralAuction[index] = auction;
+        // NOTE: `auction` is a storage pointer, and therefore, we do not
+        // need to save the auction to storage.
+
+        emit CollateralAuctionBid(
+            auction.collateral,
+            auction.owner,
+            auction.minerKey,
+            priorBidder,
+            msg.sender,
+            uint104(_bid),
+            auction.endingOn
+        );
     }
 
     function transfer(
@@ -715,7 +722,6 @@ contract CollateralAuctions is GeniusCore {
             collateralAuction.pop();
         }
     }
-
     /***************************************************************************
      *
      * PRIVATE FUNCTIONALITY -- Abstract Contracts ONLY!!!
