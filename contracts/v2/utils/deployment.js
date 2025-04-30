@@ -225,7 +225,7 @@ const deployAllContracts = async ({verbose = false}) => {
   }
 
   console.log('Deploy Complete');
-  return contracts;
+  return { contracts };
 }
 
 
