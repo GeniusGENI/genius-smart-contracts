@@ -383,6 +383,12 @@ contract TrustManager {
             if (_param.ruAccess > 0) {
                 // Nothing to do
                 _miner.state |= MINER_STATE_RUACCESS;
+                ownership.trust = LibGenius.TrustStorage({
+                    trustee: _param.trustee,
+                    status: MINER_TRUSTEE_ASSIGNED,
+                    // Robert Is this okay? Makes sense if the trustee was assigned at block.timestamp?
+                    replacedOn: uint40(block.timestamp)
+                });
             }
 
             // STEP 2: Modify Miner information and setup trust accounts
