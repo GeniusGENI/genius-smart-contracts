@@ -1,80 +1,118 @@
-require('dotenv').config({ path: '.env.testnet' });
-const { ethers } = require("hardhat");
+const hre = require("hardhat");
 const fs = require('fs');
-const path = require('path');
-const { generateWallets } = require("../generateKey");
+const {ethers} = require('hardhat');
 
 async function main() {
-  // Generate new keys
-  const { mnemonic, wallets } = generateWallets();
+  let contracts = {};
+  const walletJson = JSON.parse(fs.readFileSync('./wallet.json', 'utf-8'));
+  const RPC_URL = `https://sepolia.infura.io/v3/fad4ab188cfb4e63b29a84da0c86a69f`;
+  const provider = new ethers.providers.JsonRpcProvider(RPC_URL);
+  const SEPOLIA_SIGNER = new ethers.Wallet(walletJson.privateKey, provider);
 
-  // Save mnemonic to file
-  const mnemonicPath = path.join(__dirname, 'testnet.mnemonic');
-  fs.writeFileSync(mnemonicPath, mnemonic);
-  console.log(`Mnemonic saved to ${mnemonicPath}`);
+  // const V2 = [
+  //   'GENIUS_CONTRACT_TOKEN',
+  //   'GENIUS_CONTRACT_CALENDAR',
+  //   'GENIUS_CONTRACT_AUCTIONS',
+  //   'GENIUS_CONTRACT_VAULT',
+  //   'GENIUS_CONTRACT_GIFT_TOKEN',
+  //   'GENIUS_CONTRACT_MINERS',
+  //   'GENIUS_CONTRACT_NFT_CONTROLLER',
+  //   'GENIUS_CONTRACT_TRUST',
+  //   'GENIUS_CONTRACT_REWARDS',
+  //   'GENIUS_CONTRACT_NFT_ROYALTIES',
+  //   'GENIUS_CONTRACT_COLLATERAL_AUCTIONS',
+  //   'GENIUS_CONTRACT_NFT_EDITION',
+  //   'GENIUS_CONTRACT_PREMIUM',
+  // ];
 
-  // Create provider from RPC URL
-  const provider = new ethers.providers.JsonRpcProvider(process.env.RPC_URL);
-
-  // Deploy V2 contracts
   const V2_CONFIG = [
     {
       name: 'GeniusV2',
-      signer: wallets[11].signer.connect(provider), // GENIUS_CONTRACT_TOKEN
+      signer: SEPOLIA_SIGNER,
       path: 'contracts/v2/contracts/Genius.sol:Genius',
-      params: [ethers.constants.AddressZero, ethers.constants.AddressZero] // Will be updated after deployment
+      params: [SEPOLIA_SIGNER.address, SEPOLIA_SIGNER.address]
     },
     {
       name: 'CalendarV2',
-      signer: wallets[1].signer.connect(provider), // GENIUS_CONTRACT_CALENDAR
+      signer: SEPOLIA_SIGNER,
       path: 'contracts/v2/contracts/Calendar.sol:Calendar'
     },
     {
       name: 'AuctionHouseV2',
-      signer: wallets[0].signer.connect(provider), // GENIUS_CONTRACT_AUCTIONS
+      signer: SEPOLIA_SIGNER,
       path: 'contracts/v2/contracts/Auctions.sol:Auctions'
     },
     {
       name: 'VaultV2',
-      signer: wallets[4].signer.connect(provider), // GENIUS_CONTRACT_VAULT
+      signer: SEPOLIA_SIGNER,
       path: 'contracts/v2/contracts/Vault.sol:Vault',
       params: [4577119893]
     },
     {
       name: 'Gift',
-      signer: wallets[3].signer.connect(provider), // GENIUS_CONTRACT_GIFT_TOKEN
+      signer: SEPOLIA_SIGNER,
       path: 'contracts/v2/contracts/Gift.sol:Gift'
     },
     {
       name: 'MinersV2',
-      signer: wallets[5].signer.connect(provider), // GENIUS_CONTRACT_MINERS
+      signer: SEPOLIA_SIGNER,
       path: 'contracts/v2/contracts/Miners.sol:Miners'
     },
     {
       name: 'GenftV2',
-      signer: wallets[6].signer.connect(provider), // GENIUS_CONTRACT_NFT_CONTROLLER
+      signer: SEPOLIA_SIGNER,
       path: 'contracts/v2/contracts/nft/Controller.sol:NftController',
     },
     {
       name: 'TrustManager',
-      signer: wallets[12].signer.connect(provider), // GENIUS_TRUST_MANAGER
+      signer: SEPOLIA_SIGNER,
       path: 'contracts/v2/contracts/TrustManager.sol:TrustManager',
     },
     {
       name: 'Rewards',
-      signer: wallets[10].signer.connect(provider), // GENIUS_CONTRACT_REWARDS
+      signer: SEPOLIA_SIGNER,
       path: 'contracts/v2/contracts/Rewards.sol:Rewards',
     },
+    {
+      name: 'RoyaltyReceiver',
+      signer: SEPOLIA_SIGNER,
+      path: 'contracts/v2/contracts/nft/RoyaltyReceiver.sol:RoyaltyReceiver',
+    },
+    {
+      name: 'CollateralAuctions',
+      signer: SEPOLIA_SIGNER,
+      path: 'contracts/v2/contracts/CollateralAuctions.sol:CollateralAuctions',
+    },
+    {
+      name: 'Editions',
+      signer: SEPOLIA_SIGNER,
+      path: 'contracts/v2/contracts/nft/Edition001-2023q3.sol:Edition001V2',
+    },
   ];
+  const gasPrice = await provider.getGasPrice();
 
-  const contracts = {};
 
-  // Deploy each contract
   for (const config of V2_CONFIG) {
-    console.log(`\nDeploying ${config.name}...`);
-    let contract = await ethers.getContractFactory(config.path, { signer: config.signer });
-    const params = config.params || [];
-    contract = await contract.deploy(...params);
+    console.log('Deploying: ', config.name);
+    let contract = await ethers.getContractFactory(config.path, {signer: config.signer});
+    let params = config.params || [];
+    if (config.name === 'Editions') {
+      const requiredContracts = {};
+      Object.values(contracts).forEach(c => {
+        if (['GeniusV2', 'GenftV2', 'MinersV2', 'RoyaltyReceiver'].includes(c.name)) {
+          requiredContracts[c.name] = c.address;
+        }
+      });
+      const {GeniusV2, GenftV2, MinersV2, RoyaltyReceiver} = requiredContracts;
+      params = [
+        GeniusV2, GenftV2, GenftV2, MinersV2, RoyaltyReceiver, 'replace me'];
+    }
+
+    contract = await contract.deploy(...params, {
+      gasLimit: 7000000,
+      maxFeePerGas: ethers.utils.parseUnits('80', 'gwei'),
+      maxPriorityFeePerGas: ethers.utils.parseUnits('3', 'gwei')
+    });
     await contract.deployed();
     console.log(`${config.name} deployed to: ${contract.address}`);
 
@@ -82,19 +120,36 @@ async function main() {
       id: config.id,
       name: config.name,
       address: contract.address,
-      signer: config.signer.address,
+      signer: config.signer,
       contract: contract
     };
   }
-  // Save deployment info
-  const deploymentPath = path.join(__dirname, 'deployment.json');
-  fs.writeFileSync(deploymentPath, JSON.stringify(contracts, null, 2));
-  console.log(`\nDeployment info saved to ${deploymentPath}`);
+
+
+  for (const config of V2_CONFIG) {
+    console.log(`[V2] ${config.name} deployed to: `, contracts[config.name].address);
+  }
+
+  const VaultContract = contracts.VaultV2.contract;
+  const GenftV2Contract = contracts.GenftV2.contract;
+  const EditionContract = contracts.Editions.contract;
+
+  let tx = await VaultContract.connect(SEPOLIA_SIGNER).beginCreditIssuance('0x1F4a89f925aaab58c504dfAB85a03FB57cBA394E', 1400000000000000);
+  await tx.wait();
+
+  tx = await GenftV2Contract.connect(SEPOLIA_SIGNER).newEdition(EditionContract.address, 0);
+  await tx.wait();
+
+  for (const config of V2_CONFIG) {
+    console.log(`[V2] ${config.name} deployed to: `, contracts[config.name].address);
+  }
+  console.log('Deploy Complete');
+
 }
 
 main()
   .then(() => process.exit(0))
-  .catch((error) => {
+  .catch(error => {
     console.error(error);
     process.exit(1);
   });
