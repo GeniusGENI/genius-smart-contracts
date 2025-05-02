@@ -316,7 +316,7 @@ contract Auctions is GeniusCore {
         if (miner.state & MINER_STATE_RUACCESS == 0 &&
             miner.share & MINER_SHARE_COACCESS == 0)
         {
-            revert EUnauthorized();   
+            revert EUnauthorized();
         }
 
         // STEP 3: verify that this user is the authorized trustee
@@ -327,7 +327,7 @@ contract Auctions is GeniusCore {
             if (ownership.trust.status != MINER_TRUSTEE_ACCEPTED ||
                 msg.sender != ownership.trust.trustee)
             {
-                revert EUnauthorized();   
+                revert EUnauthorized();
             }
         }
         else {
