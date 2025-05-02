@@ -49,6 +49,7 @@ contract Auctions is GeniusCore {
 
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
+        _v2trust = ITrustManagerAccess(GENIUS_CONTRACT_TRUST);
 
         // NOTE: the first auction is prohibited for use!  It is only added to
         // save end users gas when offering a miner to auction.
@@ -74,6 +75,7 @@ contract Auctions is GeniusCore {
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
     ICalendarAccess internal immutable _v2calendar;
+    ITrustManagerAccess internal immutable _v2trust;
 //    IVaultAccess internal immutable _v2vault;
 
     /***************************************************************************
@@ -252,7 +254,9 @@ contract Auctions is GeniusCore {
 //                })
 //            );
 //        }
-
+        if (_v2miners.minerStorage(msg.sender, _key).state == 0) {
+            revert Auctions__Invalid_Miner_Owner();
+        }
 //        emit AuctionPermitRequested(msg.sender, param.key);
         emit AuctionPermitRequested(msg.sender, uint24(_key));
     }
@@ -312,24 +316,24 @@ contract Auctions is GeniusCore {
         if (miner.state & MINER_STATE_RUACCESS == 0 &&
             miner.share & MINER_SHARE_COACCESS == 0)
         {
-            revert EUnauthorized();
+            revert EUnauthorized();   
         }
 
         // STEP 3: verify that this user is the authorized trustee
         if (param.reserved == 0) {
             // Check that this is the Registered Trustee
             LibGenius.MinerOwnershipStorage memory ownership
-                = _v2miners.minerOwnership(param.owner);
+                = _v2trust.minerOwnership(param.owner);
             if (ownership.trust.status != MINER_TRUSTEE_ACCEPTED ||
                 msg.sender != ownership.trust.trustee)
             {
-                revert EUnauthorized();
+                revert EUnauthorized();   
             }
         }
         else {
             // Check that this is the Co-Access user
             LibGenius.TrustStorage memory trust
-                = _v2miners.minerTrust(param.owner, param.key);
+                = _v2trust.minerTrust(param.owner, param.key);
             if (trust.status != MINER_TRUSTEE_ACCEPTED ||
                 msg.sender != trust.trustee)
             {
