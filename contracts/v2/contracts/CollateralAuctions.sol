@@ -579,7 +579,11 @@ contract CollateralAuctions is GeniusCore {
 
             // TODO:
             // Add the Registered User in the first CCC!
-
+        (uint24 nextMinerKey, uint256 weight) = _v2miners.auctionMiningTransfer(
+            auction.owner,
+            auction.minerKey,
+            auction.highestBidder
+        );
 // Transfer Option 1: set the Registered User to have access
 // Transfer Option 2: set a Rewards Beneficiary
 // Transfer Option 3: set a Co-Access account for the Miner

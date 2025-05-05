@@ -411,7 +411,7 @@ contract Vault is GeniusCore, WeightedByGenius {
 // The first struct is designed for settlement.  SETTLEMENT MAY ALWAYS HAPPEN, regardless of whether or not
 // a collateral is active in the acceptance of new deposits.
     struct CreditAccountingStorage {
-// Note: the Collateral Maximum could be uint80, which will occur on Genius year 368
+// Note: the Collateral Maximum could e uint80, which will occur on Genius year 368
 // In this case, tokens can be "wrapped" and put as other ERC20 as a solution -- instead
 // of implementing 'overage' bits.
         uint80 issued;

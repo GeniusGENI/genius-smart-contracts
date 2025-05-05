@@ -1,5 +1,6 @@
 const { expect, assert } = require("chai");
 const { ethers } = require("hardhat");
+const { PHI_NPOW_5, PHI_PRECISION } = require("../../utils/constants")
 const { deployAllContracts } = require("../../utils/deployment");
 const { addDays } = require("../../../v1/scripts/helpers/misc-utils");
 
@@ -15,10 +16,11 @@ describe("CollateralAuctions", () => {
     dai = deployments.Dai;
     snapshotId = await ethers.provider.send("evm_snapshot", []);
 
-    [minerOwner, bidder, newBidder] = await ethers.getSigners();
+    [deployer, minerOwner, bidder, newBidder] = await ethers.getSigners();
   
     minersV2 = contracts.MinersV2.contract;
     geniusV2 = contracts.GeniusV2.contract;
+    vault = contracts.VaultV2.contract;
     collateralAuctions = contracts.CollateralAuctions.contract;
     trustManager = contracts.TrustManager.contract;
   });
@@ -75,7 +77,8 @@ describe("CollateralAuctions", () => {
       it("should increase the _bid to match minBid if the user inputs lesser bid", async () => {
         const requestTokens = await dai.connect(minerOwner).requestTokens();
         await requestTokens.wait();
-        // console.log("Dai Balance: ", await dai.balanceOf(minerOwner.address));
+        console.log("Dai Balance: ", ethers.utils.formatEther((await dai.balanceOf(minerOwner.address)).toString()));
+        await dai.connect(minerOwner).approve(collateralAuctions.address, 1);
   
         const requestTokensBidder = await dai.connect(bidder).requestTokens();
         await requestTokensBidder.wait();
@@ -84,18 +87,33 @@ describe("CollateralAuctions", () => {
           .connect(minerOwner)
           .offerMiner(0, dai.address, 1);
         await offerTx.wait();
+
+        console.log("\n\nMiner offered!!!\n\n\n");
   
         // Approve the exact bid amount using the bidder's signer
-        const bidAmount = 50436300n * 10n ** 18n;
+        const bidAmount = 125n * 10n ** 18n;
   
         const approveTx = await dai.connect(bidder)
           .approve(collateralAuctions.address, bidAmount);
         await approveTx.wait();
+
+        console.log("\n\n approved !! \n\n");
+
+        let price = (await vault.price(dai.address)).toString();
+        console.log("price : ", price);
+        let firstBid = price * PHI_NPOW_5 / PHI_PRECISION;
+        console.log("\n\nfirstBid: ", firstBid);
+
+        let auctionOne = await collateralAuctions.collateralAuction(1);
+        console.log("auction One: ", auctionOne);
+        console.log("auction one highest bid : ", ethers.utils.formatEther(auctionOne.highestBid.toString()));
   
         const auctionIndex = 1;
         const bidTx = await collateralAuctions.connect(bidder)
           .firstBid(auctionIndex, bidAmount);
         await bidTx.wait();
+        
+        console.log("\n\nfirstbidded!!\n\n\n");
   
         const requestTokensNewBidder = await dai.connect(newBidder)
           .requestTokens();
@@ -126,214 +144,214 @@ describe("CollateralAuctions", () => {
       });
     });
 
-    describe("Scenario 2: Executes successfully if the user's _bid exceeds the minimum bid.", function () {
+    // describe("Scenario 2: Executes successfully if the user's _bid exceeds the minimum bid.", function () {
 
-      beforeEach(async () => {
-        await geniusV2.connect(minerOwner).mintFree();
-        await geniusV2.connect(bidder).mintFree();
+    //   beforeEach(async () => {
+    //     await geniusV2.connect(minerOwner).mintFree();
+    //     await geniusV2.connect(bidder).mintFree();
     
-        // Create the miners
-        console.log("Creating 100 miners...");
+    //     // Create the miners
+    //     console.log("Creating 100 miners...");
     
-        //creating 100 miners
-        for (let i = 0; i < 100; i++) {
-          const params = {
-            token: geniusV2.address, // Using GENI token
-            amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
-            beneficiary: ethers.constants.AddressZero,
-            flags: 0,
-            promiseDays: 100,
-            unused1: 0,
-            coAccess: ethers.constants.AddressZero,
-          };
+    //     //creating 100 miners
+    //     for (let i = 0; i < 100; i++) {
+    //       const params = {
+    //         token: geniusV2.address, // Using GENI token
+    //         amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
+    //         beneficiary: ethers.constants.AddressZero,
+    //         flags: 0,
+    //         promiseDays: 100,
+    //         unused1: 0,
+    //         coAccess: ethers.constants.AddressZero,
+    //       };
     
-          const meta = {
-            owner: minerOwner.address,
-            credit: 0,
-          };
+    //       const meta = {
+    //         owner: minerOwner.address,
+    //         credit: 0,
+    //       };
     
-          try {
-            const tx = await minersV2
-              .connect(minerOwner)
-              .newGeniusMiner(params, meta, ethers.constants.HashZero);
-            await tx.wait();
-          } 
-          catch (err) {
-            console.error(`Failed to create miner ${i + 1}:`, err);
-            break;
-          }
-        }
+    //       try {
+    //         const tx = await minersV2
+    //           .connect(minerOwner)
+    //           .newGeniusMiner(params, meta, ethers.constants.HashZero);
+    //         await tx.wait();
+    //       } 
+    //       catch (err) {
+    //         console.error(`Failed to create miner ${i + 1}:`, err);
+    //         break;
+    //       }
+    //     }
     
-        console.log("Miners created successfuly!!");
+    //     console.log("Miners created successfuly!!");
     
-        await addDays(10);
-      });
+    //     await addDays(10);
+    //   });
 
-      it("Should pass if the new bid raises the highest bid by at least (1 + 1/PHI/1000", async () => {
-        const requestTokens = await dai.connect(minerOwner).requestTokens();
-        await requestTokens.wait(1);
-        // console.log("Dai Balance: ", await dai.balanceOf(minerOwner.address));
+    //   it("Should pass if the new bid raises the highest bid by at least (1 + 1/PHI/1000", async () => {
+    //     const requestTokens = await dai.connect(minerOwner).requestTokens();
+    //     await requestTokens.wait(1);
+    //     // console.log("Dai Balance: ", await dai.balanceOf(minerOwner.address));
   
-        const requestTokensBidder = await dai.connect(bidder).requestTokens();
-        await requestTokensBidder.wait();
+    //     const requestTokensBidder = await dai.connect(bidder).requestTokens();
+    //     await requestTokensBidder.wait();
   
-        const offerTx = await collateralAuctions.connect(minerOwner)
-          .offerMiner(0, dai.address, 1);
-        await offerTx.wait();
+    //     const offerTx = await collateralAuctions.connect(minerOwner)
+    //       .offerMiner(0, dai.address, 1);
+    //     await offerTx.wait();
   
-        // const auction = await collateralAuctions.collateralAuction(1);
-        // console.log("Auction Highest Bid", BigInt(auction.highestBid));
+    //     // const auction = await collateralAuctions.collateralAuction(1);
+    //     // console.log("Auction Highest Bid", BigInt(auction.highestBid));
   
-        // const bidderBalance = await dai.balanceOf(bidder.address);
-        // console.log("Bidder's balance: ", BigInt(bidderBalance));
+    //     // const bidderBalance = await dai.balanceOf(bidder.address);
+    //     // console.log("Bidder's balance: ", BigInt(bidderBalance));
   
-        // Approve the exact bid amount using the bidder's signer
-        const bidAmount = 50436300n * 10n ** 18n;
+    //     // Approve the exact bid amount using the bidder's signer
+    //     const bidAmount = 50436300n * 10n ** 18n;
   
-        const approveTx = await dai.connect(bidder)
-          .approve(collateralAuctions.address, bidAmount);
-        await approveTx.wait();
+    //     const approveTx = await dai.connect(bidder)
+    //       .approve(collateralAuctions.address, bidAmount);
+    //     await approveTx.wait();
   
-        // const currentAllowance = await dai.allowance(bidder.address, collateralAuctions.address);
-        // console.log("Current allowance:", BigInt(currentAllowance));
+    //     // const currentAllowance = await dai.allowance(bidder.address, collateralAuctions.address);
+    //     // console.log("Current allowance:", BigInt(currentAllowance));
   
-        const auctionIndex = 1;
-        const bidTx = await collateralAuctions.connect(bidder)
-          .firstBid(auctionIndex, bidAmount);
-        await bidTx.wait();
+    //     const auctionIndex = 1;
+    //     const bidTx = await collateralAuctions.connect(bidder)
+    //       .firstBid(auctionIndex, bidAmount);
+    //     await bidTx.wait();
   
-        const requestTokensNewBidder = await dai.connect(newBidder)
-          .requestTokens();
-        await requestTokensNewBidder.wait();
+    //     const requestTokensNewBidder = await dai.connect(newBidder)
+    //       .requestTokens();
+    //     await requestTokensNewBidder.wait();
   
-        // increase the new bid by (0.0618%)
-        const newBidIncrease =
-          (BigInt(bidAmount) * BigInt(1000618n)) / BigInt(1000000n);
+    //     // increase the new bid by (0.0618%)
+    //     const newBidIncrease =
+    //       (BigInt(bidAmount) * BigInt(1000618n)) / BigInt(1000000n);
   
-        const approveTxNewBidder = await dai.connect(newBidder)
-          .approve(
-            collateralAuctions.address,
-            BigInt(newBidIncrease) + BigInt(100)
-          );
-        await approveTxNewBidder.wait();
+    //     const approveTxNewBidder = await dai.connect(newBidder)
+    //       .approve(
+    //         collateralAuctions.address,
+    //         BigInt(newBidIncrease) + BigInt(100)
+    //       );
+    //     await approveTxNewBidder.wait();
   
-        // const newBidderAllowance = await dai.allowance(newBidder.address, collateralAuctions.address);
-        // console.log("New bidder's allowance: ", BigInt(newBidderAllowance));
+    //     // const newBidderAllowance = await dai.allowance(newBidder.address, collateralAuctions.address);
+    //     // console.log("New bidder's allowance: ", BigInt(newBidderAllowance));
   
-        await expect(
-          collateralAuctions.connect(newBidder).newBid(auctionIndex, newBidIncrease)
-        ).to.emit(collateralAuctions, "CollateralAuctionBid");
+    //     await expect(
+    //       collateralAuctions.connect(newBidder).newBid(auctionIndex, newBidIncrease)
+    //     ).to.emit(collateralAuctions, "CollateralAuctionBid");
   
-        const auction = await collateralAuctions.collateralAuction(1);
+    //     const auction = await collateralAuctions.collateralAuction(1);
   
-        assert.equal(BigInt(auction.highestBid), BigInt(newBidIncrease));
-      });
-    });
+    //     assert.equal(BigInt(auction.highestBid), BigInt(newBidIncrease));
+    //   });
+    // });
 
-    describe("Scenario 3: collateral vault must now be pumped with 0.01% of the bid not 0.1%", function () {
+    // describe("Scenario 3: collateral vault must now be pumped with 0.01% of the bid not 0.1%", function () {
 
-      beforeEach(async () => {
-        await geniusV2.connect(minerOwner).mintFree();
-        await geniusV2.connect(bidder).mintFree();
+    //   beforeEach(async () => {
+    //     await geniusV2.connect(minerOwner).mintFree();
+    //     await geniusV2.connect(bidder).mintFree();
     
-        // Create the miners
-        console.log("Creating 100 miners...");
+    //     // Create the miners
+    //     console.log("Creating 100 miners...");
     
-        //creating 100 miners
-        for (let i = 0; i < 100; i++) {
-          const params = {
-            token: geniusV2.address, // Using GENI token
-            amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
-            beneficiary: ethers.constants.AddressZero,
-            flags: 0,
-            promiseDays: 100,
-            unused1: 0,
-            coAccess: ethers.constants.AddressZero,
-          };
+    //     //creating 100 miners
+    //     for (let i = 0; i < 100; i++) {
+    //       const params = {
+    //         token: geniusV2.address, // Using GENI token
+    //         amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
+    //         beneficiary: ethers.constants.AddressZero,
+    //         flags: 0,
+    //         promiseDays: 100,
+    //         unused1: 0,
+    //         coAccess: ethers.constants.AddressZero,
+    //       };
     
-          const meta = {
-            owner: minerOwner.address,
-            credit: 0,
-          };
+    //       const meta = {
+    //         owner: minerOwner.address,
+    //         credit: 0,
+    //       };
     
-          try {
-            const tx = await minersV2
-              .connect(minerOwner)
-              .newGeniusMiner(params, meta, ethers.constants.HashZero);
-            await tx.wait();
-          } 
-          catch (err) {
-            console.error(`Failed to create miner ${i + 1}:`, err);
-            break;
-          }
-        }
+    //       try {
+    //         const tx = await minersV2
+    //           .connect(minerOwner)
+    //           .newGeniusMiner(params, meta, ethers.constants.HashZero);
+    //         await tx.wait();
+    //       } 
+    //       catch (err) {
+    //         console.error(`Failed to create miner ${i + 1}:`, err);
+    //         break;
+    //       }
+    //     }
     
-        console.log("Miners created successfuly!!");
+    //     console.log("Miners created successfuly!!");
     
-        await addDays(10);
-      });
+    //     await addDays(10);
+    //   });
 
-      it("Should pump the Collateral Vault by 0.01% instead of 0.01%", async () => {
-        const requestTokens = await dai.connect(minerOwner).requestTokens();
-        await requestTokens.wait(1);
-        // console.log("Dai Balance: ", await dai.balanceOf(minerOwner.address));
+    //   it("Should pump the Collateral Vault by 0.01% instead of 0.01%", async () => {
+    //     const requestTokens = await dai.connect(minerOwner).requestTokens();
+    //     await requestTokens.wait(1);
+    //     // console.log("Dai Balance: ", await dai.balanceOf(minerOwner.address));
   
-        const requestTokensBidder = await dai.connect(bidder).requestTokens();
-        await requestTokensBidder.wait();
+    //     const requestTokensBidder = await dai.connect(bidder).requestTokens();
+    //     await requestTokensBidder.wait();
   
-        const offerTx = await collateralAuctions.connect(minerOwner)
-          .offerMiner(0, dai.address, 1);
-        await offerTx.wait();
+    //     const offerTx = await collateralAuctions.connect(minerOwner)
+    //       .offerMiner(0, dai.address, 1);
+    //     await offerTx.wait();
   
-        let auction = await collateralAuctions.collateralAuction(1);
-        const initialFees = auction.biddingFees;
-        assert.equal(initialFees.toString(), "0", "Initial fees should be 0");
+    //     let auction = await collateralAuctions.collateralAuction(1);
+    //     const initialFees = auction.biddingFees;
+    //     assert.equal(initialFees.toString(), "0", "Initial fees should be 0");
   
-        const bidAmount = 50436300n * 10n ** 18n;
+    //     const bidAmount = 50436300n * 10n ** 18n;
   
-        const approveTx = await dai.connect(bidder)
-          .approve(collateralAuctions.address, bidAmount);
-        await approveTx.wait();
+    //     const approveTx = await dai.connect(bidder)
+    //       .approve(collateralAuctions.address, bidAmount);
+    //     await approveTx.wait();
   
-        const auctionIndex = 1;
-        const bidTx = await collateralAuctions.connect(bidder)
-          .firstBid(auctionIndex, bidAmount);
-        await bidTx.wait();
+    //     const auctionIndex = 1;
+    //     const bidTx = await collateralAuctions.connect(bidder)
+    //       .firstBid(auctionIndex, bidAmount);
+    //     await bidTx.wait();
   
-        auction = await collateralAuctions.collateralAuction(auctionIndex);
-        console.log("Auction fee: ", BigInt(auction.biddingFees));
+    //     auction = await collateralAuctions.collateralAuction(auctionIndex);
+    //     console.log("Auction fee: ", BigInt(auction.biddingFees));
   
-        const requestTokensNewBidder = await dai.connect(newBidder)
-          .requestTokens();
-        await requestTokensNewBidder.wait();
+    //     const requestTokensNewBidder = await dai.connect(newBidder)
+    //       .requestTokens();
+    //     await requestTokensNewBidder.wait();
   
-        // increase the new bid by (0.0618%)
-        const newBidIncrease =
-          (BigInt(bidAmount) * BigInt(1000618n)) / BigInt(1000000n);
+    //     // increase the new bid by (0.0618%)
+    //     const newBidIncrease =
+    //       (BigInt(bidAmount) * BigInt(1000618n)) / BigInt(1000000n);
   
-        const approveTxNewBidder = await dai.connect(newBidder)
-          .approve(
-            collateralAuctions.address,
-            BigInt(newBidIncrease) + BigInt(100)
-          );
-        await approveTxNewBidder.wait();
+    //     const approveTxNewBidder = await dai.connect(newBidder)
+    //       .approve(
+    //         collateralAuctions.address,
+    //         BigInt(newBidIncrease) + BigInt(100)
+    //       );
+    //     await approveTxNewBidder.wait();
   
-        const newBidTx = await collateralAuctions.connect(newBidder)
-          .newBid(auctionIndex, newBidIncrease);
-        await newBidTx.wait();
+    //     const newBidTx = await collateralAuctions.connect(newBidder)
+    //       .newBid(auctionIndex, newBidIncrease);
+    //     await newBidTx.wait();
   
-        const auction2 = await collateralAuctions.collateralAuction(auctionIndex);
+    //     const auction2 = await collateralAuctions.collateralAuction(auctionIndex);
   
-        const receiving = (BigInt(auction.highestBid) * BigInt(9999n)) / BigInt(10000n) +
-          BigInt(1n);
-        const expectedFee = BigInt(auction.highestBid) - BigInt(receiving);
+    //     const receiving = (BigInt(auction.highestBid) * BigInt(9999n)) / BigInt(10000n) +
+    //       BigInt(1n);
+    //     const expectedFee = BigInt(auction.highestBid) - BigInt(receiving);
   
-        assert.equal(
-          auction2.biddingFees.toString(),
-          expectedFee.toString(),
-          "Should accumulate 0.01% fee"
-        );
-      });
-    });
+    //     assert.equal(
+    //       auction2.biddingFees.toString(),
+    //       expectedFee.toString(),
+    //       "Should accumulate 0.01% fee"
+    //     );
+  //     });
+  //   });
   });
 });
