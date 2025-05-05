@@ -505,6 +505,7 @@ contract Miners is GeniusCore {
             // Overflow is not possible since the maximum Miner Genius is 4.444
             // Billion GENI.
             // | 1 to force minimum of 1
+// TODO: this makes firstBid always odd !  we just want it to be at least a minimum of 1
             firstBid = (miner.genius * PHI_NPOW_5 / PHI_PRECISION) | 1;
         }
         else {
@@ -515,6 +516,7 @@ contract Miners is GeniusCore {
                 * _v2vault.minerCollateralAuction(param.token)
                 * PHI_NPOW_5
                 / PHI_PRECISION;
+// TODO: this makes firstBid always odd !  we just want it to be at least a minimum of 1
             firstBid |= 1;
         }
         } // end unchecked
