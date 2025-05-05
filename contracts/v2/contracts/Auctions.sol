@@ -55,6 +55,7 @@ contract Auctions is GeniusCore {
         MinerAuctionStorage memory prohibitedAuction;
         prohibitedAuction.owner = msg.sender;
         auctionStorage.push(prohibitedAuction);
+        cacheTreasury = _v2genius.treasury();
     }
 
     /***************************************************************************
@@ -682,8 +683,6 @@ contract Auctions is GeniusCore {
      * @param acct is the Registered User or the account with Mining Co-Access
      * @param beneficiary is the account to be registered to receive the Miner's
      *        GENI rewards.
-     * @param treasury we give the UI the opportunity to pass the Genius
-     *        treasury account to this function.  If
      * @param mintNft will attempt to mint a Genius NFT if this is true.
      */
 // TODO: change parameters to be Packed if the gas is better.  Must submit a report
@@ -702,7 +701,6 @@ contract Auctions is GeniusCore {
 // During caching, perhaps the default value can be a constant? =X how much gas
 // cost will be the first logical check that we indefinitely do for Genius's life
 // just go give better gas fees in the beginning of Genius's life? xD
-        address treasury,
 // TODO: REMOVE TREASURY!!!
 // and TODO: pack this shiz
         bool mintNft
@@ -777,9 +775,8 @@ contract Auctions is GeniusCore {
         });
 
         // STEP 3B: Release tokens to the treasury
-        address cachet = _treasuryCache(treasury);
         journal[1] = IERC1618.AccountingEntry({
-            account: cachet,
+            account: cacheTreasury,
             normal: int88(int(dist.treasury)),
             mining: 0,
             exiled: -int88(int(dist.treasury)),
@@ -788,7 +785,7 @@ contract Auctions is GeniusCore {
 
         txs[1] = IERC1618.TransferEvent({
             from: EXILED_ACCOUNT,
-            to: cachet,
+            to: cacheTreasury,
             value: dist.treasury
         });
 
@@ -843,30 +840,6 @@ contract Auctions is GeniusCore {
      *
      *
      **************************************************************************/
-
-    /**
-     * @dev Free for anyone to call :)  Probably a better idea for the other
-     * contracts to call this ;)  For example, if the Grantor and Treasury
-     * accounts to call this function, they can save the entire Genius ecosystem
-     * a TON of gas costs.  If the Grantor or Treasury do not update this call,
-     * then they risk the possibility of the prior account having the ability to
-     * call a function or receive a payment!
-     */
-// TODO: consider created Cache contracts such as Grantor Cache, Treasury Cache...
-// TODO: remove and use the Genius function built specifically for this :D
-    function updateTreasuryCache(address _treasury) public returns(address treasury) {
-        // if this call is coming from the main Genius token contract, then we
-        // allow the address to be changed to any address specified.
-        if (msg.sender == GENIUS_CONTRACT_TOKEN) {
-            treasury = _treasury;
-        }
-        else {
-            // else call the Genius contract to receive the new treasury
-            treasury = _v2genius.treasury();
-            // save the new treasury to storage
-            cacheTreasury = treasury;
-        }
-    }
 
     /***************************************************************************
      *
@@ -925,19 +898,6 @@ contract Auctions is GeniusCore {
                 auctionStorage[index] = auctionStorage[length - 1];
             }
             auctionStorage.pop();
-        }
-    }
-
-    /**
-     * @dev Checks the treasury account in cache.
-     */
-// TODO: remove this -- we don't wanna rely on it
-    function _treasuryCache(address _treasury) internal returns(address treasury) {
-        if (_treasury == cacheTreasury) {
-            treasury = _treasury;
-        }
-        else {
-            treasury = updateTreasuryCache(_treasury);
         }
     }
 
