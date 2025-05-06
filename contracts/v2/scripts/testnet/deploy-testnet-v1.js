@@ -2,6 +2,11 @@ const hre = require("hardhat");
 const fs = require('fs');
 const {ethers} = require('hardhat');
 
+
+/*
+ This is for deploying legacy Genius contracts to Sepolia
+ */
+
 async function main() {
   const walletJson = JSON.parse(fs.readFileSync('./wallet.json', 'utf-8'));
   const RPC_URL = `https://sepolia.infura.io/v3/25c11a4bbf3741b4aae182188ac5fb9a`;

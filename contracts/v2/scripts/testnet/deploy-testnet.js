@@ -2,6 +2,10 @@ const hre = require("hardhat");
 const fs = require('fs');
 const {ethers} = require('hardhat');
 
+/*
+ * This script deploys the current V2 contracts to Sepolia
+ */
+
 async function main() {
   let contracts = {};
   const walletJson = JSON.parse(fs.readFileSync('./wallet.json', 'utf-8'));
