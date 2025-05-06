@@ -1910,6 +1910,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 //     *         callback contract--the receiver.
     function proofOfBenevolence(
         uint256 tokenAmount,
+        uint256 flags,
 // TODO V2: removed
 //        address settleCollateral,
         address callbackContract,
@@ -1929,6 +1930,10 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         _proofOfBenevolence(tokenAmount, mintNft);//settleCollateral, mintNft);
         if (callbackContract == address(0)) {
             return;
+        }
+
+        if (IPobReceiver(callbackContract).pob(tokenAmount, flags) == false) {
+            revert EInvalidBenevolenceContract();
         }
 
         // TODO V2:
