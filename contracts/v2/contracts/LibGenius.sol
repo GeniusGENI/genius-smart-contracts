@@ -179,7 +179,6 @@ error EAlreadyClaimed();
 error EClaimNotReady();
 error EClaimExpired();
 error ENotEnoughWeight();
-error CollateralAuctions__Invalid_Miner_Owner();
 
 //error ESaltIsZero();
 //error EEditionAddress();
