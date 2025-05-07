@@ -676,7 +676,7 @@ describe("Auction", function () {
       });
     });
 
-    describe("Scenario 4: call to offerMiner must revert of the minerOwner calls it after permit expiration", function () {
+    describe("Scenario 4: call to offerMiner must revert if the minerOwner calls it after permit expiration", function () {
 
       beforeEach(async () => {
         try {
