@@ -284,9 +284,6 @@ contract CollateralAuctions is GeniusCore {
      *
      **************************************************************************/
     function requestPermit(uint256 _key) external {
-        if (_v2miners.minerStorage(msg.sender, _key).state == 0) {
-            revert CollateralAuctions__Invalid_Miner_Owner();
-        }
         emit CollateralAuctionPermitRequested(msg.sender, uint24(_key));
     }
 
@@ -300,9 +297,6 @@ contract CollateralAuctions is GeniusCore {
     }
 
     function rescindPermit(LibGenius.MinerOwnerKey calldata param) external {
-// TODO: CCC Policy
-// Only call the Miners contract ONCE if we have enough space in the Miners
-// contract to do this!
         // STEP 1: verify that Miner even has a trust
         LibGenius.MinerStorage memory miner
             = _v2miners.minerStorage(param.owner, param.key);
@@ -316,11 +310,7 @@ contract CollateralAuctions is GeniusCore {
      * @dev Offers the msg.sender's miner for auction bidding for any token
      * currently allowed in the Genius Vault.
      */
-// TODO: this needs to be updated to support everything that Auctions now supports :(
-// For example, the Trustee stuff!
-    function offerMiner(uint256 minerKey, address token, uint256 fetchPermit)
-        external nonReentrant
-    {
+    function offerMiner(uint256 minerKey, address token) external {
         // STEP 1: do not allow the Genius token to be used for Collateral.
         // The end user will have to use the normal Auctions contract to
         // auction for Genius.
@@ -351,10 +341,12 @@ contract CollateralAuctions is GeniusCore {
         auction.owner = msg.sender;
         auction.minerKey = uint24(minerKey);
 
-        uint256 permitExpiration;
-        if (fetchPermit > 0) {
-            permitExpiration = trusteePermit[msg.sender][minerKey];
-            // Get that gas refund!
+        // Checking for trustee for ruAccess and coAccess flags would involve CCC
+        // Instead we are checking if the permit exists and then continue the logic
+        // from there "fetchPermit" is now removed
+        // Does literally the exact same thing and I guess it is better to do it this way
+        uint256 permitExpiration = trusteePermit[msg.sender][minerKey];
+        if (permitExpiration > 0) {
             delete trusteePermit[msg.sender][minerKey];
         }
         // Remember: {auctionOfferMiner} will revert if the collateral vault is
