@@ -10,20 +10,34 @@ async function main() {
   // Load contract factories
   const VaultFactory = await ethers.getContractFactory("Vault", signer);
   const GenftFactory = await ethers.getContractFactory("NftController", signer);
-  const EditionsFactory = await ethers.getContractFactory("Edition001V2", signer);
+  const MinersFactory = await ethers.getContractFactory("Miners", signer);
 
   // Connect deployed instances
-  const {GENIUS_CONTRACT_VAULT, GENIUS_CONTRACT_NFT_CONTROLLER, GENIUS_CONTRACT_NFT_EDITION} = deployConfig.sepolia;
-  const vault = VaultFactory.attach(GENIUS_CONTRACT_VAULT);
-  const genft = GenftFactory.attach(GENIUS_CONTRACT_NFT_CONTROLLER);
-  const edition = EditionsFactory.attach(GENIUS_CONTRACT_NFT_EDITION);
+  const {GENIUS_CONTRACT_VAULT, GENIUS_CONTRACT_NFT_CONTROLLER, GENIUS_CONTRACT_NFT_EDITION, GENIUS_CONTRACT_TOKEN, DAI_TOKEN} = deployConfig.sepolia;
+  const vaultContract = VaultFactory.attach(GENIUS_CONTRACT_VAULT);
+  const genftContract = GenftFactory.attach(GENIUS_CONTRACT_NFT_CONTROLLER);
+  const minersContract = MinersFactory.attach(GENIUS_CONTRACT_VAULT);
+
+  let tx = await minersContract.newGeniusMiner({
+      genius: 1000n,
+      promiseDays: 4444,
+      flags: 0,
+      coAccess: ethers.constants.AddressZero,
+      beneficiary: ethers.constants.AddressZero,
+      legacyAmount: 0n,
+      token: GENIUS_CONTRACT_TOKEN,
+      collateralAmount: 0n,
+    },
+    signer.address,
+  );
+  tx.wait();
 
   console.log("Running Vault.beginCreditIssuance...");
-  let tx = await vault.beginCreditIssuance('0x1F4a89f925aaab58c504dfAB85a03FB57cBA394E', ethers.BigNumber.from("1400000000000000"));
+  tx = await vaultContract.beginCreditIssuance(DAI_TOKEN, ethers.BigNumber.from("1400000000000000"));
   await tx.wait();
 
   console.log("Running GenftV2.newEdition...");
-  tx = await genft.newEdition(GENIUS_CONTRACT_NFT_EDITION, 0);
+  tx = await genftContract.newEdition(GENIUS_CONTRACT_NFT_EDITION, 0);
   await tx.wait();
 
   console.log("Post-deployment setup complete.");
