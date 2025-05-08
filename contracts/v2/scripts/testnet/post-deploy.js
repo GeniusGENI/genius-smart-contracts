@@ -1,6 +1,7 @@
 const { ethers } = require("hardhat");
 const fs = require('fs');
 const deployConfig = require("../config/deploy-config");
+
 async function main() {
   const walletJson = JSON.parse(fs.readFileSync('./wallet.json', 'utf-8'));
   const RPC_URL = `https://sepolia.infura.io/v3/fad4ab188cfb4e63b29a84da0c86a69f`;
@@ -8,17 +9,22 @@ async function main() {
   const signer = new ethers.Wallet(walletJson.privateKey, provider);
 
   // Load contract factories
+  const GeniusFactory = await ethers.getContractFactory("Genius", signer);
   const VaultFactory = await ethers.getContractFactory("Vault", signer);
   const GenftFactory = await ethers.getContractFactory("NftController", signer);
   const MinersFactory = await ethers.getContractFactory("Miners", signer);
 
   // Connect deployed instances
   const {GENIUS_CONTRACT_VAULT, GENIUS_CONTRACT_NFT_CONTROLLER, GENIUS_CONTRACT_NFT_EDITION, GENIUS_CONTRACT_TOKEN, DAI_TOKEN} = deployConfig.sepolia;
+  const geniusContract = GeniusFactory.attach(GENIUS_CONTRACT_TOKEN);
   const vaultContract = VaultFactory.attach(GENIUS_CONTRACT_VAULT);
   const genftContract = GenftFactory.attach(GENIUS_CONTRACT_NFT_CONTROLLER);
   const minersContract = MinersFactory.attach(GENIUS_CONTRACT_VAULT);
 
-  let tx = await minersContract.newGeniusMiner({
+  let tx = await geniusContract.mintFree();
+  tx.wait();
+
+  tx = await minersContract.newGeniusMiner({
       genius: 1000n,
       promiseDays: 4444,
       flags: 0,
