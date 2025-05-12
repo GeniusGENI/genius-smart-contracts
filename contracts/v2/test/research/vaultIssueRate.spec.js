@@ -1,16 +1,13 @@
 
 const { expect, assert } = require("chai");
-const { ethers } = require("hardhat");
 const { deployAllContracts } = require("../../utils/deployment");
 const { addDays } = require("../../../v1/scripts/helpers/misc-utils");
-const { PHI_PRECISION, PHI_NPOW_6 } = require("../../utils/constants");
 
 describe("Vault Issue Rate Research", function () {
   let contracts = {};
   let dai;
   let vaultV2;
   const PHI_PRECISION = 10n ** 27n;
-  const PHI_NPOW_6 = 55728090000841214363305325n;
   const PHI_DECAY_DAY = [
     10000000000000000000n,
     9442719099991587856n,
@@ -96,6 +93,32 @@ describe("Vault Issue Rate Research", function () {
     
         initialRate = actualRate;
       }
+    });
+  });
+
+  describe("issueRate after 10 days (16 periods)", function () {
+    it("Should decrease to ~40% of the original rate", async function () {
+      const initialRate = BigInt(await vaultV2.issueRate(dai.address));
+      
+      const periods = 16;
+      
+      await addDays(10);
+  
+      const actualRate = BigInt(await vaultV2.issueRate(dai.address));
+  
+      const decayFactor = PHI_DECAY_DAY[periods] * PHI_DECAY_SCALE_UP;
+      const expectedRate = (initialRate * decayFactor) / BigInt(PHI_PRECISION);
+  
+      // Log results
+      console.log(`Initial Rate:  ${initialRate}`);
+      console.log(`Expected Rate: ${expectedRate} (≈${(Number(expectedRate) / Number(initialRate) * 100).toFixed(1)}%)`);
+      console.log(`Actual Rate:   ${actualRate} (≈${(Number(actualRate) / Number(initialRate) * 100).toFixed(1)}%)`);
+  
+      // Allow ±1 unit tolerance for integer truncation
+      const difference = actualRate > expectedRate 
+        ? actualRate - expectedRate 
+        : expectedRate - actualRate;
+      expect(difference <= 1n).to.be.true;
     });
   });
 });
