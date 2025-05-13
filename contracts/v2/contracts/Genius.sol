@@ -2037,7 +2037,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     ) external nonReentrant {
 // TODO: Gated for auctions or collateral auctions only!
         _transfer(bidder, GENIUS_CONTRACT_AUCTIONS, amount);
-
+        _exile(GENIUS_CONTRACT_AUCTIONS, amount);
     }
 
     function auctionNewBid(

@@ -525,10 +525,6 @@ contract Auctions is GeniusCore {
 //            auction.highestBid = uint80(_bid);
 //        }
 
-        if (_bid == 0) {
-            revert EInvalidBid();
-        }
-
         // STEP 3: accept the first bid amount!  There is no need to set the
         // highest bid because it was already set by the Miners contract when
         // the owner initially offered the Miner for auction.
@@ -541,8 +537,9 @@ contract Auctions is GeniusCore {
 // only be writing at most 1 slot (instead of 2) , sooooo?
         auctionStorage[index] = auction;
 
-        // STEP 4: exile user's GENI tokens
-        _v2genius.exile(msg.sender, auction.highestBid);
+        _v2genius.auctionFirstBid(msg.sender, auction.highestBid);
+        // STEP 4: exile user's GENI tokens (this is now handled
+        // in the genius contract)
 
         emit AuctionFirstBid(auction.owner, auction.minerKey, msg.sender,
             auction.highestBid, auction.endingOn);

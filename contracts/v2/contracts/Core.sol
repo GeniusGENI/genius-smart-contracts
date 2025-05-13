@@ -295,6 +295,18 @@ interface IGeniusAccess is IGeniusPublic {
         uint256 params,
         bool mintNft
     ) external;
+
+    function auctionFirstBid(
+        address bidder,
+        uint256 amount
+    ) external;
+
+    function auctionNewBid(
+        address previousBidder,
+        uint256 previousBid,
+        address bidder,
+        uint256 newBid
+    ) external;
 }
 
 interface IRewards {
