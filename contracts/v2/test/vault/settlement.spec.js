@@ -7,14 +7,15 @@ describe("Settlement",  () => {
 
   let snapshotId;
 
-  before(async () => {
+  beforeEach(async () => {
     const { contracts, Dai } = await deployAllContracts({verbose: true});
     const signers = await ethers.getSigners();
 
     console.log("signers: ", signers);
 
-    const deployer = signers[0];
-
+    dai = Dai;
+    deployer = signers[0];
+    
     minersV2 = contracts.MinersV2.contract;
     geniusV2 = contracts.GeniusV2.contract;
     collateralAuctions = contracts.CollateralAuctions.contract;
@@ -55,15 +56,19 @@ describe("Settlement",  () => {
     await vaultV2.connect(deployer).issueGeniusCredit(minerParams, comments);
     
     //this should be the last line to save blockchain state after set up
-    snapshotId = await ethers.provider.send('evm_snapshot', []);
   });
 
-  afterEach(async () => {
-    await ethers.provider.send('evm_revert', [snapshotId]);
+
+  it("redeemRate()", async () => {
+    console.log("redeem rate: ", ethers.utils.formatEther((await vaultV2.redeemRate(dai.address))));
+    let creditAccounting = await vaultV2.creditAccounting(dai.address);
+    let totalCredit = await vaultV2.totalCredit();
+    console.log("total credit issued: ", totalCredit.issued.toString());
+    console.log("credit accounting issued (dai) : ", creditAccounting.issued.toString());
   });
 
-  it("should do stuff", async () => {
-    expect(true);
+  it("settleGeniusCredit()", async () => {
+    
   });
 
 });

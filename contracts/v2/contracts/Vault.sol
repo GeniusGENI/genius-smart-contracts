@@ -12,7 +12,6 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
 import "./WeightedByGenius.sol";
-import "./helpers/Console.sol";
 
 /*******************************************************************************
  *
@@ -3516,11 +3515,6 @@ contract Vault is GeniusCore, WeightedByGenius {
 // {safeTransfer} will not return a value and it assumes that non-reverting
 // calls are successful >[
 // https://github.com/OpenZeppelin/openzeppelin-contracts/blob/master/contracts/token/ERC20/utils/SafeERC20.sol
-            console.log("collateralToken: ", lCollateralToken);
-            console.log("collateral Amount: ", lCollateralAmount);
-            console.log("address this ", address(this));
-            console.log("got passed");
-            console.log("msg sender: ", msg.sender);
             IERC20(lCollateralToken).safeTransferFrom(msg.sender, address(this),
 // TODO: VAULT_MAX_NATIVE_TOKENS -- ensure no overflow!!!
                 lCollateralAmount);
@@ -3532,7 +3526,6 @@ contract Vault is GeniusCore, WeightedByGenius {
 
         // PART E: write updated Credit information to storage
         if (col.rate != MAX_ISSUE_RATE) {
-            console.log("pump issue rate");
             col.rate = uint128(_pumpIssueRate(rate, newIssuedCredit));
             if (col.rate == MAX_ISSUE_RATE) {
                 // Alert everyone that the maximum rate has been reached.
@@ -3544,7 +3537,6 @@ contract Vault is GeniusCore, WeightedByGenius {
                 emit VaultIssueRateLimit(params.token);
             }
         }
-        console.log("got passed here!");
 
 //        col.rate = uint96(rate * (
 //            PHI_NPOW_6 * _v2calendar.shareWeight(rewardShares)
