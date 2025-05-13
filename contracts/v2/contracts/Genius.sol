@@ -2031,6 +2031,29 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
 // TODO: make an EXTERNAL batch function for merchant use
 
+    function auctionFirstBid(
+        address bidder,
+        uint256 amount
+    ) external nonReentrant {
+// TODO: Gated for auctions or collateral auctions only!
+        _transfer(bidder, GENIUS_CONTRACT_AUCTIONS, amount);
+
+    }
+
+    function auctionNewBid(
+        address previousBidder,
+        uint256 previousBid, 
+        address bidder,
+        uint256 newBid
+    ) external nonReentrant {
+// TODO: Gated for auctions or collateral auctions only!
+        uint256 receiving = newBid * 9999 / 10000;
+        _transfer(GENIUS_CONTRACT_AUCTIONS, previousBidder, previousBid * 9999 / 10000 + 1);
+        _transfer(bidder, GENIUS_CONTRACT_AUCTIONS, receiving + 1);
+        _exile(GENIUS_CONTRACT_AUCTIONS, newBid - receiving - 1);
+    }
+
+
 // TODO: gas optimization: make a separate function that does not update the
 // exiled supply.  Only the SINGLE DAY SUMMARY functions need to do this, and
 // the other functions can simply {_admin}.
