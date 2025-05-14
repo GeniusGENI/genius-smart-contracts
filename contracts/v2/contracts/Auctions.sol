@@ -536,10 +536,9 @@ contract Auctions is GeniusCore {
 // TODO: gas optimization: is there a better way to write this?  technically we will
 // only be writing at most 1 slot (instead of 2) , sooooo?
         auctionStorage[index] = auction;
-
-        _v2genius.auctionFirstBid(msg.sender, auction.highestBid);
-        // STEP 4: exile user's GENI tokens (this is now handled
-        // in the genius contract)
+        
+        // STEP 4: exile user's GENI tokens
+        _v2genius.exile(msg.sender, auction.highestBid);
 
         emit AuctionFirstBid(auction.owner, auction.minerKey, msg.sender,
             auction.highestBid, auction.endingOn);
