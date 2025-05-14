@@ -538,7 +538,10 @@ contract Auctions is GeniusCore {
         auctionStorage[index] = auction;
         
         // STEP 4: exile user's GENI tokens
-        _v2genius.exile(msg.sender, auction.highestBid);
+        // _v2genius.exile(msg.sender, auction.highestBid);
+        // instead of exiling, we will transfer to the auctions contract for
+        // bookeeping
+        _v2genius.auctionFirstBid(msg.sender, auction.highestBid);
 
         emit AuctionFirstBid(auction.owner, auction.minerKey, msg.sender,
             auction.highestBid, auction.endingOn);
@@ -609,50 +612,9 @@ contract Auctions is GeniusCore {
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea :(
         address priorBidder = auction.highestBidder;
-        uint256 receiving;
 
-        unchecked {
-            // We add 1 so that the amount received is at least 1.  Without
-            // this addition, it is possible for the user to receive 0 GENI.
-            receiving = auction.highestBid * 9999 / 10000 + 1;
-        }
-
-        IERC1618.AccountingEntry[] memory journal
-            = new IGeniusAccess.AccountingEntry[](2);
-        IERC1618.TransferEvent[] memory txs
-            = new IGeniusAccess.TransferEvent[](2);
-// TODO: yea we could do ERC1618.batchTx :D <3
-
-        journal[0] = IERC1618.AccountingEntry({
-            account: priorBidder,
-            normal: int88(int(receiving)),
-            mining: 0,
-            exiled: -int88(int(receiving)),
-            none: 0
-        });
-        txs[0] = IERC1618.TransferEvent({
-            from: EXILED_ACCOUNT,
-            to: priorBidder,
-            value: receiving
-        });
-
-        journal[1] = IERC1618.AccountingEntry({
-            account: msg.sender,
-            normal: -int88(int(_bid)),
-            mining: 0,
-            exiled: int88(int(_bid)),
-            none: 0
-        });
-        txs[1] = IERC1618.TransferEvent({
-            from: msg.sender,
-            to: EXILED_ACCOUNT,
-            value: _bid
-        });
-
-        // STEP 4: handle accounting to return the prior bidder's funds,
-        // minus the fee that will remain in the Exiled Supply, and exile
-        // the tokens for the new bid.
-        _v2genius.batch(journal, txs);
+        _v2genius.auctionNewBid(priorBidder, auction.highestBid, 
+            msg.sender, _bid);
 
         // FINALLY: update the Auction data
         auction.highestBidder = msg.sender;
