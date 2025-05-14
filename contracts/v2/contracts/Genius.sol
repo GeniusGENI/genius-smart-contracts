@@ -2040,6 +2040,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         unchecked {
             receiving = _bid * 9999 / 10000;
         } 
+        // we are now transferring instead of exiling for easy bookeeping
         _transfer(bidder, msg.sender, receiving + 1);
         _exile(msg.sender, _bid - receiving - 1);
     }

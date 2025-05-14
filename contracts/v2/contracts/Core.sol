@@ -298,7 +298,7 @@ interface IGeniusAccess is IGeniusPublic {
 
     function auctionFirstBid(
         address bidder,
-        uint256 amount
+        uint256 _bid
     ) external;
 
     function auctionNewBid(
