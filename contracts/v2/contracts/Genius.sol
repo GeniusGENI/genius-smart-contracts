@@ -2031,15 +2031,6 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
 // TODO: make an EXTERNAL batch function for merchant use
 
-    function auctionFirstBid(
-        address bidder,
-        uint256 amount
-    ) external nonReentrant {
-// TODO: Gated for auctions or collateral auctions only!
-        _transfer(bidder, GENIUS_CONTRACT_AUCTIONS, amount);
-        _exile(GENIUS_CONTRACT_AUCTIONS, amount);
-    }
-
     function auctionNewBid(
         address previousBidder,
         uint256 previousBid, 
