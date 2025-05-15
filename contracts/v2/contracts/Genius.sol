@@ -2032,7 +2032,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: make an EXTERNAL batch function for merchant use
 
     function auctionFirstBid(address bidder, uint256 _bid) external nonReentrant {
-        if (msg.sender != GENIUS_CONTRACT_AUCTIONS ||
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS) {
             revert EUnauthorized();
         }    
@@ -2052,7 +2052,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         uint256 newBid
     ) external nonReentrant {
 
-        if (msg.sender != GENIUS_CONTRACT_AUCTIONS ||
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS) {
             revert EUnauthorized();
         }        

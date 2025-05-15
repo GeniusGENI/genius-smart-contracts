@@ -409,6 +409,7 @@ describe("Auction", function () {
       });
 
       it("should increase the _bid to match minBid if the user inputs lesser bid", async () => {
+        console.log("auctions v2 address: ", auctionsV2.address);
         const tx = await auctionsV2.connect(minerOwner).offerMiner(
           3,  // minerKey at 3rd index.
           0,  //fetch permit
