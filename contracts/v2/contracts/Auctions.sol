@@ -148,6 +148,8 @@ contract Auctions is GeniusCore {
         uint24 key
     );
 
+    event EarlyLiquidityClaimed(uint256 indexed index, uint256 owner);
+
     /***************************************************************************
      *
      *
@@ -175,6 +177,8 @@ contract Auctions is GeniusCore {
         uint80 highestBid;
         // if ~65,000 bids is not enough, this variable will purposely overflow
         uint16 totalBids;
+        bool ownerHasClaimed;
+        uint80 claimedAmount; 
     }
 
     /***************************************************************************
@@ -834,6 +838,48 @@ contract Auctions is GeniusCore {
 
     function auctionStorageLength() external view returns(uint256) {
         return auctionStorage.length;
+    }
+
+    function earlyLiquidity(uint256 index, uint256 genftId) external nonReentrant {
+        MinerAuctionStorage storage auction = auctionStorage[index];
+        if (msg.sender != auction.owner) {
+            revert ErrorOwnerInvalid();
+        }
+        
+        if (auction.ownerHasClaimed == true) {
+            revert ("Already claimed");
+        }
+
+        if (auction.highestBid == 0) {
+            revert ("No bids");
+        }
+
+        _v2nftController.burnGenft(msg.sender, genftId);
+        OwnerCappedDistGenius memory dist = _ownerCappedDistGenius(auction.highestBid);
+
+        IERC1618.AccountingEntry[] memory journal = new IERC1618.AccountingEntry[](1);
+        IERC1618.TransferEvent[] memory txs = new IERC1618.TransferEvent[](1);
+
+        journal[0] = IERC1618.AccountingEntry({
+            account: auction.owner,
+            normal: int88(int256(dist.owner)),
+            mining: 0,
+            exiled: -int88(int256(dist.owner)),
+            none: 0
+        });
+
+        txs[0] = IERC1618.TransferEvent({
+            from: EXILED_ACCOUNT,
+            to: auction.owner,
+            value: dist.owner
+        });
+
+        _v2genius.batch(journal, txs);
+
+        auction.ownerHasClaimed = true;
+        auction.claimedAmount = uint80(dist.owner);
+
+        emit EarlyLiquidityClaimed(index, dist.owner);
     }
 
     /***************************************************************************
