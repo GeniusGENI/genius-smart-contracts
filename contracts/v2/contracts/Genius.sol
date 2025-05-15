@@ -11,7 +11,6 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./ERC1618/ERC1618.sol";
 import "./ERC1618/extensions/ERC1618Permit.sol";
-import "./helpers/Console.sol";
 
 /*******************************************************************************
  *
@@ -2041,8 +2040,6 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         unchecked {
             receiving = _bid * 9999 / 10000;
         } 
-        console.log("receiving : ", receiving);
-        console.log("exiled : ", _bid - receiving - 1);
         // we are now transferring instead of exiling for easy bookeeping
         _transfer(bidder, msg.sender, _bid);
         _exile(msg.sender, _bid - receiving - 1);
@@ -2054,7 +2051,6 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         address bidder,
         uint256 newBid
     ) external nonReentrant {
-
         if (msg.sender != GENIUS_CONTRACT_AUCTIONS &&
             msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS) {
             revert EUnauthorized();
@@ -2063,10 +2059,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         unchecked {
             receiving = newBid * 9999 / 10000;
         } 
-        console.log("receiving : ", receiving);
-        console.log("exiled : ", newBid - receiving - 1);
         _transfer(msg.sender, previousBidder, previousBid * 9999 / 10000 + 1);
-        _transfer(bidder, msg.sender, receiving + 1);
+        _transfer(bidder, msg.sender, newBid);
         _exile(msg.sender, newBid - receiving - 1);
     }
 
