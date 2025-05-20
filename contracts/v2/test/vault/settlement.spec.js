@@ -60,22 +60,23 @@ describe("Settlement",  () => {
   });
 
   afterEach(async () => {
-    await ethers.provider.send('evm_revert', [snapshotId]);
+    await ethers.provider.send("evm_revert", [snapshotId]);
+    snapshotId = await ethers.provider.send("evm_snapshot", []);
   });
 
   it("redeemRate()", async () => {
-    console.log("\n\nredeem rate before settling: ", (await vaultV2.redeemRate(dai.address)).toString());
+    console.log("\n\nredeem rate before settling (first day): ", (await vaultV2.redeemRate(dai.address)).toString());
     let creditAccounting = await vaultV2.creditAccounting(dai.address);
     let totalCredit = await vaultV2.totalCredit();
-    console.log("total credit issued before settling: ", totalCredit.issued.toString());
-    console.log("credit accounting settled (dai) before settling: ", creditAccounting.settled.toString());
-    console.log("credit accounting issued (dai) before settling: ", creditAccounting.issued.toString());
+    console.log("total credit issued before settling (first day): ", totalCredit.issued.toString());
+    console.log("credit accounting settled (dai) before settling (first day): ", creditAccounting.settled.toString());
+    console.log("credit accounting issued (dai) before settling (first day): ", creditAccounting.issued.toString());
   });
 
   it("settleGeniusCredit()", async () => {
     
-    console.log("\n\nclearing agent genius balance before settling: ", (await geniusV2.balanceOf(clearingAgent.address)).toString());
-    console.log("clearing agent dai balance before settling: ", ethers.utils.formatEther((await dai.balanceOf(clearingAgent.address)).toString()));
+    console.log("\n\nclearing agent genius balance before settling (first day): ", (await geniusV2.balanceOf(clearingAgent.address)).toString());
+    console.log("clearing agent dai balance before settling (first day): ", ethers.utils.formatEther((await dai.balanceOf(clearingAgent.address)).toString()));
 
     let packedSettleGeniusCredit = {
       beneficiary: clearingAgent.address,
@@ -88,15 +89,48 @@ describe("Settlement",  () => {
 
     await vaultV2.connect(clearingAgent).settleGeniusCredit(packedSettleGeniusCredit);
 
-    console.log("redeem rate after settling: ", (await vaultV2.redeemRate(dai.address)).toString());
+    console.log("redeem rate after settling (first day): ", (await vaultV2.redeemRate(dai.address)).toString());
     let creditAccounting = await vaultV2.creditAccounting(dai.address);
     let totalCredit = await vaultV2.totalCredit();
-    console.log("total credit issued after settling: ", totalCredit.issued.toString());
-    console.log("credit accounting settled (dai) after settling: ", creditAccounting.settled.toString());
-    console.log("credit accounting issued (dai) after settling: ", creditAccounting.issued.toString());
+    console.log("total credit issued after settling (first day): ", totalCredit.issued.toString());
+    console.log("credit accounting settled (dai) after settling (first day): ", creditAccounting.settled.toString());
+    console.log("credit accounting issued (dai) after settling (first day): ", creditAccounting.issued.toString());
 
-    console.log("clearing agent genius balance after settling: ", (await geniusV2.balanceOf(clearingAgent.address)).toString());
-    console.log("clearing agent dai balance after settling: ", ethers.utils.formatEther((await dai.balanceOf(clearingAgent.address)).toString()));
+    console.log("clearing agent genius balance after settling (first day): ", (await geniusV2.balanceOf(clearingAgent.address)).toString());
+    console.log("clearing agent dai balance after settling (first day): ", ethers.utils.formatEther((await dai.balanceOf(clearingAgent.address)).toString()));
+
+  });
+
+  it("credit accounting changes after 3 days", async () => {
+
+    let block = await ethers.provider.getBlock("latest");
+    console.log("\n\nCurrent blockchain timestamp:", block.timestamp);
+    console.log("issue rate before forward days: ", (await vaultV2.issueRate(dai.address)).toString())
+
+    await ethers.provider.send("evm_increaseTime", [86400]);
+    await ethers.provider.send("evm_mine", []);
+
+    block = await ethers.provider.getBlock("latest");
+    console.log("\n\nCurrent blockchain timestamp after a day fast forwarded:", block.timestamp);
+    console.log("issue rate after (1) forwarded days: ", (await vaultV2.issueRate(dai.address)).toString())
+
+    console.log("redeem rate before settling (second day): ", (await vaultV2.redeemRate(dai.address)).toString());
+    let creditAccounting = await vaultV2.creditAccounting(dai.address);
+    let totalCredit = await vaultV2.totalCredit();
+    console.log("total credit issued before settling (second day): ", totalCredit.issued.toString());
+    console.log("credit accounting settled (dai) before settling (second day): ", creditAccounting.settled.toString());
+    console.log("credit accounting issued (dai) before settling (second day): ", creditAccounting.issued.toString());
+
+    console.log("clearing agent genius balance before settling (second day): ", (await geniusV2.balanceOf(clearingAgent.address)).toString());
+    console.log("clearing agent dai balance after settling (second day): ", ethers.utils.formatEther((await dai.balanceOf(clearingAgent.address)).toString()));
+
+    await ethers.provider.send("evm_increaseTime", [86400]);
+    await ethers.provider.send("evm_mine", []);
+
+    block = await ethers.provider.getBlock("latest");
+    console.log("\n\nCurrent blockchain timestamp after 2nd day fast forwarded:", block.timestamp);
+    console.log("redeem rate before settling (third day): ", (await vaultV2.redeemRate(dai.address)).toString());
+    console.log("issue rate after (2) forwarded days: ", (await vaultV2.issueRate(dai.address)).toString())
 
   });
 
