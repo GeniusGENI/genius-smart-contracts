@@ -7,14 +7,13 @@ describe("Settlement",  () => {
 
   let snapshotId;
 
-  beforeEach(async () => {
-    const { contracts, Dai } = await deployAllContracts({verbose: true});
+  before(async () => {
+    ({ contracts, Dai } = await deployAllContracts({verbose: true}));
     const signers = await ethers.getSigners();
 
-    console.log("signers: ", signers);
-
     dai = Dai;
-    deployer = signers[0];
+    minerOwner = signers[0];
+    clearingAgent = signers[1];
     
     minersV2 = contracts.MinersV2.contract;
     geniusV2 = contracts.GeniusV2.contract;
@@ -29,16 +28,16 @@ describe("Settlement",  () => {
     
     await Dai.approve(vaultV2.address, ethers.utils.parseEther("10000"));
 
-    console.log("allowance after approve: ", (await Dai.allowance(deployer.address, vaultV2.address)).toString());
-    console.log("balance of deployer: ", (await Dai.balanceOf(deployer.address)).toString());
+    console.log("allowance after approve: ", (await Dai.allowance(minerOwner.address, vaultV2.address)).toString());
+    console.log("balance of minerOwner: ", (await Dai.balanceOf(minerOwner.address)).toString());
 
-    console.log("deployer: address", deployer.address);
+    console.log("minerOwner: address", minerOwner.address);
 
     let policyFlag = 1 << 15;    
 
     let minerParams = {
         token: Dai.address,
-        amount: ethers.utils.parseEther("100"),
+        amount: ethers.utils.parseEther("1"),
         beneficiary: ethers.constants.AddressZero,
         flags: policyFlag,
         promiseDays: 100,
@@ -46,29 +45,59 @@ describe("Settlement",  () => {
         coAccess: ethers.constants.AddressZero
     };
 
-
     console.log("policyFlag: ", policyFlag);
 
     console.log("Dai address: ", Dai.address);
 
     let comments = ethers.utils.formatBytes32String("hello");
 
-    await vaultV2.connect(deployer).issueGeniusCredit(minerParams, comments);
-    
+    await vaultV2.connect(minerOwner).issueGeniusCredit(minerParams, comments);
+
+    await geniusV2.connect(clearingAgent).mintFree();
+
+    snapshotId = await ethers.provider.send('evm_snapshot', []);
     //this should be the last line to save blockchain state after set up
   });
 
+  afterEach(async () => {
+    await ethers.provider.send('evm_revert', [snapshotId]);
+  });
 
   it("redeemRate()", async () => {
-    console.log("redeem rate: ", ethers.utils.formatEther((await vaultV2.redeemRate(dai.address))));
+    console.log("\n\nredeem rate before settling: ", (await vaultV2.redeemRate(dai.address)).toString());
     let creditAccounting = await vaultV2.creditAccounting(dai.address);
     let totalCredit = await vaultV2.totalCredit();
-    console.log("total credit issued: ", totalCredit.issued.toString());
-    console.log("credit accounting issued (dai) : ", creditAccounting.issued.toString());
+    console.log("total credit issued before settling: ", totalCredit.issued.toString());
+    console.log("credit accounting settled (dai) before settling: ", creditAccounting.settled.toString());
+    console.log("credit accounting issued (dai) before settling: ", creditAccounting.issued.toString());
   });
 
   it("settleGeniusCredit()", async () => {
     
+    console.log("\n\nclearing agent genius balance before settling: ", (await geniusV2.balanceOf(clearingAgent.address)).toString());
+    console.log("clearing agent dai balance before settling: ", ethers.utils.formatEther((await dai.balanceOf(clearingAgent.address)).toString()));
+
+    let packedSettleGeniusCredit = {
+      beneficiary: clearingAgent.address,
+      genius: '12987555000000000',
+      token: dai.address,
+      premiumDays: 1,
+      mintNft: 0,
+      unused: 0
+    }
+
+    await vaultV2.connect(clearingAgent).settleGeniusCredit(packedSettleGeniusCredit);
+
+    console.log("redeem rate after settling: ", (await vaultV2.redeemRate(dai.address)).toString());
+    let creditAccounting = await vaultV2.creditAccounting(dai.address);
+    let totalCredit = await vaultV2.totalCredit();
+    console.log("total credit issued after settling: ", totalCredit.issued.toString());
+    console.log("credit accounting settled (dai) after settling: ", creditAccounting.settled.toString());
+    console.log("credit accounting issued (dai) after settling: ", creditAccounting.issued.toString());
+
+    console.log("clearing agent genius balance after settling: ", (await geniusV2.balanceOf(clearingAgent.address)).toString());
+    console.log("clearing agent dai balance after settling: ", ethers.utils.formatEther((await dai.balanceOf(clearingAgent.address)).toString()));
+
   });
 
 });

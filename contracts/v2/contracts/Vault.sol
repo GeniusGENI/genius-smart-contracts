@@ -2502,6 +2502,9 @@ contract Vault is GeniusCore, WeightedByGenius {
             if (rate > MAX_REDEEM_RATE * VAULT_PRECISION) {
                 rate = MAX_REDEEM_RATE * VAULT_PRECISION;
             }
+
+        rate /= VAULT_PRECISION;
+        
         }
         } // end unchecked
 
