@@ -134,4 +134,35 @@ describe("Settlement",  () => {
 
   });
 
+  it("test settleGeniusCredit() redeem rate increases", async () => {
+
+    console.log("\n\nclearing agent genius balance before settling (first day): ", (await geniusV2.balanceOf(clearingAgent.address)).toString());
+    console.log("clearing agent dai balance before settling (first day): ", ethers.utils.formatEther((await dai.balanceOf(clearingAgent.address)).toString()));
+
+    console.log("\n\nredeem rate before settling (first day): ", (await vaultV2.redeemRate(dai.address)).toString());
+
+    let packedSettleGeniusCredit = {
+      beneficiary: clearingAgent.address,
+      genius: '357142857143',
+      token: dai.address,
+      premiumDays: 1,
+      mintNft: 0,
+      unused: 0
+    }
+
+    await vaultV2.connect(clearingAgent).settleGeniusCredit(packedSettleGeniusCredit);
+    console.log("\n\ngenius settled! (for half of current issued credit at 714285714285");
+
+    console.log("\n\nredeem rate after settling (first day): ", (await vaultV2.redeemRate(dai.address)).toString());
+    let creditAccounting = await vaultV2.creditAccounting(dai.address);
+    let totalCredit = await vaultV2.totalCredit();
+    console.log("\n\ntotal credit issued after settling (first day): ", totalCredit.issued.toString());
+    console.log("credit accounting settled (dai) after settling (first day): ", creditAccounting.settled.toString());
+    console.log("credit accounting issued (dai) after settling (first day): ", creditAccounting.issued.toString());
+
+    console.log("clearing agent genius balance after settling (first day): ", (await geniusV2.balanceOf(clearingAgent.address)).toString());
+    console.log("clearing agent dai balance after settling (first day): ", ethers.utils.formatEther((await dai.balanceOf(clearingAgent.address)).toString()));
+
+  });
+
 });
