@@ -519,6 +519,8 @@ describe("Auction", function () {
   });
 
   describe("claimEarly feature for Auctions", function () {
+
+    let bid, newBid;
     beforeEach(async function () {
       try {
         const tx = await editionContractV2.connect(minerOwner).freeMint(minerOwner.address, nftId, 3);
@@ -577,7 +579,7 @@ describe("Auction", function () {
       await tx.wait();
 
       const auctionIndex = 1;
-      const bid = BigInt(100) * BigInt(1e9);
+      bid = BigInt(100) * BigInt(1e9);
 
       const firstBidTx = await auctionsV2.connect(bidder).firstBid(auctionIndex, bid);
       await firstBidTx.wait();
@@ -585,7 +587,7 @@ describe("Auction", function () {
       const minIncrease = (bid * 618n) / 1000000n; // 0.0618% = 618/1,000,000
 
       // Add small buffer (1 unit) to ensure it's slightly over
-      const newBid = bid + minIncrease;
+      newBid = bid + minIncrease;
 
       const newBidTx = await auctionsV2.connect(newBidder).newBid(auctionIndex, newBid);
       await newBidTx.wait();
@@ -600,6 +602,68 @@ describe("Auction", function () {
         await transactionResponse.wait();
         console.log("Working");
       });
+    });
+
+    describe("The final share of owner must be reduced by claimedAmount", function () {
+      it("Should reduce owner's final share by claimedAmount during transfer", async () => {
+        // STEP 1: Claim early liquidity
+        const auctionIndex = 1;
+        const genftId      = 1;
+      
+        // (1a) Record the owner's starting GENI balance
+        const initialOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
+      
+        // (1b) Owner calls earlyLiquidity(...) → transfers dist.owner GENI to themselves
+        await auctionsV2.connect(minerOwner).earlyLiquidity(auctionIndex, genftId);
+      
+        // STEP 2: Place the **first** bid (must call firstBid, because highestBidder == address(0))    
+        const auctionBeforeBid = await auctionsV2.auctionStorage(auctionIndex);
+        // Compute the “minimum first bid” (which is stored already in highestBid).
+        // Typically, auction.highestBid == firstBidAmount even though no bidder has been set.
+        const firstBidAmount = auctionBeforeBid.highestBid;  
+      
+        // // Approve tokens and place that first bid:
+        // await geniusV2.connect(bidder).approve(auctionsV2.address, firstBidAmount);
+        // await auctionsV2.connect(bidder).firstBid(auctionIndex, firstBidAmount);
+      
+        // STEP 3: Now place a higher “new bid”
+        const auctionAfterFirstBid = await auctionsV2.auctionStorage(auctionIndex);
+        const minIncrease = auctionAfterFirstBid.highestBid
+                             .mul(618)
+                             .div(1000000); // 0.0618% above current highestBid
+        const secondBid = auctionAfterFirstBid.highestBid.add(minIncrease);
+      
+        await geniusV2.connect(newBidder).approve(auctionsV2.address, secondBid);
+        await auctionsV2.connect(newBidder).newBid(auctionIndex, secondBid);
+      
+        // STEP 4: Fast‐forward to auction end
+        const auctionFinal = await auctionsV2.auctionStorage(auctionIndex);
+        await ethers.provider.send("evm_setNextBlockTimestamp", [auctionFinal.endingOn + 1]);
+        await ethers.provider.send("evm_mine");
+      
+        // STEP 5: Call transfer(...)
+        const treasuryAddress = await geniusV2.treasury();
+        const finalAuction = await auctionsV2.auctionStorage(auctionIndex);
+
+        await auctionsV2.connect(minerOwner).transfer(
+          auctionIndex,
+          false,
+          ethers.constants.AddressZero,
+          ethers.constants.AddressZero,
+          treasuryAddress,
+          false
+        );
+      
+        // STEP 6: Verify balances
+        const finalOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
+        // highestBid is now `secondBid`
+        const newDist = await auctionsV2._ownerCappedDistGenius(finalAuction.highestBid);
+      
+        // The owner’s total gain (initial → final) should equal newDist.owner
+        expect(finalOwnerBalance.sub(initialOwnerBalance)).to.equal(
+          newDist.owner
+        );
+      });      
     });
   });
 });

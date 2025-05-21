@@ -3,6 +3,7 @@
 // Genius (C) 2022-2024. All Rights Reserved.
 pragma solidity 0.8.26;
 import "./Core.sol";
+import "./helpers/Console.sol";
 
 /*******************************************************************************
  *
@@ -759,6 +760,12 @@ contract Auctions is GeniusCore {
 
 // NOTE: we may be able to just ignore this...
 //        dist.exile = dist.owner + dist.treasury - dist.exile;
+
+        if (auction.claimedAmount > dist.owner) {
+            revert ("Over claimed");
+        }
+
+        dist.owner = dist.owner - auction.claimedAmount;
 
         // STEP 3A: Release tokens to the prior owner
         IERC1618.AccountingEntry[] memory journal
