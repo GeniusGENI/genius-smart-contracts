@@ -4,8 +4,6 @@
 pragma solidity 0.8.26;
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "./LibGenius.sol";
-
-// TODO: remove this AND ALL CODE WRAPPED WITH IT before deploy
 bool constant DEVELOPMENT_MODE = true;
 
 /*******************************************************************************
@@ -78,7 +76,6 @@ interface ICalendarAccess is ICalendarPublic {
         LibGenius.MinerEndResults calldata miner
     ) external returns(LibGenius.RewardSummary memory);
 
-// TODO: pack parameters
     function eraMiningRewards(
         address beneficiary,
         uint256 start,
@@ -104,7 +101,6 @@ interface ICalendarAccess is ICalendarPublic {
         LibGenius.PackedCalendarSummarize calldata packed
     ) external returns(uint256 rewards);
 
-// TODO -- review if this should be here
     function getCurrentGeniusDay() external view returns (uint256);
 }
 
@@ -113,7 +109,6 @@ interface ICollateralAuctionsAccess is ICollateralAuctionsPublic {}
 interface IVaultAccess is IVaultPublic {
 
     // Required for Collateral Auction
-// TODO: this will be deprecated
     function existingCollaterals(address token) external view returns(bool);
 
     // Required for Miners contract
@@ -154,19 +149,10 @@ interface IVaultAccess is IVaultPublic {
         uint256 premiumDays
     ) external returns(uint256 settledGenius);
 
-    // Required for Rewards
-//    function releaseShares() external;
-
-// TODO -- I'm not sure where settleClear and PackedVaultSettleClear came from and it it is an error from Github during merge
-/// Originally, it had more of a python naming convention
-    // For Credit Miners, Forced Shutdown will need to Settle and Clear the
-    // remaining Genius Credit.
     function settleClear(PackedVaultSettleClear memory param) external;
 }
 
 interface IGenftAccess is IGenftPublic {
-// TODO: remove
-// Only if this is deprecated...is it?
     // Genius Version 1 NFT Edition support
     function mint(address _to, uint256 _amount, uint256 _rand1, uint256 _rand2)
         external returns(uint256, uint8, uint8);
@@ -282,10 +268,7 @@ interface IGeniusAccess is IGeniusPublic {
         external returns(uint256 normalSupply);
 
     // Required for the Vault
-// TODO: WAIT! Does the Vault even need to call 'burn'?  Surely the Vault will
-// ultimately need a function to perform many other operations... and one of them CAN be 'burn'...
     function burn(address account, uint256 value) external;
-// TODO: gas optimization: do we pack these? ;x  does that help for gas? ;x
     function vaultRelease(address receiver, uint256 amount, uint256 premium)
         external;
 
@@ -351,7 +334,7 @@ interface IMinersAccess is IMinersPublic {
         external returns(uint24 nextMinerKey);
 
     // Required for NFT Controller contract
-// TODO: discuss: we may not need this at all... if v2 can successfully work with RRC / Editions / Etc :(
+
     function delegateBurnGenft(address _account, uint256 _genftId) external;
 
     function extendMiner(LibGenius.PackedAbilityExtendMiner calldata param)
@@ -458,8 +441,6 @@ interface INftControllerAccess is INftControllerPublic {
 /**
  * @dev Collateral Vault Storage - Flags.
  */
-// TODO: consider moving EXISTS and ACTIVE to LibGenius so everyone knows and
-// can use these flags.
 uint8 constant VAULT_EXISTS = 0x1;
 uint8 constant VAULT_ACTIVE = 0x3;
 uint8 constant VAULT_MASK_FLAGS = 0x3;
@@ -468,7 +449,6 @@ uint8 constant VAULT_REFUND_OVERAGE = 0xfc;
 /**
  * @dev Genius Shares (No-need to be Public)
  */
-// TODO: consider moving to LibGenius so everyone knows this initial amount :)
 uint256 constant INITIAL_SHARE_RATE = 2618033988749;
 uint256 constant INITIAL_SHARE_RATE_POW_2 = 2618033988749 ** 2;
 
@@ -476,7 +456,6 @@ uint256 constant INITIAL_SHARE_RATE_POW_2 = 2618033988749 ** 2;
  * @dev NFT Controller {mintNft} modes to communicate which Miner weight to use
  * to skew the probability of minting a Genius NFT.
  */
-// TODO: consider changing these to uint8 so that lots of bit packing doesn't have to be done.....
 uint8 constant MODE_PRECALC = 0;
 uint8 constant MODE_GENIUS = 1;
 uint8 constant MODE_SHARES = 2;
@@ -490,12 +469,8 @@ uint8 constant MODE_SHARES = 2;
  ******************************************************************************/
 
 // Default permit deadlines
-// TODO: the permit deadlines should NOT be constant!  Instead, automatically
-// calculate a deadline.  The gas is cheap, and the security will be worth it!
 uint256 constant DEADLINE
     = 0x7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
-
-// TODO: at the end of dev, if any of these items are NOT shared between contracts,
 // then move them to be located only in the contract that needs them.
 
 // For the Miner's Account and (Collateral) Auctions
@@ -513,7 +488,6 @@ uint256 constant SUMMARY_REWARD_1000_DAYS = 100 * SUMMARY_REWARD_1_DAY;
  * @dev constants from Royalty Rewards
  */
 uint256 constant MAX_ISSUED_GENITOS = 2**254 - 1;
-// TODO -- find replacement in LibGenius or move this there
 
 
 /*******************************************************************************
@@ -565,32 +539,15 @@ struct ExtraRevenueDist {
     uint256 treasury;
 }
 
-// TODO: Consider pre-pending 'core' to these names
-// Same with lib Genius: consider pre-pending "lib".
-
 function _extraRevenueDist(uint256 amount)
     pure returns(ExtraRevenueDist memory dist)
 {
-// TODO: gas optimization
-// When the 'returns' is already allocated for memory, it may be better on gas
-// to set the variable using the '.' accessor instead of assigning to the struct
-// itself.
-//    dist = ExtraRevenueDist({
-//        revenue: amount - (PHI_NPOW_3 + PHI_NPOW_4) / PHI_PRECISION,
-//        exile: amount * PHI_NPOW_3 / PHI_PRECISION,
-//        treasury: amount * PHI_NPOW_4 / PHI_PRECISION
-//    });
-
-// TODO: do not use `mulDiv` -- it is significantly slower than unchecked
-// multiply-then-divide operations.  Same with the other Distribution functions.
     dist.treasury = mulDiv(amount, PHI_NPOW_4, PHI_PRECISION);
     dist.exile = mulDiv(amount, PHI_NPOW_3, PHI_PRECISION);
     unchecked {
         dist.revenue = amount - dist.treasury - dist.exile;
     }
 }
-
-// TODO: consider renaming this to ActiveDist -- a distribution for Active Rewards.
 
 /**
  * @dev Reward Distribution for Miners that directly receive an active reward
@@ -703,7 +660,6 @@ struct OwnerRewardsDist {
     uint256 exile;
     uint256 revenue;
 }
-// TODO: ^-- is this even used?  yet?
 
 /**
  * @dev Function Parameters
@@ -733,12 +689,8 @@ struct PackedCalendarEndMining {
     uint24 lastDayServed;
     // the current Genius day
     uint24 cgd;
-// TODO: consider changing to uint8 (better on gas? when checking != 0 / == 0 ?)
     bool mintNft;
     uint40 unused;
-// TODO: probably need 'benevolence' into the Calendars thingy...
-//    bool benevolence;
-//    uint32 reserved;
 }
 
 struct PackedClearGeniusCredit {
@@ -747,15 +699,9 @@ struct PackedClearGeniusCredit {
     // actual size is 24 bit; but standard solidity type size 32 is used
     uint24 minerKey;
     uint8 benevolence;
-// TODO: suggestion for naming: this could be less ambiguous by calling this
-// `credit` instead of `genius`.
     uint64 genius;
 
     // slot 2
-// TODO: isn't it possible that beneficiary is ALWAYS the owner?  Maybe not...
-// inspect existing contracts that call Clear Genius Credit...
-// <reply> No because the beneficiary can also be no one, like in the instance
-// where a Miner is forced to shutdown.
     address beneficiary;
     // When benevolence is set, `normalSupply` allows the Clear Genius function
     // to determine if Genius AI is in Phase 3.  When we are NOT in Phase 3, the
@@ -825,14 +771,8 @@ struct PackedMintNft {
 
     // The weight is the number of principal or shares; however, when Mode is 0,
     // the weight becomes the pre-calculated weight (uint32).
-// TODO: POTENTIAL OVERFLOW
-// NOTE: doesn't weight need to be 96 since the Share amount can be set to weight?
-// Weight will ultimately be "crunched down" to a 32 bit number.
     uint88 weight;
     uint40 salt;
-// TODO: REMAINING DATA SPACE
-// Remove this if it is not used when deploy time comes:
-//    uint120 unused;
 }
 
 // NOTE: Due to the MINER_MAX_GENIUS constraint, the maximum bit size of the
@@ -888,9 +828,6 @@ struct PackedMinersActiveGetMiner {
 //struct CollateralAuctionsMiner {
 //}
 
-// TODO: rename?
-// Kind of a tongue twister...how about EraMiningResults?
-// Or EraMinerResults?
 struct MinerEraResults {
     // Slot 1
     LibGenius.MinerStorage data;
@@ -898,7 +835,6 @@ struct MinerEraResults {
     // Slot 2: if the rewards must go to a Beneficiary, we need to know
     // that!
     address beneficiary;
-// TODO: remove if this continues to be unused
     uint96 unused;
 }
 
@@ -914,9 +850,7 @@ abstract contract GeniusCore is ReentrancyGuard {
     // How about set all Genius Contract addresses through here...?  That sounds nice :)
     constructor() {
         _v2genius = IGeniusAccess(GENIUS_CONTRACT_TOKEN);
-// TODO: consider removing Miners since not every contract interracts with it.  Well, does every contract interract with Miners ???
         _v2miners = IMinersAccess(GENIUS_CONTRACT_MINERS);
-// TODO: if every contract doesn't use the NFT Controller, consider removing it
         _v2nftController = INftControllerAccess(GENIUS_CONTRACT_NFT_CONTROLLER);
     }
 
@@ -952,12 +886,7 @@ abstract contract GeniusCore is ReentrancyGuard {
             revert MustRemoveDevelopmentMode();
         }
     }
-
-// TODO: is there a way to save gas with this?  perhaps each contract can have
-// 'treasury' with cache, and Grantor can just not be grantor: it just costs more
-// for the CCC.
     modifier onlyGrantor {
-        // TODO -- _v2genius.grantor is no longer implemented
         /// implement _v2genius.grantor() or similar
         if (msg.sender != _v2genius.grantor()) {
             revert EUnauthorized();
@@ -972,15 +901,12 @@ abstract contract GeniusCore is ReentrancyGuard {
         _;
     }
 
-// TODO: consider moving this to contracts that actually use it -- so that other
-// contracts do not get the extra bloat.
     /**
      * @dev Checks that the index does not equal zero.  Use this for functions
      * where accessing the 0th ("first") element of an array is prohibited.
      */
     modifier prohibitFirstIndex(uint256 index) {
         if (index == 0) {
-// TODO: this should be a Dev[description]() error
             revert EFirstIndexProhibited();
         }
         _;

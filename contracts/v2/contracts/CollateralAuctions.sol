@@ -2,14 +2,8 @@
 // Genius is NOT LICENSED FOR COPYING.
 // Genius (C) 2023-2024. All Rights Reserved.
 pragma solidity 0.8.26;
-// TODO: do we really want to use their interface? :(
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-// TODO: consider adding the IERC1618
 import "./Core.sol";
-
-// TODO: implement
-// Needs functionality for Auctioning Permit.  But before we think of that,
-// let's consider merging both contracts.
 
 /*******************************************************************************
  *
@@ -83,13 +77,9 @@ contract CollateralAuctions is GeniusCore {
      **************************************************************************/
 
     // Genius v1 -- it is mandatory for these members to be internal.
-// TODO: Only during development will these contracts remain as public.  After
-// the QA phrase is complete, these contracts will become internal again.
 
     // Genius v2 -- should be internal.  If you believe that any of these should
     // be public, discuss it with the team before changing the visibility.
-// TODO: Only during development will these contracts remain as public.  After
-// the QA phrase is complete, these contracts will become internal again.
     ICalendarAccess internal immutable _v2calendar;
     IVaultAccess internal immutable _v2vault;
 
@@ -106,8 +96,6 @@ contract CollateralAuctions is GeniusCore {
 
     event MinerCollateralAuctionOffered(
         address collateral,
-// TODO: JOHNATHAN: what are your thoughts on this... since auctions are loaded
-// by index, why not just emit the index?  Or how about include the index?
         address powner,
         uint24 minerKey
     );
@@ -119,40 +107,28 @@ contract CollateralAuctions is GeniusCore {
     );
 
     event CollateralAuctionFirstBid(
-// TODO: do we really need to index this?  any why?
         address indexed collateral,
-// TODO: do we really need to index this?  any why?
         address indexed powner,
         uint24 minerKey,
-// TODO: do we really need to index this?  any why?
         address indexed bidder,
         uint104 amount,
         uint40 expiration
     );
 
     event CollateralAuctionBid(
-// TODO: do we really need to index this?  any why?
         address indexed collateral,
-// TODO: do we really need to index this?  any why?
         address indexed powner,
         uint24 minerKey,
-// TODO: maybe we do care about the prior Bidder?  can show auctions that
-// someone was a part of...
         address indexed priorBidder,
-// TODO: update documentation on indexes
         address bidder,
         uint104 amount,
         uint40 newExpiration
     );
 
-// TODO: this may make more sense to be in the Miners contract
     event MinerCollateralAuctionTransfer(
-// TODO: do we really need to index this?  any why?
         address indexed collateral,
-// TODO: do we really need to index this?  any why?
         address indexed powner,
         uint24 minerKey,
-// TODO: do we really need to index this?  any why?
         address indexed newOwner,
         uint24 newMinerKey,
         uint104 winningBid,
@@ -180,11 +156,6 @@ contract CollateralAuctions is GeniusCore {
      *
      **************************************************************************/
 
-// TODO: update public documentation!
-    // NOTE: auction users will have to realize that if the collateral they
-    // select cannot support the value of their Miner, then they'll have to deal
-    // with the fact that someone will win the auction by placing it at the
-    // highest value!
     struct MinerCollateralAuctionStorage {
         // Slot 1-2: constantly updating
         address highestBidder;
@@ -268,8 +239,6 @@ contract CollateralAuctions is GeniusCore {
      * @dev Offers the msg.sender's miner for auction bidding for any token
      * currently allowed in the Genius Vault.
      */
-// TODO: this needs to be updated to support everything that Auctions now supports :(
-// For example, the Trustee stuff!
     function offerMiner(uint256 minerKey, address token, uint256 genftId)
         external nonReentrant
     {
@@ -284,19 +253,14 @@ contract CollateralAuctions is GeniusCore {
         // {minerCollateralAuction}, which will revert if the collatera's flag
         // is *not* VAULT_ACTIVE.
         if (token == GENIUS_CONTRACT_TOKEN) {
-// TODO: make a unit test that will verify that offering a miner for auction
-// will revert if the token is not VAULT_ACTIVE in the collateral vault.
             revert EInvalidCollateral();
         }
 
-// TODO: consider incinerating 3.  Their default tier is 38.1% of the winning bid.
-// Look at the OwnerCappedDistCredit for more information
 
         // STEP 2: burn the GENFT as "payment" for this special feature :D
 // It's no-longer necessary to burn a GENFT!  However, a payment of 1 GENFT
 // should be required in the future to do an auction for GENI token.
 //        _v2nftController.burnGenft(msg.sender, genftId);
-// TODO: re-do step numbering :)
 
         // STEP 3: add the Auction to storage
         MinerCollateralAuctionStorage memory auction;
@@ -333,7 +297,6 @@ contract CollateralAuctions is GeniusCore {
     function cancel(uint256 index, address owner, uint256 minerKey)
         external nonReentrant prohibitFirstIndex(index) returns(uint256)
     {
-// TODO: is this better as memory? or a storage pointer?
 
         // STEP 0: Ensure no race condition occurred where we are canceling an
         // auction that was already canceled.
@@ -363,7 +326,6 @@ contract CollateralAuctions is GeniusCore {
         else if (auction.endingOn != 0 || msg.sender != auction.owner) {
             revert EUnauthorized();
         }
-// TODO: unit tests: ^-- verify that these conditions are satisfactory
 
         // STEP 2: remove the 'auction' flag from the Miner
         if (msg.sender != GENIUS_CONTRACT_REWARDS) {
@@ -379,8 +341,6 @@ contract CollateralAuctions is GeniusCore {
         return 1;
     }
 
-// TODO: need firstBid that is a PERMIT!
-// ...and the DAI permit :)
 
     function firstBid(uint256 index, uint256 _bid)
         external prohibitFirstIndex(index)
@@ -405,12 +365,9 @@ contract CollateralAuctions is GeniusCore {
             auction.endingOn = uint40(block.timestamp + 1 days);
         }
         auction.totalBids = 1;
-// TODO: gas optimization: is there a better way to write this?  technically we will
-// only be writing at most 2 slots (instead of 3) , sooooo?
         collateralAuction[index] = auction;
 
         // STEP 4: send the user's token collateral to this contract! :)
-// TODO: implement: if the collateral is the Native Token, handle that instead!
         if (!IERC20(auction.collateral)
             .transferFrom(msg.sender, address(this), auction.highestBid))
         {
@@ -427,14 +384,10 @@ contract CollateralAuctions is GeniusCore {
         );
     }
 
-// TODO: need firstBid that is a PERMIT!
-// ...and the DAI permit :)
 
     function newBid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
-// TODO: implement the max bid!  Is a bid amount of the max of 104 bits for any
-// ERC20 18-digit precision token even possible?
         if (_bid > type(uint104).max) {
             revert EInvalidBid();
         }
@@ -446,8 +399,6 @@ contract CollateralAuctions is GeniusCore {
         }
 
         // - The auction may not have already gone past the auction end time
-// TODO: gas optimization: is it better to save block.timestamp to memory?  Or
-// is it better to invoke it multiple times?
         if (block.timestamp > auction.endingOn) {
             revert EAuctionEnded();
         }
@@ -484,14 +435,9 @@ contract CollateralAuctions is GeniusCore {
             }
         }
         // STEP 3: update the auction's highest bid(der)
-// TODO: with all of these variables that we are reading... caching is probably
-// a good idea versus reading packed variables :(
         address priorBidder = auction.highestBidder;
         uint256 receiving;
 
-// TODO: inspect the accounting for this!  It's possible that an amount of ERC20
-// will remain in the Collateral Auctions contract -- and how do we get that
-// balance to move if there are no more auctions for this Collateral? :(
 
         unchecked {
             // We add 1 so that the amount received is at least 1.  Without
@@ -506,11 +452,8 @@ contract CollateralAuctions is GeniusCore {
             auction.biddingFees += uint96(auction.highestBid - receiving);
         }
 
-// TODO: is there a way to call the contract ONCE (instead of multiple CCCs) to
-// do batch transfers?
 
         // PART A: receive the auction bid from the new bidder
-// TODO: implement: if the collateral is the Native Token, handle that instead!
         if (!IERC20(auction.collateral)
             .transferFrom(msg.sender, address(this), _bid))
         {
@@ -518,7 +461,6 @@ contract CollateralAuctions is GeniusCore {
         }
 
         // PART B: return 99.99% of the prior bid back to the prior bidder
-// TODO: implement: if the collateral is the Native Token, handle that instead!
         if (!IERC20(auction.collateral).transfer(priorBidder, receiving)) {
             revert ETransfer(priorBidder, receiving);
         }
@@ -545,7 +487,6 @@ contract CollateralAuctions is GeniusCore {
     }
 
     function transfer(
-// TODO: pack this shiz
         uint256 index,
         bool ruAccess,
         address acct,
@@ -577,8 +518,6 @@ contract CollateralAuctions is GeniusCore {
                 revert EUnauthorized();
             }
 
-            // TODO:
-            // Add the Registered User in the first CCC!
 
 // Transfer Option 1: set the Registered User to have access
 // Transfer Option 2: set a Rewards Beneficiary
@@ -591,8 +530,6 @@ contract CollateralAuctions is GeniusCore {
         // Since we are beyond the first day, anyone is allowed to transfer
 
         // STEP 3: calculate and distribute the auction's winnings
-// TODO: needs to accept the distribution cap for higher tiers.  See the comment
-// in Core.sol (by the data structure declaration) for more information.
         OwnerCappedDistCredit memory dist
             = _ownerCappedDistCredit(auction.highestBid);
 
@@ -600,7 +537,6 @@ contract CollateralAuctions is GeniusCore {
 //        dist.exile = dist.owner + dist.treasury - dist.exile;
 
         // STEP 3A: Release tokens to the prior owner
-// TODO: implement: if the collateral is the Native Token, handle that instead!
         if (!IERC20(auction.collateral).transfer(auction.owner, dist.owner)) {
             revert ETransfer(auction.owner, dist.owner);
         }
@@ -620,14 +556,7 @@ contract CollateralAuctions is GeniusCore {
         unchecked {
             // Furthermore, although the collateral was determined to be active
             // within the Vault ~24 hours ago, it may not be active any more :(
-// TODO: discuss
-// If the vault is no longer active, how should the Royalty Receiver Contract
-// respond?  Should it just be able to forward the tokens to the vault?  Should
-// it be able to convert the tokens to the native token with some DEX?
             if (!IERC20(auction.collateral).transfer(
-// TODO: implement: if the collateral is the Native Token, handle that instead!
-// TODO: unit test: to verify that sending NATIVE TOKEN to either of these 2
-// contracts works and does not fail.
                 _v2genius.phase3()
                     ? GENIUS_CONTRACT_VAULT
                     : GENIUS_CONTRACT_NFT_ROYALTIES,
@@ -645,8 +574,6 @@ contract CollateralAuctions is GeniusCore {
 
         // STEP 5: if `mintNft` was enabled and this function was called by
         // an EOA other than the miner's prior owner...
-// TODO: how (or WHY?!) do we determine that this function was called by someone
-// other than the prior owner / highest bidder?
         if (mintNft && msg.sender != auction.owner) {
             _v2nftController.mintNft(PackedMintNft({
                 recipient: msg.sender,

@@ -210,14 +210,10 @@ struct PackedNewGeniusMiner {
      */
     uint16 flags;
     uint16 promiseDays;
-// TODO: gas optimization: do we save gas by having this here?  if not... let's
-// remove it!  Or have it as `reserved1` for future stuff.
     uint64 unused1;
 
     // slot 3
     address coAccess;
-// TODO: gas optimization: do we save gas by having this here?  if not... let's
-// remove it!  Or have it as `reserved2` for future stuff.
     uint96 unused2;
 }
 

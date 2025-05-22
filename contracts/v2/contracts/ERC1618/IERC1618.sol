@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
-// TODO: why not put constants within the interface?
-
 /**
  * @dev Interface of the ERC1618 standard as defined in the Genius Standard.
  *
  * https://geni.app
-// TODO: double check that the new whitepaper is at this link
  * https://geni.to/whitepaper
  * https://geni.to/smartcontract
  * https://geni.to/upgrades
@@ -47,11 +44,6 @@ interface IERC1618 {
         uint256 exiled;
     }
 
-// TODO: discuss using AccountingEntry items as int88 or int256 :(
-//
-// TODO: does 2 slots versus 5 slots even help on gas?  The idea is that the
-// number of accounting entries could become quite expensive if (for example) 4
-// journal entries are all 256 bits instead of a smaller size.
     // 2 slots versus 5 slots
     struct AccountingEntry {
         // The account balance that will have its Genius debited/credited.  This
@@ -60,9 +52,6 @@ interface IERC1618 {
         // adjusted.
         address account;
         int88 normal;
-// TODO: the `mining` account has not been adjusted in any code, yet.  This is
-// expected to happen in the functions that work with accounting while a miner
-// is still in storage.
         int88 mining;
         int88 exiled;
 
@@ -84,7 +73,6 @@ interface IERC1618 {
         uint256 value;
     }
 
-// TODO: discuss whether this should be uint256 or uint96
     struct BatchTx {
         address to;
         uint256 amount;
@@ -93,7 +81,6 @@ interface IERC1618 {
     struct BatchTxFrom {
         address from;
         address to;
-// TODO: discuss whether this should be uint256 or uint192
         uint256 amount;
     }
 
@@ -101,7 +88,6 @@ interface IERC1618 {
      * @dev Returns the ERC standard :)  It's the developers responsibility to
      * know what this standard is capable of! :)
      */
-// TODO: is it possible that this is just a useless idea for a function? :)
     function erc() external view returns(uint16);
 
     /**
@@ -123,8 +109,6 @@ interface IERC1618 {
     /**
      * @dev Returns the maximum tokens that can be locked per transaction.
      */
-// TODO: consider NOT implementing/interfacing this.  It should be Genius's
-// responsibility alone to manage this, NOT a standard!
     function maxMining() external pure returns(uint256);
 
     /**
@@ -160,7 +144,6 @@ interface IERC1618 {
      */
     function maxSupply() external view returns(uint256);
 
-// TODO: update public docs
     /**
      * @dev The *entire* supply of Genius tokens -- includes the virtual tokens
      * as well as the supply that may be extracted by Mining.
@@ -218,9 +201,6 @@ interface IERC1618 {
      * can now save the gas expense of an additional cross-contract call when
      * a function requires an account to be emptied.  See: {transfer}
      */
-// TODO: is this even necessary?  The UI should read the balance and then
-// specify the entire amount.  However, this can signal that the ENTIRE
-// account balance had been transferred...
     function transferAll(address to) external returns(bool);
 
     function batchTx(BatchTx[] calldata txs) external returns(bool);
@@ -270,8 +250,6 @@ interface IERC1618 {
      */
     function transferFrom(address from, address to, uint256 value)
         external returns(bool);
-// TODO: pack it all if we save gas
-//    function transferFrom(address from, uint256 packed) external returns(bool);
 
     /**
      * @dev Transfers the accounts entire balance.  This is useful for contracts that

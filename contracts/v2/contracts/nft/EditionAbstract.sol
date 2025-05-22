@@ -226,12 +226,6 @@ IERC1155Receiver
      *         may just be '1' every time...
      */
     function burn(address account, uint256 id, uint256 amount) external {
-        // TODO V2: put code so that only Genius contracts are trusted with burning
-
-        // Only the following Genius contracts are trusted for burning:
-        //      -> Miners
-
-        // TODO: only 'miners' and RRC
         if (msg.sender != minersAddress &&
         msg.sender != royaltyAddress &&
             msg.sender != calendarAddress &&
@@ -241,10 +235,6 @@ IERC1155Receiver
             revert ErrorUnauthorized();
         }
         _burn(account, id, amount);
-        // TODO: who uses this?
-        // RRC
-        // Miners
-        // ...what about geniAddress? (Release Shares -- if miner owner is not msg.sender, need NFT)
     }
 
     /**
@@ -258,9 +248,6 @@ IERC1155Receiver
         uint256[] calldata ids,
         uint256[] calldata amounts
     ) external {
-        // TODO V2: put code so that only Genius contracts are trusted with burning
-
-//        if (msg.sender != minersAddress &&
         if (msg.sender != royaltyAddress &&
         msg.sender != auctionAddress &&
             msg.sender != calendarAddress)
@@ -268,8 +255,6 @@ IERC1155Receiver
             revert ErrorUnauthorized();
         }
         _burnBatch(account, ids, amounts);
-        // TODO: who uses this?
-        // RRC
     }
 
     /**

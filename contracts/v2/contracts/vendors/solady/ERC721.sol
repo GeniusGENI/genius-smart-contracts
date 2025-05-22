@@ -339,9 +339,7 @@ abstract contract ERC721 {
     /// @dev Returns true if this contract implements the interface defined by `interfaceId`.
     /// See: https://eips.ethereum.org/EIPS/eip-165
     /// This function call must use less than 30000 gas.
-// TODO: help! :(
     function supportsInterface(bytes4 interfaceId) public pure returns (bool result) {
-//    function supportsInterface(bytes4 interfaceId) public view virtual returns (bool result) {
         /// @solidity memory-safe-assembly
         assembly {
             let s := shr(224, interfaceId)

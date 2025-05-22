@@ -3,8 +3,6 @@
 // Genius (C) 2023-2024. All Rights Reserved.
 pragma solidity 0.8.26;
 
-// TODO: Remix tests and gas reports to see how much less gas this shiz is :)
-// The AssemblyERC20 has both the permit functionality and standard ERC20 items
 import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import "./AssemblyERC20/AssemblyERC20.sol";
 import "./Core.sol";
@@ -30,7 +28,6 @@ import "./Core.sol";
  ******************************************************************************/
 
 // Developer's error with implementation
-// TODO: remove this if we cannot find a way :(
 error DevGiftPrecisionInvalid();
 
 /*******************************************************************************
@@ -42,7 +39,6 @@ error DevGiftPrecisionInvalid();
  ******************************************************************************/
 
 contract Gift is GeniusCore, AssemblyERC20 {
-// TODO: DEVELOPMENT_MODE: remove this entire function {mintFree}
     function mintFree() external nonReentrant {
         if (DEVELOPMENT_MODE) {
             // Mints 12,987,555 GENI worth of GIFT
@@ -80,7 +76,6 @@ contract Gift is GeniusCore, AssemblyERC20 {
      * @return genius the amount of Genius released from the shares.
      */
     function redeem(PackedGiftRedeem calldata packed)
-// TODO: does this even need to be nonReentrant?
         external nonReentrant returns(uint64 genius)
     {
         if (msg.sender != GENIUS_CONTRACT_MINERS) {
@@ -102,10 +97,6 @@ contract Gift is GeniusCore, AssemblyERC20 {
 
             // STEP 3: calculate how many shares are actually needed right now
             // to yield MINER_MAX_GENIUS.
-// TODO: gas optimization: will it cost less to define outside of this scope?
-// Who knows, maybe freeing the memory after the scope is a gas-able event while
-// the alternative (freeing memory at the end of the transaction) charges no
-// fee?  Not sure what magic Solidity has in this situation.
             unchecked {
                 // PART A: reverse the GIFT premium
                 usedGift = _baseGenius(
@@ -167,10 +158,6 @@ contract Gift is GeniusCore, AssemblyERC20 {
      * @param _genius the number of Genius to exile for GIFT
      */
     function mint(uint256 _genius) external nonReentrant {
-// TODO: test case:
-// It should not be possible to mint an amount of GIFT that is less than the
-// MIN_GIFT.  See if that can even be done with passing a small amount of GENI
-// tokens to this function.
         _mintWithGenius(msg.sender, msg.sender, _genius);
     }
 
@@ -181,11 +168,8 @@ contract Gift is GeniusCore, AssemblyERC20 {
      * @param _genius is the amount of GENI to use for minting GIFT
      */
     function delegateMint(address _from, address _to, uint256 _genius)
-// TODO: packed struct?
         external nonReentrant
     {
-// TODO: if this is ever called from a Genius contract, we can avoid 1 CCC if
-// this function is called from Miners :D <3
         _mintWithGenius(_from, _to, _genius);
     }
 
@@ -219,27 +203,13 @@ contract Gift is GeniusCore, AssemblyERC20 {
      */
     function giftGenius(uint256 _amount, uint256 _shareRate)
         public pure returns(uint256 genius)
-    {
-// TODO: research
-// WHAT IS THE MAXIMUM GIFT TOKEN AMOUNT???  Should be enforced within this contract so that there are
-// no overflows...
+    {.
 
         // Overflow not possible:
         // Max value = (2^128-1) * INITIAL_SHARE_RATE --> ~169.3 bits
         //      / SHARE_PRECISION * INITIAL_SHARE_RATE --> ~150.7 bits
         //      / MAX_SHARE_RATE * (PHI_PRECISION - PHI_DIV_100) --> ~176.3 bits
 //        unchecked {
-//// TODO: gas optimization -- simplify calculation
-//            genius = _amount * INITIAL_SHARE_RATE / SHARE_PRECISION
-//                // STEP 2: calculate the amount of Genius after decay
-//                * INITIAL_SHARE_RATE / _shareRate
-//                // STEP 3: remove the GIFT premium from the Genius calculation
-//                * (PHI_PRECISION - PHI_DIV_100) / PHI_PRECISION;
-//        }
-
-        // Overflow not possible:
-        // Max value = (2^64-1) * (2^82.51) * (10^27) --> ~236.2 bits
-        // Divided by (2^64-1) * (10^27) * (10^18) --> ~213.5 bits
         unchecked {
             genius = _amount * INITIAL_SHARE_RATE_POW_2
                 * (PHI_PRECISION - PHI_DIV_100)
@@ -247,7 +217,6 @@ contract Gift is GeniusCore, AssemblyERC20 {
         }
     }
 
-// TODO: organize functions by Dev Template :)
 
     /**
      * @notice The minimum amount of Genius Shares that the end user can expect
@@ -307,17 +276,10 @@ contract Gift is GeniusCore, AssemblyERC20 {
         address _to,
         uint256 _genius
     ) internal {
-// TODO: unit test:
-// verify that someone cannot get a miner with more than the max Genius
-// permitted to be encapsulated by a Miner.
 
         // STEP 1: Exile their Genius!
         _v2genius.exile(_from, _genius);
 
-// TODO: mintNft for people who tokenize shares? ;D  give the GIFT that keeps
-// on GIFT'ing ...
-// ...if we don't do this, then we can probably remove "GeniusCore" declaration
-//        _v2nftController.mintNft();
 
         // STEP 2: Calculate the amount of GIFT tokens!
         // Overflow not possible:

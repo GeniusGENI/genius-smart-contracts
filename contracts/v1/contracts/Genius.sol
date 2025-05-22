@@ -36,7 +36,6 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
         _mint(address(this), 240000000000000000000);
     }
 
-// TODO: DEVELOPMENT_MODE: remove this entire function {mintFree}
     function mintFree() external nonReentrant {
         bool DEVELOPMENT_MODE = true;
         if (DEVELOPMENT_MODE) {
@@ -700,7 +699,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             // Start Phase EM_02 Summarize Served Days
             //uint256 lastServedDay = miner.startDay + servedDays - 1;
             uint256 lastSummarizedDay = calendar.geniusDay() - 1;
-            
+
             // if the miner is ending early OR the miner is ending beyond the grace period...
             if (servedDays < miner.promiseDays || miner.startDay + miner.promiseDays + 7 <= currentGeniusDay) {
                 //calendar.localSummarizeGeniusDay(_currentGeniusDay() - lastServedDay, msg.sender);
@@ -944,7 +943,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
             if (miner.debtIssueRate > 0) {
                 if (lemReleaseReward > 0) {
                     address colToken = stabilityPoolContract.getMinerColAddress(owner, minerId);
-                    minerSettlementAmount = 
+                    minerSettlementAmount =
                         stabilityPoolContract.settleGeniusDebt(msg.sender, colToken, lemReleaseReward, cgd - miner.startDay, false);
                     lemReleaseReward = _min(minerSettlementAmount, lemReleaseReward);
                 }
@@ -1103,7 +1102,7 @@ contract Genius is ERC20, ERC20Permit, Utilities, ReentrancyGuard {
 
                 shutdownData.txPerformanceRewards = maxTxRewards > txSettledRewards ? maxTxRewards - txSettledRewards : 0;
                 shutdownData.txPrincipalRewards -= txSettledRewards;
-                // shutdownData.principalToRedistribute = netPrincipal - txSettledRewards - minerDebtCleared - 
+                // shutdownData.principalToRedistribute = netPrincipal - txSettledRewards - minerDebtCleared -
                 // (shutdownData.txPrincipalRewards - txSettledRewards)
                 // = netPrincipal - minerDebtCleared - shutdownData.txPrincipalRewards
                 // it might be underflow

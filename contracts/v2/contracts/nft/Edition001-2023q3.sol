@@ -165,7 +165,6 @@ contract Edition001V2 is EditionAbstract, ReentrancyGuard {
         _mint(beneficiary, tokenId, quantity, "0x00");
     }
 
-    // TODO remove this - only for dev
     function freeMint(
         address beneficiary,
         uint256 tokenId,

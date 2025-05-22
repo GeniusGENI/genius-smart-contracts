@@ -102,8 +102,6 @@ abstract contract EditionAbstract is
      * returns a URL for the storefront-level metadata for the edition contract.
      */
     function contractURI() external pure virtual returns (string memory) {
-        // TODO: $PRODUCTION_CID must be replaced before launching this contract.
-        // set $PRODUCTION_CID to the location of the NFT creative visual assets
         return "ipfs://QmVJrZDendEK9KRjN6Q2PSSS5WyrU4xGieZr6U3vipVtKJ/storefront.json";
     }
 

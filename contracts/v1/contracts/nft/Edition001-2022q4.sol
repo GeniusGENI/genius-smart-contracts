@@ -196,7 +196,6 @@ contract Edition001 is EditionAbstract {
      * returns a URL for the storefront-level metadata for the edition contract.
      */
     function contractURI() external pure override returns (string memory) {
-        // TODO: $PRODUCTION_CID must be replaced before launching this contract.
         // set $PRODUCTION_CID to the location of the NFT creative visual assets
         return "ipfs://QmVJrZDendEK9KRjN6Q2PSSS5WyrU4xGieZr6U3vipVtKJ/storefront.json";
     }
@@ -238,9 +237,6 @@ contract Edition001 is EditionAbstract {
      */
     function mint(
         address to,
-        // TODO: Dai, quantity is always 1.  If we will never have the "mint"
-        // function mint more than 1 quantity, then can we just remove this
-        // parameter?
         uint256 quantity,
         uint256 rarityRand,
         uint256 varietyRand
@@ -595,8 +591,6 @@ contract Edition001 is EditionAbstract {
                 uint256 vRand = _random(msg.sender, 400999 + (i * quantity * ULTIMATE_YIELD + j + ULTIMATE_YIELD));
                 (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenIdForUltimateUnpack(rRand, vRand, j);
 
-                // TODO: is it even possible for tokenId to be 0?  If not,
-                // remove this line.
                 if (tokenId == 0) continue;
                 _mint(msg.sender, tokenId, 1, "0x00");
                 tokens[i * ULTIMATE_YIELD + j] = tokenId;
@@ -672,8 +666,6 @@ contract Edition001 is EditionAbstract {
                 uint256 vRand = _random(msg.sender, 5500999 + (i * quantity * BOOSTER_YIELD + j + BOOSTER_YIELD));
                 (uint256 tokenId, uint8 rarity, uint8 variety) = _genTokenIdForBoosterUnpack(rRand, vRand, j);
 
-                // TODO: is it even possible for tokenId to be 0?  If not,
-                // remove this line.
                 if (tokenId == 0) continue;
                 _mint(msg.sender, tokenId, 1, "0x00");
                 tokens[i * BOOSTER_YIELD + j] = tokenId;

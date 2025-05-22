@@ -4,7 +4,7 @@
 pragma solidity 0.8.26;
 import "./Core.sol";
 
-// TODO: version 1 errors -- consider using what's in LibGenius instead
+
 error ErrorCannotReleaseShares();
 error ErrorCannotReleaseAuctionedShares();
 error ErrorNotLaunchedYet();
@@ -45,15 +45,7 @@ error CannotShutdown();
 
 contract Rewards is GeniusCore {
     constructor() {
-// TODO:
-// Jayyyyzuz!  On Ethereum, it'll be 10 cents just to see if the user is
-// subscribed -.-  Maybe cache this value?  It'll be just 50 cents to cache it,
-// thus beginning our convention for "cached cross-contract calls".
-//
-// TODO: implement the 'subscription' within this contract instead.
         _v1royalty = IRoyaltyReceiverPublic(GENIUS_CONTRACT_NFT_ROYALTIES);
-        // TODO: test that this is a valid Royalty Receiver contract.  Check to
-        // see if there's the public subscription member?
 
 //        _v2auctions = IAuctionsAccess(GENIUS_CONTRACT_AUCTIONS);
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
@@ -71,11 +63,9 @@ contract Rewards is GeniusCore {
      *
      **************************************************************************/
 
-// TODO: Only during development will these contracts remain as public.  After
-// the QA phrase is complete, these contracts will become internal again.
+
     IRoyaltyReceiverPublic internal immutable _v1royalty;
-// TODO: ^-- if royalty v1 is still not in use, remove it
-//    IAuctionsAccess internal immutable _v2auctions;
+
     ICalendarAccess internal immutable _v2calendar;
 //    ICollateralAuctionsAccess internal immutable _v2collateralAuctions;
     IVaultAccess internal immutable _v2vault;
@@ -91,16 +81,13 @@ contract Rewards is GeniusCore {
      *
      **************************************************************************/
 
-// TODO: consider removing
+
     event RewardSubscription(address subscriber, uint256 expiration);
 
 // Legacy Events
 
-    // TODO V2: wouldn't it be nice to know the number of days SERVED? :D
-    // ...without having to calculate it? :)
-    // Also, it's redundant to pass "miner cache" through here.  This is a gas-
-    // savings opportunity...
-// TODO: EndMiner and ShutdownMiner (here) are deprecated and moved to the Rewards contract.
+
+
 
     /**
      * @param  owner        the account that owned the miner at the time of end.
@@ -127,7 +114,7 @@ contract Rewards is GeniusCore {
         uint256 performanceRewards, uint256 redistributedPenalties,
         uint256 toOa, uint256 burnedForever, LibGenius.LegacyMiner miner);
 
-// TODO: rename to RsPremiumClaim
+
     event LemRewardsClaim(
         address indexed executorRewardAddress,
         address owner,
@@ -148,8 +135,7 @@ contract Rewards is GeniusCore {
         uint64 netGenius
     );
 
-// TODO: consider removing.  This has been changed to a new Event that logs a
-// Miner's Active Rewards earnings.
+
 //
 //    event MiningReleaseShares(
 //        address indexed powner,
@@ -157,18 +143,9 @@ contract Rewards is GeniusCore {
 //        address indexed beneficiary,
 //        uint24 releaseDay,
 //        uint16 premiumDays,
-//// TODO: consider renaming the 'prize' property to 'premium'.  Then the language
-//// used within Genius will be more uniform.
+//
 //        uint64 prize
 //    );
-
-// TODO: gas optimization
-// IF THE GAS COSTS ARE LESS, then pack this into a topic / data format.  For
-// example, with 2 slots:
-//      address indexed powner,
-//      address indexed beneficiary,
-//      uint192 data
-//      ^-- Only the least significant bits will contain the actual data.
 
     // Only during Early Rewards Access
     event MiningRewardsAccess(
@@ -177,16 +154,11 @@ contract Rewards is GeniusCore {
         uint24 collectStart,
         uint16 collectDays,
         uint80 rewards,
-// TODO: research and implement --v
-        // Will be address(0) if these rewards were from Proof of Benevolence.
-        // Not even sure if that's able to happen... :D
+
         address indexed beneficiary
     );
 
-// TODO: remove this if MiningEnd() event resides within Rewards.
-    // This may just live in Miners.sol, as the Mining contract will handle this
-    // log.
-    // event MiningEnd();
+
 
     // Basic Event with "End Miner".  This event will dictate which other events
     // have been logged.
@@ -208,9 +180,6 @@ contract Rewards is GeniusCore {
         address beneficiary,
         uint24 startDay,
         uint24 endDay
-// TODO: leave this here for a long while...we gotta discuss whether or not we
-// will log the reserved data.  It will cost 1 extra read (plus maybe 1 CCC) to
-// get this value...
 //        uint232 reserved
     );
 
@@ -284,8 +253,7 @@ contract Rewards is GeniusCore {
      *
      **************************************************************************/
 
-// TODO: remove these until you see "END REMOVE".  These are only to help the code "compile" quicker while the v2 upgrade is
-// implemented.
+
     struct ShutdownDataCache {
         uint256 principalToRedistribute;
         uint256 rewardsToRedistribute;
@@ -346,47 +314,7 @@ contract Rewards is GeniusCore {
 //        }
 //
 //        // FINALLY: accept the payment and set the subscription end time.
-//// TODO: how about, instead of burning the GENFT, we send it to the Miner's
-//// contract for burning? :D  And anyone who burns all of the GENFTs gets to keep
-//// a random GENFT per every 10 GENFTs held by the Rewards contract? ;x
-////        TODO: discuss with Johnathan
-//// GAS OPTIMIZATION IDEAS:
-////      - How about the Miners contract handles the subscriptions, and sets the
-////          subscriptions value within THIS contract?
-////      - And the person who subscribes also burns all of the GENFTs currently
-////          held by the Miner's contract?  (only if there are more than 100
-////          GENFTs?)
-////      - They would be able to burn since the Miners contract has access ;x
-////      - And whenever someone does ERA, their GENFT is sent to the Miner's
-////          contract?
-//
-//// TODO: Transfer or Burn the GENFTs!
-//
-//        subscribers[msg.sender] = expiration;
-//        emit RewardSubscription(msg.sender, expiration);
-//    }
-
-// TODO: function for the Miner's beneficiary to call to grab rewards early
-// TODO: batch function for Miner's beneficiary to collect
-// TODO: give the UI the ability to 'nahhh don't worry about summarizing'
-//      -> this advanced option could result in someone LOSING SOME OF THEIR
-//          REWARDS.  And this should only happen if they're sure that all
-//          necessary summary periods have been calculated.
-//      -> an address (and percentage) for a DAPP to collect a fee for people
-//          using Genius <3  This should only be allowed for certain places
-//          where it makes sense to share revenue.  THE PURPOSE: to give an
-//          incentive for developers to make their own interfaces for...
-//              -> Genius portfolio (good token UI)
-//              -> (Collateral) Auctions
-//              -> Vault
-//              -> Mining
-//              -> Calendar Data and Summarizations
-//              -> GIFT token: an app could always email or text a receiver so
-//                  they can get great instructions on how to open their GIFT.
-//              -> Migration!  This can be huge to help make a community effort
-//                  to migrate all GENI into circulation.
-//              -> Rewards: a dapp where you can review comprehensive info on
-//                  all Miners you have.
+/
 
     /**
      * @dev Collects the Miner's rewards early.
@@ -404,11 +332,8 @@ contract Rewards is GeniusCore {
         uint256 genftId,
         uint256 mintNft
     ) external {
-// TODO: implementation
-// If the Miner has hit the forced shutdown date, do now allow them to scrape rewards!
-// (A forced shutdown must be performed!)
 
-// TODO: security
+
 // {nonReentrant} is not used because the ONLY external accounts that are being
 // called are Genius contracts, and there is no possibility of the native token
 // being sent to a contract.
@@ -446,10 +371,6 @@ contract Rewards is GeniusCore {
         {
             revert EIneligibleMiner();
         }
-// TODO: discuss
-// If it is "guaranteed" that no Miner data will ever change, should we be
-// allowed to grab rewards early?
-// ^-- copied from LibGenius.sol
 
         //      - At least 1 day has been served since the Start Day or the last
         //          day that rewards were collected.
@@ -462,39 +383,20 @@ contract Rewards is GeniusCore {
         // value is set because it is impossible to collect rewards for the day
         // that the Miner intends to cease operations.
         unchecked {
-// TODO: do we need to use the parenthesis with the tertiary operator here?
-//            if (_max(miner.startDay, miner.eraStart) >= currentGeniusDay() ||
             if (
                 (miner.data.eraStart == 0
                     ? miner.data.startDay
-// TODO: this may be wrong: the day to START earning rewards must have passed,
-// and therefore, we should check "> currentGeniusDay()" and not ">=", right?
+
                     : miner.data.eraStart) >= currentGeniusDay()
                 || miner.data.eraStart == miner.data.startDay + miner.data.promiseDays
-// TODO: check if there are any shares for the Miner <3
-// OR (gas optimization) when doing the calculation, multiply by share amount FIRST ...
-// ...this should tell the solidity compiler to just assume the multiplication is 0.
-// Right?  Don't assume... this may not be the case...!
+
                 || miner.data.share & MINER_SHARE_MASK_AMOUNT == 0
             ) {
                 revert ENoRewards();
             }
         }
 
-// TODO: update the specifications!
-// The new specs are that an ERA Miner's owner DOES NOT NEED A GENFT SUB! :)
-// They simply just have to pay a GENFT for each time that they want to do this.
-//
-// NOTE: this is subject to change.  Wait until approval before implementing.
-        //      - The User has a GENFT Subscription
-
-        // STEP 2: accept "payment" (GENFT burn)
-        // NOTE: The GENFT may just be sent to the Miner's contract, as noted in
-        // the comment (above) in {subscribe}.
-// TODO: gas optimization
-// Remove all instances of {burnGenft} and, instead, require that the UI passes
-// the latest edition contract address.  Call burnGenft directly from there.
-        _v2nftController.burnGenft(msg.sender, genftId);
+    _v2nftController.burnGenft(msg.sender, genftId);
 // TODO: CCC policy
 // If `mintNft` is True and the Calendar contract is forced to summarizes days
 // for the end user, then maybe we can avoid another CCC with an Editions contract

@@ -89,13 +89,9 @@ contract DevTemplate is GeniusCore {
      **************************************************************************/
 
     // Genius v1 -- it is mandatory for these members to be internal.
-// TODO: Only during development will these contracts remain as public.  After
-// the QA phrase is complete, these contracts will become internal again.
 
     // Genius v2 -- should be internal.  If you believe that any of these should
     // be public, discuss it with the team before changing the visibility.
-// TODO: Only during development will these contracts remain as public.  After
-// the QA phrase is complete, these contracts will become internal again.
 
     /***************************************************************************
      *

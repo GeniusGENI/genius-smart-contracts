@@ -36,13 +36,6 @@ import "./LibGenius.sol";
  *      new/end miners will get precendence).
  *
  ******************************************************************************/
-
-// TODO: put this into the new ERC Standard for Genius.
-//
-// TODO: note
-// With Genius v2, having our own standard may break the 'permit' feature.
-// Therefore, make sure there is testing to ensure that the standard permit
-// method works for Genius v2 :)
 //
 // https://soliditydeveloper.com/erc20-permit
 //
@@ -171,11 +164,6 @@ contract Migration is GeniusCore {
         v1miners = IMinersV1(V1_GENIUS_CONTRACT_MINERS);
         v1cv = ICollateralVaultV1(V1_GENIUS_CONTRACT_VAULT);
 
-// TODO: now that the contract addresses are hard-coded, do we really need to
-// check these "for Genius"?  And if we want, we can check the contract IDs
-// (to ensure they are the contract we want) by simply having the contract set
-// (or override) a contract member '_id' (for example) that is equal to a
-// constant GENIUS_ID_TOKEN / MINERS / REWARDS / etc. (for example).
 
         // Set Version 2 and check whether Version 2 contracts are valid.
         // Here, we will add an additional check (other than the library)
@@ -193,14 +181,6 @@ contract Migration is GeniusCore {
         v2genius = IGeniusPublic(GENIUS_CONTRACT_TOKEN);
         v2miners = IMinersMigrationAccess(GENIUS_CONTRACT_MINERS);
         v2calendar = ICalendarPublic(GENIUS_CONTRACT_CALENDAR);
-
-// TODO: we need a way to verify that each of these contracts are provably the
-// expected contract.  I suggest we call a function known to be in the contract.
-//
-// BUT DO WE REALLY NEED THIS???
-//
-// Example:
-// v2genius.totalSupply()
     }
 
     /***************************************************************************
@@ -215,16 +195,12 @@ contract Migration is GeniusCore {
     // https://ethereum.stackexchange.com/questions/112260/how-much-storage-is-required-to-store-an-interface
 
     // Genius v1 -- it is mandatory for these members to be internal.
-// TODO: Only during development will these contracts remain as public.  After
-// the QA phrase is complete, these contracts will become internal again.
     IGeniusV1 public immutable v1genius;
     IMinersV1 public immutable v1miners;
     ICollateralVaultV1 public immutable v1cv;
 
     // Genius v2 -- should be internal.  If you believe that any of these should
     // be public, discuss it with the team before changing the visibility.
-// TODO: Only during development will these contracts remain as public.  After
-// the QA phrase is complete, these contracts will become internal again.
     IGeniusPublic public immutable v2genius;
     IMinersMigrationAccess public immutable v2miners;
     ICalendarPublic public immutable v2calendar;
@@ -245,8 +221,6 @@ contract Migration is GeniusCore {
     event TokensUpgraded(address account, uint72 userBalance);
     event PreExodusTokensRedeemed(address account, uint72 amount);
 
-// TODO: implement the upgrade/unlock event logs to show the offset and length
-// of Miners that were upgraded/unlocked.
     event MinersUpgraded(address owner, uint16 offset, uint16 length);
     event MinersUnlocked(address owner, uint16 offset, uint16 length);
 
@@ -337,27 +311,6 @@ contract Migration is GeniusCore {
         _;
     }
 
-// TODO: upon project completely, if this is still unused, delete it! :)
-// Besides, shouldn't something like this go into GeniusCore so that all Genius
-// contracts can use it?
-//
-//    modifier onlyGrantor {
-//        if (msg.sender != v2genius.grantor()) {
-//            revert ERequiresGrantor();
-//        }
-//        _;
-//    }
-
-// TODO: upon project completely, if this is still unused, delete it! :)
-// Besides, shouldn't something like this go into GeniusCore so that all Genius
-// contracts can use it?
-//
-//    modifier onlyWhenAborted {
-//        if (!global.abort) {
-//            revert EMustAbortFirst();
-//        }
-//        _;
-//    }
 
     /***************************************************************************
      *
@@ -407,18 +360,9 @@ contract Migration is GeniusCore {
     /**
      * @dev upgrades all of an account's Genius v1 tokens.
      */
-// TODO: discuss:
-// should we even allow a regular approval? or only permit?
-// can the userBalance be taken out as a parameter and just assumed to be the balance when they instantiate
-// the UI call?  The worst that could happen is--before calling this function--the balance changes and the
-// UI is not aware of it...then the user's tx will fail...right?  I'm not sure.  Need help.
     function upgradeTokens(uint256 userBalance, uint8 v, bytes32 r, bytes32 s)
         external nonReentrant onlyBeforeDeadline
     {
-// TODO:  Notice that there are 3 CCCs here!!!  Instead, we should just call 1 function:
-// _v2genius.exodusTokens();
-// then emit the log TokensUpgraded :)
-// ...and no need for a Permit!:)
 
         IGeniusPublic(address(v1genius)).permit(
             msg.sender, address(this), userBalance, 30 minutes, v, r, s);
@@ -470,8 +414,6 @@ contract Migration is GeniusCore {
      * uint16  offset   --> data [ 15:  0]
      * uint16  length   --> data [ 31: 16]
      */
-// TODO: packed calls will be ONLY if more than 1 parameter is saved.
-// data
     function upgradeMinersBatch(uint256 offset, uint256 length) external onlyBeforeDeadline {
         uint256 eligible;
         uint256 i;
@@ -500,22 +442,12 @@ contract Migration is GeniusCore {
         }
 
         emit MinersUpgraded(msg.sender, uint16(offset), uint16(length));
-// TODO: uncomment if we'll have the offset and length emitted
-//            msg.sender,
-//            // offset parameter
-// NOTE: just case uint16 if the bigger bits get chopped off automatically ;x
-//            uint16(uint32(data) & 0x0000ffff),
-//            // length parameter
-//            uint16((uint32(data) & 0xffff0000) >> 16)
-//        );
     }
 
     /**
      * @dev registers all existing Miners to be unlocked on/after the deadline.
      */
     function upgradeAllMiners() external onlyBeforeDeadline {
-// TODO: Why not save gas by asking the Miners contract if the miner can be registered?  There will be no
-// need to pay for the memory gas.
         LibGenius.LegacyMiner[] memory miners = v1miners.getMiners(msg.sender);
         uint256 eligible;
 
@@ -603,7 +535,6 @@ contract Migration is GeniusCore {
      * uint16  length           --> data [ 31: 16]
      * address registeredUser   --> data [191: 32]
      */
-// TODO: test that this actually does less gas than spelling out the parameters =X
 struct PackedUnlockMinersBatch {
     uint16 offset;
     uint16 length;
@@ -711,23 +642,6 @@ struct PackedUnlockMinersBatch {
         emit MinersUnlocked(msg.sender, 0, uint16(miners.length));
     }
 
-// TODO: discuss!  Should we always allow the Grantor to order for an "abort"?  This would be like the Grantor
-// telling everyone that they can redeem v2 for v1 tokens if they "want to go back" because of some serious flaw
-// discovered...  likewise, when the Grantor aborts, can users with unlocked miners get their v1 tokens back
-// upon POE?
-//
-//      -> No.  Unlocked Miners cannot get back their v1 tokens.
-//
-// I do not believe there is a perfect solution to allow anyone to get back their v1 tokens.  I believe the best
-// we can do is only allow tokens to be converted on a first-come, first-serve basis.  Here's why:
-//
-//      -> All users will still have their v1 miners.
-//      -> The only people who lost v1 tokens are people who converted their v1 tokens to v2.
-//
-// The safest thing anyone can do in case SHTF is allocate all of their v1 tokens into Miners and then register
-// the miners to be migrated.  The end day for the Miners should be the deadline day so that everyone will have
-// v1 and v2 tokens on the deadline day.
-
     /**
      * @dev redeems Genius v2 tokens for Genius v1 tokens
      *
@@ -831,7 +745,6 @@ struct PackedUnlockMinersBatch {
 
             reserved: LibGenius.MinerReserved({
                 rsPremiumDay: miner.rsPremiumDay,
-// TODO: set creation data
                 creation: 0,
                 reserved: 0
             }),
