@@ -761,11 +761,9 @@ contract Auctions is GeniusCore {
 // NOTE: we may be able to just ignore this...
 //        dist.exile = dist.owner + dist.treasury - dist.exile;
 
-        if (auction.claimedAmount > dist.owner) {
-            revert ("Over claimed");
+        if (auction.ownerHasClaimed == true) {
+            revert ("Owner has claimed");
         }
-
-        dist.owner = dist.owner - auction.claimedAmount;
 
         // STEP 3A: Release tokens to the prior owner
         IERC1618.AccountingEntry[] memory journal
@@ -854,11 +852,12 @@ contract Auctions is GeniusCore {
         }
         
         if (auction.ownerHasClaimed == true) {
-            revert ("Already claimed");
+            revert Auctions__OwnerAlreadyClaimed();
         }
-
-        if (auction.highestBid == 0) {
-            revert ("No bids");
+        
+        // Do we need this check?
+        if (auction.highestBidder == address(0)) {
+            revert EMustTxFirstBid();
         }
 
         _v2nftController.burnGenft(msg.sender, genftId);

@@ -180,6 +180,7 @@ error EAlreadyClaimed();
 error EClaimNotReady();
 error EClaimExpired();
 error ENotEnoughWeight();
+error Auctions__OwnerAlreadyClaimed();
 
 //error ESaltIsZero();
 //error EEditionAddress();

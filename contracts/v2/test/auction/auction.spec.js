@@ -11,6 +11,7 @@ describe("Auction", function () {
   let nftId = 1;
   let minersV2,
     geniusV2,
+    calendarV2,
     auctionsV2,
     editionContractV2,
     minerOwner,
@@ -26,6 +27,7 @@ describe("Auction", function () {
     snapshotId = await ethers.provider.send("evm_snapshot", []);
 
     minersV2 = contracts.MinersV2.contract;
+    calendarV2 = contracts.CalendarV2.contract;
     geniusV2 = contracts.GeniusV2.contract;
     auctionsV2 = contracts.AuctionHouseV2.contract;
     editionContractV2 = contracts.Editions.contract;
@@ -518,9 +520,20 @@ describe("Auction", function () {
     })
   });
 
-  describe("claimEarly feature for Auctions", function () {
+  describe("earlyLiquidity feature for Auctions", function () {
 
     let bid, newBid;
+    const PHI_NPOW_1 = 618033988749894848204586834n;
+    const PHI_PRECISION = 10n ** 27n;
+    const PHI_NPOW_4 = 145898033750315455386239496n;
+
+    const calculateDistribution = (amount) => {
+      const owner = (BigInt(amount) * BigInt(PHI_NPOW_1)) / BigInt(PHI_PRECISION);
+      const treasury = (BigInt(amount) * BigInt(PHI_NPOW_4)) / BigInt(PHI_PRECISION);
+      const revenue = BigInt(amount) - BigInt(owner) - BigInt(treasury);
+      return { owner, treasury, revenue };
+    };
+
     beforeEach(async function () {
       try {
         const tx = await editionContractV2.connect(minerOwner).freeMint(minerOwner.address, nftId, 3);
@@ -592,78 +605,31 @@ describe("Auction", function () {
       const newBidTx = await auctionsV2.connect(newBidder).newBid(auctionIndex, newBid);
       await newBidTx.wait();
 
-      const auction = await auctionsV2.auctionStorage(auctionIndex);
-      console.log("Auction: ", auction);
+      // const auction = await auctionsV2.auctionStorage(auctionIndex);
+      // console.log("Auction: ", auction);
     });
 
-    describe("It should do stuff", function () {
-      it("Should do stuff", async () => {
-        const transactionResponse = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
-        await transactionResponse.wait();
-        console.log("Working");
+    describe("Caller must be the owner of the Auction", function () {
+      it("Should revert if someone other than auction owner calls this function", async () => {
+        await expect (auctionsV2.connect(bidder).earlyLiquidity(1, nftId)).to.be.revertedWith("ErrorOwnerInvalid()");
+        await ethers.provider.send("evm_revert", [snapshotId]);
+        snapshotId = await ethers.provider.send("evm_snapshot", []);
       });
     });
 
-    describe("The final share of owner must be reduced by claimedAmount", function () {
-      it("Should reduce owner's final share by claimedAmount during transfer", async () => {
-        // STEP 1: Claim early liquidity
-        const auctionIndex = 1;
-        const genftId      = 1;
-      
-        // (1a) Record the owner's starting GENI balance
-        const initialOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
-      
-        // (1b) Owner calls earlyLiquidity(...) → transfers dist.owner GENI to themselves
-        await auctionsV2.connect(minerOwner).earlyLiquidity(auctionIndex, genftId);
-      
-        // STEP 2: Place the **first** bid (must call firstBid, because highestBidder == address(0))    
-        const auctionBeforeBid = await auctionsV2.auctionStorage(auctionIndex);
-        // Compute the “minimum first bid” (which is stored already in highestBid).
-        // Typically, auction.highestBid == firstBidAmount even though no bidder has been set.
-        const firstBidAmount = auctionBeforeBid.highestBid;  
-      
-        // // Approve tokens and place that first bid:
-        // await geniusV2.connect(bidder).approve(auctionsV2.address, firstBidAmount);
-        // await auctionsV2.connect(bidder).firstBid(auctionIndex, firstBidAmount);
-      
-        // STEP 3: Now place a higher “new bid”
-        const auctionAfterFirstBid = await auctionsV2.auctionStorage(auctionIndex);
-        const minIncrease = auctionAfterFirstBid.highestBid
-                             .mul(618)
-                             .div(1000000); // 0.0618% above current highestBid
-        const secondBid = auctionAfterFirstBid.highestBid.add(minIncrease);
-      
-        await geniusV2.connect(newBidder).approve(auctionsV2.address, secondBid);
-        await auctionsV2.connect(newBidder).newBid(auctionIndex, secondBid);
-      
-        // STEP 4: Fast‐forward to auction end
-        const auctionFinal = await auctionsV2.auctionStorage(auctionIndex);
-        await ethers.provider.send("evm_setNextBlockTimestamp", [auctionFinal.endingOn + 1]);
-        await ethers.provider.send("evm_mine");
-      
-        // STEP 5: Call transfer(...)
-        const treasuryAddress = await geniusV2.treasury();
-        const finalAuction = await auctionsV2.auctionStorage(auctionIndex);
+    describe("If owner has already claimed the call to earlyLiquidity must revert", function () {
+      it("Should revert if owner has already claimed", async () => {
+        const tx = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
+        await tx.wait();
 
-        await auctionsV2.connect(minerOwner).transfer(
-          auctionIndex,
-          false,
-          ethers.constants.AddressZero,
-          ethers.constants.AddressZero,
-          treasuryAddress,
-          false
-        );
-      
-        // STEP 6: Verify balances
-        const finalOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
-        // highestBid is now `secondBid`
-        const newDist = await auctionsV2._ownerCappedDistGenius(finalAuction.highestBid);
-      
-        // The owner’s total gain (initial → final) should equal newDist.owner
-        expect(finalOwnerBalance.sub(initialOwnerBalance)).to.equal(
-          newDist.owner
-        );
-      });      
+        await expect(auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId)).to.be.revertedWith("Auctions__OwnerAlreadyClaimed()");
+      });
+    });
+
+    describe("The call to claimEarly should burn a genft", function () {
+      it("Should burn a genft on call to claimEarly", async () => {
+        await expect (auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId)).to.emit(editionContractV2, "TransferSingle");
+      });
     });
   });
 });
