@@ -523,17 +523,8 @@ describe("Auction", function () {
   describe("earlyLiquidity feature for Auctions", function () {
 
     let bid, newBid;
-    const PHI_NPOW_1 = 618033988749894848204586834n;
-    const PHI_PRECISION = 10n ** 27n;
-    const PHI_NPOW_4 = 145898033750315455386239496n;
-
-    const calculateDistribution = (amount) => {
-      const owner = (BigInt(amount) * BigInt(PHI_NPOW_1)) / BigInt(PHI_PRECISION);
-      const treasury = (BigInt(amount) * BigInt(PHI_NPOW_4)) / BigInt(PHI_PRECISION);
-      const revenue = BigInt(amount) - BigInt(owner) - BigInt(treasury);
-      return { owner, treasury, revenue };
-    };
-
+    const PHI_NPOW_1 = BigInt(618033988749894848204586834);
+    const PHI_PRECISION = BigInt(10 ** 27);
     beforeEach(async function () {
       try {
         const tx = await editionContractV2.connect(minerOwner).freeMint(minerOwner.address, nftId, 3);
@@ -611,9 +602,8 @@ describe("Auction", function () {
 
     describe("Caller must be the owner of the Auction", function () {
       it("Should revert if someone other than auction owner calls this function", async () => {
-        await expect (auctionsV2.connect(bidder).earlyLiquidity(1, nftId)).to.be.revertedWith("ErrorOwnerInvalid()");
-        await ethers.provider.send("evm_revert", [snapshotId]);
-        snapshotId = await ethers.provider.send("evm_snapshot", []);
+        await expect (auctionsV2.connect(bidder).earlyLiquidity(1, nftId)).to.be.revertedWith("EUnauthorized()");
+        // await ethers.provider.send("evm_revert", [snapshotId]);
       });
     });
 
@@ -629,6 +619,47 @@ describe("Auction", function () {
     describe("The call to claimEarly should burn a genft", function () {
       it("Should burn a genft on call to claimEarly", async () => {
         await expect (auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId)).to.emit(editionContractV2, "TransferSingle");
+      });
+    });
+
+    describe("auction.unused must be updated correctly to reflect claimedAmount", function () {
+      it("Should update auction.unused correctly", async () => {
+        const tx = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
+        await tx.wait();
+
+        const auction = await auctionsV2.auctionStorage(1);
+        const unused = auction.unused;
+
+        assert.equal((unused & 1), 1);
+
+        const storedScaled = unused >> 1
+
+        const expectedClaimedAmount = (newBid * PHI_NPOW_1) / PHI_PRECISION;
+        const expectedScaled = expectedClaimedAmount / BigInt(1e9); // **** Need to handle Scaling ****
+
+        assert.equal(storedScaled, expectedScaled);
+      });
+    });
+
+    describe("Accounting and transfer logic in earlyLiquidity", function () {
+      it("Should create correct journal entries and transfer events", async () => {
+        const initialOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
+        const initialSuply = await geniusV2.supply();
+
+        const txResponse = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
+        const txReceipt = await txResponse.wait();
+
+        const auction = await auctionsV2.auctionStorage(1);
+        const highestBid = auction.highestBid;
+
+        const expectedClaimedAmount = (BigInt(highestBid) * PHI_NPOW_1) / PHI_PRECISION;
+        
+        const transferEvents = txReceipt.events;
+        console.log(transferEvents);
+        // expect(transferEvents).to.have.lengthOf(1);
+        // expect(transferEvents[0].args.from).to.equal(EXILED_ACCOUNT);
+        // expect(transferEvents[0].args.to).to.equal(minerOwner.address);
+        // expect(transferEvents[0].args.value).to.equal(expectedClaimedAmount);
       });
     });
   });

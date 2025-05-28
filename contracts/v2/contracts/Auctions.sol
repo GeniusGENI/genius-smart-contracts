@@ -149,7 +149,10 @@ contract Auctions is GeniusCore {
         uint24 key
     );
 
-    event EarlyLiquidityClaimed(uint256 indexed index, uint256 owner);
+    event EarlyLiquidityClaimed(
+        uint256 auctionIndex,
+        uint256 claimedAmount
+    );
 
     /***************************************************************************
      *
@@ -178,8 +181,6 @@ contract Auctions is GeniusCore {
         uint80 highestBid;
         // if ~65,000 bids is not enough, this variable will purposely overflow
         uint16 totalBids;
-        bool ownerHasClaimed;
-        uint80 claimedAmount; 
     }
 
     /***************************************************************************
@@ -761,10 +762,6 @@ contract Auctions is GeniusCore {
 // NOTE: we may be able to just ignore this...
 //        dist.exile = dist.owner + dist.treasury - dist.exile;
 
-        if (auction.ownerHasClaimed == true) {
-            revert ("Owner has claimed");
-        }
-
         // STEP 3A: Release tokens to the prior owner
         IERC1618.AccountingEntry[] memory journal
             = new IGeniusAccess.AccountingEntry[](3);
@@ -841,51 +838,51 @@ contract Auctions is GeniusCore {
         );
     }
 
-    function auctionStorageLength() external view returns(uint256) {
-        return auctionStorage.length;
-    }
-
-    function earlyLiquidity(uint256 index, uint256 genftId) external nonReentrant {
+    function earlyLiquidity(uint256 index, uint256 genftId) external {
         MinerAuctionStorage storage auction = auctionStorage[index];
+
+        if (auction.endingOn == 0 || auction.owner == address(0)) {
+            revert EInvalidAuction();
+        }
+
         if (msg.sender != auction.owner) {
-            revert ErrorOwnerInvalid();
+            revert EUnauthorized();
         }
         
-        if (auction.ownerHasClaimed == true) {
+        if (auction.unused & 1 == 1) {
             revert Auctions__OwnerAlreadyClaimed();
         }
-        
-        // Do we need this check?
-        if (auction.highestBidder == address(0)) {
-            revert EMustTxFirstBid();
-        }
+
+        uint256 claimedAmount = (auction.highestBid * PHI_NPOW_1) / PHI_PRECISION;
+
+        // Possible Bug with the scaling what if highest Bid is less than 100 GENI?
+        auction.unused = (uint32(claimedAmount / 1e9) << 1) | 1;
 
         _v2nftController.burnGenft(msg.sender, genftId);
-        OwnerCappedDistGenius memory dist = _ownerCappedDistGenius(auction.highestBid);
 
         IERC1618.AccountingEntry[] memory journal = new IERC1618.AccountingEntry[](1);
         IERC1618.TransferEvent[] memory txs = new IERC1618.TransferEvent[](1);
 
         journal[0] = IERC1618.AccountingEntry({
             account: auction.owner,
-            normal: int88(int256(dist.owner)),
+            normal: int88(int256(claimedAmount)),
             mining: 0,
-            exiled: -int88(int256(dist.owner)),
+            exiled: -int88(int256(claimedAmount)),
             none: 0
         });
 
         txs[0] = IERC1618.TransferEvent({
             from: EXILED_ACCOUNT,
             to: auction.owner,
-            value: dist.owner
+            value: claimedAmount
         });
 
         _v2genius.batch(journal, txs);
+        emit EarlyLiquidityClaimed(index, claimedAmount);
+    }
 
-        auction.ownerHasClaimed = true;
-        auction.claimedAmount = uint80(dist.owner);
-
-        emit EarlyLiquidityClaimed(index, dist.owner);
+    function auctionStorageLength() external view returns(uint256) {
+        return auctionStorage.length;
     }
 
     /***************************************************************************
