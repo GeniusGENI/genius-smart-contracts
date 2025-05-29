@@ -525,6 +525,8 @@ describe("Auction", function () {
     let bid, newBid;
     const PHI_NPOW_1 = BigInt(618033988749894848204586834);
     const PHI_PRECISION = BigInt(10 ** 27);
+    const EXILED_ACCOUNT = "0x11ed000000000000000000000000000000000000";
+
     beforeEach(async function () {
       try {
         const tx = await editionContractV2.connect(minerOwner).freeMint(minerOwner.address, nftId, 3);
@@ -643,23 +645,68 @@ describe("Auction", function () {
 
     describe("Accounting and transfer logic in earlyLiquidity", function () {
       it("Should create correct journal entries and transfer events", async () => {
+        // Get initial state
         const initialOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
-        const initialSuply = await geniusV2.supply();
-
+        const initialSupply = await geniusV2.supply();
+        const initialAuction = await auctionsV2.auctionStorage(1);
+        
+        // Execute earlyLiquidity
         const txResponse = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
         const txReceipt = await txResponse.wait();
-
+        
+        // Verify auction state
         const auction = await auctionsV2.auctionStorage(1);
         const highestBid = auction.highestBid;
-
         const expectedClaimedAmount = (BigInt(highestBid) * PHI_NPOW_1) / PHI_PRECISION;
         
-        const transferEvents = txReceipt.events;
-        console.log(transferEvents);
-        // expect(transferEvents).to.have.lengthOf(1);
-        // expect(transferEvents[0].args.from).to.equal(EXILED_ACCOUNT);
-        // expect(transferEvents[0].args.to).to.equal(minerOwner.address);
-        // expect(transferEvents[0].args.value).to.equal(expectedClaimedAmount);
+        // Verify unused slot was updated
+        const unused = auction.unused;
+        const scaled = unused >> 5;
+        const shift = (unused >> 1) & 0xF;
+        const storedAmount = BigInt(scaled) * (10n ** BigInt(shift));
+
+        const tolerance = 10n ** BigInt(shift);  // Tolerance is the scaling factor
+        const difference = storedAmount > expectedClaimedAmount 
+            ? storedAmount - expectedClaimedAmount
+            : expectedClaimedAmount - storedAmount;
+        
+        expect(difference < tolerance).to.be.true;
+        
+        // Verify transfer event
+        const geniusTransferEvent = txReceipt.events.find(e => 
+            e.address === geniusV2.address && 
+            e.topics[0] === "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+        );
+        expect(geniusTransferEvent).to.exist;
+        
+        const transferValue = ethers.BigNumber.from(geniusTransferEvent.data);
+        console.log("transfer value: ", transferValue.toString());
+        expect(transferValue).to.equal(expectedClaimedAmount);
+        
+        // Verify EarlyLiquidityClaimed event
+        const claimEvent = txReceipt.events.find(e => e.event === "EarlyLiquidityClaimed");
+        expect(claimEvent).to.exist;
+        
+        // Verify balance changes
+        const finalOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
+        expect(finalOwnerBalance).to.equal(initialOwnerBalance.add(transferValue));
+        
+        //  Verify supply changes (TEMPORARY matches current _batch() implementation)
+        const finalSupply = await geniusV2.supply();
+        expect(finalSupply.exiled).to.equal(
+            initialSupply.exiled.add(transferValue)
+        );
+        expect(finalSupply.normal).to.equal(
+            initialSupply.normal.add(transferValue)
+        );
+        expect(finalSupply.mining).to.equal(
+            initialSupply.mining,
+        );
+        
+        // Verify highest bid remains unchanged
+        expect(auction.highestBid).to.equal(initialAuction.highestBid);
+        expect(auction.highestBidder).to.equal(initialAuction.highestBidder);
+        expect(auction.endingOn).to.equal(initialAuction.endingOn);
       });
     });
   });

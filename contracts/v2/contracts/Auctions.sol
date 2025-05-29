@@ -855,8 +855,39 @@ contract Auctions is GeniusCore {
 
         uint256 claimedAmount = (auction.highestBid * PHI_NPOW_1) / PHI_PRECISION;
 
-        // Possible Bug with the scaling what if highest Bid is less than 100 GENI?
-        auction.unused = (uint32(claimedAmount / 1e9) << 1) | 1;
+        uint32 scaled;
+        uint8 shift;
+        uint256 maxScaled = (1 << 27) - 1; // 27-bit max value
+
+        // Dynamic scaling using bit shifts
+        if (claimedAmount > maxScaled * 1e15) {
+            scaled = uint32(claimedAmount / 1e18);
+            shift = 18;
+        } else if (claimedAmount > maxScaled * 1e12) {
+            scaled = uint32(claimedAmount / 1e15);
+            shift = 15;
+        } else if (claimedAmount > maxScaled * 1e9) {
+            scaled = uint32(claimedAmount / 1e12);
+            shift = 12;
+        } else if (claimedAmount > maxScaled * 1e6) {
+            scaled = uint32(claimedAmount / 1e9);
+            shift = 9;
+        } else if (claimedAmount > maxScaled * 1e3) {
+            scaled = uint32(claimedAmount / 1e6);
+            shift = 6;
+        } else if (claimedAmount > maxScaled) {
+            scaled = uint32(claimedAmount / 1e3);
+            shift = 3;
+        } else {
+            scaled = uint32(claimedAmount);
+            shift = 0;
+        }
+
+        // Pack into unused (27 bit scaled, 4 bit shift, 1 bit flag)
+        auction.unused = (scaled << 5) | (uint32(shift) << 1) | 1;
+
+        // // Possible Bug with the scaling what if highest Bid is less than 100 GENI?
+        // auction.unused = (uint32(claimedAmount / 1e9) << 1) | 1;
 
         _v2nftController.burnGenft(msg.sender, genftId);
 
