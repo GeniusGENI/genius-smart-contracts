@@ -149,9 +149,11 @@ contract Auctions is GeniusCore {
         uint24 key
     );
 
-    event EarlyLiquidityClaimed(
-        uint256 auctionIndex,
-        uint256 claimedAmount
+    event EarlyCollect(
+        address indexed owner,
+        uint256 indexed minerKey,
+        uint256 amount,
+        uint256 auctionIndex
     );
 
     /***************************************************************************
@@ -171,7 +173,7 @@ contract Auctions is GeniusCore {
         uint24 minerKey;
         // Frequently updated when there's 5 minutes left for the auction
         uint40 endingOn;
-        uint32 unused;
+        uint32 earlyCollect;
 
         // Slot 2: These are always read/updated with first/last bids
         address highestBidder;
@@ -232,6 +234,8 @@ contract Auctions is GeniusCore {
     // trusteePermit[minerOwner][minerKey] = timestamp of when that trustee's
     // permission expires.
     mapping(address => mapping(uint256 => uint256)) public trusteePermit;
+    mapping(address => mapping(uint256 => uint256)) public earlyCollectStorage;
+    mapping(address => mapping(uint256 => uint256)) public earlyCollectBid;
 
     /**
      * @notice Miners that need the trustee's permission may request it via logs
@@ -748,7 +752,17 @@ contract Auctions is GeniusCore {
 // Transfer Option 2: set a Rewards Beneficiary
 // Transfer Option 3: set a Co-Access account for the Miner
         }
-        // Since we are beyond the first day, anyone is allowed to transfer
+
+        uint256 earlyClaimedAmount = 0;
+        uint256 earlyClaimBid = 0;
+        if (auction.earlyCollect & 1 == 1) {
+            // Retrieve from mapping
+            earlyClaimedAmount = earlyCollectStorage[auction.owner][auction.minerKey];
+            earlyClaimBid = earlyCollectBid[auction.owner][auction.minerKey];
+            
+            // Delete for gas refund
+            delete earlyCollectStorage[auction.owner][auction.minerKey];
+        }
 
         // STEP 3: calculate and distribute the auction's winnings
         OwnerCappedDistGenius memory dist
@@ -762,6 +776,27 @@ contract Auctions is GeniusCore {
 // NOTE: we may be able to just ignore this...
 //        dist.exile = dist.owner + dist.treasury - dist.exile;
 
+        if (earlyClaimedAmount > 0) {
+            if (dist.owner > earlyClaimedAmount) {
+                dist.owner -= earlyClaimedAmount;
+            } 
+            else {
+                dist.owner = 0;
+            }
+
+            // Calculate excess (difference between FINAL bid and EARLY CLAIM bid)
+            uint256 excess = auction.highestBid - earlyClaimBid;
+            
+            // Distribute excess according to new formula
+            if (excess > 0) {
+                uint256 toMiners = excess * (PHI_PRECISION - PHI_NPOW_1) / PHI_PRECISION;
+                uint256 toTreasury = excess * PHI_NPOW_2 / PHI_PRECISION;
+                
+                // Add to distribution
+                dist.revenue += toMiners;
+                dist.treasury += toTreasury;
+            }
+        }
         // STEP 3A: Release tokens to the prior owner
         IERC1618.AccountingEntry[] memory journal
             = new IGeniusAccess.AccountingEntry[](3);
@@ -838,7 +873,7 @@ contract Auctions is GeniusCore {
         );
     }
 
-    function earlyLiquidity(uint256 index, uint256 genftId) external {
+    function earlyLiquidity(uint256 index, uint256 genftId, address treasury) external {
         MinerAuctionStorage storage auction = auctionStorage[index];
 
         if (auction.endingOn == 0 || auction.owner == address(0)) {
@@ -849,67 +884,60 @@ contract Auctions is GeniusCore {
             revert EUnauthorized();
         }
         
-        if (auction.unused & 1 == 1) {
+        if (auction.earlyCollect & 1 == 1) {
             revert Auctions__OwnerAlreadyClaimed();
         }
 
-        uint256 claimedAmount = (auction.highestBid * PHI_NPOW_1) / PHI_PRECISION;
+        OwnerCappedDistGenius memory dist = 
+            _ownerCappedDistGenius(auction.highestBid);
 
-        uint32 scaled;
-        uint8 shift;
-        uint256 maxScaled = (1 << 27) - 1; // 27-bit max value
+        earlyCollectStorage[auction.owner][auction.minerKey] = dist.owner;
+        earlyCollectBid[auction.owner][auction.minerKey] = auction.highestBid;
 
-        // Dynamic scaling using bit shifts
-        if (claimedAmount > maxScaled * 1e15) {
-            scaled = uint32(claimedAmount / 1e18);
-            shift = 18;
-        } else if (claimedAmount > maxScaled * 1e12) {
-            scaled = uint32(claimedAmount / 1e15);
-            shift = 15;
-        } else if (claimedAmount > maxScaled * 1e9) {
-            scaled = uint32(claimedAmount / 1e12);
-            shift = 12;
-        } else if (claimedAmount > maxScaled * 1e6) {
-            scaled = uint32(claimedAmount / 1e9);
-            shift = 9;
-        } else if (claimedAmount > maxScaled * 1e3) {
-            scaled = uint32(claimedAmount / 1e6);
-            shift = 6;
-        } else if (claimedAmount > maxScaled) {
-            scaled = uint32(claimedAmount / 1e3);
-            shift = 3;
-        } else {
-            scaled = uint32(claimedAmount);
-            shift = 0;
-        }
-
-        // Pack into unused (27 bit scaled, 4 bit shift, 1 bit flag)
-        auction.unused = (scaled << 5) | (uint32(shift) << 1) | 1;
-
-        // // Possible Bug with the scaling what if highest Bid is less than 100 GENI?
-        // auction.unused = (uint32(claimedAmount / 1e9) << 1) | 1;
+        auction.earlyCollect = 1; 
 
         _v2nftController.burnGenft(msg.sender, genftId);
 
-        IERC1618.AccountingEntry[] memory journal = new IERC1618.AccountingEntry[](1);
-        IERC1618.TransferEvent[] memory txs = new IERC1618.TransferEvent[](1);
+        IERC1618.AccountingEntry[] memory journal = new IERC1618.AccountingEntry[](2);
+        IERC1618.TransferEvent[] memory txs = new IERC1618.TransferEvent[](2);
 
         journal[0] = IERC1618.AccountingEntry({
             account: auction.owner,
-            normal: int88(int256(claimedAmount)),
+            normal: int88(int256(dist.owner)),
             mining: 0,
-            exiled: -int88(int256(claimedAmount)),
+            exiled: -int88(int256(dist.owner)),
             none: 0
         });
 
         txs[0] = IERC1618.TransferEvent({
             from: EXILED_ACCOUNT,
             to: auction.owner,
-            value: claimedAmount
+            value: dist.owner
+        });
+
+        address treasuryAddress = _treasuryCache(treasury);
+        journal[1] = IERC1618.AccountingEntry({
+            account: treasuryAddress,
+            normal: int88(int256(dist.treasury)),
+            mining: 0,
+            exiled: -int88(int256(dist.treasury)),
+            none: 0
+        });
+        txs[1] = IERC1618.TransferEvent({
+            from: EXILED_ACCOUNT,
+            to: treasuryAddress,
+            value: dist.treasury
         });
 
         _v2genius.batch(journal, txs);
-        emit EarlyLiquidityClaimed(index, claimedAmount);
+        _v2calendar.increaseRevenue(dist.revenue);
+
+        emit EarlyCollect(
+            auction.owner,
+            auction.minerKey,
+            dist.owner,
+            index
+        );
     }
 
     function auctionStorageLength() external view returns(uint256) {
@@ -962,7 +990,7 @@ contract Auctions is GeniusCore {
      */
 // TODO: move to Lib Genius
     function _ownerCappedDistGenius(uint256 amount)
-        internal pure returns(OwnerCappedDistGenius memory dist)
+        public pure returns(OwnerCappedDistGenius memory dist)
     {
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
