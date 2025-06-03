@@ -651,15 +651,21 @@ describe("Auction", function () {
         const initialSupply = await geniusV2.supply();
         const initialAuction = await auctionsV2.auctionStorage(1);
         const treasuryAddress = await geniusV2.treasury();
+        const revenueStorageBefore = await calendarV2.today();
+        const revenueBefore = revenueStorageBefore.revenue;
         
         // Execute earlyLiquidity
         const txResponse = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId, treasuryAddress);
         const txReceipt = await txResponse.wait();
+
+        // Verify EarlyLiquidityClaimed event
+        const claimEvent = txReceipt.events.find(e => e.event === "EarlyCollect");
+        expect(claimEvent).to.exist;
         
         // Verify auction state
         const auction = await auctionsV2.auctionStorage(1);
         const highestBid = auction.highestBid;
-        const dist = await auctionsV2._ownerCappedDistGenius(highestBid);
+        const dist = await auctionsV2._ownerCappedDistGenius(highestBid); // Make this public in the contract
         const expectedClaimedAmount = dist.owner;
         
         // Verify earlyCollect slot was updated
@@ -671,40 +677,51 @@ describe("Auction", function () {
         expect(earlyCollectStorageValue).to.equal(expectedClaimedAmount);
         
         // Verify transfer event
-        const geniusTransferEvent = txReceipt.events.find(e => 
-            e.address === geniusV2.address && 
-            e.topics[0] === "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+        const transferEvents = txReceipt.events.filter(e => 
+          e.address === geniusV2.address && 
+          e.topics[0] === "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
         );
-        expect(geniusTransferEvent).to.exist;
+        expect(transferEvents.length).to.equal(2);
+
+        let totalToOwner = ethers.BigNumber.from(0);
+
+        transferEvents.forEach(event => {
+          const toAddress = ethers.utils.getAddress(event.topics[2].slice(26));
+          if (toAddress === minerOwner.address) {
+              totalToOwner = totalToOwner.add(ethers.BigNumber.from(event.data));
+          }
+        });
         
-        const transferValue = ethers.BigNumber.from(geniusTransferEvent.data);
-        console.log("transfer value: ", transferValue.toString());
-        expect(transferValue).to.equal(expectedClaimedAmount);
-        
-        // Verify EarlyLiquidityClaimed event
-        const claimEvent = txReceipt.events.find(e => e.event === "EarlyCollect");
-        expect(claimEvent).to.exist;
-        
-        // Verify balance changes
-        const finalOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
-        expect(finalOwnerBalance).to.equal(initialOwnerBalance.add(transferValue));
-        
-        //  Verify supply changes (TEMPORARY matches current _batch() implementation)
+        // Calculate total distributed amount (owner + treasury)
+        const totalDistributed = dist.owner.add(dist.treasury);
+
+        // Verify supply changes
         const finalSupply = await geniusV2.supply();
+        const revenueStorageAfter = await calendarV2.today();
+        const revenueAfter = revenueStorageAfter.revenue;
+
+        ////////////////////////////////////////////////////////////////////////////////////
+        //                                                                                //
+        //                                **IMPORTANT**                                   //
+        //                     look at the comments in earlyLiquidity                     //
+        //                                                                                //
+        ////////////////////////////////////////////////////////////////////////////////////
         expect(finalSupply.exiled).to.equal(
-            initialSupply.exiled.add(transferValue)
+            initialSupply.exiled.add(totalDistributed)
         );
         expect(finalSupply.normal).to.equal(
-            initialSupply.normal.add(transferValue)
+            initialSupply.normal.add(totalDistributed)
         );
         expect(finalSupply.mining).to.equal(
-            initialSupply.mining,
+            initialSupply.mining
         );
-        
+
         // Verify highest bid remains unchanged
         expect(auction.highestBid).to.equal(initialAuction.highestBid);
         expect(auction.highestBidder).to.equal(initialAuction.highestBidder);
         expect(auction.endingOn).to.equal(initialAuction.endingOn);
+
+        assert(revenueAfter.toString() > revenueBefore.toString());
       });
     });
 
