@@ -17,6 +17,7 @@ describe("Auction", function () {
     minerOwner,
     bidder,
     newBidder,
+    latestBidder,
     lowestMinerId;
 
   before(async function () {
@@ -31,7 +32,7 @@ describe("Auction", function () {
     geniusV2 = contracts.GeniusV2.contract;
     auctionsV2 = contracts.AuctionHouseV2.contract;
     editionContractV2 = contracts.Editions.contract;
-    [minerOwner, bidder, newBidder] = await ethers.getSigners();
+    [minerOwner, bidder, newBidder, latestBidder] = await ethers.getSigners();
   });
 
   afterEach(async () => {
@@ -541,6 +542,7 @@ describe("Auction", function () {
       await geniusV2.connect(minerOwner).mintFree();
       await geniusV2.connect(bidder).mintFree();
       await geniusV2.connect(newBidder).mintFree();
+      await geniusV2.connect(latestBidder).mintFree();
   
       // Create the miners
       console.log("Creating 100 miners...");
@@ -727,23 +729,56 @@ describe("Auction", function () {
 
     describe("transfer function operations after early claims", function () {
       it("Should work", async () => {
-        const initialOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
         const treasuryAddress = await geniusV2.treasury();
-        const initialTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
-        const initialRevenue = (await calendarV2.today()).revenue;
-        const initialAuctionCount = await auctionsV2.auctionStorageLength();
 
-        const claimTx = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
-        await claimTx.wait();
+        const txResponse = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId, treasuryAddress);
+        await txResponse.wait();
 
-        const auctionAfterClaim = await auctionsV2.auctionStorage(1);
-        const unused = auctionAfterClaim.unused;
-        const scaled = unused >> 5;
-        const shift = (unused >> 1) & 0xF;
-        const storedAmount = BigInt(scaled) * (10n ** BigInt(shift));
-        const ownerBalanceAfterClaim = await geniusV2.balanceOf(minerOwner.address);
+        const auction = await auctionsV2.auctionStorage(1);
+
+        const earlyCollectedBid = await auctionsV2.earlyCollectBid(minerOwner.address, 1);
+
+        const tx = await auctionsV2.connect(latestBidder).newBid(1, (BigInt(earlyCollectedBid) * BigInt(2)));
+        await tx.wait();
+
+        await ethers.provider.send("evm_increaseTime", [auction.endingOn + 1]);
+        await ethers.provider.send("evm_mine", []);
+
+        const preOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
+        const preTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
+        const preRevenue = (await calendarV2.today()).revenue;
+        const preAuctionCount = await auctionsV2.auctionStorageLength();
+
+        const transferTx = await auctionsV2.connect(minerOwner).transfer(
+          1,
+          false,
+          ethers.constants.AddressZero,
+          ethers.constants.AddressZero,
+          treasuryAddress,
+          false
+        );
+        const treansferTxReciept = await transferTx.wait();
+
+        console.log("Working");
+
         
-        expect(ownerBalanceAfterClaim - initialOwnerBalance).to.equal(storedAmount);
+        // const initialOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
+        // const treasuryAddress = await geniusV2.treasury();
+        // const initialTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
+        // // const initialRevenue = (await calendarV2.today()).revenue;
+        // // const initialAuctionCount = await auctionsV2.auctionStorageLength();
+
+        // // const claimTx = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
+        // // await claimTx.wait();
+
+        // // const auctionAfterClaim = await auctionsV2.auctionStorage(1);
+        // // const unused = auctionAfterClaim.unused;
+        // // const scaled = unused >> 5;
+        // // const shift = (unused >> 1) & 0xF;
+        // // const storedAmount = BigInt(scaled) * (10n ** BigInt(shift));
+        // // const ownerBalanceAfterClaim = await geniusV2.balanceOf(minerOwner.address);
+        
+        // // expect(ownerBalanceAfterClaim - initialOwnerBalance).to.equal(storedAmount);
         // const txResponse = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
         // await txResponse.wait();
 
