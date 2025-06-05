@@ -760,50 +760,6 @@ describe("Auction", function () {
         const treansferTxReciept = await transferTx.wait();
 
         console.log("Working");
-
-        
-        // const initialOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
-        // const treasuryAddress = await geniusV2.treasury();
-        // const initialTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
-        // // const initialRevenue = (await calendarV2.today()).revenue;
-        // // const initialAuctionCount = await auctionsV2.auctionStorageLength();
-
-        // // const claimTx = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
-        // // await claimTx.wait();
-
-        // // const auctionAfterClaim = await auctionsV2.auctionStorage(1);
-        // // const unused = auctionAfterClaim.unused;
-        // // const scaled = unused >> 5;
-        // // const shift = (unused >> 1) & 0xF;
-        // // const storedAmount = BigInt(scaled) * (10n ** BigInt(shift));
-        // // const ownerBalanceAfterClaim = await geniusV2.balanceOf(minerOwner.address);
-        
-        // // expect(ownerBalanceAfterClaim - initialOwnerBalance).to.equal(storedAmount);
-        // const txResponse = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
-        // await txResponse.wait();
-
-        // const auction = await auctionsV2.auctionStorage(1);
-
-        // const minIncrease = (bid * 618n) / 1000000n;
-        // const bidAfter = newBid + minIncrease;
-
-        // const newBidTx = await auctionsV2.connect(newBidder).newBid(1, bidAfter);
-        // await newBidTx.wait();
-
-        // await ethers.provider.send("evm_setNextBlockTimestamp", [auction.endingOn + 1]);
-        // await ethers.provider.send("evm_mine");
-
-        // const treasuryAddress = await geniusV2.treasury();
-        // const transferTx = await auctionsV2.connect(minerOwner).transfer(
-        //   1, 
-        //   false, 
-        //   ethers.constants.AddressZero, 
-        //   ethers.constants.AddressZero, 
-        //   treasuryAddress, 
-        //   false
-        // );
-        
-        // await transferTx.wait();
       });
     }); 
   });

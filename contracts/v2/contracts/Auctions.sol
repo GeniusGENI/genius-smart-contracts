@@ -753,44 +753,81 @@ contract Auctions is GeniusCore {
 // Transfer Option 3: set a Co-Access account for the Miner
         }
 
-        // STEP 3: calculate and distribute the auction's winnings
-        OwnerCappedDistGenius memory dist;
-        uint256 revenueToRecord = 0;
-            // = _ownerCappedDistGenius(auction.highestBid);
-        if (auction.earlyCollect & 1 == 1) {
-            // Retrieve early claim details
-            uint256 earlyClaimedAmount = earlyCollectStorage[auction.owner][auction.minerKey];
-            uint256 earlyClaimBid = earlyCollectBid[auction.owner][auction.minerKey];
+        IERC1618.AccountingEntry[] memory journal
+            = new IGeniusAccess.AccountingEntry[](3);
+        IERC1618.TransferEvent[] memory txs
+            = new IGeniusAccess.TransferEvent[](3);
+        address cachet = _treasuryCache(treasury);
+
+        if (auction.earlyCollect == 1) {
+            uint256 earlyClaimedBid = earlyCollectBid[auction.owner][auction.minerKey];
+            uint256 finalBid = auction.highestBid;
+
+            if (finalBid <= earlyClaimedBid) {
+                revert ("EInvalidEarlyClaimState()");
+            }
+
+            uint256 diff = finalBid - earlyClaimedBid;
+
+            uint256 minersShare;
+            uint256 treasuryShare;
+
+            unchecked {
+                minersShare   = diff * PHI_NPOW_1 / PHI_PRECISION;
+                treasuryShare = diff * PHI_NPOW_2 / PHI_PRECISION;
+                uint256 remainder = diff - (minersShare + treasuryShare);
+                minersShare += remainder;
+            }
+
+            journal[0] = IERC1618.AccountingEntry({
+                account: cachet,
+                normal:   int88(int256(treasuryShare)),
+                mining:   0,
+                exiled:  -int88(int256(treasuryShare)),
+                none:     0
+            });
+            txs[0] = IERC1618.TransferEvent({
+                from:  EXILED_ACCOUNT,
+                to:    cachet,
+                value: treasuryShare
+            });
+            _v2genius.batch(journal, txs);
+            _v2calendar.increaseRevenue(minersShare);
+
+            delete earlyCollectBid[auction.owner][auction.minerKey];
             delete earlyCollectStorage[auction.owner][auction.minerKey];
 
-            uint256 excess = auction.highestBid - earlyClaimBid;
-            
-            // Owner already claimed their portion
-            dist.owner = 0;
+            _removeAuction(index, auctionStorage.length);
 
-            if (excess > 0) {
-                // Calculate distribution for EXCESS only
-                dist.treasury = excess * PHI_NPOW_2 / PHI_PRECISION;
-                uint256 toMiners = excess * PHI_NPOW_1 / PHI_PRECISION;
-                uint256 remainingRevenue = excess - dist.treasury - toMiners;
-                
-                // Revenue = miners portion + remainder (1/φ³)
-                dist.revenue = toMiners + remainingRevenue;
-                revenueToRecord = toMiners;
-            } 
-            else {
-                // No excess - only distribute treasury and revenue
-                dist = _ownerCappedDistGenius(auction.highestBid);
-                // Deduct already claimed owner portion
-                dist.owner = 0;
-                revenueToRecord = dist.revenue;
+            if (mintNft && msg.sender != auction.owner) {
+                _v2nftController.mintNft(PackedMintNft({
+                    recipient: auction.highestBidder,
+                    chances:   uint96(PHI_NPOW_5),
+                    mode:      MODE_GENIUS,
+                    weight:    auction.highestBid,
+                    salt:      1
+                }));
             }
-        } 
-        else {
-            // Standard distribution (no early claim)
-            dist = _ownerCappedDistGenius(auction.highestBid);
-            revenueToRecord = dist.revenue;
+
+            emit MiningAuctionTransfer(
+                auction.owner,
+                auction.minerKey,
+                auction.highestBidder,
+                _v2miners.auctionMiningTransfer(
+                    auction.owner,
+                    auction.minerKey,
+                    auction.highestBidder
+                ),
+                auction.highestBid,
+                uint80(0),               // ownerPaid = 0
+                uint80(minersShare)      // extra revenue for miners
+            );
+            return;
         }
+
+        // STEP 3: calculate and distribute the auction's winnings
+        OwnerCappedDistGenius memory dist
+            = _ownerCappedDistGenius(auction.highestBid);
 // TODO: this is the net amount to be removed from the exiled supply
 
         // NOTE: Since the supply is coming *from* the Exiled Supply, the net
@@ -801,10 +838,6 @@ contract Auctions is GeniusCore {
 //        dist.exile = dist.owner + dist.treasury - dist.exile;
 
         // STEP 3A: Release tokens to the prior owner
-        IERC1618.AccountingEntry[] memory journal
-            = new IGeniusAccess.AccountingEntry[](3);
-        IERC1618.TransferEvent[] memory txs
-            = new IGeniusAccess.TransferEvent[](3);
 
         journal[0] = IERC1618.AccountingEntry({
             account: auction.owner,
@@ -821,7 +854,6 @@ contract Auctions is GeniusCore {
         });
 
         // STEP 3B: Release tokens to the treasury
-        address cachet = _treasuryCache(treasury);
         journal[1] = IERC1618.AccountingEntry({
             account: cachet,
             normal: int88(int(dist.treasury)),
@@ -841,7 +873,7 @@ contract Auctions is GeniusCore {
 
         // STEP 3D: Increment the Genius economy's extra revenue for the day :)
 // TODO: we may change the location of the daily revenue to help gas costs...
-        _v2calendar.increaseRevenue(revenueToRecord);
+        _v2calendar.increaseRevenue(dist.revenue);
 
         // STEP 4: remove this Miner from the auctions listing
         _removeAuction(index, auctionStorage.length);
