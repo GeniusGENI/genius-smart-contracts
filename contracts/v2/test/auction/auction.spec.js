@@ -525,6 +525,7 @@ describe("Auction", function () {
 
     let bid, newBid;
     const PHI_NPOW_1 = BigInt(618033988749894848204586834);
+    const PHI_NPOW_2 = BigInt(381966011250105151795413165);
     const PHI_NPOW_4 = BigInt(145898033750315455386239496);
     const PHI_PRECISION = BigInt(10 ** 27);
     const EXILED_ACCOUNT = "0x11ed000000000000000000000000000000000000";
@@ -728,7 +729,7 @@ describe("Auction", function () {
     });
 
     describe("transfer function operations after early claims", function () {
-      it("Should work", async () => {
+      it("Should not increase owner's balance after early claim", async () => {
         const treasuryAddress = await geniusV2.treasury();
 
         const txResponse = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId, treasuryAddress);
@@ -737,8 +738,9 @@ describe("Auction", function () {
         const auction = await auctionsV2.auctionStorage(1);
 
         const earlyCollectedBid = await auctionsV2.earlyCollectBid(minerOwner.address, 1);
+        const latestBid = BigInt(earlyCollectedBid) * BigInt(2);
 
-        const tx = await auctionsV2.connect(latestBidder).newBid(1, (BigInt(earlyCollectedBid) * BigInt(2)));
+        const tx = await auctionsV2.connect(latestBidder).newBid(1, latestBid);
         await tx.wait();
 
         await ethers.provider.send("evm_increaseTime", [auction.endingOn + 1]);
@@ -759,7 +761,17 @@ describe("Auction", function () {
         );
         const treansferTxReciept = await transferTx.wait();
 
-        console.log("Working");
+        const postAuctionCount = await auctionsV2.auctionStorageLength();
+        expect(postAuctionCount).to.equal(preAuctionCount.sub(1));
+
+        const excess = BigInt(latestBid) - BigInt(earlyCollectedBid);
+        const expectedTreasury = BigInt(excess) * (BigInt(PHI_NPOW_2) / BigInt(PHI_PRECISION));
+        const expectedMiners = BigInt(excess) * (BigInt(PHI_NPOW_1) / BigInt(PHI_PRECISION));
+
+        const expectedRevenue = expectedMiners;  // Only miners portion is "extra revenue"
+        const postOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
+
+        expect(postOwnerBalance).to.equal(preOwnerBalance);
       });
     }); 
   });

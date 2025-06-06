@@ -499,8 +499,9 @@ contract Calendar is GeniusCore, WeightedByShares {
         {
             revert EUnauthorized();
         }
-
-        today.revenue += uint128(rev);
+        unchecked {
+            today.revenue += uint128(rev);
+        }
     }
 
 
