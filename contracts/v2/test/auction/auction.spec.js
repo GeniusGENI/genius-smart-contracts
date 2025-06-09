@@ -734,6 +734,7 @@ describe("Auction", function () {
 
         const txResponse = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId, treasuryAddress);
         await txResponse.wait();
+        const preOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
 
         const auction = await auctionsV2.auctionStorage(1);
 
@@ -746,7 +747,6 @@ describe("Auction", function () {
         await ethers.provider.send("evm_increaseTime", [auction.endingOn + 1]);
         await ethers.provider.send("evm_mine", []);
 
-        const preOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
         const preTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
         const preRevenue = (await calendarV2.today()).revenue;
         const preAuctionCount = await auctionsV2.auctionStorageLength();

@@ -772,8 +772,8 @@ contract Auctions is GeniusCore {
         dist.owner = 0;
 
         if (excess > 0) {
-            dist.treasury = excess * PHI_NPOW_2 / PHI_PRECISION;
-            uint256 toMiners = excess * PHI_NPOW_1 / PHI_PRECISION;
+            dist.treasury = (excess * PHI_NPOW_2) / PHI_PRECISION;
+            uint256 toMiners = (excess * PHI_NPOW_1) / PHI_PRECISION;
             
             // CORRECT: Remainder stays in exile, not distributed
             dist.revenue = toMiners;
@@ -805,6 +805,7 @@ contract Auctions is GeniusCore {
         IERC1618.TransferEvent[] memory txs
             = new IGeniusAccess.TransferEvent[](2);
 
+        console.log("Dist owner ",dist.owner);
         journal[0] = IERC1618.AccountingEntry({
             account: auction.owner,
             normal: int88(int(dist.owner)),
