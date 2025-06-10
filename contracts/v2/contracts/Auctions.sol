@@ -757,7 +757,7 @@ contract Auctions is GeniusCore {
         OwnerCappedDistGenius memory dist;
         uint128 revenueToRecord = 0;
             // = _ownerCappedDistGenius(auction.highestBid);
-     if (auction.earlyCollect & 1 == 1) {
+    if (auction.earlyCollect & 1 == 1) {
         // Retrieve early claim details
         uint256 earlyClaimedAmount = earlyCollectStorage[auction.owner][auction.minerKey];
         uint256 earlyClaimBid = earlyCollectBid[auction.owner][auction.minerKey];
