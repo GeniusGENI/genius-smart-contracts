@@ -165,4 +165,95 @@ describe("Settlement",  () => {
 
   });
 
+  it("Should scale the redeem rate by weight", async () => {
+
+    // Push Genius ecosystem to phase 3
+    const daiApproveTx = await dai.connect(minerOwner).approve(vaultV2.address, await dai.balanceOf(minerOwner.address));
+    await daiApproveTx.wait();
+
+    const minerParams = {
+      token: dai.address,
+      amount: await dai.balanceOf(minerOwner.address),
+      beneficiary: ethers.constants.AddressZero,
+      flags: 1 << 15,
+      promiseDays: 100,
+      unused1: 0,
+      coAccess: ethers.constants.AddressZero
+    };
+
+    await vaultV2.connect(minerOwner).issueGeniusCredit(
+      minerParams,
+      ethers.utils.formatBytes32String("massive credit")
+    );
+
+    const circulatingBefore = await geniusV2.balanceOf(minerOwner.address);
+    const DEAD_ADDRESS = "0x000000000000000000000000000000000000dEaD";
+
+    await geniusV2.connect(minerOwner).transfer(
+      DEAD_ADDRESS,
+      circulatingBefore
+    );
+
+    const supply = await geniusV2.supply();
+    const outstanding = await vaultV2.outstandingCredit();
+    
+    console.log("\n--- PHASE 3 TRIGGERED ---");
+    console.log("Normal supply:", supply.normal.toString());
+    console.log("Outstanding credit:", outstanding.toString());
+    console.log("Phase 3 active?", await geniusV2.phase3());
+    /////////////////////////////////////////////////////////////////////////////////////////
+
+    // Settlement setup
+
+    const effectiveGenius = ethers.utils.parseEther("100");
+    const premiumDays = 30;
+
+
+
+    const vaultBalanceBefore = await dai.balanceOf(vaultV2.address);
+    const userBalanceBefore = await dai.balanceOf(clearingAgent.address);
+    const ca = await vaultV2.creditAccounting(dai.address);
+    const redeemRate = await vaultV2._redeemRate(ca, dai.address);
+    const GENIUS_PRECISION = ethers.BigNumber.from(10).pow(9);
+  
+    await geniusV2.connect(clearingAgent).mintFree();
+    const basePremium = BigInt(1846967448267348537935309369) / BigInt(100);
+    const PHI_PRECISION = BigInt(10 ** 27);
+    console.log("Working 1");
+
+
+    const unlocked = effectiveGenius.mul(redeemRate).div(GENIUS_PRECISION);
+    const weight = await vaultV2._weight(effectiveGenius); //make this public in WeightedByGenius contract
+    const premiumRate = await vaultV2.redeemPremium(premiumDays);
+    const premium = premiumRate.mul(weight).div(PHI_PRECISION);
+    const fullPremium = unlocked.mul(premium).div(PHI_PRECISION);
+    const expectedUserReceived = unlocked.sub(fullPremium.div(2)); // Phase 3
+    const expectedUserReceivedBN = ethers.BigNumber.from(expectedUserReceived.toString());
+    console.log("Working 3");
+
+
+    let packedSettleGeniusCredit = {
+      beneficiary: clearingAgent.address,
+      genius: effectiveGenius,
+      token: dai.address,
+      premiumDays: premiumDays,
+      mintNft: 0,
+      unused: 0
+    }
+
+    await vaultV2.connect(clearingAgent).settleGeniusCredit(packedSettleGeniusCredit);
+
+    const userBalanceAfter = await dai.balanceOf(clearingAgent.address);
+    const userReceived = userBalanceAfter.sub(userBalanceBefore);
+
+    const userBalBN = ethers.BigNumber.from(userBalanceAfter.toString());
+    const userReceivedBN = ethers.BigNumber.from(userReceived.toString());
+
+    expect(userReceivedBN).to.be.closeTo(
+      expectedUserReceivedBN,
+      ethers.utils.parseEther("0.01") // tolerance
+    );
+
+  });
+
 });

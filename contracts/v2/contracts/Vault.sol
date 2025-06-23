@@ -12,6 +12,7 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
 import "./WeightedByGenius.sol";
+import "./helpers/Console.sol";
 
 /*******************************************************************************
  *
@@ -2442,7 +2443,7 @@ contract Vault is GeniusCore, WeightedByGenius {
     function _redeemRate(
         CreditAccountingStorage memory ca,
         address token
-    ) internal view returns(uint256 rate) {
+    ) public view returns(uint256 rate) {
 // TODO: calling function (within this contract) needs to check if the token ==
 // GENIUS_CONTRACT_TOKEN !
 
@@ -3729,19 +3730,37 @@ contract Vault is GeniusCore, WeightedByGenius {
         uint256 releaseTokens;
 
         unchecked {
+            uint256 cachedRedeemRate = _redeemRate(ca, packed.token);
             // Overflow not possible.  The maximum value is:
             // = 2^64-1 * max theoretical redeem rate of 128 bits --> 192 bits
-            uint256 unlocked = effectiveGenius * _redeemRate(ca, packed.token)
+            uint256 unlocked = effectiveGenius * cachedRedeemRate
                 / GENIUS_PRECISION;
 // TODO: gas optimization
 // Is there even a need to save the 'premium' to memory when it's only accessed
 // once?  Check this for {clearGeniusCredit}, too.
-            uint256 premium = redeemPremium(packed.premiumDays);
+            uint256 premium = redeemPremium(packed.premiumDays) * _weight(effectiveGenius) / PHI_PRECISION;
+            console.log("Premium: ", premium);
 
             // Overflow not possible.
             // Maximum Value = max unlocked (<162.11 bits)
             //      * PHI_2_POW_2 * 4900 / 36000 --> <251.4 bits
-            remainsInVault = unlocked * premium / PHI_PRECISION;
+            uint256 fullPremium = unlocked * premium / PHI_PRECISION;
+            console.log("Full Premium: ", fullPremium);
+
+            if (_v2genius.phase3()) {
+                uint256 extraRevenueCollateral = fullPremium / 2;
+                remainsInVault = fullPremium - extraRevenueCollateral;
+
+                uint256 extraRevenueGeni = extraRevenueCollateral * GENIUS_PRECISION / cachedRedeemRate;
+                effectiveGenius -= extraRevenueGeni;
+                if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+                    _v2genius.exile(msg.sender, extraRevenueGeni);
+                }
+                _v2calendar.increaseRevenue(extraRevenueCollateral);
+            }
+            else {
+                remainsInVault = fullPremium;
+            }
 // TODO: possible bug...
 // Then what amount of GENI is the minimum to settle that will result in the
 // "remains in vault" to be 1 atomic unit of the collateral?  In this case, it
@@ -3778,26 +3797,6 @@ contract Vault is GeniusCore, WeightedByGenius {
 
 //        if (msg.sender != GENIUS_CONTRACT_REWARDS &&
 //            msg.sender != GENIUS_CONTRACT_MINERS) {
-
-        if (msg.sender != GENIUS_CONTRACT_TOKEN) {
-// TODO: if the contract is Miners, then technically it can pass the share rate
-// to us and save 1 CCC.
-// TODO: security:
-// Possible reentrancy if the GENI is not burned?  (is that even possible for it
-// not to be burned?)
-//            _v2genius.burn(msg.sender, effectiveGenius);
-
-// TODO: CCC policy
-// This makes no sense...of course the Genius contract is going to call this
-// functionality.  And therefore, the Genius contract can do the exile itself.
-// For now, un-comment this.  During review, remove this section and the parent
-// 'if' condition entirely, as it is unnecessary.
-
-// NOTE: when Genius calls {settleGeniusCredit}, it needs to manage the Genius
-// tokens properly--whether they are exiled, burned, moved from Mining to Exile,
-// etc.
-            _v2genius.exile(msg.sender, effectiveGenius);
-        }
 
         // STEP 3: payout the collateral to the user (beneficiary) who is
         // settling the Genius Credit.
@@ -3846,6 +3845,8 @@ contract Vault is GeniusCore, WeightedByGenius {
 // balance issue, but instead, they will simply return 0 or false.  Therefore,
 // check this :)  Research the ERC20 implementation for some of the oldest
 // ERC20s.
+                console.log(releaseTokens);
+                console.log(IERC20(packed.token).balanceOf(address(this)));
                 IERC20(packed.token).safeTransfer(
                     packed.beneficiary,
                     releaseTokens
