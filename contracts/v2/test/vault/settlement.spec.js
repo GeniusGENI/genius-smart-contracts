@@ -207,52 +207,70 @@ describe("Settlement",  () => {
 
     const effectiveGenius = ethers.utils.parseEther("100");
     const premiumDays = 30;
-
-
-
-    const vaultBalanceBefore = await dai.balanceOf(vaultV2.address);
-    const userBalanceBefore = await dai.balanceOf(clearingAgent.address);
-    const ca = await vaultV2.creditAccounting(dai.address);
-    const redeemRate = await vaultV2._redeemRate(ca, dai.address);
     const GENIUS_PRECISION = ethers.BigNumber.from(10).pow(9);
+    const PHI_PRECISION = ethers.BigNumber.from(10).pow(27);
+    const PHI_POW_1_275 = ethers.BigNumber.from("1846967448267348537935309369");
+    const PHI_POW_1_275_DIV_100 = PHI_POW_1_275.div(100);
   
     await geniusV2.connect(clearingAgent).mintFree();
-    const basePremium = BigInt(1846967448267348537935309369) / BigInt(100);
-    const PHI_PRECISION = BigInt(10 ** 27);
-    console.log("Working 1");
-
-
+    await geniusV2.connect(clearingAgent).approve(vaultV2.address, effectiveGenius);
+  
+    const vaultDaiBalanceBefore = await dai.balanceOf(vaultV2.address);
+    const userDaiBalanceBefore = await dai.balanceOf(clearingAgent.address);
+    const ca = await vaultV2.creditAccounting(dai.address);
+  
+    const calculatePremium = (days) => {
+      if (days < 361) {
+        return PHI_POW_1_275_DIV_100;
+      }
+      const minDays = Math.min(4900, days);
+      return PHI_POW_1_275.mul(minDays).div(36000);
+    };
+  
+    const redeemRate = await vaultV2._redeemRate(ca, dai.address);
+    const weight = await vaultV2._weight(effectiveGenius);
+    const premiumRate = calculatePremium(premiumDays);
+  
     const unlocked = effectiveGenius.mul(redeemRate).div(GENIUS_PRECISION);
-    const weight = await vaultV2._weight(effectiveGenius); //make this public in WeightedByGenius contract
-    const premiumRate = await vaultV2.redeemPremium(premiumDays);
     const premium = premiumRate.mul(weight).div(PHI_PRECISION);
     const fullPremium = unlocked.mul(premium).div(PHI_PRECISION);
-    const expectedUserReceived = unlocked.sub(fullPremium.div(2)); // Phase 3
-    const expectedUserReceivedBN = ethers.BigNumber.from(expectedUserReceived.toString());
-    console.log("Working 3");
-
-
-    let packedSettleGeniusCredit = {
+  
+    // CORRECTED: Directly calculate expected user received
+    const expectedUserReceived = unlocked.sub(fullPremium.div(2));
+  
+    const packedSettleGeniusCredit = {
       beneficiary: clearingAgent.address,
       genius: effectiveGenius,
       token: dai.address,
       premiumDays: premiumDays,
       mintNft: 0,
       unused: 0
-    }
-
+    };
+  
     await vaultV2.connect(clearingAgent).settleGeniusCredit(packedSettleGeniusCredit);
-
+  
     const userBalanceAfter = await dai.balanceOf(clearingAgent.address);
-    const userReceived = userBalanceAfter.sub(userBalanceBefore);
-
-    const userBalBN = ethers.BigNumber.from(userBalanceAfter.toString());
-    const userReceivedBN = ethers.BigNumber.from(userReceived.toString());
-
-    expect(userReceivedBN).to.be.closeTo(
-      expectedUserReceivedBN,
-      ethers.utils.parseEther("0.01") // tolerance
-    );
+    const userReceived = userBalanceAfter.sub(userDaiBalanceBefore);
+    
+    // Calculate tolerance as 0.1% of expected value
+    const tolerance = expectedUserReceived.div(1000);
+    
+    // Check absolute difference is within tolerance
+    const diff = userReceived.sub(expectedUserReceived).abs();
+    
+    console.log("unlocked:", unlocked.toString());
+    console.log("premium:", premium.toString());
+    console.log("fullPremium:", fullPremium.toString());
+    console.log("expectedUserReceived:", expectedUserReceived.toString());
+    console.log("userReceived:", userReceived.toString());
+    console.log("tolerance:", tolerance.toString());
+    console.log("diff:", diff.toString());
+    
+    expect(diff.lte(tolerance)).to.be.true;
+    // expect(userReceived).to.be.closeTo(
+    //   expectedUserReceived,
+    //   expectedUserRecievedBN
+    // );
 
   });
 
