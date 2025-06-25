@@ -205,7 +205,14 @@ describe("Settlement",  () => {
 
     // Settlement setup
 
-    const effectiveGenius = ethers.utils.parseEther("100");
+    const caBefore = await vaultV2.creditAccounting(dai.address);
+    const availableUnsettled = caBefore.issued.sub(caBefore.settled);
+    
+    // Use the minimum of requested amount and available unsettled
+    const requestedGenius = ethers.utils.parseEther("100");
+    const effectiveGenius = availableUnsettled.gt(requestedGenius)
+        ? requestedGenius
+        : availableUnsettled;
     const premiumDays = 30;
     const GENIUS_PRECISION = ethers.BigNumber.from(10).pow(9);
     const PHI_PRECISION = ethers.BigNumber.from(10).pow(27);
@@ -226,7 +233,8 @@ describe("Settlement",  () => {
       const minDays = Math.min(4900, days);
       return PHI_POW_1_275.mul(minDays).div(36000);
     };
-  
+
+    console.log("Redeem Premium: ",calculatePremium(premiumDays));
     const redeemRate = await vaultV2._redeemRate(ca, dai.address);
     const weight = await vaultV2._weight(effectiveGenius);
     const premiumRate = calculatePremium(premiumDays);
@@ -267,11 +275,6 @@ describe("Settlement",  () => {
     console.log("diff:", diff.toString());
     
     expect(diff.lte(tolerance)).to.be.true;
-    // expect(userReceived).to.be.closeTo(
-    //   expectedUserReceived,
-    //   expectedUserRecievedBN
-    // );
-
   });
 
 });
