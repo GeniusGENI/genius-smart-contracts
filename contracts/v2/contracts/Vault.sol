@@ -3735,26 +3735,22 @@ contract Vault is GeniusCore, WeightedByGenius {
             // = 2^64-1 * max theoretical redeem rate of 128 bits --> 192 bits
             uint256 unlocked = effectiveGenius * cachedRedeemRate
                 / GENIUS_PRECISION;
-            console.log("Unlocked from Contract: ", unlocked);
 // TODO: gas optimization
 // Is there even a need to save the 'premium' to memory when it's only accessed
 // once?  Check this for {clearGeniusCredit}, too.
             uint256 premium = redeemPremium(packed.premiumDays) * _weight(effectiveGenius) / PHI_PRECISION;
-            console.log("Premium from contract: ", premium);
 
             // Overflow not possible.
             // Maximum Value = max unlocked (<162.11 bits)
             //      * PHI_2_POW_2 * 4900 / 36000 --> <251.4 bits
             uint256 fullPremium = unlocked * premium / PHI_PRECISION;
-            console.log("Full Premium from contract: ", fullPremium);
 
             if (_v2genius.phase3()) {
                 uint256 extraRevenueCollateral = fullPremium / 2;
                 remainsInVault = fullPremium - extraRevenueCollateral;
-                console.log("remainsInVault from contract: ", remainsInVault);
 
                 uint256 extraRevenueGeni = effectiveGenius * premium / (2 * PHI_PRECISION);
-                console.log("extraRevenueGeni from contract: ", extraRevenueGeni);
+
                 if (msg.sender != GENIUS_CONTRACT_TOKEN) {
                     _v2genius.exile(msg.sender, extraRevenueGeni);
                 }
@@ -3847,8 +3843,7 @@ contract Vault is GeniusCore, WeightedByGenius {
 // balance issue, but instead, they will simply return 0 or false.  Therefore,
 // check this :)  Research the ERC20 implementation for some of the oldest
 // ERC20s.
-                console.log("releaseTokens from contract: ",releaseTokens);
-                console.log("contract collateral balance from contract: ", IERC20(packed.token).balanceOf(address(this)));
+
                 IERC20(packed.token).safeTransfer(
                     packed.beneficiary,
                     releaseTokens

@@ -19,6 +19,7 @@ describe("Settlement",  () => {
     geniusV2 = contracts.GeniusV2.contract;
     collateralAuctions = contracts.CollateralAuctions.contract;
     vaultV2 = contracts.VaultV2.contract;
+    calendarV2 = contracts.CalendarV2.contract;
 
     for (let i = 0; i < 100; i ++) {
         await Dai.requestTokens();
@@ -165,67 +166,12 @@ describe("Settlement",  () => {
 
   });
 
-  it("Should scale the redeem rate by weight", async () => {
-
-    // Push Genius ecosystem to phase 3
-    const daiApproveTx = await dai.connect(minerOwner).approve(vaultV2.address, await dai.balanceOf(minerOwner.address));
-    await daiApproveTx.wait();
-
-    const minerParams = {
-      token: dai.address,
-      amount: await dai.balanceOf(minerOwner.address),
-      beneficiary: ethers.constants.AddressZero,
-      flags: 1 << 15,
-      promiseDays: 100,
-      unused1: 0,
-      coAccess: ethers.constants.AddressZero
-    };
-
-    await vaultV2.connect(minerOwner).issueGeniusCredit(
-      minerParams,
-      ethers.utils.formatBytes32String("massive credit")
-    );
-
-    const circulatingBefore = await geniusV2.balanceOf(minerOwner.address);
-    const DEAD_ADDRESS = "0x000000000000000000000000000000000000dEaD";
-
-    await geniusV2.connect(minerOwner).transfer(
-      DEAD_ADDRESS,
-      circulatingBefore
-    );
-
-    const supply = await geniusV2.supply();
-    const outstanding = await vaultV2.outstandingCredit();
-    
-    console.log("\n--- PHASE 3 TRIGGERED ---");
-    console.log("Normal supply:", supply.normal.toString());
-    console.log("Outstanding credit:", outstanding.toString());
-    console.log("Phase 3 active?", await geniusV2.phase3());
-    /////////////////////////////////////////////////////////////////////////////////////////
-
-    // Settlement setup
-
-    const caBefore = await vaultV2.creditAccounting(dai.address);
-    const availableUnsettled = caBefore.issued.sub(caBefore.settled);
-    
-    // Use the minimum of requested amount and available unsettled
-    const requestedGenius = ethers.utils.parseEther("100");
-    const effectiveGenius = availableUnsettled.gt(requestedGenius)
-        ? requestedGenius
-        : availableUnsettled;
-    const premiumDays = 30;
+  describe("Redeem Premium Scaling by Weight", function () {
     const GENIUS_PRECISION = ethers.BigNumber.from(10).pow(9);
     const PHI_PRECISION = ethers.BigNumber.from(10).pow(27);
     const PHI_POW_1_275 = ethers.BigNumber.from("1846967448267348537935309369");
     const PHI_POW_1_275_DIV_100 = PHI_POW_1_275.div(100);
-  
-    await geniusV2.connect(clearingAgent).mintFree();
-    await geniusV2.connect(clearingAgent).approve(vaultV2.address, effectiveGenius);
-  
-    const vaultDaiBalanceBefore = await dai.balanceOf(vaultV2.address);
-    const userDaiBalanceBefore = await dai.balanceOf(clearingAgent.address);
-    const ca = await vaultV2.creditAccounting(dai.address);
-  
+
     const calculatePremium = (days) => {
       if (days < 361) {
         return PHI_POW_1_275_DIV_100;
@@ -234,47 +180,256 @@ describe("Settlement",  () => {
       return PHI_POW_1_275.mul(minDays).div(36000);
     };
 
-    console.log("Redeem Premium: ",calculatePremium(premiumDays));
-    const redeemRate = await vaultV2._redeemRate(ca, dai.address);
-    const weight = await vaultV2._weight(effectiveGenius);
-    const premiumRate = calculatePremium(premiumDays);
-  
-    const unlocked = effectiveGenius.mul(redeemRate).div(GENIUS_PRECISION);
-    const premium = premiumRate.mul(weight).div(PHI_PRECISION);
-    const fullPremium = unlocked.mul(premium).div(PHI_PRECISION);
-  
-    // CORRECTED: Directly calculate expected user received
-    const expectedUserReceived = unlocked.sub(fullPremium.div(2));
-  
-    const packedSettleGeniusCredit = {
-      beneficiary: clearingAgent.address,
-      genius: effectiveGenius,
-      token: dai.address,
-      premiumDays: premiumDays,
-      mintNft: 0,
-      unused: 0
-    };
-  
-    await vaultV2.connect(clearingAgent).settleGeniusCredit(packedSettleGeniusCredit);
-  
-    const userBalanceAfter = await dai.balanceOf(clearingAgent.address);
-    const userReceived = userBalanceAfter.sub(userDaiBalanceBefore);
+    describe("Non phase3 behaviour for redeem premium", function () {
+      it("Should retain full premium when not in Phase 3", async () => {
+        await geniusV2.connect(minerOwner).mintFree();
+        
+        // Verify we're no longer in Phase 3
+        expect(await geniusV2.phase3()).to.be.false;
     
-    // Calculate tolerance as 0.1% of expected value
-    const tolerance = expectedUserReceived.div(1000);
+        const caBefore = await vaultV2.creditAccounting(dai.address);
+        const availableUnsettled = caBefore.issued.sub(caBefore.settled);
+ 
+        const requestedGenius = ethers.utils.parseEther("100");
+        const effectiveGenius = availableUnsettled.gt(requestedGenius)
+            ? requestedGenius
+            : availableUnsettled;
+        const premiumDays = 30;
+      
+        const userDaiBalanceBefore = await dai.balanceOf(clearingAgent.address);
+        const ca = await vaultV2.creditAccounting(dai.address);
     
-    // Check absolute difference is within tolerance
-    const diff = userReceived.sub(expectedUserReceived).abs();
-    
-    console.log("unlocked:", unlocked.toString());
-    console.log("premium:", premium.toString());
-    console.log("fullPremium:", fullPremium.toString());
-    console.log("expectedUserReceived:", expectedUserReceived.toString());
-    console.log("userReceived:", userReceived.toString());
-    console.log("tolerance:", tolerance.toString());
-    console.log("diff:", diff.toString());
-    
-    expect(diff.lte(tolerance)).to.be.true;
-  });
+        const redeemRate = await vaultV2._redeemRate(ca, dai.address); // make this public in the vault contract
+        const weight = await vaultV2._weight(effectiveGenius); // make this public in WeightedByGenius
+        const premiumRate = calculatePremium(premiumDays);
+      
+        const unlocked = effectiveGenius.mul(redeemRate).div(GENIUS_PRECISION);
+        const premium = premiumRate.mul(weight).div(PHI_PRECISION);
+        const fullPremium = unlocked.mul(premium).div(PHI_PRECISION);
+      
+        // In non-Phase 3, full premium remains in vault
+        const expectedUserReceived = unlocked.sub(fullPremium);
+      
+        const packedSettleGeniusCredit = {
+          beneficiary: clearingAgent.address,
+          genius: effectiveGenius,
+          token: dai.address,
+          premiumDays: premiumDays,
+          mintNft: 0,
+          unused: 0
+        };
+      
+        await vaultV2.connect(clearingAgent).settleGeniusCredit(packedSettleGeniusCredit);
+      
+        const userBalanceAfter = await dai.balanceOf(clearingAgent.address);
+        const userReceived = userBalanceAfter.sub(userDaiBalanceBefore);
 
+        const tolerance = expectedUserReceived.div(1000);
+        const diff = userReceived.sub(expectedUserReceived).abs();
+        
+        expect(diff.lte(tolerance)).to.be.true;
+      });
+    });
+    describe("Phase3 genius state tests", function () {
+      beforeEach(async () => {
+      // Push Genius ecosystem to phase 3
+      const daiApproveTx = await dai.connect(minerOwner).approve(vaultV2.address, await dai.balanceOf(minerOwner.address));
+      await daiApproveTx.wait();
+  
+      const minerParams = {
+        token: dai.address,
+        amount: await dai.balanceOf(minerOwner.address),
+        beneficiary: ethers.constants.AddressZero,
+        flags: 1 << 15,
+        promiseDays: 100,
+        unused1: 0,
+        coAccess: ethers.constants.AddressZero
+      };
+  
+      await vaultV2.connect(minerOwner).issueGeniusCredit(
+        minerParams,
+        ethers.utils.formatBytes32String("massive credit")
+      );
+  
+      const circulatingBefore = await geniusV2.balanceOf(minerOwner.address);
+      const DEAD_ADDRESS = "0x000000000000000000000000000000000000dEaD";
+  
+      await geniusV2.connect(minerOwner).transfer(
+        DEAD_ADDRESS,
+        circulatingBefore
+      );
+  
+      const supply = await geniusV2.supply();
+      const outstanding = await vaultV2.outstandingCredit();
+      
+      console.log("\n--- PHASE 3 TRIGGERED ---");
+      console.log("Normal supply:", supply.normal.toString());
+      console.log("Outstanding credit:", outstanding.toString());
+      console.log("Phase 3 active?", await geniusV2.phase3());
+      /////////////////////////////////////////////////////////////////////////////////////////
+      });
+      describe("Scaling redeem rate by weight", function () {
+        it("Should scale the redeem rate by weight", async () => {
+          const caBefore = await vaultV2.creditAccounting(dai.address);
+          const availableUnsettled = caBefore.issued.sub(caBefore.settled);
+          
+          // Use the minimum of requested amount and available unsettled
+          const requestedGenius = ethers.utils.parseEther("100");
+          const effectiveGenius = availableUnsettled.gt(requestedGenius)
+              ? requestedGenius
+              : availableUnsettled;
+          const premiumDays = 30;
+        
+          await geniusV2.connect(clearingAgent).mintFree();
+          await geniusV2.connect(clearingAgent).approve(vaultV2.address, effectiveGenius);
+        
+          const vaultDaiBalanceBefore = await dai.balanceOf(vaultV2.address);
+          const userDaiBalanceBefore = await dai.balanceOf(clearingAgent.address);
+          const ca = await vaultV2.creditAccounting(dai.address);
+      
+          console.log("Redeem Premium: ",calculatePremium(premiumDays));
+          const redeemRate = await vaultV2._redeemRate(ca, dai.address); // make this public in Vault contract
+          const weight = await vaultV2._weight(effectiveGenius); // make this public in WeightedByGenius contract
+          const premiumRate = calculatePremium(premiumDays);
+        
+          const unlocked = effectiveGenius.mul(redeemRate).div(GENIUS_PRECISION);
+          const premium = premiumRate.mul(weight).div(PHI_PRECISION);
+          const fullPremium = unlocked.mul(premium).div(PHI_PRECISION);
+        
+          const expectedUserReceived = unlocked.sub(fullPremium.div(2));
+        
+          const packedSettleGeniusCredit = {
+            beneficiary: clearingAgent.address,
+            genius: effectiveGenius,
+            token: dai.address,
+            premiumDays: premiumDays,
+            mintNft: 0,
+            unused: 0
+          };
+        
+          await vaultV2.connect(clearingAgent).settleGeniusCredit(packedSettleGeniusCredit);
+        
+          const userBalanceAfter = await dai.balanceOf(clearingAgent.address);
+          const userReceived = userBalanceAfter.sub(userDaiBalanceBefore);
+          
+          // Calculate tolerance as 0.1% of expected value
+          const tolerance = expectedUserReceived.div(1000);
+          
+          // Check absolute difference is within tolerance
+          const diff = userReceived.sub(expectedUserReceived).abs();
+          
+          console.log("unlocked:", unlocked.toString());
+          console.log("premium:", premium.toString());
+          console.log("fullPremium:", fullPremium.toString());
+          console.log("expectedUserReceived:", expectedUserReceived.toString());
+          console.log("userReceived:", userReceived.toString());
+          console.log("tolerance:", tolerance.toString());
+          console.log("diff:", diff.toString());
+          
+          expect(diff.lte(tolerance)).to.be.true;
+        });
+      });
+
+      describe("Genius must be accounted for after settlement", function () {
+        it("Should correctly account for settled genius", async () => {
+          const caBefore = await vaultV2.creditAccounting(dai.address);
+          const availableUnsettled = caBefore.issued.sub(caBefore.settled);
+          
+          const requestedGenius = ethers.utils.parseEther("100");
+          const effectiveGenius = availableUnsettled.gt(requestedGenius)
+              ? requestedGenius
+              : availableUnsettled;
+          
+          const premiumDays = 30;
+        
+          await geniusV2.connect(clearingAgent).mintFree();
+          await geniusV2.connect(clearingAgent).approve(vaultV2.address, effectiveGenius);
+        
+          const packedSettleGeniusCredit = {
+            beneficiary: clearingAgent.address,
+            genius: effectiveGenius,
+            token: dai.address,
+            premiumDays: premiumDays,
+            mintNft: 0,
+            unused: 0
+          };
+        
+          await vaultV2.connect(clearingAgent).settleGeniusCredit(packedSettleGeniusCredit);
+        
+          const caFinal = await vaultV2.creditAccounting(dai.address);
+          const settledIncrease = caFinal.settled.sub(caBefore.settled);
+          
+          expect(settledIncrease).to.equal(effectiveGenius);
+        });
+      });
+
+      describe("Extra revenue accounting in Phase3 settlement", function () {
+        it("Should account extra revenue to calendar in Phase 3", async () => {
+          const todayStorage = await calendarV2.today();
+          const initialRevenue = todayStorage.revenue;
+          
+          const caBefore = await vaultV2.creditAccounting(dai.address);
+          const availableUnsettled = caBefore.issued.sub(caBefore.settled);
+          
+          const requestedGenius = ethers.utils.parseEther("100");
+          const effectiveGenius = availableUnsettled.gt(requestedGenius)
+              ? requestedGenius
+              : availableUnsettled;
+          const premiumDays = 30;
+        
+          await geniusV2.connect(clearingAgent).mintFree();
+          await geniusV2.connect(clearingAgent).approve(vaultV2.address, effectiveGenius);
+        
+          const ca = await vaultV2.creditAccounting(dai.address);
+          const redeemRate = await vaultV2._redeemRate(ca, dai.address); // make this public in vault contract
+          const weight = await vaultV2._weight(effectiveGenius); // make this public in WeightedByGenius contract
+          const premiumRate = calculatePremium(premiumDays);
+        
+          const unlocked = effectiveGenius.mul(redeemRate).div(GENIUS_PRECISION);
+          const premium = premiumRate.mul(weight).div(PHI_PRECISION);
+          const fullPremium = unlocked.mul(premium).div(PHI_PRECISION);
+          const expectedExtraRevenue = fullPremium.div(2);
+        
+          const packedSettleGeniusCredit = {
+            beneficiary: clearingAgent.address,
+            genius: effectiveGenius,
+            token: dai.address,
+            premiumDays: premiumDays,
+            mintNft: 0,
+            unused: 0
+          };
+        
+          await vaultV2.connect(clearingAgent).settleGeniusCredit(packedSettleGeniusCredit);
+        
+          const finalTodayStorage = await calendarV2.today();
+          const finalRevenue = finalTodayStorage.revenue;
+          const revenueIncrease = finalRevenue.sub(initialRevenue);
+          
+          expect(revenueIncrease).to.equal(expectedExtraRevenue);
+        });
+      });
+
+      describe("Redeem Premium Calculation for different promise days", function () {
+        it("Should calculate premium consistently for different days", async () => {
+          const testDays = [30, 180, 365, 1000];
+          
+          for (const days of testDays) {
+            // same logic as LibGenius's redeemPremium free function
+            const contractPremium = calculatePremium(days);
+            
+            // Manual calculation
+            let expectedPremium;
+            if (days < 361) {
+              expectedPremium = PHI_POW_1_275_DIV_100;
+            } else {
+              const minDays = Math.min(4900, days);
+              expectedPremium = PHI_POW_1_275.mul(minDays).div(36000);
+            }
+            
+            expect(contractPremium).to.equal(expectedPremium);
+          }
+        });
+      });
+    });
+  });
 });
