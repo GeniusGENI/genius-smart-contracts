@@ -430,6 +430,56 @@ describe("Settlement",  () => {
           }
         });
       });
+
+      describe("Geni amount exiled in phase3 after settlement", function () {
+        it("Should exile correct GENI amount in Phase 3", async () => {
+          await geniusV2.connect(clearingAgent).mintFree();
+
+          const caBefore = await vaultV2.creditAccounting(dai.address);
+          const availableUnsettled = caBefore.issued.sub(caBefore.settled);
+          const requestedGenius = ethers.utils.parseEther("100");
+          const effectiveGenius = availableUnsettled.gt(requestedGenius)
+              ? requestedGenius
+              : availableUnsettled;
+          const premiumDays = 30;
+
+          await geniusV2.connect(clearingAgent).approve(vaultV2.address, effectiveGenius);
+        
+          const ca = await vaultV2.creditAccounting(dai.address);
+          const weight = await vaultV2._weight(effectiveGenius);
+          const premiumRate = calculatePremium(premiumDays);
+        
+          const premium = premiumRate.mul(weight).div(PHI_PRECISION);
+          const expectedExiled = effectiveGenius.mul(premium).div(PHI_PRECISION.mul(2));
+        
+          const packedSettleGeniusCredit = {
+            beneficiary: clearingAgent.address,
+            genius: effectiveGenius,
+            token: dai.address,
+            premiumDays: premiumDays,
+            mintNft: 0,
+            unused: 0
+          };
+        
+          // Get balance before settlement (after mint)
+          const balanceBeforeSettlement = await geniusV2.balanceOf(clearingAgent.address);
+          
+          // Execute settlement
+          await vaultV2.connect(clearingAgent).settleGeniusCredit(packedSettleGeniusCredit);
+        
+          // Get final balance
+          const finalBalance = await geniusV2.balanceOf(clearingAgent.address);
+          
+          // Calculate actual exiled amount
+          const expectedFinalBalance = balanceBeforeSettlement.sub(expectedExiled);
+          const tolerance = expectedExiled.div(100); // 1% tolerance
+          
+          expect(finalBalance).to.be.closeTo(
+              expectedFinalBalance,
+              tolerance
+          );
+        });
+      });
     });
   });
 });

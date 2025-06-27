@@ -12,7 +12,6 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-IERC20Permit.sol";
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
 import "./WeightedByGenius.sol";
-import "./helpers/Console.sol";
 
 /*******************************************************************************
  *
