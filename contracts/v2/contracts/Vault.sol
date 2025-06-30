@@ -3729,15 +3729,17 @@ contract Vault is GeniusCore, WeightedByGenius {
         uint256 releaseTokens;
 
         unchecked {
-            uint256 cachedRedeemRate = _redeemRate(ca, packed.token);
             // Overflow not possible.  The maximum value is:
             // = 2^64-1 * max theoretical redeem rate of 128 bits --> 192 bits
-            uint256 unlocked = effectiveGenius * cachedRedeemRate
+            uint256 unlocked = effectiveGenius * _redeemRate(ca, packed.token)
                 / GENIUS_PRECISION;
 // TODO: gas optimization
 // Is there even a need to save the 'premium' to memory when it's only accessed
 // once?  Check this for {clearGeniusCredit}, too.
-            uint256 premium = redeemPremium(packed.premiumDays) * _weight(effectiveGenius) / PHI_PRECISION;
+            // Overflow not possible
+            // (2^88-1) * (2^80-1) = 168 bits
+            uint256 premium = redeemPremium(packed.premiumDays) * _weight(effectiveGenius)
+                / PHI_PRECISION;
 
             // Overflow not possible.
             // Maximum Value = max unlocked (<162.11 bits)
@@ -3748,10 +3750,13 @@ contract Vault is GeniusCore, WeightedByGenius {
                 uint256 extraRevenueCollateral = fullPremium / 2;
                 remainsInVault = fullPremium - extraRevenueCollateral;
 
-                uint256 extraRevenueGeni = effectiveGenius * premium / (2 * PHI_PRECISION);
-
                 if (msg.sender != GENIUS_CONTRACT_TOKEN) {
-                    _v2genius.exile(msg.sender, extraRevenueGeni);
+                    _v2genius.exile(
+                        msg.sender,
+                        // Overflow not possible
+                        // (2^88-1)*(2^80-1) = 159 bits
+                        (effectiveGenius * premium) / (2 * PHI_PRECISION)
+                    );
                 }
                 _v2calendar.increaseRevenue(extraRevenueCollateral);
             }
