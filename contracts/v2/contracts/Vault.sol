@@ -2442,7 +2442,7 @@ contract Vault is GeniusCore, WeightedByGenius {
     function _redeemRate(
         CreditAccountingStorage memory ca,
         address token
-    ) public view returns(uint256 rate) {
+    ) internal view returns(uint256 rate) {
 // TODO: calling function (within this contract) needs to check if the token ==
 // GENIUS_CONTRACT_TOKEN !
 
@@ -3847,7 +3847,6 @@ contract Vault is GeniusCore, WeightedByGenius {
 // balance issue, but instead, they will simply return 0 or false.  Therefore,
 // check this :)  Research the ERC20 implementation for some of the oldest
 // ERC20s.
-
                 IERC20(packed.token).safeTransfer(
                     packed.beneficiary,
                     releaseTokens
