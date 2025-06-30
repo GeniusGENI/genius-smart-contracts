@@ -1465,10 +1465,21 @@ contract Vault is GeniusCore, WeightedByGenius {
                 uint256 premium
                     = creditPremium(currentGeniusDay() - param.startDay);
 
+                LibGenius.MinerStorage memory miner
+                    = _v2miners.minerStorage(param.owner, param.minerKey);
+                
+                uint256 weight = _v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT);
+
+                if (weight == 0) {
+                    weight = 1;
+                }
+
+
+
                 // Overflow not possible.
                 // Max Unlocked --> ~128 bits
                 // * PHI_2_POW_2 * 4900 / 36000 --> ~217.25 bits
-                remainsInVault = unlocked * premium / PHI_PRECISION;
+                remainsInVault = unlocked * (premium * PHI_PRECISION / weight) / PHI_PRECISION;
 
                 // If no tokens remain in the fault, then this is a very small
                 // GENI amount being settled!  Do not revert, as done with the
