@@ -5,7 +5,7 @@ const {deployAllContracts} = require('../../utils/deployment');
 
 describe("Settlement",  () => {
 
-  let snapshotId;
+  let snapshotId, minerKey;
 
   before(async () => {
     ({ contracts, Dai } = await deployAllContracts({verbose: true}));
@@ -52,7 +52,11 @@ describe("Settlement",  () => {
 
     let comments = ethers.utils.formatBytes32String("hello");
 
-    await vaultV2.connect(minerOwner).issueGeniusCredit(minerParams, comments);
+    const tx = await vaultV2.connect(minerOwner).issueGeniusCredit(minerParams, comments);
+    const receipt = await tx.wait();
+    const event = receipt.events.find(e => e.event === "MiningCreditIssued");
+    minerKey = event.args.minerKey;
+    console.log("Miner Key: ", minerKey);
 
     await geniusV2.connect(clearingAgent).mintFree();
 
@@ -481,5 +485,38 @@ describe("Settlement",  () => {
         });
       });
     });
+  });
+
+  describe("Credit Premium Scaling By weight", function () {
+    const PHI_PRECISION = 10n**18n;
+    const MINER_SHARE_MASK_AMOUNT = 0x7ffffffffffffffffffffn;
+    const PHI_POW_2 = BigInt("2618033988749894848204586834");
+    const PHI_2_POW_2 = PHI_POW_2 * 2n;
+    const PHI_2_POW_2_DIV_100 = PHI_2_POW_2 / 100n;
+    const MAX_CREDIT_DAYS = 4900n;
+
+    async function currentGeniusDay(geniusV2) {
+      const GENIUS_LAUNCH_TIME = await geniusV2.GENIUS_LAUNCH_TIME();
+      const tempo = await geniusV2.getTempo();
+      const currentBlock = await ethers.provider.getBlock('latest');
+      
+      if (tempo > 0) {
+          return Math.floor((currentBlock.timestamp - GENIUS_LAUNCH_TIME) / tempo);
+      } else {
+          return Math.floor((currentBlock.timestamp - GENIUS_LAUNCH_TIME) / 86400);
+      }
+    }
+    
+    describe("Scaling credit premium by miner's share weight", function () {
+      it("Should scale premium by miner's share weight", async () => {
+        const minerStorage = await minersV2.minerStorage(minerOwner.address, minerKey);
+        const shares = BigInt(minerStorage.share) & BigInt(MINER_SHARE_MASK_AMOUNT);
+
+        const expectedWeight = await calendarV2.shareWeight(shares);
+        console.log("Expected Weight: ", BigInt(expectedWeight));
+
+      });
+    });
+
   });
 });
