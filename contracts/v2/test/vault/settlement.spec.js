@@ -8,12 +8,14 @@ describe("Settlement",  () => {
   let snapshotId, minerKey;
 
   before(async () => {
-    ({ contracts, Dai } = await deployAllContracts({verbose: true}));
+    ({ contracts, Dai, geniusTokenAddress } = await deployAllContracts({verbose: true}));
     const signers = await ethers.getSigners();
 
     dai = Dai;
     minerOwner = signers[0];
     clearingAgent = signers[1];
+
+    console.log("miner owner: ", minerOwner);
     
     minersV2 = contracts.MinersV2.contract;
     geniusV2 = contracts.GeniusV2.contract;
@@ -59,6 +61,7 @@ describe("Settlement",  () => {
     console.log("Miner Key: ", minerKey);
 
     await geniusV2.connect(clearingAgent).mintFree();
+    await calendarV2.connect(minerOwner).setTempo(1);
 
     snapshotId = await ethers.provider.send('evm_snapshot', []);
     //this should be the last line to save blockchain state after set up
@@ -494,16 +497,36 @@ describe("Settlement",  () => {
     const PHI_2_POW_2 = PHI_POW_2 * 2n;
     const PHI_2_POW_2_DIV_100 = PHI_2_POW_2 / 100n;
     const MAX_CREDIT_DAYS = 4900n;
+    const GENIUS_LAUNCH_TIME = 1670964246n;
+    const GENIUS_PRECISION = ethers.BigNumber.from(10).pow(9);
 
-    async function currentGeniusDay(geniusV2) {
-      const GENIUS_LAUNCH_TIME = await geniusV2.GENIUS_LAUNCH_TIME();
-      const tempo = await geniusV2.getTempo();
+    function creditPremium(creditDays) {
+      // Convert to BigInt for safe arithmetic
+      const days = BigInt(creditDays);
+      
+      if (days < 361n) {
+          return PHI_2_POW_2_DIV_100;
+      } else {
+          // Cap days at MAX_CREDIT_DAYS
+          const cappedDays = days > MAX_CREDIT_DAYS ? MAX_CREDIT_DAYS : days;
+          return (PHI_2_POW_2 * cappedDays) / 36000n;
+      }
+    }
+
+    async function currentGeniusDay() {
+      const tempo = await calendarV2.getTempo();
       const currentBlock = await ethers.provider.getBlock('latest');
       
-      if (tempo > 0) {
-          return Math.floor((currentBlock.timestamp - GENIUS_LAUNCH_TIME) / tempo);
+      const timestamp = BigInt(currentBlock.timestamp);
+      const launchTime = BigInt(GENIUS_LAUNCH_TIME);
+      const secondsPerDay = 86400n;
+      
+      const timeDiff = timestamp - launchTime;
+      
+      if (tempo > 0n) {
+          return Number(timeDiff / tempo);
       } else {
-          return Math.floor((currentBlock.timestamp - GENIUS_LAUNCH_TIME) / 86400);
+          return Number(timeDiff / secondsPerDay);
       }
     }
     
@@ -511,9 +534,61 @@ describe("Settlement",  () => {
       it("Should scale premium by miner's share weight", async () => {
         const minerStorage = await minersV2.minerStorage(minerOwner.address, minerKey);
         const shares = BigInt(minerStorage.share) & BigInt(MINER_SHARE_MASK_AMOUNT);
+        const startDay = minerStorage.startDay;
+        const currentDay = await currentGeniusDay(geniusV2);
 
-        const expectedWeight = await calendarV2.shareWeight(shares);
-        console.log("Expected Weight: ", BigInt(expectedWeight));
+        const daysElapsed = currentDay - startDay;
+        const supply = await geniusV2.supply();
+        const normalSupply = supply.normal;
+
+        const packedParams = {
+          owner: minerOwner.address,
+          minerKey: minerKey,
+          benevolence: 0,
+          genius: ethers.utils.parseEther("1"),
+          beneficiary: minerOwner.address,
+          normalSupply: normalSupply,
+          unused: 0,
+          startDay: startDay,
+        };
+
+        const mc = await vaultV2.minerCredit(minerOwner.address, minerKey);
+        const cas = await vaultV2.creditAccounting(mc.collateral);
+        const redeemRate = await vaultV2._redeemRate(cas, mc.collateral);
+        const minRate = Math.min(mc.creditIssueRate, redeemRate);
+
+        const unlocked = packedParams.genius.mul(minRate).div(GENIUS_PRECISION);
+        const premium = creditPremium(daysElapsed);
+
+        const weight = await calendarV2.shareWeight(shares);
+        const effectiveWeight = weight === 0 ? 1 : weight;
+
+        const expectedRemainsInVault = unlocked.mul(premium).div(effectiveWeight);
+        const expectedReleased = unlocked.sub(expectedRemainsInVault);
+
+        await ethers.provider.send("hardhat_impersonateAccount", [geniusV2.address]);
+        const geniusTokenSigner = await ethers.getSigner(geniusV2.address);
+
+        const balanceBefore = await dai.balanceOf(minerOwner.address);
+        console.log("Genius TOken from test: ", geniusTokenSigner.address);
+
+        await ethers.provider.send("hardhat_setBalance", [
+          geniusV2.address,
+          ethers.utils.parseEther("1.0").toHexString()
+        ]);
+
+        await vaultV2.connect(geniusTokenSigner).clearGeniusCredit(packedParams);
+
+        const balanceAfter = await dai.balanceOf(minerOwner.address);
+        const actualReleased = balanceAfter.sub(balanceBefore);
+
+        const tolerance = expectedReleased.div(1000); // 0.1% tolerance
+        expect(actualReleased).to.be.closeTo(
+            expectedReleased,
+            tolerance
+        );
+
+
 
       });
     });
