@@ -1457,10 +1457,7 @@ contract Vault is GeniusCore, WeightedByGenius {
                     // Overflow not possible.  The maximum value is:
                     // = 4.444 * 10^9 * GENIUS_PRECISION (61.9 bits)
                     // * (2^96-1) (_min() forces this) --> <160 bits
-                    : netGeniusCredit
-                        * _min(
-                            mc.creditIssueRate, _redeemRate(cas, mc.collateral))
-                        / GENIUS_PRECISION;
+                    : netGeniusCredit * GENIUS_PRECISION / _min(mc.creditIssueRate, _redeemRate(cas, mc.collateral));
 
                 uint256 premium
                     = creditPremium(currentGeniusDay() - param.startDay);
@@ -1470,13 +1467,14 @@ contract Vault is GeniusCore, WeightedByGenius {
                 
                 uint256 weight = _v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT);
 
-                if (weight == 0) {
-                    weight = 1;
-                }
+                if (weight == 0) weight = 1;
+
+                //  remainsInVault = unlocked * premium / PHI_PRECISION;
                 // Overflow not possible.
                 // Max Unlocked --> ~128 bits
                 // * PHI_2_POW_2 * 4900 / 36000 --> ~217.25 bits
-                remainsInVault = unlocked * (premium * PHI_PRECISION / weight) / PHI_PRECISION;
+                uint256 premiumFraction = ((premium * PHI_PRECISION) / weight) / PHI_PRECISION;
+                remainsInVault = (unlocked * premiumFraction) / PHI_PRECISION;
 
                 // If no tokens remain in the fault, then this is a very small
                 // GENI amount being settled!  Do not revert, as done with the
