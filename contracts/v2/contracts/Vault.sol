@@ -1455,9 +1455,12 @@ contract Vault is GeniusCore, WeightedByGenius {
                 uint256 unlocked = mc.collateral == GENIUS_CONTRACT_TOKEN
                     ? netGeniusCredit
                     // Overflow not possible.  The maximum value is:
-                    // = 4.444 * 10^9 * GENIUS_PRECISION (61.9 bits)
-                    // * (2^96-1) (_min() forces this) --> <160 bits
-                    : netGeniusCredit * GENIUS_PRECISION / _min(mc.creditIssueRate, _redeemRate(cas, mc.collateral));
+                    // * (2^104-1) * 1e9 = 134 bits
+                    : (netGeniusCredit * GENIUS_PRECISION) / 
+                        _min(
+                            mc.creditIssueRate,
+                            _redeemRate(cas, mc.collateral)
+                        );
 
                 uint256 premium
                     = creditPremium(currentGeniusDay() - param.startDay);
@@ -1467,15 +1470,13 @@ contract Vault is GeniusCore, WeightedByGenius {
                 
                 uint256 weight = _v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT);
 
-                if (weight == 0) weight = 1;
-
-                //  remainsInVault = unlocked * premium / PHI_PRECISION;
                 // Overflow not possible.
-                // Max Unlocked --> ~128 bits
-                // * PHI_2_POW_2 * 4900 / 36000 --> ~217.25 bits
-                uint256 premiumFraction = ((premium * PHI_PRECISION) / weight) / PHI_PRECISION;
-                remainsInVault = (unlocked * premiumFraction) / PHI_PRECISION;
-
+                // Max Unlocked --> ~134 bits
+                // (2^134) * 5.236e27 = 1.136e68 (227 bits)
+                // 1.136e68 / 1e18 = 167 bits
+                remainsInVault = weight == 0
+                    ? unlocked * premium / PHI_PRECISION
+                    : unlocked * premium / (weight * PHI_PRECISION);
                 // If no tokens remain in the fault, then this is a very small
                 // GENI amount being settled!  Do not revert, as done with the
                 // Redeem functionality, or else that may prevent the Credit
@@ -2448,7 +2449,7 @@ contract Vault is GeniusCore, WeightedByGenius {
     function _redeemRate(
         CreditAccountingStorage memory ca,
         address token
-    ) public view returns(uint256 rate) {
+    ) internal view returns(uint256 rate) {
 // TODO: calling function (within this contract) needs to check if the token ==
 // GENIUS_CONTRACT_TOKEN !
 
