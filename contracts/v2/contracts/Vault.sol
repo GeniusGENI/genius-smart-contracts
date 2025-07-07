@@ -2603,7 +2603,7 @@ contract Vault is GeniusCore, WeightedByGenius {
      * @dev An implementation of Genius's ERC1618 "Max Supply".  This is re-
      * implemented to avoid redundant CCCs.
      */
-    function _geniusMaxSupply() internal view returns(uint256 maxSupply) {
+    function _geniusMaxSupply() public view returns(uint256 maxSupply) {
         IERC1618.SupplyAccounting memory s = _v2genius.supply();
 
         // Max Supply will now be:
@@ -2638,8 +2638,8 @@ contract Vault is GeniusCore, WeightedByGenius {
         public pure returns(uint256 max)
     {
         unchecked {
-            // 1/phi of the {_maxSupply}
-            max = _maxSupply * PHI_NPOW_1 / PHI_PRECISION + _totalSettled;
+            // phi of the {_maxSupply}
+            max = _maxSupply * PHI / PHI_PRECISION + _totalSettled;
 
             // NOTE: in 1,000 years, the maximum system credit that can be
             // issued will be less than 82 bits worth.  And therefore, we will
