@@ -1,4 +1,4 @@
-const { expect } = require("chai");
+const { expect, assert } = require("chai");
 const { ethers } = require("hardhat");
 const { MinerFlags } = require("../../utils/structures")
 const {deployAllContracts} = require('../../utils/deployment');
@@ -601,6 +601,74 @@ describe("Settlement",  () => {
             tolerance
           );
         }
+      });
+    });
+  });
+
+  describe("Credit Cap Virtual supply changes", function () {
+    const PHI = ethers.BigNumber.from("1618033988749894848204586834");
+    const PHI_PRECISION = 10n**18n;
+    const GENIUS_PRECISION = ethers.BigNumber.from(10).pow(9);
+
+    describe("Calculate cap for PHI when totalSettled=0", function () {
+      it("should calculate capacity for PHI when totalSettled = 0", async () => {
+        const ca = await vaultV2.creditAccounting(dai.address);
+        const settled = ca.settled;
+        const maxSupply = await vaultV2._geniusMaxSupply(); // make this public in the contract
+        
+        const expectedCap = (BigInt(maxSupply) * BigInt(PHI)) / BigInt(PHI_PRECISION) + BigInt(settled);
+        const expectedCapDivGeniusPrecision = BigInt(expectedCap) / BigInt(GENIUS_PRECISION);
+                                    
+        const actualCap = await vaultV2.creditCapacity(maxSupply, settled);
+    
+        expect(expectedCapDivGeniusPrecision).to.equal(actualCap);
+      });
+    });
+
+    describe("Calculating credit cap for PHI when totalSettled != 0", function () {
+      it("Should calculate cap for PHI when totalSettled != 0", async () => {
+        const caBefore = await vaultV2.creditAccounting(dai.address);
+        const availableUnsettled = caBefore.issued.sub(caBefore.settled);
+    
+        const requestedGenius = ethers.utils.parseEther("100");
+        const effectiveGenius = availableUnsettled.gt(requestedGenius)
+            ? requestedGenius
+            : availableUnsettled;
+        
+        const premiumDays = 30;
+    
+        const packedSettleGeniusCredit = {
+            beneficiary: clearingAgent.address,
+            genius: effectiveGenius,
+            token: dai.address,
+            premiumDays: premiumDays,
+            mintNft: 0,
+            unused: 0
+        };
+    
+        await vaultV2.connect(clearingAgent).settleGeniusCredit(packedSettleGeniusCredit);
+    
+        const ca = await vaultV2.creditAccounting(dai.address);
+        const settled = ca.settled;
+        const maxSupply = await vaultV2._geniusMaxSupply();
+        
+        const scaledMaxSupply = maxSupply.mul(PHI);
+        const dividedByPhiPrecision = scaledMaxSupply.div(PHI_PRECISION);
+        const dividedByGeniusPrecision = dividedByPhiPrecision.div(GENIUS_PRECISION);
+        const expectedCap = dividedByGeniusPrecision.add(settled);
+        
+        const actualCap = await vaultV2.creditCapacity(maxSupply, settled);
+    
+        console.log("maxSupply:", maxSupply.toString());
+        console.log("settled:", settled.toString());
+        console.log("scaledMaxSupply:", scaledMaxSupply.toString());
+        console.log("dividedByPhiPrecision:", dividedByPhiPrecision.toString());
+        console.log("dividedByGeniusPrecision:", dividedByGeniusPrecision.toString());
+        console.log("expectedCap:", expectedCap.toString());
+        console.log("actualCap:", actualCap.toString());
+
+        const tolerance = ethers.BigNumber.from("1000000"); // 0.000001 GENI tolerance
+        expect(actualCap).to.be.closeTo(expectedCap, tolerance);
       });
     });
   });

@@ -2603,7 +2603,7 @@ contract Vault is GeniusCore, WeightedByGenius {
      * @dev An implementation of Genius's ERC1618 "Max Supply".  This is re-
      * implemented to avoid redundant CCCs.
      */
-    function _geniusMaxSupply() public view returns(uint256 maxSupply) {
+    function _geniusMaxSupply() internal view returns(uint256 maxSupply) {
         IERC1618.SupplyAccounting memory s = _v2genius.supply();
 
         // Max Supply will now be:
