@@ -876,7 +876,10 @@ contract Auctions is GeniusCore {
         );
     }
 
-    function earlyLiquidity(uint256 index, uint256 genftId, address treasury) external {
+    function earlyLiquidity(
+        uint256 index, 
+        uint256 genftId
+    ) external {
         MinerAuctionStorage storage auction = auctionStorage[index];
 
         if (auction.endingOn == 0 || auction.owner == address(0)) {
@@ -897,88 +900,16 @@ contract Auctions is GeniusCore {
         earlyCollectStorage[auction.owner][auction.minerKey] = dist.owner;
         earlyCollectBid[auction.owner][auction.minerKey] = auction.highestBid;
 
-        auction.earlyCollect = 1; 
+        auction.earlyCollect = 1;
 
         _v2nftController.burnGenft(msg.sender, genftId);
+        
+        _v2genius.distFromExile(
+            auction.owner,
+            dist.owner,
+            dist.treasury
+        );
 
-        IERC1618.AccountingEntry[] memory journal = new IERC1618.AccountingEntry[](2);
-        IERC1618.TransferEvent[] memory txs = new IERC1618.TransferEvent[](2);
-
-        /**
-         * @dev bug in _batch for supply accounting
-         * 
-         * The current implementation of the _batch function in the Genius contract
-         * has a known issue with handling negative values for the `exiled` field:
-         * 
-         * 1. The _batch function always ADDS the absolute value of `j.exiled` to
-         *    the exiled supply, regardless of whether the value is positive or negative
-         *    in the journal entry:
-         * 
-         *    if (j.exiled != 0) {
-         *        s.exiled += _positive(j.exiled);  // Always adds absolute value
-         *    }
-         * 
-         * 2. on call the _batch will:
-         *    - Positive `exiled` value -> Should Increases exiled supply (correct) But reverts with ERC1618EntryNotBalanced
-         *    - Negative `exiled` value -> Also increases exiled supply (incorrect)
-         * 
-         * 3. This forces us to implement a workaround in the earlyLiquidity test:
-         *    - Final Exiled Supply = Initial Exiled Supply + (dist.owner + dist.treasury)
-         * 
-         * 4. The proper Genius protocol behavior should be:
-         *    - When distributing tokens from exile to normal circulation:
-         *        exiled_supply -= dist.owner + dist.treasury
-         *        normal_supply += dist.owner + dist.treasury
-         * 
-         * 5. However, due to the current _batch implementation, we are forced to:
-         *    - Use negative values in journal entries (which get converted to positive)
-         *    - Resulting in:
-         *        exiled_supply += dist.owner + dist.treasury (incorrect)
-         *        normal_supply += dist.owner + dist.treasury  (correct)
-         * 
-         * 6. This creates an accounting anomaly where:
-         *    - Tokens are essentially "duplicated" - both supplies increase
-         *    - Total supply increases by distributed_amount (violating conservation)
-         * 
-         * 7. Until this is fixed:
-         *    - Our tests must expect exiled supply to increase by the distributed amount
-         *    - This is economically incorrect but matches current implementation
-         *    - We've documented this temporary workaround in tests
-         * 
-         * 8. URGENCY: This should be prioritized as it:
-         *    - Creates artificial inflation in total supply
-         *    - Distorts GENI token economics
-         */
-
-        journal[0] = IERC1618.AccountingEntry({
-            account: auction.owner,
-            normal: int88(int256(dist.owner)),
-            mining: 0,
-            exiled: -int88(int256(dist.owner)),
-            none: 0
-        });
-
-        txs[0] = IERC1618.TransferEvent({
-            from: EXILED_ACCOUNT,
-            to: auction.owner,
-            value: dist.owner
-        });
-
-        address treasuryAddress = _treasuryCache(treasury);
-        journal[1] = IERC1618.AccountingEntry({
-            account: treasuryAddress,
-            normal: int88(int256(dist.treasury)),
-            mining: 0,
-            exiled: -int88(int256(dist.treasury)),
-            none: 0
-        });
-        txs[1] = IERC1618.TransferEvent({
-            from: EXILED_ACCOUNT,
-            to: treasuryAddress,
-            value: dist.treasury
-        });
-
-        _v2genius.batch(journal, txs);
         _v2calendar.increaseRevenue(dist.revenue);
 
         emit EarlyCollect(

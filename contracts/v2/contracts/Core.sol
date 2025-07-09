@@ -222,6 +222,12 @@ interface IGeniusAccess is IGeniusPublic {
     // Required for Rewards
     function eraPayout(address beneficiary, RewardsDist calldata dist) external;
 
+    function distFromExile(
+        address owner,
+        uint256 ownerAmount,
+        uint256 treasuryAmount
+    ) external;
+
     function eePayout(
         address minerOwner,
         uint16 benevolence,

@@ -623,27 +623,69 @@ describe("Auction", function () {
     });
 
     describe("The call to claimEarly should burn a genft", function () {
-      it("Should burn a genft on call to claimEarly", async () => {
+      it("Should burn a genft on call to earlyLiquidity", async () => {
         await expect (auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId)).to.emit(editionContractV2, "TransferSingle");
       });
     });
 
+    describe("earlyCollectStorage and earlyCollectBid updates", function () {
+      it("should set earlyCollectStorage to dist.owner amount", async function () {
+        const auctionBefore = await auctionsV2.auctionStorage(1);
+        const highestBid = auctionBefore.highestBid;
+        
+        const dist = await auctionsV2._ownerCappedDistGenius(highestBid);
+        const expectedOwnerAmount = dist.owner;
+
+        await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
+
+        const auctionAfter = await auctionsV2.auctionStorage(1);
+        const minerKey = auctionAfter.minerKey;
+
+        const storedAmount = await auctionsV2.earlyCollectStorage(
+          minerOwner.address, 
+          minerKey
+        );
+        
+        assert.equal(
+          storedAmount.toString(),
+          expectedOwnerAmount.toString(),
+          "earlyCollectStorage not set correctly"
+        );
+      });
+    });
+
+    describe("earlyCollectedBid gets set to auction.highestBid", function () {
+      it("should set earlyCollectBid to auction.highestBid", async function () {
+        const auctionBefore = await auctionsV2.auctionStorage(1);
+        const expectedBid = auctionBefore.highestBid;
+    
+        await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
+
+        const auctionAfter = await auctionsV2.auctionStorage(1);
+        const minerKey = auctionAfter.minerKey;
+
+        const storedBid = await auctionsV2.earlyCollectBid(
+          minerOwner.address, 
+          minerKey
+        );
+        
+        assert.equal(
+          storedBid.toString(),
+          expectedBid.toString(),
+          "earlyCollectBid not set correctly"
+        );
+      });
+    });
+
     describe("auction.unused must be updated correctly to reflect claimedAmount", function () {
-      it("Should update auction.unused correctly", async () => {
+      it("Should update auction.earlyCollect correctly", async () => {
         const tx = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
         await tx.wait();
 
         const auction = await auctionsV2.auctionStorage(1);
-        const unused = auction.unused;
+        const unused = auction.earlyCollect;
 
         assert.equal((unused & 1), 1);
-
-        const storedScaled = unused >> 1
-
-        const expectedClaimedAmount = (newBid * PHI_NPOW_1) / PHI_PRECISION;
-        const expectedScaled = expectedClaimedAmount / BigInt(1e9); // **** Need to handle Scaling ****
-
-        assert.equal(storedScaled, expectedScaled);
       });
     });
 

@@ -822,7 +822,7 @@ abstract contract WeightedByGenius {
 // IDEA: have the "calendar" calculate these daily population ranges??? :D  These could
 // be the SUMMARIES :D percentages??? :D
 
-    function _weight(uint256 _perc) internal pure returns(uint256 weight) {
+    function _weight(uint256 _perc) public pure returns(uint256 weight) {
 // TODO: should _perc be from 0.00 to 100.00 ? for example, the number can also
 // be 50.26
 //

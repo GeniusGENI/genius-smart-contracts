@@ -1736,6 +1736,36 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: ^-- the above can be much more DRY !
     }
 
+    function distFromExile(
+        address owner,
+        uint256 ownerAmount,
+        uint256 treasuryAmount
+    ) external {
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
+            revert EUnauthorized();
+        }
+        uint256 totalDist = ownerAmount + treasuryAmount;
+        SupplyAccounting memory s = supply();
+
+        if (s.exiled < totalDist) {
+            revert ("Genius__InsufficientExiledSupply()");
+        }
+
+        unchecked {
+            s.exiled -= totalDist;
+            s.normal += totalDist;
+        }
+
+        _checkOverflow(s);
+        _saveSupply(s);
+
+        _balances[owner] += ownerAmount;
+        _balances[treasury] += treasuryAmount;
+
+        emit Transfer(EXILED_ACCOUNT, owner, ownerAmount);
+        emit Transfer(EXILED_ACCOUNT, treasury, treasuryAmount);
+    }
+
     /***************************************************************************
      *
      *
