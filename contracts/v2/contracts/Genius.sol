@@ -1748,7 +1748,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         SupplyAccounting memory s = supply();
 
         if (s.exiled < totalDist) {
-            revert ("Genius__InsufficientExiledSupply()");
+            revert Genius__InsufficientExiledSupply();
         }
 
         unchecked {

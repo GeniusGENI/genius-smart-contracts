@@ -698,21 +698,21 @@ describe("Auction", function () {
         const treasuryAddress = await geniusV2.treasury();
         const revenueStorageBefore = await calendarV2.today();
         const revenueBefore = revenueStorageBefore.revenue;
-        
+
         // Execute earlyLiquidity
-        const txResponse = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId, treasuryAddress);
+        const txResponse = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
         const txReceipt = await txResponse.wait();
 
         // Verify EarlyLiquidityClaimed event
         const claimEvent = txReceipt.events.find(e => e.event === "EarlyCollect");
         expect(claimEvent).to.exist;
-        
+
         // Verify auction state
         const auction = await auctionsV2.auctionStorage(1);
         const highestBid = auction.highestBid;
         const dist = await auctionsV2._ownerCappedDistGenius(highestBid); // Make this public in the contract
         const expectedClaimedAmount = dist.owner;
-        
+
         // Verify earlyCollect slot was updated
         const earlyCollect = auction.earlyCollect;
         assert.equal(earlyCollect, 1);
@@ -720,7 +720,7 @@ describe("Auction", function () {
         // Verify earlyCollectStorage was updated
         const earlyCollectStorageValue = await auctionsV2.earlyCollectStorage(minerOwner.address, 1);
         expect(earlyCollectStorageValue).to.equal(expectedClaimedAmount);
-        
+
         // Verify transfer event
         const transferEvents = txReceipt.events.filter(e => 
           e.address === geniusV2.address && 
@@ -736,7 +736,7 @@ describe("Auction", function () {
               totalToOwner = totalToOwner.add(ethers.BigNumber.from(event.data));
           }
         });
-        
+
         // Calculate total distributed amount (owner + treasury)
         const totalDistributed = dist.owner.add(dist.treasury);
 
@@ -745,14 +745,8 @@ describe("Auction", function () {
         const revenueStorageAfter = await calendarV2.today();
         const revenueAfter = revenueStorageAfter.revenue;
 
-        ////////////////////////////////////////////////////////////////////////////////////
-        //                                                                                //
-        //                                **IMPORTANT**                                   //
-        //                     look at the comments in earlyLiquidity                     //
-        //                                                                                //
-        ////////////////////////////////////////////////////////////////////////////////////
         expect(finalSupply.exiled).to.equal(
-            initialSupply.exiled.add(totalDistributed)
+            initialSupply.exiled.sub(totalDistributed)
         );
         expect(finalSupply.normal).to.equal(
             initialSupply.normal.add(totalDistributed)
@@ -774,7 +768,7 @@ describe("Auction", function () {
       it("Should not increase owner's balance after early claim", async () => {
         const treasuryAddress = await geniusV2.treasury();
 
-        const txResponse = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId, treasuryAddress);
+        const txResponse = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
         await txResponse.wait();
         const preOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
 

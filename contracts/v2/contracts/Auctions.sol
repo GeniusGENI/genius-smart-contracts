@@ -682,6 +682,7 @@ contract Auctions is GeniusCore {
             msg.sender, uint80(_bid), auction.endingOn);
     }
 
+
     /**
      * @dev When there are bidders and the Auction's time has run out, the Miner
      * can be transferred to the winner.
@@ -752,44 +753,51 @@ contract Auctions is GeniusCore {
 // Transfer Option 2: set a Rewards Beneficiary
 // Transfer Option 3: set a Co-Access account for the Miner
         }
+        // Since we are beyond the first day, anyone is allowed to transfer
 
         // STEP 3: calculate and distribute the auction's winnings
-        OwnerCappedDistGenius memory dist;
-        uint128 revenueToRecord = 0;
-            // = _ownerCappedDistGenius(auction.highestBid);
-    if (auction.earlyCollect & 1 == 1) {
-        // Retrieve early claim details
-        uint256 earlyClaimedAmount = earlyCollectStorage[auction.owner][auction.minerKey];
-        uint256 earlyClaimBid = earlyCollectBid[auction.owner][auction.minerKey];
-        delete earlyCollectStorage[auction.owner][auction.minerKey];
+        OwnerCappedDistGenius memory distFinal
+            = _ownerCappedDistGenius(auction.highestBid);
 
-        // Calculate excess safely
-        uint256 excess = auction.highestBid > earlyClaimBid 
-            ? auction.highestBid - earlyClaimBid 
-            : 0;
-        
-        // Owner gets NOTHING in transfer (already claimed)
-        dist.owner = 0;
+        uint256 ownerAmount;
+        uint256 treasuryAmount;
+        uint256 revenueAmount;
 
-        if (excess > 0) {
-            dist.treasury = (excess * PHI_NPOW_2) / PHI_PRECISION;
-            uint256 toMiners = (excess * PHI_NPOW_1) / PHI_PRECISION;
+        if (auction.earlyCollect & 1 == 1) {
+            // Retrieve early claim details
+            uint256 earlyOwner = earlyCollectStorage[auction.owner][auction.minerKey];
+            uint256 earlyBid = earlyCollectBid[auction.owner][auction.minerKey];
             
-            // CORRECT: Remainder stays in exile, not distributed
-            dist.revenue = toMiners;
-            revenueToRecord = uint128(toMiners);
+            // Calculate early distribution
+            OwnerCappedDistGenius memory distEarly = 
+                _ownerCappedDistGenius(earlyBid);
+
+            // Calculate remaining amounts to distribute
+            ownerAmount = distFinal.owner - distEarly.owner;
+            treasuryAmount = distFinal.treasury - distEarly.treasury;
+            revenueAmount = distFinal.revenue - distEarly.revenue;
+            
+            // Clean up storage
+            delete earlyCollectStorage[auction.owner][auction.minerKey];
+            delete earlyCollectBid[auction.owner][auction.minerKey];
         } 
         else {
-            dist = _ownerCappedDistGenius(auction.highestBid);
-            // Owner gets nothing regardless of calculation
-            dist.owner = 0;
-            revenueToRecord = uint128(dist.revenue);
+            // Use full distribution amounts
+            ownerAmount = distFinal.owner;
+            treasuryAmount = distFinal.treasury;
+            revenueAmount = distFinal.revenue;
         }
-    } 
-    else {
-        dist = _ownerCappedDistGenius(auction.highestBid);
-        revenueToRecord = uint128(dist.revenue);
-    }
+
+        // Distribute remaining amounts if any
+        if (ownerAmount > 0 || treasuryAmount > 0) {
+            // Use distFromExile for the actual distribution
+            _v2genius.distFromExile(
+                auction.owner,
+                ownerAmount,
+                treasuryAmount
+            );
+        }
+
 // TODO: this is the net amount to be removed from the exiled supply
 
         // NOTE: Since the supply is coming *from* the Exiled Supply, the net
@@ -799,49 +807,12 @@ contract Auctions is GeniusCore {
 // NOTE: we may be able to just ignore this...
 //        dist.exile = dist.owner + dist.treasury - dist.exile;
 
-        // STEP 3A: Release tokens to the prior owner
-        IERC1618.AccountingEntry[] memory journal
-            = new IGeniusAccess.AccountingEntry[](2);
-        IERC1618.TransferEvent[] memory txs
-            = new IGeniusAccess.TransferEvent[](2);
-
-        console.log("Dist owner ",dist.owner);
-        journal[0] = IERC1618.AccountingEntry({
-            account: auction.owner,
-            normal: int88(int(dist.owner)),
-            mining: 0,
-            exiled: -int88(int(dist.owner)),
-            none: 0
-        });
-
-        txs[0] = IERC1618.TransferEvent({
-            from: EXILED_ACCOUNT,
-            to: auction.owner,
-            value: dist.owner
-        });
-
-        // STEP 3B: Release tokens to the treasury
-        address cachet = _treasuryCache(treasury);
-        journal[1] = IERC1618.AccountingEntry({
-            account: cachet,
-            normal: int88(int(dist.treasury)),
-            mining: 0,
-            exiled: -int88(int(dist.treasury)),
-            none: 0
-        });
-
-        txs[1] = IERC1618.TransferEvent({
-            from: EXILED_ACCOUNT,
-            to: cachet,
-            value: dist.treasury
-        });
-
-        // STEP 3C: Batch the transactions
-        _v2genius.batch(journal, txs);
 
         // STEP 3D: Increment the Genius economy's extra revenue for the day :)
 // TODO: we may change the location of the daily revenue to help gas costs...
-        _v2calendar.increaseRevenue(revenueToRecord);
+        if (revenueAmount > 0) {
+            _v2calendar.increaseRevenue(revenueAmount);
+        }
 
         // STEP 4: remove this Miner from the auctions listing
         _removeAuction(index, auctionStorage.length);
@@ -871,8 +842,8 @@ contract Auctions is GeniusCore {
             ),
 
             auction.highestBid,
-            uint80(dist.owner),
-            uint80(dist.revenue)
+            uint80(distFinal.owner),
+            uint80(distFinal.revenue)
         );
     }
 
@@ -881,6 +852,7 @@ contract Auctions is GeniusCore {
         uint256 genftId
     ) external {
         MinerAuctionStorage storage auction = auctionStorage[index];
+        //New
 
         if (auction.endingOn == 0 || auction.owner == address(0)) {
             revert EInvalidAuction();

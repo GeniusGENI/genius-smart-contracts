@@ -181,6 +181,7 @@ error EClaimNotReady();
 error EClaimExpired();
 error ENotEnoughWeight();
 error Auctions__OwnerAlreadyClaimed();
+error Genius__InsufficientExiledSupply();
 
 //error ESaltIsZero();
 //error EEditionAddress();
