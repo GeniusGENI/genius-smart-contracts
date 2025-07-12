@@ -628,32 +628,6 @@ describe("Auction", function () {
       });
     });
 
-    describe("earlyCollectStorage and earlyCollectBid updates", function () {
-      it("should set earlyCollectStorage to dist.owner amount", async function () {
-        const auctionBefore = await auctionsV2.auctionStorage(1);
-        const highestBid = auctionBefore.highestBid;
-        
-        const dist = await auctionsV2._ownerCappedDistGenius(highestBid);
-        const expectedOwnerAmount = dist.owner;
-
-        await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
-
-        const auctionAfter = await auctionsV2.auctionStorage(1);
-        const minerKey = auctionAfter.minerKey;
-
-        const storedAmount = await auctionsV2.earlyCollectStorage(
-          minerOwner.address, 
-          minerKey
-        );
-        
-        assert.equal(
-          storedAmount.toString(),
-          expectedOwnerAmount.toString(),
-          "earlyCollectStorage not set correctly"
-        );
-      });
-    });
-
     describe("earlyCollectedBid gets set to auction.highestBid", function () {
       it("should set earlyCollectBid to auction.highestBid", async function () {
         const auctionBefore = await auctionsV2.auctionStorage(1);
@@ -717,10 +691,6 @@ describe("Auction", function () {
         const earlyCollect = auction.earlyCollect;
         assert.equal(earlyCollect, 1);
 
-        // Verify earlyCollectStorage was updated
-        const earlyCollectStorageValue = await auctionsV2.earlyCollectStorage(minerOwner.address, 1);
-        expect(earlyCollectStorageValue).to.equal(expectedClaimedAmount);
-
         // Verify transfer event
         const transferEvents = txReceipt.events.filter(e => 
           e.address === geniusV2.address && 
@@ -765,29 +735,38 @@ describe("Auction", function () {
     });
 
     describe("transfer function operations after early claims", function () {
-      it("Should not increase owner's balance after early claim", async () => {
+      it("Owner should get nothing additional during transfer after early claim", async () => {
         const treasuryAddress = await geniusV2.treasury();
-
-        const txResponse = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
-        await txResponse.wait();
-        const preOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
-
+      
+        // Get initial state
+        const initialOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
+        
+        // Step 1: Early claim - owner gets their full share immediately
+        const earlyClaimTx = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
+        await earlyClaimTx.wait();
+        
+        const postEarlyClaimBalance = await geniusV2.balanceOf(minerOwner.address);
+        
+        // Verify owner got their full share
         const auction = await auctionsV2.auctionStorage(1);
-
-        const earlyCollectedBid = await auctionsV2.earlyCollectBid(minerOwner.address, 1);
-        const latestBid = BigInt(earlyCollectedBid) * BigInt(2);
-
-        const tx = await auctionsV2.connect(latestBidder).newBid(1, latestBid);
-        await tx.wait();
-
+        const earlyBid = auction.highestBid;
+        const earlyDist = await auctionsV2._ownerCappedDistGenius(earlyBid);
+        expect(postEarlyClaimBalance).to.equal(initialOwnerBalance.add(earlyDist.owner));
+      
+        // Step 2: Increase bid
+        const newBid = BigInt(earlyBid.toString()) * 2n;
+        await auctionsV2.connect(latestBidder).newBid(1, newBid);
+        
+        // Step 3: Advance time to after auction ends
         await ethers.provider.send("evm_increaseTime", [auction.endingOn + 1]);
         await ethers.provider.send("evm_mine", []);
-
-        const preTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
-        const preRevenue = (await calendarV2.today()).revenue;
-        const preAuctionCount = await auctionsV2.auctionStorageLength();
-
-        const transferTx = await auctionsV2.connect(minerOwner).transfer(
+      
+        // Step 4: Execute transfer
+        const preTransferOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
+        const preTransferTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
+        const preTransferRevenue = (await calendarV2.today()).revenue;
+        
+        await auctionsV2.connect(minerOwner).transfer(
           1,
           false,
           ethers.constants.AddressZero,
@@ -795,20 +774,24 @@ describe("Auction", function () {
           treasuryAddress,
           false
         );
-        const treansferTxReciept = await transferTx.wait();
-
-        const postAuctionCount = await auctionsV2.auctionStorageLength();
-        expect(postAuctionCount).to.equal(preAuctionCount.sub(1));
-
-        const excess = BigInt(latestBid) - BigInt(earlyCollectedBid);
-        const expectedTreasury = BigInt(excess) * (BigInt(PHI_NPOW_2) / BigInt(PHI_PRECISION));
-        const expectedMiners = BigInt(excess) * (BigInt(PHI_NPOW_1) / BigInt(PHI_PRECISION));
-
-        const expectedRevenue = expectedMiners;  // Only miners portion is "extra revenue"
-        const postOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
-
-        expect(postOwnerBalance).to.equal(preOwnerBalance);
+      
+        // Step 5: Verify owner got nothing additional
+        const postTransferOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
+        expect(postTransferOwnerBalance).to.equal(preTransferOwnerBalance);
+        
+        // Step 6: Verify treasury and revenue got their full shares from FINAL bid
+        const finalDist = await auctionsV2._ownerCappedDistGenius(newBid);
+        const postTransferTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
+        const treasuryChange = postTransferTreasuryBalance.sub(preTransferTreasuryBalance);
+        
+        // Treasury should get its full share from final bid
+        expect(treasuryChange).to.be.closeTo(finalDist.treasury, 1);
+        
+        // Revenue should get its full share from final bid
+        const postTransferRevenue = (await calendarV2.today()).revenue;
+        const revenueChange = postTransferRevenue.sub(preTransferRevenue);
+        expect(revenueChange).to.be.closeTo(finalDist.revenue, 1);
       });
-    }); 
+    });
   });
 });

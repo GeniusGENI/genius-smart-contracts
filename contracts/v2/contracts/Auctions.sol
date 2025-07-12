@@ -234,7 +234,6 @@ contract Auctions is GeniusCore {
     // trusteePermit[minerOwner][minerKey] = timestamp of when that trustee's
     // permission expires.
     mapping(address => mapping(uint256 => uint256)) public trusteePermit;
-    mapping(address => mapping(uint256 => uint256)) public earlyCollectStorage;
     mapping(address => mapping(uint256 => uint256)) public earlyCollectBid;
 
     /**
@@ -705,6 +704,7 @@ contract Auctions is GeniusCore {
 // the whole 'permit' thing?
     function transfer(
         uint256 index,
+// TODO: Do we need these params and what for?
         bool ruAccess,
         address acct,
 // TODO: not using `beneficiary` yet...implement it!
@@ -765,20 +765,18 @@ contract Auctions is GeniusCore {
 
         if (auction.earlyCollect & 1 == 1) {
             // Retrieve early claim details
-            uint256 earlyOwner = earlyCollectStorage[auction.owner][auction.minerKey];
             uint256 earlyBid = earlyCollectBid[auction.owner][auction.minerKey];
             
             // Calculate early distribution
             OwnerCappedDistGenius memory distEarly = 
                 _ownerCappedDistGenius(earlyBid);
 
-            // Calculate remaining amounts to distribute
-            ownerAmount = distFinal.owner - distEarly.owner;
-            treasuryAmount = distFinal.treasury - distEarly.treasury;
-            revenueAmount = distFinal.revenue - distEarly.revenue;
+            unchecked {
+                ownerAmount = distFinal.owner - _min(distFinal.owner, distEarly.owner);
+                treasuryAmount = distFinal.treasury - _min(distFinal.treasury, distEarly.treasury);
+                revenueAmount = distFinal.revenue - _min(distFinal.revenue, distEarly.revenue);
+            }
             
-            // Clean up storage
-            delete earlyCollectStorage[auction.owner][auction.minerKey];
             delete earlyCollectBid[auction.owner][auction.minerKey];
         } 
         else {
@@ -869,7 +867,6 @@ contract Auctions is GeniusCore {
         OwnerCappedDistGenius memory dist = 
             _ownerCappedDistGenius(auction.highestBid);
 
-        earlyCollectStorage[auction.owner][auction.minerKey] = dist.owner;
         earlyCollectBid[auction.owner][auction.minerKey] = auction.highestBid;
 
         auction.earlyCollect = 1;
