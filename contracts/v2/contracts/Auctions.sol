@@ -951,20 +951,20 @@ contract Auctions is GeniusCore {
         // Overflow not possible since amount is capped in the calling function
         // (maxvalue = 2^104-1 * 10^27 = ~193 bits
         unchecked {
-            uint256 phiNpow1 = amount * PHI_NPOW_1;
-            uint256 phiNpow4 = amount * PHI_NPOW_4;
+            uint256 ownerAmount = (amount * PHI_NPOW_1) / PHI_PRECISION;
+            uint256 treasuryAmount = (amount * PHI_NPOW_4) / PHI_PRECISION;
 
 // TODO: gas optimization
 // Convert this to the the OWNER receiving the bias atomic unit (currently, Revenue
 // receives any extra unit).
             dist = OwnerCappedDistGenius({
-                owner: phiNpow1 / PHI_PRECISION,
-                exile: phiNpow1 / PHI_PRECISION,
-                treasury: phiNpow4 / PHI_PRECISION,
+                owner: ownerAmount,
+                exile: ownerAmount,
+                treasury: treasuryAmount,
                 // Prioritize `revenue` by giving it the remainder, which will
                 // be a number slightly larger than its proper share, due to
                 // non-floating numbers in solidity.
-                revenue: amount - ((phiNpow1 << 1) + phiNpow4) / PHI_PRECISION
+                revenue: amount - ownerAmount - treasuryAmount
             });
         }
     }

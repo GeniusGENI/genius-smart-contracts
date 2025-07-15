@@ -1759,8 +1759,10 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         _checkOverflow(s);
         _saveSupply(s);
 
-        _balances[owner] += ownerAmount;
-        _balances[treasury] += treasuryAmount;
+        unchecked {
+            _balances[owner] += ownerAmount;
+            _balances[treasury] += treasuryAmount;
+        }
 
         emit Transfer(EXILED_ACCOUNT, owner, ownerAmount);
         emit Transfer(EXILED_ACCOUNT, treasury, treasuryAmount);
