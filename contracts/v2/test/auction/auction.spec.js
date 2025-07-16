@@ -696,7 +696,7 @@ describe("Auction", function () {
           e.address === geniusV2.address && 
           e.topics[0] === "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
         );
-        expect(transferEvents.length).to.equal(2);
+        expect(transferEvents.length).to.equal(3);
 
         let totalToOwner = ethers.BigNumber.from(0);
 
@@ -709,6 +709,7 @@ describe("Auction", function () {
 
         // Calculate total distributed amount (owner + treasury)
         const totalDistributed = dist.owner.add(dist.treasury);
+        const netExileChange = dist.revenue.sub(totalDistributed);
 
         // Verify supply changes
         const finalSupply = await geniusV2.supply();
@@ -716,11 +717,13 @@ describe("Auction", function () {
         const revenueAfter = revenueStorageAfter.revenue;
 
         expect(finalSupply.exiled).to.equal(
-            initialSupply.exiled.sub(totalDistributed)
+            initialSupply.exiled.add(netExileChange)  // Initial + net change
         );
+
         expect(finalSupply.normal).to.equal(
-            initialSupply.normal.add(totalDistributed)
+            initialSupply.normal.add(totalDistributed).sub(dist.revenue)
         );
+
         expect(finalSupply.mining).to.equal(
             initialSupply.mining
         );
@@ -735,45 +738,52 @@ describe("Auction", function () {
     });
 
     describe("transfer function operations after early claims", function () {
-      it("Owner should get nothing additional during transfer after early claim", async () => {
+      it("Owner should get remaining share during transfer after early claim", async () => {
         const treasuryAddress = await geniusV2.treasury();
       
         // Get initial state
         const initialOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
+        const initialSupply = await geniusV2.supply();
         
-        // Step 1: Early claim - owner gets their full share immediately
+        // Step 1: Early claim
         const earlyClaimTx = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
         await earlyClaimTx.wait();
-
-        const earlyDist = await auctionsV2.earlyCollectDist(
-          minerOwner.address,
-          1 // miner key
-        );
+    
+        // Get stored early distribution
+        const auctionBefore = await auctionsV2.auctionStorage(1);
+        const minerKey = auctionBefore.minerKey;
+        const earlyDist = await auctionsV2.earlyCollectBid(minerOwner.address, minerKey);
         
-        const earlyBid = (await auctionsV2.auctionStorage(auctionIndex)).highestBid;
-
-        newBid = earlyBid.mul(2);
-        const bidAfterEarlyClaim = await auctionsV2.connect(latestBidder).newBid(auctionIndex, newBid);
+        // Get auction state after early claim
+        const auctionAfter = await auctionsV2.auctionStorage(1);
+        const earlyBid = auctionAfter.highestBid;
+    
+        // Increase bid
+        const newBid = earlyBid.mul(2);
+        const bidAfterEarlyClaim = await auctionsV2.connect(latestBidder).newBid(1, newBid);
         await bidAfterEarlyClaim.wait();
-
+    
+        // Record pre-transfer state
         const preTransferOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
         const preTransferTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
         const preTransferRevenue = (await calendarV2.today()).revenue;
-
-        await ethers.provider.send("evm_increaseTime", [(await auctionsV2.auctionStorage(auctionIndex)).endingOn + 1]);
+        const preTransferSupply = await geniusV2.supply();
+    
+        // Advance time
+        await ethers.provider.send("evm_increaseTime", [auctionAfter.endingOn + 1]);
         await ethers.provider.send("evm_mine", []);
-
-        const zeroAddr = ethers.constants.AddressZero;
+    
+        // Execute transfer (without treasury parameter)
         const transferTx = await auctionsV2.connect(minerOwner).transfer(
-          auctionIndex, 
+          1, 
           false, 
-          zeroAddr, 
-          zeroAddr, 
-          treasuryAddress, 
+          ethers.constants.AddressZero, 
+          ethers.constants.AddressZero,
           false
         );
         await transferTx.wait();
-
+    
+        // Calculate balance changes
         const postTransferOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
         const ownerBalanceChange = postTransferOwnerBalance.sub(preTransferOwnerBalance);
         
@@ -782,16 +792,33 @@ describe("Auction", function () {
         
         const postTransferRevenue = (await calendarV2.today()).revenue;
         const revenueChange = postTransferRevenue.sub(preTransferRevenue);
-
+        
+        const postTransferSupply = await geniusV2.supply();
+    
+        // Get final distribution
         const finalDist = await auctionsV2._ownerCappedDistGenius(newBid);
-
+    
+        // Calculate expected changes
         const expectedOwnerChange = finalDist.owner.sub(earlyDist.ownerAmount);
         const expectedTreasuryChange = finalDist.treasury.sub(earlyDist.treasuryAmount);
         const expectedRevenueChange = finalDist.revenue.sub(earlyDist.revenueAmount);
-
-        // expect(ownerBalanceChange).to.be.closeTo(expectedOwnerChange, 1);
+    
+        // Calculate expected supply changes
+        const netExileChange = expectedRevenueChange.sub(expectedOwnerChange.add(expectedTreasuryChange));
+        const expectedExiled = preTransferSupply.exiled.add(netExileChange);
+        const expectedNormal = preTransferSupply.normal
+          .add(expectedOwnerChange)
+          .add(expectedTreasuryChange)
+          .sub(expectedRevenueChange);
+    
+        // Assert balance changes
+        expect(ownerBalanceChange).to.be.closeTo(expectedOwnerChange, 1);
         expect(treasuryChange).to.be.closeTo(expectedTreasuryChange, 1);
         expect(revenueChange).to.be.closeTo(expectedRevenueChange, 1);
+        
+        // Assert supply changes
+        expect(postTransferSupply.exiled).to.be.closeTo(expectedExiled, 1);
+        expect(postTransferSupply.normal).to.be.closeTo(expectedNormal, 1);
       });
     });
   });

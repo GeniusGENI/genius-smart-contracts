@@ -776,6 +776,10 @@ contract Auctions is GeniusCore {
                 treasuryAmount = distFinal.treasury - _min(distFinal.treasury, distEarly.treasury);
                 revenueAmount = distFinal.revenue - _min(distFinal.revenue, distEarly.revenue);
             }
+
+            console.log("ownerAmount: ", ownerAmount);
+            console.log("treasuryAmount: ", treasuryAmount);
+            console.log("revenueAmount: ", revenueAmount);
             
             delete earlyCollectBid[auction.owner][auction.minerKey];
         } 
@@ -789,10 +793,11 @@ contract Auctions is GeniusCore {
         // Distribute remaining amounts if any
         if (ownerAmount > 0 || treasuryAmount > 0) {
             // Use distFromExile for the actual distribution
-            _v2genius.distFromExile(
+            _v2genius.handleAuctionDistribution(
                 auction.owner,
                 ownerAmount,
-                treasuryAmount
+                treasuryAmount,
+                revenueAmount
             );
         }
 
@@ -873,11 +878,16 @@ contract Auctions is GeniusCore {
 
         _v2nftController.burnGenft(msg.sender, genftId);
         
-        _v2genius.distFromExile(
+        _v2genius.handleAuctionDistribution(
             auction.owner,
             dist.owner,
-            dist.treasury
+            dist.treasury,
+            dist.revenue
         );
+
+        console.log("dist.owner: ", dist.owner);
+        console.log("dist.treasury: ", dist.treasury);
+        console.log("dist.revenue: ", dist.revenue);
 
         _v2calendar.increaseRevenue(dist.revenue);
 

@@ -1736,36 +1736,60 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 // TODO: ^-- the above can be much more DRY !
     }
 
-    function distFromExile(
+    function handleAuctionDistribution(
         address owner,
         uint256 ownerAmount,
-        uint256 treasuryAmount
+        uint256 treasuryAmount,
+        uint256 revenueAmount
     ) external {
+// TODO: optimizations
         if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
             revert EUnauthorized();
         }
-        uint256 totalDist = ownerAmount + treasuryAmount;
+        
         SupplyAccounting memory s = supply();
-
+        uint256 totalDist = ownerAmount + treasuryAmount;
+        
+        // 1. Handle owner/treasury distribution from exile
         if (s.exiled < totalDist) {
             revert Genius__InsufficientExiledSupply();
         }
+        
+        // // 2. Handle revenue movement to exile
+        // if (revenueAmount > 0) {
+        //     if (_balances[msg.sender] < revenueAmount) {
+        //         revert Genius__InsufficientBalance();
+        //     }
+        // }
 
         unchecked {
+            // Update supply for distributions
             s.exiled -= totalDist;
             s.normal += totalDist;
+            
+            // Update supply for revenue exile
+            s.normal -= revenueAmount;
+            s.exiled += revenueAmount;
+            
+            // Update balances
+            _balances[owner] += ownerAmount;
+            _balances[treasury] += treasuryAmount;
+            _balances[msg.sender] -= revenueAmount;
         }
 
         _checkOverflow(s);
         _saveSupply(s);
 
-        unchecked {
-            _balances[owner] += ownerAmount;
-            _balances[treasury] += treasuryAmount;
+        // Emit transfer events
+        if (ownerAmount > 0) {
+            emit Transfer(EXILED_ACCOUNT, owner, ownerAmount);
         }
-
-        emit Transfer(EXILED_ACCOUNT, owner, ownerAmount);
-        emit Transfer(EXILED_ACCOUNT, treasury, treasuryAmount);
+        if (treasuryAmount > 0) {
+            emit Transfer(EXILED_ACCOUNT, treasury, treasuryAmount);
+        }
+        if (revenueAmount > 0) {
+            emit Transfer(msg.sender, EXILED_ACCOUNT, revenueAmount);
+        }
     }
 
     /***************************************************************************

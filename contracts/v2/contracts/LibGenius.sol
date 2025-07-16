@@ -68,6 +68,7 @@ error EGeniusSettlementTooSmall();
 error ERefundNotExpired();
 error EInvalidRefund();
 error ECannotRedeemForGenius();
+error Genius__InsufficientExiledSupply();
 
 // DEPRECATED: we will allow the owner to be the first bid.  We just won't allow
 // people to bid twice in a row... (increases the chances of totalBids overflowing,
@@ -181,7 +182,6 @@ error EClaimNotReady();
 error EClaimExpired();
 error ENotEnoughWeight();
 error Auctions__OwnerAlreadyClaimed();
-error Genius__InsufficientExiledSupply();
 
 //error ESaltIsZero();
 //error EEditionAddress();
