@@ -772,9 +772,9 @@ contract Auctions is GeniusCore {
                 _ownerCappedDistGenius(earlyBid);
 
             unchecked {
-                ownerAmount = distFinal.owner - _min(distFinal.owner, distEarly.owner);
-                treasuryAmount = distFinal.treasury - _min(distFinal.treasury, distEarly.treasury);
-                revenueAmount = distFinal.revenue - _min(distFinal.revenue, distEarly.revenue);
+                ownerAmount = distFinal.owner - distEarly.owner;
+                treasuryAmount = distFinal.treasury - distEarly.treasury;
+                revenueAmount = distFinal.revenue - distEarly.revenue;
             }
 
             console.log("ownerAmount: ", ownerAmount);
@@ -791,7 +791,7 @@ contract Auctions is GeniusCore {
         }
 
         // Distribute remaining amounts if any
-        if (ownerAmount > 0 || treasuryAmount > 0) {
+        if (ownerAmount > 0 || treasuryAmount > 0 || revenueAmount > 0) {
             // Use distFromExile for the actual distribution
             _v2genius.handleAuctionDistribution(
                 auction.owner,
@@ -889,7 +889,7 @@ contract Auctions is GeniusCore {
         console.log("dist.treasury: ", dist.treasury);
         console.log("dist.revenue: ", dist.revenue);
 
-        _v2calendar.increaseRevenue(dist.revenue);
+        // _v2calendar.increaseRevenue(dist.revenue); // prevent double revenue record
 
         emit EarlyCollect(
             auction.owner,
