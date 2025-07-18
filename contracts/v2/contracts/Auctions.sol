@@ -758,7 +758,7 @@ contract Auctions is GeniusCore {
         uint256 ownerAmount;
         uint256 treasuryAmount;
         uint256 revenueAmount;
-        if (auction.earlyCollect & 1 == 1) {
+        if (auction.earlyCollect == 1) {
             // Retrieve early claim details
             uint256 earlyBid = earlyCollectBid[auction.owner][auction.minerKey];
             
@@ -856,7 +856,7 @@ contract Auctions is GeniusCore {
             revert EUnauthorized();
         }
         
-        if (auction.earlyCollect & 1 == 1) {
+        if (auction.earlyCollect == 1) {
             revert Auctions__OwnerAlreadyClaimed();
         }
 
@@ -934,7 +934,7 @@ contract Auctions is GeniusCore {
      */
 // TODO: move to Lib Genius
     function _ownerCappedDistGenius(uint256 amount)
-        internal pure returns(OwnerCappedDistGenius memory dist)
+        public pure returns(OwnerCappedDistGenius memory dist)
     {
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
