@@ -68,6 +68,7 @@ error EGeniusSettlementTooSmall();
 error ERefundNotExpired();
 error EInvalidRefund();
 error ECannotRedeemForGenius();
+error Auctions__OwnerAlreadyClaimed();
 error Genius__InsufficientExiledSupply();
 
 // DEPRECATED: we will allow the owner to be the first bid.  We just won't allow
@@ -181,7 +182,6 @@ error EAlreadyClaimed();
 error EClaimNotReady();
 error EClaimExpired();
 error ENotEnoughWeight();
-error Auctions__OwnerAlreadyClaimed();
 
 //error ESaltIsZero();
 //error EEditionAddress();

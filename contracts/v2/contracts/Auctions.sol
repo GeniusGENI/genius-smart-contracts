@@ -3,7 +3,6 @@
 // Genius (C) 2022-2024. All Rights Reserved.
 pragma solidity 0.8.26;
 import "./Core.sol";
-import "./helpers/Console.sol";
 
 /*******************************************************************************
  *
@@ -155,7 +154,6 @@ contract Auctions is GeniusCore {
         uint256 amount,
         uint256 auctionIndex
     );
-
     /***************************************************************************
      *
      *
@@ -681,7 +679,6 @@ contract Auctions is GeniusCore {
             msg.sender, uint80(_bid), auction.endingOn);
     }
 
-
     /**
      * @dev When there are bidders and the Auction's time has run out, the Miner
      * can be transferred to the winner.
@@ -704,7 +701,6 @@ contract Auctions is GeniusCore {
 // the whole 'permit' thing?
     function transfer(
         uint256 index,
-// TODO: Do we need these params and what for?
         bool ruAccess,
         address acct,
 // TODO: not using `beneficiary` yet...implement it!
@@ -762,7 +758,6 @@ contract Auctions is GeniusCore {
         uint256 ownerAmount;
         uint256 treasuryAmount;
         uint256 revenueAmount;
-
         if (auction.earlyCollect & 1 == 1) {
             // Retrieve early claim details
             uint256 earlyBid = earlyCollectBid[auction.owner][auction.minerKey];
@@ -776,11 +771,6 @@ contract Auctions is GeniusCore {
                 treasuryAmount = distFinal.treasury - distEarly.treasury;
                 revenueAmount = distFinal.revenue - distEarly.revenue;
             }
-
-            console.log("ownerAmount: ", ownerAmount);
-            console.log("treasuryAmount: ", treasuryAmount);
-            console.log("revenueAmount: ", revenueAmount);
-            
             delete earlyCollectBid[auction.owner][auction.minerKey];
         } 
         else {
@@ -800,7 +790,6 @@ contract Auctions is GeniusCore {
                 revenueAmount
             );
         }
-
 // TODO: this is the net amount to be removed from the exiled supply
 
         // NOTE: Since the supply is coming *from* the Exiled Supply, the net
@@ -813,9 +802,7 @@ contract Auctions is GeniusCore {
 
         // STEP 3D: Increment the Genius economy's extra revenue for the day :)
 // TODO: we may change the location of the daily revenue to help gas costs...
-        if (revenueAmount > 0) {
-            _v2calendar.increaseRevenue(revenueAmount);
-        }
+        _v2calendar.increaseRevenue(revenueAmount);
 
         // STEP 4: remove this Miner from the auctions listing
         _removeAuction(index, auctionStorage.length);
@@ -850,6 +837,11 @@ contract Auctions is GeniusCore {
         );
     }
 
+    /**
+     * @dev allows miner owner to claim their liquidity early on by bearing the extra gas
+     * for changes in earlyCollectBid mapping and additional dist calculations in transfer
+     * function.
+     */
     function earlyLiquidity(
         uint256 index, 
         uint256 genftId
@@ -884,12 +876,6 @@ contract Auctions is GeniusCore {
             dist.treasury,
             dist.revenue
         );
-
-        console.log("dist.owner: ", dist.owner);
-        console.log("dist.treasury: ", dist.treasury);
-        console.log("dist.revenue: ", dist.revenue);
-
-        // _v2calendar.increaseRevenue(dist.revenue); // prevent double revenue record
 
         emit EarlyCollect(
             auction.owner,
@@ -949,7 +935,7 @@ contract Auctions is GeniusCore {
      */
 // TODO: move to Lib Genius
     function _ownerCappedDistGenius(uint256 amount)
-        public pure returns(OwnerCappedDistGenius memory dist)
+        internal pure returns(OwnerCappedDistGenius memory dist)
     {
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;

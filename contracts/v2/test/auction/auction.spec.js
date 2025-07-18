@@ -32,7 +32,12 @@ describe("Auction", function () {
     geniusV2 = contracts.GeniusV2.contract;
     auctionsV2 = contracts.AuctionHouseV2.contract;
     editionContractV2 = contracts.Editions.contract;
-    [minerOwner, bidder, newBidder, latestBidder] = await ethers.getSigners();
+    [minerOwner, bidder, newBidder, latestBidder, treasuryAccount] = await ethers.getSigners();
+
+    // First account in hardhat node is minerOwner so it is being set as the OA Grantor in deployment.js
+    const changeTreasuryTx = await geniusV2.connect(minerOwner).changeTreasury(treasuryAccount.address);
+    await changeTreasuryTx.wait();
+    console.log("\n====== Treasury Changed ======");
   });
 
   afterEach(async () => {
@@ -903,35 +908,40 @@ describe("Auction", function () {
         try {
           expect(ownerBalanceChange).to.be.closeTo(expectedOwnerChange, 1);
           console.log("Success Owner balance change matches");
-        } catch (e) {
+        } 
+        catch (e) {
           console.error("**Failed** Owner balance mismatch:", e.message);
         }
         
         try {
           expect(treasuryChange).to.be.closeTo(expectedTreasuryChange, 1);
           console.log("Success Treasury balance change matches");
-        } catch (e) {
+        } 
+        catch (e) {
           console.error("**Failed** Treasury balance mismatch:", e.message);
         }
         
         try {
           expect(revenueChange).to.be.closeTo(expectedRevenueChange, 1);
           console.log("Success Revenue change matches");
-        } catch (e) {
+        } 
+        catch (e) {
           console.error("**Failed** Revenue mismatch:", e.message);
         }
         
         try {
           expect(postTransferSupply.exiled).to.be.closeTo(expectedExiled, 1);
           console.log("Success Exiled supply matches");
-        } catch (e) {
+        } 
+        catch (e) {
           console.error("**Failed** Exiled supply mismatch:", e.message);
         }
         
         try {
           expect(postTransferSupply.normal).to.be.closeTo(expectedNormal, 1);
           console.log("Success Normal supply matches");
-        } catch (e) {
+        } 
+        catch (e) {
           console.error("**Failed** Normal supply mismatch:", e.message);
         }
         
@@ -940,7 +950,8 @@ describe("Auction", function () {
           // Auction contract should lose the revenue amount
           expect(auctionBalanceChange).to.be.closeTo(expectedRevenueChange.mul(-1), 1);
           console.log("Success Auction contract balance change matches");
-        } catch (e) {
+        } 
+        catch (e) {
           console.error("**Failed** Auction contract balance mismatch:", e.message);
         }
         
