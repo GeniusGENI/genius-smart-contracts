@@ -787,7 +787,8 @@ contract Auctions is GeniusCore {
                 auction.owner,
                 ownerAmount,
                 treasuryAmount,
-                revenueAmount
+                revenueAmount,
+                true
             );
         }
 // TODO: this is the net amount to be removed from the exiled supply
@@ -873,7 +874,8 @@ contract Auctions is GeniusCore {
             auction.owner,
             dist.owner,
             dist.treasury,
-            dist.revenue
+            dist.revenue,
+            true
         );
 
         emit EarlyCollect(

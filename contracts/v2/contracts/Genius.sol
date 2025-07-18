@@ -1738,11 +1738,12 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
     function handleAuctionDistribution(
         address owner,
+        address treasuryAddress,
         uint256 ownerAmount,
         uint256 treasuryAmount,
-        uint256 revenueAmount
+        uint256 revenueAmount,
+        bool fromNormalSupply
     ) external {
-// TODO: optimizations
         if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
             revert EUnauthorized();
         }
@@ -1750,31 +1751,36 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         SupplyAccounting memory s = supply();
         uint256 totalDist = ownerAmount + treasuryAmount;
         
-        // 1. Handle owner/treasury distribution from exile
-        if (s.exiled < totalDist) {
-            revert Genius__InsufficientExiledSupply();
-        }
-        
-        // // 2. Handle revenue movement to exile
-        // if (revenueAmount > 0) {
-        //     if (_balances[msg.sender] < revenueAmount) {
-        //         revert Genius__InsufficientBalance();
-        //     }
-        // }
-
         unchecked {
-            // Update supply for distributions
-            s.exiled -= totalDist;
-            s.normal += totalDist;
-            
-            // Update supply for revenue exile
-            s.normal -= revenueAmount;
-            s.exiled += revenueAmount;
-            
-            // Update balances
-            _balances[owner] += ownerAmount;
-            _balances[treasury] += treasuryAmount;
-            _balances[msg.sender] -= revenueAmount;
+            if (fromNormalSupply) {
+                // Move owner+treasury to exile for distribution
+                s.normal -= totalDist;
+                s.exiled += totalDist;
+                
+                // Handle revenue movement to exile
+                s.normal -= revenueAmount;
+                s.exiled += revenueAmount;
+                
+                // Update balances
+                _balances[owner] += ownerAmount;
+                _balances[treasuryAddress] += treasuryAmount;
+                _balances[msg.sender] -= revenueAmount + totalDist;
+            } else {
+                // Original logic (from exile supply)
+                if (s.exiled < totalDist) {
+                    revert Genius__InsufficientExiledSupply();
+                }
+                
+                s.exiled -= totalDist;
+                s.normal += totalDist;
+                
+                s.normal -= revenueAmount;
+                s.exiled += revenueAmount;
+                
+                _balances[owner] += ownerAmount;
+                _balances[treasuryAddress] += treasuryAmount;
+                _balances[msg.sender] -= revenueAmount;
+            }
         }
 
         _checkOverflow(s);
@@ -1782,10 +1788,10 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
         // Emit transfer events
         if (ownerAmount > 0) {
-            emit Transfer(EXILED_ACCOUNT, owner, ownerAmount);
+            emit Transfer(fromNormalSupply ? msg.sender : EXILED_ACCOUNT, owner, ownerAmount);
         }
         if (treasuryAmount > 0) {
-            emit Transfer(EXILED_ACCOUNT, treasury, treasuryAmount);
+            emit Transfer(fromNormalSupply ? msg.sender : EXILED_ACCOUNT, treasuryAddress, treasuryAmount);
         }
         if (revenueAmount > 0) {
             emit Transfer(msg.sender, EXILED_ACCOUNT, revenueAmount);
