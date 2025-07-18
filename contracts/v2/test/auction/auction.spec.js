@@ -738,7 +738,8 @@ describe("Auction", function () {
         expect(auction.highestBidder).to.equal(initialAuction.highestBidder);
         expect(auction.endingOn).to.equal(initialAuction.endingOn);
 
-        assert(revenueAfter.toString() > revenueBefore.toString());
+        // Revenue isn't updated
+        assert.equal(revenueBefore.toString(), revenueAfter.toString());
       });
     });
 

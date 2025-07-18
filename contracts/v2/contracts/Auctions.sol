@@ -832,8 +832,8 @@ contract Auctions is GeniusCore {
             ),
 
             auction.highestBid,
-            uint80(distFinal.owner),
-            uint80(distFinal.revenue)
+            uint80(ownerAmount),
+            uint80(revenueAmount)
         );
     }
 
@@ -847,7 +847,6 @@ contract Auctions is GeniusCore {
         uint256 genftId
     ) external {
         MinerAuctionStorage storage auction = auctionStorage[index];
-        //New
 
         if (auction.endingOn == 0 || auction.owner == address(0)) {
             revert EInvalidAuction();
