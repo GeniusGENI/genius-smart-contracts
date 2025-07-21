@@ -1765,7 +1765,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
                 _balances[owner] += ownerAmount;
                 _balances[treasuryAddress] += treasuryAmount;
                 _balances[msg.sender] -= revenueAmount + totalDist;
-            } else {
+            } 
+            else {
                 // Original logic (from exile supply)
                 if (s.exiled < totalDist) {
                     revert Genius__InsufficientExiledSupply();

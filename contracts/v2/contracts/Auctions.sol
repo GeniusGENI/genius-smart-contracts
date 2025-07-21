@@ -548,8 +548,8 @@ contract Auctions is GeniusCore {
 // only be writing at most 1 slot (instead of 2) , sooooo?
         auctionStorage[index] = auction;
 
-        // STEP 4: exile user's GENI tokens
-        _v2genius.exile(msg.sender, auction.highestBid);
+        // STEP 4: transfer user's GENI tokens to auction's normal supply
+        _v2genius.transferFrom(msg.sender, address(this), auction.highestBid);
 
         emit AuctionFirstBid(auction.owner, auction.minerKey, msg.sender,
             auction.highestBid, auction.endingOn);
