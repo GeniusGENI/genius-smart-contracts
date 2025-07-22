@@ -1052,5 +1052,56 @@ describe("Auction", function () {
         expect(auction.endingOn).to.be.gt(0);
       });
     });
+
+    describe("newBid function with normal supply storage", function () {
+      it("Should store new bid and refund prior bidder minus fee", async () => {
+        const auctionIndex = 1;
+        const auctionAddress = auctionsV2.address;
+        
+        const initialAuction = await auctionsV2.auctionStorage(auctionIndex);
+        const initialBidAmount = initialAuction.highestBid;
+        await geniusV2.connect(bidder).approve(auctionAddress, initialBidAmount);
+        await auctionsV2.connect(bidder).firstBid(auctionIndex, initialBidAmount);
+        
+        // Calculate minimum new bid
+        const minIncrease = (BigInt(initialBidAmount) * BigInt(618)) / BigInt(1000000); // 0.0618% = 618/1,000,000
+
+        const newBid = BigInt(initialBidAmount) + BigInt(minIncrease);
+        
+        // Get pre-bid state
+        const preBidAuctionBalance = await geniusV2.balanceOf(auctionAddress);
+        const preBidNewBidderBalance = await geniusV2.balanceOf(newBidder.address);
+        const preBidFirstBidderBalance = await geniusV2.balanceOf(bidder.address);
+        const preBidSupply = await geniusV2.supply();
+        
+        // Place new bid
+        await geniusV2.connect(newBidder).approve(auctionAddress, await geniusV2.balanceOf(newBidder.address));
+        const newBidTx = await auctionsV2.connect(newBidder).newBid(auctionIndex, newBid);
+        await newBidTx.wait();
+        
+        // Get post-bid state
+        const postBidAuctionBalance = await geniusV2.balanceOf(auctionAddress);
+        const postBidNewBidderBalance = await geniusV2.balanceOf(newBidder.address);
+        const postBidFirstBidderBalance = await geniusV2.balanceOf(bidder.address);
+        const postBidSupply = await geniusV2.supply();
+        
+        // Calculate expected fee and refund
+        const fee = initialBidAmount.sub(initialBidAmount.mul(9999).div(10000).add(1));
+        const refund = initialBidAmount.sub(fee);
+        
+        // Verify balances
+        expect(postBidAuctionBalance).to.equal(
+            preBidAuctionBalance.add(newBid).sub(refund)
+        );
+        expect(postBidNewBidderBalance).to.equal(
+            preBidNewBidderBalance.sub(newBid)
+        );
+        expect(postBidFirstBidderBalance).to.equal(
+            preBidFirstBidderBalance.add(refund)
+        );
+        
+        // supply changes verification required here.
+      });
+    });
   });
 });
