@@ -1738,7 +1738,6 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
     function handleAuctionDistribution(
         address owner,
-        address treasuryAddress,
         uint256 ownerAmount,
         uint256 treasuryAmount,
         uint256 revenueAmount,
@@ -1763,7 +1762,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
                 
                 // Update balances
                 _balances[owner] += ownerAmount;
-                _balances[treasuryAddress] += treasuryAmount;
+                _balances[treasury] += treasuryAmount;
                 _balances[msg.sender] -= revenueAmount + totalDist;
             } 
             else {
@@ -1779,7 +1778,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
                 s.exiled += revenueAmount;
                 
                 _balances[owner] += ownerAmount;
-                _balances[treasuryAddress] += treasuryAmount;
+                _balances[treasury] += treasuryAmount;
                 _balances[msg.sender] -= revenueAmount;
             }
         }
@@ -1792,7 +1791,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             emit Transfer(fromNormalSupply ? msg.sender : EXILED_ACCOUNT, owner, ownerAmount);
         }
         if (treasuryAmount > 0) {
-            emit Transfer(fromNormalSupply ? msg.sender : EXILED_ACCOUNT, treasuryAddress, treasuryAmount);
+            emit Transfer(fromNormalSupply ? msg.sender : EXILED_ACCOUNT, treasury, treasuryAmount);
         }
         if (revenueAmount > 0) {
             emit Transfer(msg.sender, EXILED_ACCOUNT, revenueAmount);

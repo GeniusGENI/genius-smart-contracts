@@ -1058,15 +1058,16 @@ describe("Auction", function () {
         const auctionIndex = 1;
         const auctionAddress = auctionsV2.address;
         
+        // Place first bid
         const initialAuction = await auctionsV2.auctionStorage(auctionIndex);
         const initialBidAmount = initialAuction.highestBid;
         await geniusV2.connect(bidder).approve(auctionAddress, initialBidAmount);
         await auctionsV2.connect(bidder).firstBid(auctionIndex, initialBidAmount);
         
-        // Calculate minimum new bid
-        const minIncrease = (BigInt(initialBidAmount) * BigInt(618)) / BigInt(1000000); // 0.0618% = 618/1,000,000
-
-        const newBid = BigInt(initialBidAmount) + BigInt(minIncrease);
+        // Get auction state after first bid
+        const auctionAfterFirst = await auctionsV2.auctionStorage(auctionIndex);
+      
+        const newBid = auctionAfterFirst.highestBid.mul(2);
         
         // Get pre-bid state
         const preBidAuctionBalance = await geniusV2.balanceOf(auctionAddress);
@@ -1075,9 +1076,9 @@ describe("Auction", function () {
         const preBidSupply = await geniusV2.supply();
         
         // Place new bid
-        await geniusV2.connect(newBidder).approve(auctionAddress, await geniusV2.balanceOf(newBidder.address));
-        const newBidTx = await auctionsV2.connect(newBidder).newBid(auctionIndex, newBid);
-        await newBidTx.wait();
+        await geniusV2.connect(newBidder).approve(auctionAddress, newBid);
+        const tx = await auctionsV2.connect(newBidder).newBid(auctionIndex, newBid);
+        await tx.wait();
         
         // Get post-bid state
         const postBidAuctionBalance = await geniusV2.balanceOf(auctionAddress);
@@ -1091,16 +1092,27 @@ describe("Auction", function () {
         
         // Verify balances
         expect(postBidAuctionBalance).to.equal(
-            preBidAuctionBalance.add(newBid).sub(refund)
+            preBidAuctionBalance.add(newBid).sub(refund).sub(fee) // Include fee deduction
         );
+        
         expect(postBidNewBidderBalance).to.equal(
             preBidNewBidderBalance.sub(newBid)
         );
+        
         expect(postBidFirstBidderBalance).to.equal(
             preBidFirstBidderBalance.add(refund)
         );
         
-        // supply changes verification required here.
+        // Verify supply changes
+        expect(postBidSupply.exiled).to.equal(preBidSupply.exiled.add(fee));
+        expect(postBidSupply.normal).to.equal(preBidSupply.normal.sub(fee));
+        expect(postBidSupply.mining).to.equal(preBidSupply.mining);
+        
+        // Verify auction state
+        const auctionAfter = await auctionsV2.auctionStorage(auctionIndex);
+        expect(auctionAfter.highestBidder).to.equal(newBidder.address);
+        expect(auctionAfter.highestBid).to.equal(newBid);
+        expect(auctionAfter.totalBids).to.equal(2);
       });
     });
   });
