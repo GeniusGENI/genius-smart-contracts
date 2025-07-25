@@ -623,7 +623,7 @@ contract Auctions is GeniusCore {
         address priorBidder = auction.highestBidder;
         uint256 priorBid = auction.highestBid;
 
-        _v2genius.transferFrom(msg.sender, address(this), _bid);
+        // _v2genius.transferFrom(msg.sender, address(this), _bid);
 
         uint256 fee;
         uint256 refund;
@@ -633,11 +633,17 @@ contract Auctions is GeniusCore {
             fee = priorBid - refund;
         }
 
-        _v2genius.transfer(priorBidder, refund);
-
-        if (fee > 0) {
-            _v2genius.exile(address(this), fee);
-        }
+        _v2genius.handleAuctionDistribution(
+            address(0), // owner (unused)
+            0,          // ownerAmount (unused)
+            0,          // treasuryAmount (unused)
+            0,          // revenueAmount (unused)
+            msg.sender, // newBidder
+            _bid,       // newBidAmount
+            priorBidder,// priorBidder
+            refund,      // refundAmount
+            fee
+        );
 
         // FINALLY: update the Auction data
         auction.highestBidder = msg.sender;
@@ -762,7 +768,11 @@ contract Auctions is GeniusCore {
                 ownerAmount,
                 treasuryAmount,
                 revenueAmount,
-                true
+                address(0),
+                0,
+                address(0),
+                0,
+                0
             );
         }
 // TODO: this is the net amount to be removed from the exiled supply
@@ -849,7 +859,11 @@ contract Auctions is GeniusCore {
             dist.owner,
             dist.treasury,
             dist.revenue,
-            true
+            address(0),
+            0,
+            address(0),
+            0,
+            0
         );
 
         emit EarlyCollect(

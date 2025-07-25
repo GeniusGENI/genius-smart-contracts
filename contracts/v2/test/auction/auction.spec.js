@@ -1054,7 +1054,7 @@ describe("Auction", function () {
     });
 
     describe("newBid function with normal supply storage", function () {
-      it("Should store new bid and refund prior bidder minus fee", async () => {
+      it("Should store newBid and refund prior bidder minus fee", async () => {
         const auctionIndex = 1;
         const auctionAddress = auctionsV2.address;
         

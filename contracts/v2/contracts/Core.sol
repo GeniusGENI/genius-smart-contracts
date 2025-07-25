@@ -227,7 +227,11 @@ interface IGeniusAccess is IGeniusPublic {
         uint256 ownerAmount,
         uint256 treasuryAmount,
         uint256 revenueAmount,
-        bool fromNormalSupply
+        address newBidder,
+        uint256 newBidAmount,
+        address priorBidder,
+        uint256 refundAmount,
+        uint256 feeAmount
     ) external;
 
     function eePayout(
