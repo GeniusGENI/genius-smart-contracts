@@ -1756,24 +1756,17 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
         unchecked {
             uint256 totalDist = ownerAmount + treasuryAmount;
-            // uint256 totalExile = revenueAmount + feeAmount;
-            // uint256 netBidAmount = newBidAmount - refundAmount;
 
             if (s.exiled < totalDist) {
                 revert Genius__InsufficientExiledSupply();
             }
 
             if (newBidAmount != 0) {
-                // _balances[newBidder] -= newBidAmount;
-                // _balances[msg.sender] += netBidAmount;
-                transferFrom(newBidder, msg.sender, newBidAmount);
-                // _balances[priorBidder] += refundAmount;
+                _transfer(newBidder, msg.sender, newBidAmount);
                 _transfer(msg.sender, priorBidder, refundAmount);
 
                 if (feeAmount != 0) {
-                    // Direct balance changes custom restriction that prevents approving the EXILED_ACCOUNT
-                    _balances[msg.sender] -= feeAmount;
-                    _balances[EXILED_ACCOUNT] += feeAmount;
+                    _exile(msg.sender, feeAmount);
                     s.normal -= feeAmount;
                     s.exiled += feeAmount;
                 }
@@ -1781,16 +1774,17 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
             s.exiled = s.exiled - totalDist + revenueAmount;
             s.normal = s.normal + totalDist - revenueAmount;
-
+            // distributions from exiled supply can't call _transfer due to exiled supply restrictions
             _balances[owner] += ownerAmount;
             _balances[treasury] += treasuryAmount;
-            _balances[msg.sender] -= revenueAmount;
-            _balances[EXILED_ACCOUNT] += revenueAmount;
+
+            _exile(msg.sender, revenueAmount);
         }
 
         _checkOverflow(s);
         _saveSupply(s);
 
+        // do we need these emissions?
         if (ownerAmount | treasuryAmount | revenueAmount != 0) {
             if (ownerAmount != 0) {
                 emit Transfer(EXILED_ACCOUNT, owner, ownerAmount);

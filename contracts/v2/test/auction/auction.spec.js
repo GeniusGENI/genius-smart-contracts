@@ -713,7 +713,7 @@ describe("Auction", function () {
           e.address === geniusV2.address && 
           e.topics[0] === "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
         );
-        expect(transferEvents.length).to.equal(3);
+        expect(transferEvents.length).to.equal(4);
 
         let totalToOwner = ethers.BigNumber.from(0);
 
