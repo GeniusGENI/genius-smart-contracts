@@ -1737,6 +1737,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     }
 
     function handleAuctionDistribution(
+// TODO: Packed structs here?
         address owner,
         uint256 ownerAmount,
         uint256 treasuryAmount,
@@ -1752,67 +1753,58 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         }
 
         SupplyAccounting memory s = supply();
-        uint256 totalDist = ownerAmount + treasuryAmount;
-
-        // Existing distribution logic
-        if (s.exiled < totalDist) {
-            revert Genius__InsufficientExiledSupply();
-        }
-
-        // New bid handling logic
-        if (newBidAmount > 0) {
-            // Transfer new bid to contract
-            _transfer(newBidder, msg.sender, newBidAmount);
-            
-            // Refund prior bidder
-            _transfer(msg.sender, priorBidder, refundAmount);
-            
-            // Handle fee exile WITHOUT using _transfer
-            // This mimics the original exile functionality
-            if (feeAmount > 0) {
-                if (_balances[msg.sender] < feeAmount) {
-                    revert ("Genius__InsufficientBalance()");
-                }
-                
-                unchecked {
-                    // Update supply
-                    s.normal -= feeAmount;
-                    s.exiled += feeAmount;
-                    
-                    // Update balances
-                    _balances[msg.sender] -= feeAmount;
-                    _balances[EXILED_ACCOUNT] += feeAmount;
-                }
-            }
-        }
 
         unchecked {
-            // Existing supply updates
-            s.exiled -= totalDist;
-            s.normal += totalDist;
-            s.normal -= revenueAmount;
-            s.exiled += revenueAmount;
+            uint256 totalDist = ownerAmount + treasuryAmount;
+            // uint256 totalExile = revenueAmount + feeAmount;
+            // uint256 netBidAmount = newBidAmount - refundAmount;
 
-            // Balance updates
+            if (s.exiled < totalDist) {
+                revert Genius__InsufficientExiledSupply();
+            }
+
+            if (newBidAmount != 0) {
+                // _balances[newBidder] -= newBidAmount;
+                // _balances[msg.sender] += netBidAmount;
+                transferFrom(newBidder, msg.sender, newBidAmount);
+                // _balances[priorBidder] += refundAmount;
+                _transfer(msg.sender, priorBidder, refundAmount);
+
+                if (feeAmount != 0) {
+                    // Direct balance changes custom restriction that prevents approving the EXILED_ACCOUNT
+                    _balances[msg.sender] -= feeAmount;
+                    _balances[EXILED_ACCOUNT] += feeAmount;
+                    s.normal -= feeAmount;
+                    s.exiled += feeAmount;
+                }
+            }
+
+            s.exiled = s.exiled - totalDist + revenueAmount;
+            s.normal = s.normal + totalDist - revenueAmount;
+
             _balances[owner] += ownerAmount;
             _balances[treasury] += treasuryAmount;
             _balances[msg.sender] -= revenueAmount;
+            _balances[EXILED_ACCOUNT] += revenueAmount;
         }
 
         _checkOverflow(s);
         _saveSupply(s);
 
-        // Emit transfer events
-        if (ownerAmount > 0) emit Transfer(EXILED_ACCOUNT, owner, ownerAmount);
-        if (treasuryAmount > 0) emit Transfer(EXILED_ACCOUNT, treasury, treasuryAmount);
-        if (revenueAmount > 0) emit Transfer(msg.sender, EXILED_ACCOUNT, revenueAmount);
-        if (newBidAmount > 0) {
-            emit Transfer(newBidder, msg.sender, newBidAmount);
-            emit Transfer(msg.sender, priorBidder, refundAmount);
-            if (feeAmount > 0) {
-                // Emit special transfer event for fee exile
-                emit Transfer(msg.sender, EXILED_ACCOUNT, feeAmount);
+        if (ownerAmount | treasuryAmount | revenueAmount != 0) {
+            if (ownerAmount != 0) {
+                emit Transfer(EXILED_ACCOUNT, owner, ownerAmount);
             }
+            if (treasuryAmount != 0) {
+                emit Transfer(EXILED_ACCOUNT, treasury, treasuryAmount);
+            }
+            if (revenueAmount != 0) {
+                emit Transfer(msg.sender, EXILED_ACCOUNT, revenueAmount);
+            }
+        }
+
+        if (feeAmount != 0) {
+            emit Transfer(msg.sender, EXILED_ACCOUNT, feeAmount);
         }
     }
     /***************************************************************************

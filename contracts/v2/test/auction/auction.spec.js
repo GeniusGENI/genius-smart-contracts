@@ -427,11 +427,15 @@ describe("Auction", function () {
         const auctionIndex = 1;
         const bid = BigInt(100) * BigInt(1e9);
   
+        const bidderBalance = await geniusV2.balanceOf(bidder.address);
+        await geniusV2.connect(bidder).approve(auctionsV2.address, bidderBalance);
         const firstBidTx = await auctionsV2.connect(bidder).firstBid(auctionIndex, bid);
         await firstBidTx.wait();
   
         const auction = await auctionsV2.auctionStorage(auctionIndex);
-  
+        
+        const newBidderBal = await geniusV2.balanceOf(newBidder.address);
+        await geniusV2.connect(newBidder).approve(auctionsV2.address, newBidderBal);
         const bidTx = await auctionsV2.connect(newBidder).newBid(auctionIndex, bid);
         const bidTxReciept = await bidTx.wait();
   
@@ -507,6 +511,8 @@ describe("Auction", function () {
         const auctionIndex = 1;
         const bid = BigInt(100) * BigInt(1e9);
   
+        const bidderBalance = await geniusV2.balanceOf(bidder.address);
+        await geniusV2.connect(bidder).approve(auctionsV2.address, bidderBalance);
         const firstBidTx = await auctionsV2.connect(bidder).firstBid(auctionIndex, bid);
         await firstBidTx.wait();
   
@@ -515,6 +521,8 @@ describe("Auction", function () {
         // Add small buffer (1 unit) to ensure it's slightly over
         const newBid = bid + minIncrease;
   
+        const newBidderBal = await geniusV2.balanceOf(newBidder.address);
+        await geniusV2.connect(newBidder).approve(auctionsV2.address, newBidderBal);
         const newBidTx = await auctionsV2.connect(newBidder).newBid(auctionIndex, newBid);
         await newBidTx.wait();
   
@@ -596,6 +604,8 @@ describe("Auction", function () {
       auctionIndex = 1;
       bid = BigInt(100) * BigInt(1e9);
 
+      const bidderBalance = await geniusV2.balanceOf(bidder.address);
+      await geniusV2.connect(bidder).approve(auctionsV2.address, bidderBalance);
       const firstBidTx = await auctionsV2.connect(bidder).firstBid(auctionIndex, bid);
       await firstBidTx.wait();
 
@@ -604,6 +614,8 @@ describe("Auction", function () {
       // Add small buffer (1 unit) to ensure it's slightly over
       newBid = bid + minIncrease;
 
+      const newBidderBal = await geniusV2.balanceOf(newBidder.address);
+      await geniusV2.connect(newBidder).approve(auctionsV2.address, newBidderBal);
       const newBidTx = await auctionsV2.connect(newBidder).newBid(auctionIndex, newBid);
       await newBidTx.wait();
 
@@ -791,6 +803,8 @@ describe("Auction", function () {
         const newBid = earlyBid.mul(2);
         console.log("New bid amount:", newBid.toString());
         
+        const latestBidderBalance = await geniusV2.balanceOf(latestBidder.address);
+        await geniusV2.connect(latestBidder).approve(auctionsV2.address, latestBidderBalance);
         const bidAfterEarlyClaim = await auctionsV2.connect(latestBidder).newBid(1, newBid);
         await bidAfterEarlyClaim.wait();
         console.log("New bid placed");
