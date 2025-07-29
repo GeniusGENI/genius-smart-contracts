@@ -2,12 +2,14 @@ const { expect, assert } = require("chai");
 const { ethers } = require("hardhat");
 const { deployAllContracts } = require("../../utils/deployment");
 const { addDays } = require("../../../v1/scripts/helpers/misc-utils");
+const { PackedNewGeniusMiner } = require("../../utils/structures");
+const { NULL_ADDRESS } = require("../../utils/constants");
 
 describe("CollateralAuctions", () => {
   let contracts = {};
   let snapshotId;
   let dai;
-  let minersV2, geniusV2, collateralAuctions, trustManager, newBidder, bidder, minerOwner, flags;
+  let minersV2, geniusV2, collateralAuctions, trustManager, newBidder, bidder, minerOwner, vaultV2;
 
   before(async () => {
     const deployments = await deployAllContracts({ verbose: true });
@@ -19,6 +21,7 @@ describe("CollateralAuctions", () => {
   
     minersV2 = contracts.MinersV2.contract;
     geniusV2 = contracts.GeniusV2.contract;
+    vaultV2 = contracts.VaultV2.contract;
     collateralAuctions = contracts.CollateralAuctions.contract;
     trustManager = contracts.TrustManager.contract;
   });
@@ -334,6 +337,35 @@ describe("CollateralAuctions", () => {
           "Should accumulate 0.01% fee"
         );
       });
+    });
+  });
+
+  describe("earlyLiquidity for Collateral Auctions", function () {
+    beforeEach(async () => {
+      const daiRequest = await dai.connect(minerOwner).requestTokens();
+      await daiRequest.wait();
+
+      const amountForMiner = ethers.BigNumber.from("1000000000000");
+      const promiseDays = 4444;
+      const packedNewCollateralMiner = new PackedNewGeniusMiner(
+        dai.address,
+        amountForMiner,
+        minerOwner.address,
+        49152,
+        promiseDays,
+        0,
+        NULL_ADDRESS,
+        0
+      );
+
+      const approveMinerTx = await dai.connect(minerOwner).approve(vaultV2.address, packedNewCollateralMiner.amount);
+      await approveMinerTx.wait();
+      const minerCreationTx = await vaultV2.connect(minerOwner).issueGeniusCredit(packedNewCollateralMiner, ethers.constants.HashZero);
+      await minerCreationTx.wait();
+    });
+
+    it("Should work: ", async () => {
+      console.log("Dai Balance: ", BigInt(await dai.balanceOf(minerOwner.address)));
     });
   });
 });

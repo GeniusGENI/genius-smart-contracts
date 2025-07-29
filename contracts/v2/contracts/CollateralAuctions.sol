@@ -172,6 +172,16 @@ contract CollateralAuctions is GeniusCore {
         uint88 shares
     );
 
+    event EarlyLiquidityClaimed(
+        address indexed collateral,
+        address indexed owner,
+        uint24 indexed minerKey,
+        address highestBidder,
+        uint104 highestBid,
+        uint256 ownerAmount,
+        uint256 vaultAmount
+    );
+
     /***************************************************************************
      *
      *
@@ -199,6 +209,7 @@ contract CollateralAuctions is GeniusCore {
         uint24 totalBids;
         uint40 endingOn;
         uint24 minerKey;
+        uint8 earlyClaimFlags;
         // Owner is the last 64 bits: Slot 2 bits 192 through Slot 3 bits 96
 
         // Slot 2-3: only ever read.
@@ -673,6 +684,60 @@ contract CollateralAuctions is GeniusCore {
             auction.highestBid,
             uint104(dist.owner),
             uint104(dist.vault)
+        );
+    }
+
+    function earlyLiquidity(uint256 index) external nonReentrant prohibitFirstIndex(index) {
+        MinerCollateralAuctionStorage memory auction = collateralAuction[index];
+        
+        if (auction.owner == address(0) || auction.endingOn == 0) {
+            revert EInvalidAuction();
+        }
+        if (msg.sender != auction.owner) {
+            revert EUnauthorized();
+        }
+        if (block.timestamp >= auction.endingOn) {
+            revert EAuctionEnded();
+        }
+        if (auction.highestBidder == address(0)) {
+            revert EMustTxFirstBid();
+        }
+
+        uint256 highestBid = auction.highestBid;
+        uint256 premium = (highestBid * PHI_POW_2) / PHI_PRECISION;
+        uint256 amountToOwner = highestBid - premium;
+        uint256 totalToVault = premium + auction.biddingFees;
+
+        auction.earlyClaimFlags |= FLAG_EARLY_CLAIM;
+        collateralAuction[index] = auction;
+
+        if (!IERC20(auction.collateral).transfer(auction.owner, amountToOwner)) {
+            revert ETransfer(auction.owner, amountToOwner);
+        }
+        
+        address vaultOrRoyalty = _v2genius.phase3() 
+            ? GENIUS_CONTRACT_VAULT 
+            : GENIUS_CONTRACT_NFT_ROYALTIES;
+        if (!IERC20(auction.collateral).transfer(vaultOrRoyalty, totalToVault)) {
+            revert ETransfer(vaultOrRoyalty, totalToVault);
+        }
+
+        _v2miners.auctionMiningTransfer(
+            auction.owner,
+            auction.minerKey,
+            auction.highestBidder
+        );
+
+        _removeAuction(index, collateralAuction.length);
+
+        emit EarlyLiquidityClaimed(
+            auction.collateral,
+            auction.owner,
+            auction.minerKey,
+            auction.highestBidder,
+            auction.highestBid,
+            amountToOwner,
+            totalToVault
         );
     }
 
