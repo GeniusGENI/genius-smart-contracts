@@ -341,31 +341,95 @@ describe("CollateralAuctions", () => {
   });
 
   describe("earlyLiquidity for Collateral Auctions", function () {
+    const PHI = ethers.BigNumber.from("1618033988749894848204586834");
+    const PHI_PRECISION = 10n ** 27n;
+    const PHI_POW_2 = ethers.BigNumber.from("2618033988749894848204586834");
+    const auctionIndex = 1;
+    const FLAG_EARLY_CLAIM = ethers.BigNumber.from(0x1);
+    let premium;
+    let initialOwnerBalance;
+
     beforeEach(async () => {
       const daiRequest = await dai.connect(minerOwner).requestTokens();
       await daiRequest.wait();
-
-      const amountForMiner = ethers.BigNumber.from("1000000000000");
+    
       const promiseDays = 4444;
-      const packedNewCollateralMiner = new PackedNewGeniusMiner(
-        dai.address,
-        amountForMiner,
-        minerOwner.address,
-        49152,
-        promiseDays,
-        0,
-        NULL_ADDRESS,
-        0
-      );
+      const amountForMiner = ethers.BigNumber.from("1000000000000");
+      const NULL_ADDRESS = ethers.constants.AddressZero;
 
-      const approveMinerTx = await dai.connect(minerOwner).approve(vaultV2.address, packedNewCollateralMiner.amount);
-      await approveMinerTx.wait();
-      const minerCreationTx = await vaultV2.connect(minerOwner).issueGeniusCredit(packedNewCollateralMiner, ethers.constants.HashZero);
-      await minerCreationTx.wait();
-    });
+      console.log("Creating 100 credit miners with Dai as a collateral...");
+      for (let i = 0; i < 100; i++) {
+        const owner = minerOwner;
+    
+        await dai.connect(owner).approve(vaultV2.address, amountForMiner);
 
-    it("Should work: ", async () => {
-      console.log("Dai Balance: ", BigInt(await dai.balanceOf(minerOwner.address)));
+        const packed = new PackedNewGeniusMiner(
+          dai.address,
+          amountForMiner,
+          owner.address,
+          49152,
+          promiseDays,
+          0,
+          NULL_ADDRESS,
+          0
+        );
+        await vaultV2.connect(owner).issueGeniusCredit(packed, ethers.constants.HashZero);
+      }
+      console.log("Credit miners created successfuly!!");
+
+      await addDays(10);
+
+      // Offering credit miner up for auction
+      const offerTx = await collateralAuctions.connect(minerOwner)
+      .offerMiner(0, dai.address, 1);
+      await offerTx.wait();
+
+      // place the first bid
+      const requestTokensBidder = await dai.connect(bidder).requestTokens();
+      await requestTokensBidder.wait();
+
+      const bidAmount = 5n * 10n ** 18n;
+
+      const bidderApproveTx = await dai.connect(bidder).approve(collateralAuctions.address, await dai.balanceOf(bidder.address));
+      await bidderApproveTx.wait();
+
+      console.log("Allowance: ", BigInt(await dai.allowance(bidder.address, collateralAuctions.address)));
+
+      const bidTx = await collateralAuctions.connect(bidder)
+        .firstBid(auctionIndex, bidAmount);
+      await bidTx.wait();
+
+      // place the new bid
+      const requestTokensNewBidder = await dai.connect(newBidder).requestTokens();
+      await requestTokensNewBidder.wait();
+
+      const newBidderAmount = 300n * 10n ** 18n;
+
+      const newBidderApproveTx = await dai.connect(newBidder).approve(collateralAuctions.address, await dai.balanceOf(newBidder.address));
+      await newBidderApproveTx.wait();
+
+      const newBidTx = await collateralAuctions.connect(newBidder)
+        .newBid(auctionIndex, newBidderAmount);
+      await newBidTx.wait();
+
+      premium = BigInt(newBidderAmount) * BigInt(PHI_POW_2) / BigInt(PHI_PRECISION);
+      initialOwnerBalance = await dai.balanceOf(minerOwner.address);
+    });    
+
+    describe("allows the minerOwner to claim their liquidity before the auction ends", function () {
+      it("should allow miner owner to claim early liquidity without ending auction", async () => {
+        const tx = await collateralAuctions.connect(minerOwner).earlyLiquidity(auctionIndex);
+        await tx.wait();
+
+        const auction = await collateralAuctions.collateralAuction(auctionIndex);
+        const highestBid = auction.highestBid;
+        expect(auction.owner).to.equal(minerOwner.address);
+
+        expect(auction.earlyClaimFlags).to.equal(FLAG_EARLY_CLAIM);
+
+        const ownerBalance = await dai.balanceOf(minerOwner.address);
+        expect(ownerBalance.sub(initialOwnerBalance)).to.equal(highestBid.sub(premium));
+      });
     });
   });
 });

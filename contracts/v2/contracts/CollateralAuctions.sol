@@ -6,6 +6,7 @@ pragma solidity 0.8.26;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 // TODO: consider adding the IERC1618
 import "./Core.sol";
+import "./helpers/Console.sol";
 
 // TODO: implement
 // Needs functionality for Auctioning Permit.  But before we think of that,
@@ -688,47 +689,32 @@ contract CollateralAuctions is GeniusCore {
     }
 
     function earlyLiquidity(uint256 index) external nonReentrant prohibitFirstIndex(index) {
-        MinerCollateralAuctionStorage memory auction = collateralAuction[index];
+        MinerCollateralAuctionStorage storage auction = collateralAuction[index];
         
-        if (auction.owner == address(0) || auction.endingOn == 0) {
-            revert EInvalidAuction();
-        }
-        if (msg.sender != auction.owner) {
-            revert EUnauthorized();
-        }
-        if (block.timestamp >= auction.endingOn) {
-            revert EAuctionEnded();
-        }
-        if (auction.highestBidder == address(0)) {
-            revert EMustTxFirstBid();
-        }
+        if (auction.owner == address(0) || auction.endingOn == 0) revert EInvalidAuction();
+        if (msg.sender != auction.owner) revert EUnauthorized();
+        if (block.timestamp >= auction.endingOn) revert EAuctionEnded();
+        if (auction.highestBidder == address(0)) revert EMustTxFirstBid();
+        if (auction.earlyClaimFlags & FLAG_EARLY_CLAIM != 0) revert EAlreadyClaimed();
 
         uint256 highestBid = auction.highestBid;
         uint256 premium = (highestBid * PHI_POW_2) / PHI_PRECISION;
-        uint256 amountToOwner = highestBid - premium;
-        uint256 totalToVault = premium + auction.biddingFees;
+
+        uint256 amountToOwner;
+        if (premium >= highestBid) {
+            amountToOwner = 0;
+            premium = highestBid;
+        } else {
+            amountToOwner = highestBid - premium;
+        }
 
         auction.earlyClaimFlags |= FLAG_EARLY_CLAIM;
-        collateralAuction[index] = auction;
 
-        if (!IERC20(auction.collateral).transfer(auction.owner, amountToOwner)) {
-            revert ETransfer(auction.owner, amountToOwner);
+        if (amountToOwner > 0) {
+            if (!IERC20(auction.collateral).transfer(auction.owner, amountToOwner)) {
+                revert ETransfer(auction.owner, amountToOwner);
+            }
         }
-        
-        address vaultOrRoyalty = _v2genius.phase3() 
-            ? GENIUS_CONTRACT_VAULT 
-            : GENIUS_CONTRACT_NFT_ROYALTIES;
-        if (!IERC20(auction.collateral).transfer(vaultOrRoyalty, totalToVault)) {
-            revert ETransfer(vaultOrRoyalty, totalToVault);
-        }
-
-        _v2miners.auctionMiningTransfer(
-            auction.owner,
-            auction.minerKey,
-            auction.highestBidder
-        );
-
-        _removeAuction(index, collateralAuction.length);
 
         emit EarlyLiquidityClaimed(
             auction.collateral,
@@ -737,7 +723,7 @@ contract CollateralAuctions is GeniusCore {
             auction.highestBidder,
             auction.highestBid,
             amountToOwner,
-            totalToVault
+            premium
         );
     }
 
