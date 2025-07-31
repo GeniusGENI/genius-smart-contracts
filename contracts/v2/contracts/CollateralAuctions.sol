@@ -688,33 +688,31 @@ contract CollateralAuctions is GeniusCore {
         );
     }
 
-    function earlyLiquidity(uint256 index) external nonReentrant prohibitFirstIndex(index) {
-        MinerCollateralAuctionStorage storage auction = collateralAuction[index];
-        
-        if (auction.owner == address(0) || auction.endingOn == 0) revert EInvalidAuction();
+    function earlyLiquidity(
+        uint256 index
+    ) external nonReentrant prohibitFirstIndex(index) {
+        MinerCollateralAuctionStorage memory auction = collateralAuction[index];
+
+        if (auction.owner == address(0) || auction.endingOn == 0)
+            revert EInvalidAuction();
         if (msg.sender != auction.owner) revert EUnauthorized();
         if (block.timestamp >= auction.endingOn) revert EAuctionEnded();
         if (auction.highestBidder == address(0)) revert EMustTxFirstBid();
-        if (auction.earlyClaimFlags & FLAG_EARLY_CLAIM != 0) revert EAlreadyClaimed();
+        if (auction.earlyClaimFlags & FLAG_EARLY_CLAIM != 0)
+            revert EAlreadyClaimed();
 
         uint256 highestBid = auction.highestBid;
-        uint256 premium = (highestBid * PHI_POW_2) / PHI_PRECISION;
+        uint256 premium = (highestBid * PHI_NPOW_3) / PHI_PRECISION;
+        uint256 amountToOwner = highestBid - premium;
 
-        uint256 amountToOwner;
-        if (premium >= highestBid) {
-            amountToOwner = 0;
-            premium = highestBid;
-        } else {
-            amountToOwner = highestBid - premium;
+        if (
+            !IERC20(auction.collateral).transfer(auction.owner, amountToOwner)
+        ) {
+            revert ETransfer(auction.owner, amountToOwner);
         }
 
         auction.earlyClaimFlags |= FLAG_EARLY_CLAIM;
-
-        if (amountToOwner > 0) {
-            if (!IERC20(auction.collateral).transfer(auction.owner, amountToOwner)) {
-                revert ETransfer(auction.owner, amountToOwner);
-            }
-        }
+        collateralAuction[index] = auction;
 
         emit EarlyLiquidityClaimed(
             auction.collateral,

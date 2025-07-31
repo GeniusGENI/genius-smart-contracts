@@ -3,7 +3,7 @@ const { ethers } = require("hardhat");
 const { deployAllContracts } = require("../../utils/deployment");
 const { addDays } = require("../../../v1/scripts/helpers/misc-utils");
 const { PackedNewGeniusMiner } = require("../../utils/structures");
-const { NULL_ADDRESS } = require("../../utils/constants");
+const { NULL_ADDRESS, PHI_NPOW_3 } = require("../../utils/constants");
 
 describe("CollateralAuctions", () => {
   let contracts = {};
@@ -17,7 +17,7 @@ describe("CollateralAuctions", () => {
     dai = deployments.Dai;
     snapshotId = await ethers.provider.send("evm_snapshot", []);
 
-    [minerOwner, bidder, newBidder] = await ethers.getSigners();
+    [minerOwner, bidder, newBidder, latestBidder] = await ethers.getSigners();
   
     minersV2 = contracts.MinersV2.contract;
     geniusV2 = contracts.GeniusV2.contract;
@@ -343,7 +343,6 @@ describe("CollateralAuctions", () => {
   describe("earlyLiquidity for Collateral Auctions", function () {
     const PHI = ethers.BigNumber.from("1618033988749894848204586834");
     const PHI_PRECISION = 10n ** 27n;
-    const PHI_POW_2 = ethers.BigNumber.from("2618033988749894848204586834");
     const auctionIndex = 1;
     const FLAG_EARLY_CLAIM = ethers.BigNumber.from(0x1);
     let premium;
@@ -412,23 +411,52 @@ describe("CollateralAuctions", () => {
         .newBid(auctionIndex, newBidderAmount);
       await newBidTx.wait();
 
-      premium = BigInt(newBidderAmount) * BigInt(PHI_POW_2) / BigInt(PHI_PRECISION);
+      premium = BigInt(newBidderAmount) * BigInt(PHI_NPOW_3) / BigInt(PHI_PRECISION);
       initialOwnerBalance = await dai.balanceOf(minerOwner.address);
+      console.log("Initial owner Balance: ", BigInt(initialOwnerBalance));
     });    
 
     describe("allows the minerOwner to claim their liquidity before the auction ends", function () {
       it("should allow miner owner to claim early liquidity without ending auction", async () => {
+        const auctionBefore = await collateralAuctions.collateralAuction(auctionIndex);
+        const highestBidBefore = auctionBefore.highestBid;
+
         const tx = await collateralAuctions.connect(minerOwner).earlyLiquidity(auctionIndex);
         await tx.wait();
 
-        const auction = await collateralAuctions.collateralAuction(auctionIndex);
-        const highestBid = auction.highestBid;
-        expect(auction.owner).to.equal(minerOwner.address);
+        const auctionAfter = await collateralAuctions.collateralAuction(auctionIndex);
+        expect(auctionAfter.owner).to.equal(minerOwner.address);
+        expect(auctionAfter.earlyClaimFlags).to.equal(FLAG_EARLY_CLAIM);
 
-        expect(auction.earlyClaimFlags).to.equal(FLAG_EARLY_CLAIM);
+        const premiumBN = highestBidBefore.mul(PHI_NPOW_3).div(PHI_PRECISION);
+        const expectedAmount = highestBidBefore.sub(premiumBN);
 
         const ownerBalance = await dai.balanceOf(minerOwner.address);
-        expect(ownerBalance.sub(initialOwnerBalance)).to.equal(highestBid.sub(premium));
+        expect(ownerBalance.sub(initialOwnerBalance)).to.equal(expectedAmount);
+      });
+    });
+
+    describe("allows the bidders to continue bidding on collateral auctions after early claim", function () {
+      it("should allow bidding to continue after early claim", async () => {
+        await collateralAuctions.connect(minerOwner).earlyLiquidity(auctionIndex);
+        
+        const requestTokensNewBidder = await dai
+        .connect(latestBidder)
+        .requestTokens();
+        await requestTokensNewBidder.wait();
+        const latestBidderApproveTx = await dai
+        .connect(latestBidder)
+        .approve(
+          collateralAuctions.address,
+          await dai.balanceOf(latestBidder.address)
+        );
+        await latestBidderApproveTx.wait();
+        const newBidAmount = 350n * 10n ** 18n;
+        await collateralAuctions.connect(latestBidder).newBid(auctionIndex, newBidAmount);
+
+        const auction = await collateralAuctions.collateralAuction(auctionIndex);
+        expect(auction.highestBid).to.equal(newBidAmount);
+        expect(auction.highestBidder).to.equal(latestBidder.address);
       });
     });
   });
