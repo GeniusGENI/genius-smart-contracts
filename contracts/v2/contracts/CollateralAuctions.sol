@@ -605,16 +605,33 @@ contract CollateralAuctions is GeniusCore {
         // STEP 3: calculate and distribute the auction's winnings
 // TODO: needs to accept the distribution cap for higher tiers.  See the comment
 // in Core.sol (by the data structure declaration) for more information.
-        OwnerCappedDistCredit memory dist
-            = _ownerCappedDistCredit(auction.highestBid);
+        uint256 highestBid = auction.highestBid;
+        OwnerCappedDistCredit memory dist;
+        uint256 premium = 0;
+
+        // Handle early claimed auctions differently
+        if (auction.earlyClaimFlags & FLAG_EARLY_CLAIM != 0) {
+            // For early claimed auctions:
+            // - Owner gets nothing (already received funds)
+            // - Vault gets full highest bid + bidding fees
+            dist.owner = 0;
+            dist.vault = highestBid + auction.biddingFees;
+        } else {
+            // For normal auctions:
+            // - Apply 4.236% premium (But we're already applying a premium of PHI_NPOW_2 in
+            // _ownerCappedDistGenius)
+            dist = _ownerCappedDistCredit(highestBid - premium);
+        }
 
 // NOTE: we may be able to just ignore this...
 //        dist.exile = dist.owner + dist.treasury - dist.exile;
 
         // STEP 3A: Release tokens to the prior owner
 // TODO: implement: if the collateral is the Native Token, handle that instead!
-        if (!IERC20(auction.collateral).transfer(auction.owner, dist.owner)) {
-            revert ETransfer(auction.owner, dist.owner);
+        if (dist.owner != 0) {
+            if (!IERC20(auction.collateral).transfer(auction.owner, dist.owner)) {
+                revert ETransfer(auction.owner, dist.owner);
+            }
         }
 
         // STEP 3B: Release tokens to the Vault
