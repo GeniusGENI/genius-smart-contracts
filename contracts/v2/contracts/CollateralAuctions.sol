@@ -239,6 +239,7 @@ contract CollateralAuctions is GeniusCore {
      **************************************************************************/
 
     MinerCollateralAuctionStorage[] public collateralAuction;
+    mapping(uint256 => uint256) public earlyClaimedPremium;
 
     /***************************************************************************
      *
@@ -605,22 +606,31 @@ contract CollateralAuctions is GeniusCore {
         // STEP 3: calculate and distribute the auction's winnings
 // TODO: needs to accept the distribution cap for higher tiers.  See the comment
 // in Core.sol (by the data structure declaration) for more information.
-        uint256 highestBid = auction.highestBid;
+        // OwnerCappedDistCredit memory dist
+        //     = _ownerCappedDistCredit(auction.highestBid);
+        uint256 ownerShare;
+        uint256 vaultShare;
+        uint256 totalPremium;
         OwnerCappedDistCredit memory dist;
-        uint256 premium = 0;
 
-        // Handle early claimed auctions differently
+
         if (auction.earlyClaimFlags & FLAG_EARLY_CLAIM != 0) {
-            // For early claimed auctions:
-            // - Owner gets nothing (already received funds)
-            // - Vault gets full highest bid + bidding fees
-            dist.owner = 0;
-            dist.vault = highestBid + auction.biddingFees;
+            // Early claim scenario: use stored premium
+            totalPremium = earlyClaimedPremium[index];
+            delete earlyClaimedPremium[index]; // Clear storage
+            
+            // Owner gets nothing (already received amount during earlyLiquidity)
+            ownerShare = 0;
+            
+            // Vault gets stored premium + bidding fees
+            vaultShare = totalPremium + auction.biddingFees;
         } else {
-            // For normal auctions:
-            // - Apply 4.236% premium (But we're already applying a premium of PHI_NPOW_2 in
-            // _ownerCappedDistGenius)
-            dist = _ownerCappedDistCredit(highestBid - premium);
+            // Normal scenario: calculate distributions using capped function
+            dist = _ownerCappedDistCredit(auction.highestBid);
+            
+            // Use distribution values directly
+            ownerShare = dist.owner;
+            vaultShare = dist.vault + auction.biddingFees;
         }
 
 // NOTE: we may be able to just ignore this...
@@ -628,7 +638,7 @@ contract CollateralAuctions is GeniusCore {
 
         // STEP 3A: Release tokens to the prior owner
 // TODO: implement: if the collateral is the Native Token, handle that instead!
-        if (dist.owner != 0) {
+        if (ownerShare != 0) {
             if (!IERC20(auction.collateral).transfer(auction.owner, dist.owner)) {
                 revert ETransfer(auction.owner, dist.owner);
             }
@@ -653,19 +663,21 @@ contract CollateralAuctions is GeniusCore {
 // If the vault is no longer active, how should the Royalty Receiver Contract
 // respond?  Should it just be able to forward the tokens to the vault?  Should
 // it be able to convert the tokens to the native token with some DEX?
-            if (!IERC20(auction.collateral).transfer(
-// TODO: implement: if the collateral is the Native Token, handle that instead!
-// TODO: unit test: to verify that sending NATIVE TOKEN to either of these 2
-// contracts works and does not fail.
-                _v2genius.phase3()
-                    ? GENIUS_CONTRACT_VAULT
-                    : GENIUS_CONTRACT_NFT_ROYALTIES,
-                dist.vault + auction.biddingFees
-            )) {
-                revert ETransfer(
-                    GENIUS_CONTRACT_VAULT,
-                    dist.vault + auction.biddingFees
-                );
+            if (vaultShare > 0) {
+                if (!IERC20(auction.collateral).transfer(
+    // TODO: implement: if the collateral is the Native Token, handle that instead!
+    // TODO: unit test: to verify that sending NATIVE TOKEN to either of these 2
+    // contracts works and does not fail.
+                    _v2genius.phase3()
+                        ? GENIUS_CONTRACT_VAULT
+                        : GENIUS_CONTRACT_NFT_ROYALTIES,
+                    vaultShare
+                )) {
+                    revert ETransfer(
+                        GENIUS_CONTRACT_VAULT,
+                        dist.vault + auction.biddingFees
+                    );
+                }
             }
         }
 
@@ -691,17 +703,14 @@ contract CollateralAuctions is GeniusCore {
             auction.owner,
             auction.minerKey,
             auction.highestBidder,
-
-            // FINALLY: handle ownership transfer; returns the Next Miner Key
             _v2miners.auctionMiningTransfer(
                 auction.owner,
                 auction.minerKey,
                 auction.highestBidder
             ),
-
             auction.highestBid,
-            uint104(dist.owner),
-            uint104(dist.vault)
+            uint104(ownerShare),
+            uint104(vaultShare)
         );
     }
 
@@ -721,6 +730,8 @@ contract CollateralAuctions is GeniusCore {
         uint256 highestBid = auction.highestBid;
         uint256 premium = (highestBid * PHI_NPOW_3) / PHI_PRECISION;
         uint256 amountToOwner = highestBid - premium;
+
+        earlyClaimedPremium[index] = premium;
 
         if (
             !IERC20(auction.collateral).transfer(auction.owner, amountToOwner)

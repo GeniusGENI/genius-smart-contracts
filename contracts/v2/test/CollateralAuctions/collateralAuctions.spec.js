@@ -5,11 +5,14 @@ const { addDays } = require("../../../v1/scripts/helpers/misc-utils");
 const { PackedNewGeniusMiner } = require("../../utils/structures");
 const { NULL_ADDRESS, PHI_NPOW_3 } = require("../../utils/constants");
 
+// *** Important *** //
+// When calling requestTokens() function in mock DAI contract
+// Make sure that the mint amount is more than what we're using to place firstBid and newBid
 describe("CollateralAuctions", () => {
   let contracts = {};
   let snapshotId;
   let dai;
-  let minersV2, geniusV2, collateralAuctions, trustManager, newBidder, bidder, minerOwner, vaultV2;
+  let minersV2, geniusV2, collateralAuctions, trustManager, newBidder, bidder, minerOwner, vaultV2, royalties;
 
   before(async () => {
     const deployments = await deployAllContracts({ verbose: true });
@@ -24,6 +27,7 @@ describe("CollateralAuctions", () => {
     vaultV2 = contracts.VaultV2.contract;
     collateralAuctions = contracts.CollateralAuctions.contract;
     trustManager = contracts.TrustManager.contract;
+    royalties = contracts.RoyaltyReceiver.contract;
   });
 
   afterEach(async () => {
@@ -451,12 +455,201 @@ describe("CollateralAuctions", () => {
           await dai.balanceOf(latestBidder.address)
         );
         await latestBidderApproveTx.wait();
+        // make sure the mock DAI contract requestTokens() mints more than this
         const newBidAmount = 350n * 10n ** 18n;
         await collateralAuctions.connect(latestBidder).newBid(auctionIndex, newBidAmount);
 
         const auction = await collateralAuctions.collateralAuction(auctionIndex);
         expect(auction.highestBid).to.equal(newBidAmount);
         expect(auction.highestBidder).to.equal(latestBidder.address);
+      });
+    });
+
+    describe("transfer function changes after earlyLiquidity", function () {
+      it("should send full bid + fees to correct recipient when early claimed", async () => {
+        await collateralAuctions.connect(minerOwner).earlyLiquidity(auctionIndex);
+        
+        const requestTokensNewBidder = await dai
+        .connect(latestBidder)
+        .requestTokens();
+        await requestTokensNewBidder.wait();
+        const latestBidderApproveTx = await dai
+        .connect(latestBidder)
+        .approve(
+          collateralAuctions.address,
+          await dai.balanceOf(latestBidder.address)
+        );
+        await latestBidderApproveTx.wait();
+
+        // make sure the mock DAI contract requestTokens() mints more than this
+        const newBidAmount = 350n * 10n ** 18n;
+        await collateralAuctions.connect(latestBidder).newBid(auctionIndex, newBidAmount);
+
+        const auctionBefore = await collateralAuctions.collateralAuction(auctionIndex);
+        const endingOn = auctionBefore.endingOn;
+        const storedPremium = await collateralAuctions.earlyClaimedPremium(auctionIndex);
+        const biddingFees = auctionBefore.biddingFees;
+
+        await ethers.provider.send("evm_increaseTime", [endingOn + 1]);
+        await ethers.provider.send("evm_mine", []);
+
+        const phase3 = await geniusV2.phase3();
+        const vaultRecipient = phase3 
+            ? vaultV2.address
+            : royalties.address;
+
+        const initialRecipientBalance = await dai.balanceOf(vaultRecipient);
+        const initialContractBalance = await dai.balanceOf(collateralAuctions.address);
+
+        await collateralAuctions.connect(minerOwner).transfer(auctionIndex, false, NULL_ADDRESS, NULL_ADDRESS, true);
+
+        const finalRecipientBalance = await dai.balanceOf(vaultRecipient);
+        const finalContractBalance = await dai.balanceOf(collateralAuctions.address);
+
+        const expectedVaultShare = storedPremium.add(biddingFees);
+        expect(finalRecipientBalance.sub(initialRecipientBalance)).to.equal(expectedVaultShare);
+        expect(initialContractBalance.sub(finalContractBalance)).to.equal(expectedVaultShare);
+        expect(await collateralAuctions.earlyClaimedPremium(auctionIndex)).to.equal(0);
+      });
+    });
+  });
+
+  describe("phase3 collateralAuctions with early liquidity", function () {
+      beforeEach(async function () {
+        console.log("owner bal before: ", BigInt(await dai.balanceOf(minerOwner.address)));
+        // Push Genius ecosystem to phase 3
+        const daiApproveTx = await dai.connect(minerOwner).approve(
+            vaultV2.address, 
+            await dai.balanceOf(minerOwner.address)
+        );
+        await daiApproveTx.wait();
+
+        const minerParams = {
+            token: dai.address,
+            amount: await dai.balanceOf(minerOwner.address),
+            beneficiary: ethers.constants.AddressZero,
+            flags: 1 << 15,
+            promiseDays: 100,
+            unused1: 0,
+            coAccess: ethers.constants.AddressZero
+        };
+
+        await vaultV2.connect(minerOwner).issueGeniusCredit(
+            minerParams,
+            ethers.utils.formatBytes32String("massive credit")
+        );
+
+        const circulatingBefore = await geniusV2.balanceOf(minerOwner.address);
+        const DEAD_ADDRESS = "0x000000000000000000000000000000000000dEaD";
+
+        await geniusV2.connect(minerOwner).transfer(
+            DEAD_ADDRESS,
+            circulatingBefore
+        );
+
+        // Verify phase3 is active
+        expect(await geniusV2.phase3()).to.be.true;
+        console.log("\n--- PHASE 3 ACTIVATED ---");
+        
+        console.log("Creating 100 credit miners with Dai as a collateral...");
+        const daiRequest = await dai.connect(minerOwner).requestTokens();
+        await daiRequest.wait();
+
+        const promiseDays = 4444;
+        const amountForMiner = ethers.BigNumber.from("1000000000000");
+        const NULL_ADDRESS = ethers.constants.AddressZero;
+
+        for (let i = 0; i < 100; i++) {
+          const owner = minerOwner;
+      
+          await dai.connect(owner).approve(vaultV2.address, amountForMiner);
+  
+          const packed = new PackedNewGeniusMiner(
+            dai.address,
+            amountForMiner,
+            owner.address,
+            49152,
+            promiseDays,
+            0,
+            NULL_ADDRESS,
+            0
+          );
+          await vaultV2.connect(owner).issueGeniusCredit(packed, ethers.constants.HashZero);
+        }
+        console.log("Credit miners created successfuly!!");
+  
+        await addDays(10);
+  
+        // Offering credit miner up for auction
+        const offerTx = await collateralAuctions.connect(minerOwner)
+        .offerMiner(1, dai.address, 1);
+        await offerTx.wait();
+      });
+
+    describe("sending highest bid + fees to the vault in genius phase3", function () {
+      it("should send bid and fees to vault when early claimed in phase3", async () => {
+        const auctionIndex = 1n;
+        const NULL_ADDRESS = ethers.constants.AddressZero;
+        
+        const collateralAuction = await collateralAuctions.collateralAuction(auctionIndex);
+        const highestBid = await collateralAuction.highestBid;
+        console.log("HighestBid: ", BigInt(highestBid));
+
+        const requestTokensBidder = await dai.connect(bidder).requestTokens();
+        await requestTokensBidder.wait();
+        console.log("bidder bal: ", BigInt(await dai.balanceOf(bidder.address)));
+  
+        const bidAmount = 100n * 10n ** 18n; // make sure that the mock DAI contract mints more than this
+  
+        const bidderApproveTx = await dai.connect(bidder).approve(collateralAuctions.address, await dai.balanceOf(bidder.address));
+        await bidderApproveTx.wait();
+  
+        console.log("Allowance: ", BigInt(await dai.allowance(bidder.address, collateralAuctions.address)));
+  
+        const bidTx = await collateralAuctions.connect(bidder)
+          .firstBid(auctionIndex, bidAmount);
+        await bidTx.wait();
+        await collateralAuctions.connect(minerOwner).earlyLiquidity(auctionIndex);
+
+        const higherBid = 500n * 10n ** 18n;
+        await dai.connect(newBidder).requestTokens();
+        await dai.connect(newBidder).approve(
+            collateralAuctions.address,
+            await dai.balanceOf(newBidder.address)
+        );
+        await collateralAuctions.connect(newBidder).newBid(auctionIndex, higherBid);
+
+        const auction = await collateralAuctions.collateralAuction(auctionIndex);
+        await ethers.provider.send("evm_increaseTime", [auction.endingOn + 1]);
+        await ethers.provider.send("evm_mine", []);
+
+        const storedPremium = await collateralAuctions.earlyClaimedPremium(auctionIndex);
+        const biddingFees = auction.biddingFees;
+        const initialVaultBalance = await dai.balanceOf(vaultV2.address);
+        const initialContractBalance = await dai.balanceOf(collateralAuctions.address);
+
+        const transferTx = await collateralAuctions.connect(minerOwner).transfer(
+            auctionIndex, 
+            false, 
+            NULL_ADDRESS, 
+            NULL_ADDRESS, 
+            true
+        );
+        await transferTx.wait();
+
+        const finalVaultBalance = await dai.balanceOf(vaultV2.address);
+        const finalContractBalance = await dai.balanceOf(collateralAuctions.address);
+        const storedPremiumAfter = await collateralAuctions.earlyClaimedPremium(auctionIndex);
+
+        const expectedVaultShare = storedPremium.add(biddingFees);
+
+        expect(await geniusV2.phase3()).to.be.true;
+        expect(finalVaultBalance.sub(initialVaultBalance)).to.equal(expectedVaultShare);
+        expect(initialContractBalance.sub(finalContractBalance)).to.equal(expectedVaultShare);
+        expect(storedPremiumAfter).to.equal(0);
+        
+        console.log("Vault received:", finalVaultBalance.sub(initialVaultBalance).toString());
+        console.log("Expected amount:", expectedVaultShare.toString());
       });
     });
   });
