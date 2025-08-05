@@ -613,24 +613,27 @@ contract CollateralAuctions is GeniusCore {
         uint256 totalPremium;
         OwnerCappedDistCredit memory dist;
 
+        unchecked {
+            if (auction.earlyClaimFlags & FLAG_EARLY_CLAIM != 0) {
+                
+                totalPremium = earlyClaimedPremium[index];
+                delete earlyClaimedPremium[index]; // Clear storage
+                
+                ownerShare = 0;
+                
+                // overflow not possible: 
+                // totalPremium (max 104 bits) + biddingFees (96 bits) = 105 bits < 256 bits
+                vaultShare = totalPremium + auction.biddingFees;
+            } 
+            else {
+                
+                dist = _ownerCappedDistCredit(auction.highestBid);
 
-        if (auction.earlyClaimFlags & FLAG_EARLY_CLAIM != 0) {
-            // Early claim scenario: use stored premium
-            totalPremium = earlyClaimedPremium[index];
-            delete earlyClaimedPremium[index]; // Clear storage
-            
-            // Owner gets nothing (already received amount during earlyLiquidity)
-            ownerShare = 0;
-            
-            // Vault gets stored premium + bidding fees
-            vaultShare = totalPremium + auction.biddingFees;
-        } else {
-            // Normal scenario: calculate distributions using capped function
-            dist = _ownerCappedDistCredit(auction.highestBid);
-            
-            // Use distribution values directly
-            ownerShare = dist.owner;
-            vaultShare = dist.vault + auction.biddingFees;
+                // overflow not possible: 
+                // dist.vault (max 104 bits) + biddingFees (96 bits) = 105 bits < 256 bits
+                ownerShare = dist.owner;
+                vaultShare = dist.vault + auction.biddingFees;
+            }
         }
 
 // NOTE: we may be able to just ignore this...
@@ -675,7 +678,7 @@ contract CollateralAuctions is GeniusCore {
                 )) {
                     revert ETransfer(
                         GENIUS_CONTRACT_VAULT,
-                        dist.vault + auction.biddingFees
+                        vaultShare
                     );
                 }
             }
@@ -719,38 +722,44 @@ contract CollateralAuctions is GeniusCore {
     ) external nonReentrant prohibitFirstIndex(index) {
         MinerCollateralAuctionStorage memory auction = collateralAuction[index];
 
-        if (auction.owner == address(0) || auction.endingOn == 0)
-            revert EInvalidAuction();
+        if (auction.owner == address(0)) revert EInvalidAuction();
         if (msg.sender != auction.owner) revert EUnauthorized();
+        if (auction.endingOn == 0) revert EInvalidAuction();
         if (block.timestamp >= auction.endingOn) revert EAuctionEnded();
         if (auction.highestBidder == address(0)) revert EMustTxFirstBid();
         if (auction.earlyClaimFlags & FLAG_EARLY_CLAIM != 0)
             revert EAlreadyClaimed();
 
         uint256 highestBid = auction.highestBid;
-        uint256 premium = (highestBid * PHI_NPOW_3) / PHI_PRECISION;
-        uint256 amountToOwner = highestBid - premium;
 
-        earlyClaimedPremium[index] = premium;
+        unchecked {
+            // overflow not possible: 104 bits * 88 bits = 192 bits < 256 bits
+            uint256 premium = (highestBid * PHI_NPOW_3) / PHI_PRECISION;
 
-        if (
-            !IERC20(auction.collateral).transfer(auction.owner, amountToOwner)
-        ) {
-            revert ETransfer(auction.owner, amountToOwner);
+            // underflow not possible: (PHI_NPOW_3 < PHI_PRECISION) → (premium < highestBid)
+            uint256 amountToOwner = highestBid - premium;
+
+            earlyClaimedPremium[index] = premium;
+
+            if (
+                !IERC20(auction.collateral).transfer(auction.owner, amountToOwner)
+            ) {
+                revert ETransfer(auction.owner, amountToOwner);
+            }
+
+            auction.earlyClaimFlags |= FLAG_EARLY_CLAIM;
+            collateralAuction[index] = auction;
+
+            emit EarlyLiquidityClaimed(
+                auction.collateral,
+                auction.owner,
+                auction.minerKey,
+                auction.highestBidder,
+                auction.highestBid,
+                amountToOwner,
+                premium
+            );
         }
-
-        auction.earlyClaimFlags |= FLAG_EARLY_CLAIM;
-        collateralAuction[index] = auction;
-
-        emit EarlyLiquidityClaimed(
-            auction.collateral,
-            auction.owner,
-            auction.minerKey,
-            auction.highestBidder,
-            auction.highestBid,
-            amountToOwner,
-            premium
-        );
     }
 
     function auctionStorageLength() external view returns(uint256) {
