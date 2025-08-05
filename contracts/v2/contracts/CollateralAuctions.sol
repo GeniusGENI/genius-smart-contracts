@@ -6,7 +6,6 @@ pragma solidity 0.8.26;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 // TODO: consider adding the IERC1618
 import "./Core.sol";
-import "./helpers/Console.sol";
 
 // TODO: implement
 // Needs functionality for Auctioning Permit.  But before we think of that,
@@ -239,7 +238,6 @@ contract CollateralAuctions is GeniusCore {
      **************************************************************************/
 
     MinerCollateralAuctionStorage[] public collateralAuction;
-    mapping(uint256 => uint256) public earlyClaimedPremium;
 
     /***************************************************************************
      *
@@ -276,7 +274,9 @@ contract CollateralAuctions is GeniusCore {
      *
      *
      **************************************************************************/
-
+    // tracks the early claimed premium for the miner owner 
+    // used to calculate the distributions later in transfer function
+    mapping(uint256 => uint256) public earlyClaimedPremium;
     /**
      * @dev Offers the msg.sender's miner for auction bidding for any token
      * currently allowed in the Genius Vault.
