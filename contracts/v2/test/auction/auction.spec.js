@@ -744,219 +744,237 @@ describe("Auction", function () {
     });
 
     describe("transfer function operations after early claims", function () {
-      it("Owner should get remaining share during transfer after early claim", async () => {
-        const treasuryAddress = await geniusV2.treasury();
-        console.log("Treasury Address: ",treasuryAddress, "\nOwner Address: ", minerOwner.address);
-        const auctionAddress = auctionsV2.address;
-        
-        console.log("\n===== TEST START =====");
-        
-        // Get initial state
-        const initialOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
-        const initialTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
-        const initialSupply = await geniusV2.supply();
-        console.log("Initial owner balance:", initialOwnerBalance.toString());
-        console.log("Initial treasury balance:", initialTreasuryBalance.toString());
-        console.log("Initial supply - exiled:", initialSupply.exiled.toString());
-        console.log("Initial supply - normal:", initialSupply.normal.toString());
-        
-        // Transfer funds to auction contract to cover revenue portion
-        const fundAmount = ethers.utils.parseUnits("100", 9);
-        console.log("\n--- Funding Auction Contract ---");
-        const transferTx = await geniusV2.connect(minerOwner).transfer(auctionAddress, fundAmount);
-        await transferTx.wait();
-        console.log(`Transferred ${ethers.utils.formatUnits(fundAmount, 9)} GENI to auction contract`);
-        
-        // Early claim
-        console.log("\n--- Step 1: Early Claim ---");
-        const earlyClaimTx = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
-        await earlyClaimTx.wait();
-        console.log("Early claim completed");
-    
-        // Get stored earlyBid
-        const auctionAfterEarly = await auctionsV2.auctionStorage(1);
-        const minerKey = auctionAfterEarly.minerKey;
-        const earlyBid = await auctionsV2.earlyCollectBid(minerOwner.address, minerKey);
-        console.log("Stored early bid:", earlyBid.toString());
-        
-        // Calculate early distribution from bid
-        const earlyDist = await auctionsV2._ownerCappedDistGenius(earlyBid);
-        console.log("Early distribution:");
-        console.log("  owner:", earlyDist.owner.toString());
-        console.log("  treasury:", earlyDist.treasury.toString());
-        console.log("  revenue:", earlyDist.revenue.toString());
-        
-        // Increase bid
-        console.log("\n--- Step 2: Increase Bid ---");
-        const newBid = earlyBid.mul(2);
-        console.log("New bid amount:", newBid.toString());
-        
-        const bidAfterEarlyClaim = await auctionsV2.connect(latestBidder).newBid(1, newBid);
-        await bidAfterEarlyClaim.wait();
-        console.log("New bid placed");
-        
-        // Verify auction state after bid
-        const auctionAfterBid = await auctionsV2.auctionStorage(1);
-        console.log("Auction highest bid after new bid:", auctionAfterBid.highestBid.toString());
-        console.log("Auction highest bidder:", auctionAfterBid.highestBidder);
-    
-        // Record pre-transfer state
-        console.log("\n--- Pre-Transfer State ---");
-        const preTransferOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
-        const preTransferTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
-        const preTransferRevenue = (await calendarV2.today()).revenue;
-        const preTransferAuctionBalance = await geniusV2.balanceOf(auctionAddress);
-        const preTransferSupply = await geniusV2.supply();
-        
-        console.log("Pre-transfer owner balance:", preTransferOwnerBalance.toString());
-        console.log("Pre-transfer treasury balance:", preTransferTreasuryBalance.toString());
-        console.log("Pre-transfer auction contract balance:", preTransferAuctionBalance.toString());
-        console.log("Pre-transfer revenue:", preTransferRevenue.toString());
-        console.log("Pre-transfer supply - exiled:", preTransferSupply.exiled.toString());
-        console.log("Pre-transfer supply - normal:", preTransferSupply.normal.toString());
-    
-        // increase time
-        console.log("\nAdvancing time to after auction end...");
-        await ethers.provider.send("evm_increaseTime", [auctionAfterEarly.endingOn + 1]);
-        await ethers.provider.send("evm_mine", []);
-        console.log("Time advanced to block:", await ethers.provider.getBlockNumber());
-    
-        // Execute transfer
-        console.log("\n--- Executing Transfer ---");
-        const transferTrx = await auctionsV2.connect(minerOwner).transfer(
-          1, 
-          false, 
-          ethers.constants.AddressZero, 
-          ethers.constants.AddressZero,
-          treasuryAddress,
-          false
-        );
-        const transferReceipt = await transferTrx.wait();
-        console.log("Transfer completed in block:", transferReceipt.blockNumber);
-    
-        // Calculate balance changes
-        console.log("\n--- Post-Transfer State ---");
-        const postTransferOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
-        const ownerBalanceChange = postTransferOwnerBalance.sub(preTransferOwnerBalance);
-        
-        const postTransferTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
-        const treasuryChange = postTransferTreasuryBalance.sub(preTransferTreasuryBalance);
-        
-        const postTransferAuctionBalance = await geniusV2.balanceOf(auctionAddress);
-        const auctionBalanceChange = postTransferAuctionBalance.sub(preTransferAuctionBalance);
-        
-        const postTransferRevenue = (await calendarV2.today()).revenue;
-        const revenueChange = postTransferRevenue.sub(preTransferRevenue);
-        
-        const postTransferSupply = await geniusV2.supply();
-        
-        console.log("Post-transfer owner balance:", postTransferOwnerBalance.toString());
-        console.log("Owner balance change:", ownerBalanceChange.toString());
-        console.log("Post-transfer treasury balance:", postTransferTreasuryBalance.toString());
-        console.log("Treasury balance change:", treasuryChange.toString());
-        console.log("Post-transfer auction contract balance:", postTransferAuctionBalance.toString());
-        console.log("Auction contract balance change:", auctionBalanceChange.toString());
-        console.log("Post-transfer revenue:", postTransferRevenue.toString());
-        console.log("Revenue change:", revenueChange.toString());
-        console.log("Post-transfer supply - exiled:", postTransferSupply.exiled.toString());
-        console.log("Post-transfer supply - normal:", postTransferSupply.normal.toString());
-    
-        // Get final distribution
-        console.log("\n--- Distribution Calculations ---");
-        const finalDist = await auctionsV2._ownerCappedDistGenius(newBid);
-        console.log("Final distribution:");
-        console.log("  owner:", finalDist.owner.toString());
-        console.log("  treasury:", finalDist.treasury.toString());
-        console.log("  revenue:", finalDist.revenue.toString());
-        
-        // Calculate expected changes
-        console.log("\n--- Expected Changes ---");
-        const expectedOwnerChange = finalDist.owner.sub(earlyDist.owner);
-        const expectedTreasuryChange = finalDist.treasury.sub(earlyDist.treasury);
-        const expectedRevenueChange = finalDist.revenue.sub(earlyDist.revenue);
-        const totalDistribution = expectedOwnerChange.add(expectedTreasuryChange);
-        
-        console.log("Expected owner change:", expectedOwnerChange.toString());
-        console.log("Expected treasury change:", expectedTreasuryChange.toString());
-        console.log("Expected revenue change:", expectedRevenueChange.toString());
-        
-        // Calculate expected supply changes
-        const expectedExiledChange = expectedRevenueChange.sub(totalDistribution);
-        const expectedNormalChange = totalDistribution.sub(expectedRevenueChange);
-        
-        const expectedExiled = preTransferSupply.exiled.add(expectedExiledChange);
-        const expectedNormal = preTransferSupply.normal.add(expectedNormalChange);
-        
-        console.log("Expected exiled supply:", expectedExiled.toString());
-        console.log("Expected normal supply:", expectedNormal.toString());
-        
-        // Calculate differences
-        const ownerDiff = ownerBalanceChange.sub(expectedOwnerChange).abs();
-        const treasuryDiff = treasuryChange.sub(expectedTreasuryChange).abs();
-        const revenueDiff = revenueChange.sub(expectedRevenueChange).abs();
-        const exileDiff = postTransferSupply.exiled.sub(expectedExiled).abs();
-        const normalDiff = postTransferSupply.normal.sub(expectedNormal).abs();
-        
-        console.log("\n--- Differences ---");
-        console.log("Owner diff:", ownerDiff.toString());
-        console.log("Treasury diff:", treasuryDiff.toString());
-        console.log("Revenue diff:", revenueDiff.toString());
-        console.log("Exiled supply diff:", exileDiff.toString());
-        console.log("Normal supply diff:", normalDiff.toString());
-    
-        // Assert balance changes with 1-wei tolerance
-        console.log("\n--- Assertions ---");
-        try {
-          expect(ownerBalanceChange).to.be.closeTo(expectedOwnerChange, 1);
-          console.log("Success Owner balance change matches");
-        } 
-        catch (e) {
-          console.error("**Failed** Owner balance mismatch:", e.message);
-        }
-        
-        try {
-          expect(treasuryChange).to.be.closeTo(expectedTreasuryChange, 1);
-          console.log("Success Treasury balance change matches");
-        } 
-        catch (e) {
-          console.error("**Failed** Treasury balance mismatch:", e.message);
-        }
-        
-        try {
-          expect(revenueChange).to.be.closeTo(expectedRevenueChange, 1);
-          console.log("Success Revenue change matches");
-        } 
-        catch (e) {
-          console.error("**Failed** Revenue mismatch:", e.message);
-        }
-        
-        try {
-          expect(postTransferSupply.exiled).to.be.closeTo(expectedExiled, 1);
-          console.log("Success Exiled supply matches");
-        } 
-        catch (e) {
-          console.error("**Failed** Exiled supply mismatch:", e.message);
-        }
-        
-        try {
-          expect(postTransferSupply.normal).to.be.closeTo(expectedNormal, 1);
-          console.log("Success Normal supply matches");
-        } 
-        catch (e) {
-          console.error("**Failed** Normal supply mismatch:", e.message);
-        }
-        
-        // Additional assertion for auction contract balance change
-        try {
-          // Auction contract should lose the revenue amount
-          expect(auctionBalanceChange).to.be.closeTo(expectedRevenueChange.mul(-1), 1);
-          console.log("Success Auction contract balance change matches");
-        } 
-        catch (e) {
-          console.error("**Failed** Auction contract balance mismatch:", e.message);
-        }
-        
-        console.log("\n===== TEST COMPLETE =====");
+      it("Owner should get nothing and amount should be exiled after early claim", async () => {
+          const treasuryAddress = await geniusV2.treasury();
+          console.log("Treasury Address: ",treasuryAddress, "\nOwner Address: ", minerOwner.address);
+          const auctionAddress = auctionsV2.address;
+          
+          console.log("\n===== TEST START =====");
+          
+          // Get initial state
+          const initialOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
+          const initialTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
+          const initialSupply = await geniusV2.supply();
+          console.log("Initial owner balance:", initialOwnerBalance.toString());
+          console.log("Initial treasury balance:", initialTreasuryBalance.toString());
+          console.log("Initial supply - exiled:", initialSupply.exiled.toString());
+          console.log("Initial supply - normal:", initialSupply.normal.toString());
+          
+          // Transfer funds to auction contract to cover revenue portion
+          const fundAmount = ethers.utils.parseUnits("100", 9);
+          console.log("\n--- Funding Auction Contract ---");
+          const transferTx = await geniusV2.connect(minerOwner).transfer(auctionAddress, fundAmount);
+          await transferTx.wait();
+          console.log(`Transferred ${ethers.utils.formatUnits(fundAmount, 9)} GENI to auction contract`);
+          
+          // Early claim
+          console.log("\n--- Step 1: Early Claim ---");
+          const earlyClaimTx = await auctionsV2.connect(minerOwner).earlyLiquidity(1, nftId);
+          await earlyClaimTx.wait();
+          console.log("Early claim completed");
+      
+          // Get stored earlyBid
+          const auctionAfterEarly = await auctionsV2.auctionStorage(1);
+          const minerKey = auctionAfterEarly.minerKey;
+          const earlyBid = await auctionsV2.earlyCollectBid(minerOwner.address, minerKey);
+          console.log("Stored early bid:", earlyBid.toString());
+          
+          // Calculate early distribution from bid
+          const earlyDist = await auctionsV2._ownerCappedDistGenius(earlyBid);
+          console.log("Early distribution:");
+          console.log("  owner:", earlyDist.owner.toString());
+          console.log("  treasury:", earlyDist.treasury.toString());
+          console.log("  revenue:", earlyDist.revenue.toString());
+          
+          // Increase bid
+          console.log("\n--- Step 2: Increase Bid ---");
+          const newBid = earlyBid.mul(2);
+          console.log("New bid amount:", newBid.toString());
+          
+          const bidAfterEarlyClaim = await auctionsV2.connect(latestBidder).newBid(1, newBid);
+          await bidAfterEarlyClaim.wait();
+          console.log("New bid placed");
+          
+          // Verify auction state after bid
+          const auctionAfterBid = await auctionsV2.auctionStorage(1);
+          console.log("Auction highest bid after new bid:", auctionAfterBid.highestBid.toString());
+          console.log("Auction highest bidder:", auctionAfterBid.highestBidder);
+      
+          // Record pre-transfer state
+          console.log("\n--- Pre-Transfer State ---");
+          const preTransferOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
+          const preTransferTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
+          const preTransferRevenue = (await calendarV2.today()).revenue;
+          const preTransferAuctionBalance = await geniusV2.balanceOf(auctionAddress);
+          const preTransferSupply = await geniusV2.supply();
+          
+          console.log("Pre-transfer owner balance:", preTransferOwnerBalance.toString());
+          console.log("Pre-transfer treasury balance:", preTransferTreasuryBalance.toString());
+          console.log("Pre-transfer auction contract balance:", preTransferAuctionBalance.toString());
+          console.log("Pre-transfer revenue:", preTransferRevenue.toString());
+          console.log("Pre-transfer supply - exiled:", preTransferSupply.exiled.toString());
+          console.log("Pre-transfer supply - normal:", preTransferSupply.normal.toString());
+      
+          // increase time
+          console.log("\nAdvancing time to after auction end...");
+          await ethers.provider.send("evm_increaseTime", [auctionAfterEarly.endingOn + 1]);
+          await ethers.provider.send("evm_mine", []);
+          console.log("Time advanced to block:", await ethers.provider.getBlockNumber());
+      
+          // Execute transfer
+          console.log("\n--- Executing Transfer ---");
+          const transferTrx = await auctionsV2.connect(minerOwner).transfer(
+            1, 
+            false, 
+            ethers.constants.AddressZero, 
+            ethers.constants.AddressZero,
+            treasuryAddress,
+            false
+          );
+          const transferReceipt = await transferTrx.wait();
+          console.log("Transfer completed in block:", transferReceipt.blockNumber);
+      
+          // Calculate balance changes
+          console.log("\n--- Post-Transfer State ---");
+          const postTransferOwnerBalance = await geniusV2.balanceOf(minerOwner.address);
+          const ownerBalanceChange = postTransferOwnerBalance.sub(preTransferOwnerBalance);
+          
+          const postTransferTreasuryBalance = await geniusV2.balanceOf(treasuryAddress);
+          const treasuryChange = postTransferTreasuryBalance.sub(preTransferTreasuryBalance);
+          
+          const postTransferAuctionBalance = await geniusV2.balanceOf(auctionAddress);
+          const auctionBalanceChange = postTransferAuctionBalance.sub(preTransferAuctionBalance);
+          
+          const postTransferRevenue = (await calendarV2.today()).revenue;
+          const revenueChange = postTransferRevenue.sub(preTransferRevenue);
+          
+          const postTransferSupply = await geniusV2.supply();
+          
+          console.log("Post-transfer owner balance:", postTransferOwnerBalance.toString());
+          console.log("Owner balance change:", ownerBalanceChange.toString());
+          console.log("Post-transfer treasury balance:", postTransferTreasuryBalance.toString());
+          console.log("Treasury balance change:", treasuryChange.toString());
+          console.log("Post-transfer auction contract balance:", postTransferAuctionBalance.toString());
+          console.log("Auction contract balance change:", auctionBalanceChange.toString());
+          console.log("Post-transfer revenue:", postTransferRevenue.toString());
+          console.log("Revenue change:", revenueChange.toString());
+          console.log("Post-transfer supply - exiled:", postTransferSupply.exiled.toString());
+          console.log("Post-transfer supply - normal:", postTransferSupply.normal.toString());
+      
+          // Get final distribution
+          console.log("\n--- Distribution Calculations ---");
+          const finalDist = await auctionsV2._ownerCappedDistGenius(newBid);
+          console.log("Final distribution:");
+          console.log("  owner:", finalDist.owner.toString());
+          console.log("  treasury:", finalDist.treasury.toString());
+          console.log("  revenue:", finalDist.revenue.toString());
+          
+          // Calculate expected changes based on new requirements
+          console.log("\n--- Expected Changes (NEW REQUIREMENTS) ---");
+          // Owner gets nothing
+          const expectedOwnerChange = ethers.BigNumber.from(0);
+          
+          // Treasury gets only the increase from new bid
+          const expectedTreasuryChange = finalDist.treasury.sub(earlyDist.treasury);
+          
+          // Revenue gets only the increase from new bid
+          const expectedRevenueChange = finalDist.revenue.sub(earlyDist.revenue);
+          
+          // Owner's share from new bid is exiled
+          const ownerShareFromNewBid = finalDist.owner.sub(earlyDist.owner);
+          
+          console.log("Expected owner change (should be 0):", expectedOwnerChange.toString());
+          console.log("Expected treasury change:", expectedTreasuryChange.toString());
+          console.log("Expected revenue change:", expectedRevenueChange.toString());
+          console.log("Owner share from new bid to be exiled:", ownerShareFromNewBid.toString());
+          
+          // Calculate expected supply changes
+          // Normal supply: treasury increase - revenue decrease
+          const expectedNormalChange = expectedTreasuryChange.sub(expectedRevenueChange);
+          
+          // Exiled supply: 
+          // - Treasury amount came from exile (-expectedTreasuryChange)
+          // - Revenue amount added to exile (+expectedRevenueChange)
+          // - Owner share added to exile (+ownerShareFromNewBid)
+          const expectedExiledChange = expectedRevenueChange
+              .sub(expectedTreasuryChange)
+              .add(ownerShareFromNewBid);
+          
+          const expectedExiled = preTransferSupply.exiled.add(expectedExiledChange);
+          const expectedNormal = preTransferSupply.normal.add(expectedNormalChange);
+          
+          console.log("Expected exiled supply:", expectedExiled.toString());
+          console.log("Expected normal supply:", expectedNormal.toString());
+          
+          // Calculate differences
+          const ownerDiff = ownerBalanceChange.sub(expectedOwnerChange).abs();
+          const treasuryDiff = treasuryChange.sub(expectedTreasuryChange).abs();
+          const revenueDiff = revenueChange.sub(expectedRevenueChange).abs();
+          const exileDiff = postTransferSupply.exiled.sub(expectedExiled).abs();
+          const normalDiff = postTransferSupply.normal.sub(expectedNormal).abs();
+          
+          console.log("\n--- Differences ---");
+          console.log("Owner diff:", ownerDiff.toString());
+          console.log("Treasury diff:", treasuryDiff.toString());
+          console.log("Revenue diff:", revenueDiff.toString());
+          console.log("Exiled supply diff:", exileDiff.toString());
+          console.log("Normal supply diff:", normalDiff.toString());
+      
+          // Assert balance changes with 1-wei tolerance
+          console.log("\n--- Assertions ---");
+          try {
+            // Owner should get nothing
+            expect(ownerBalanceChange).to.equal(0);
+            console.log("Success: Owner received nothing as expected");
+          } 
+          catch (e) {
+            console.error("**Failed** Owner received funds but shouldn't have:", e.message);
+          }
+          
+          try {
+            expect(treasuryChange).to.be.closeTo(expectedTreasuryChange, 1);
+            console.log("Success: Treasury balance change matches");
+          } 
+          catch (e) {
+            console.error("**Failed** Treasury balance mismatch:", e.message);
+          }
+          
+          try {
+            expect(revenueChange).to.be.closeTo(expectedRevenueChange, 1);
+            console.log("Success: Revenue change matches");
+          } 
+          catch (e) {
+            console.error("**Failed** Revenue mismatch:", e.message);
+          }
+          
+          try {
+            // Verify owner share was exiled
+            expect(postTransferSupply.exiled).to.be.closeTo(expectedExiled, 1);
+            console.log("Success: Exiled supply matches (including owner share)");
+          } 
+          catch (e) {
+            console.error("**Failed** Exiled supply mismatch:", e.message);
+          }
+          
+          try {
+            expect(postTransferSupply.normal).to.be.closeTo(expectedNormal, 1);
+            console.log("Success: Normal supply matches");
+          } 
+          catch (e) {
+            console.error("**Failed** Normal supply mismatch:", e.message);
+          }
+          
+          // Additional assertion for auction contract balance change
+          try {
+            // Auction contract should lose the revenue amount
+            expect(auctionBalanceChange).to.be.closeTo(expectedRevenueChange.mul(-1), 1);
+            console.log("Success: Auction contract balance change matches");
+          } 
+          catch (e) {
+            console.error("**Failed** Auction contract balance mismatch:", e.message);
+          }
+          
+          console.log("\n===== TEST COMPLETE =====");
       });
     });
   });

@@ -226,7 +226,8 @@ interface IGeniusAccess is IGeniusPublic {
         address owner,
         uint256 ownerAmount,
         uint256 treasuryAmount,
-        uint256 revenueAmount
+        uint256 revenueAmount,
+        uint256 exileAmount
     ) external;
 
     function eePayout(

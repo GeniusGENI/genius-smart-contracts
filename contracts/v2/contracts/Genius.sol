@@ -1740,7 +1740,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         address owner,
         uint256 ownerAmount,
         uint256 treasuryAmount,
-        uint256 revenueAmount
+        uint256 revenueAmount,
+        uint256 exileAmount
     ) external {
 // TODO: optimizations
         if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
@@ -1766,6 +1767,8 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             // Update supply for distributions
             s.exiled -= totalDist;
             s.normal += totalDist;
+
+            s.exiled += exileAmount;
             
             // Update supply for revenue exile
             s.normal -= revenueAmount;

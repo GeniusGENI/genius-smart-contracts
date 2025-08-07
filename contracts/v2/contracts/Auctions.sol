@@ -758,6 +758,7 @@ contract Auctions is GeniusCore {
         uint256 ownerAmount;
         uint256 treasuryAmount;
         uint256 revenueAmount;
+        uint256 exileAmount = 0;
         if (auction.earlyCollect == 1) {
             // Retrieve early claim details
             uint256 earlyBid = earlyCollectBid[auction.owner][auction.minerKey];
@@ -767,9 +768,10 @@ contract Auctions is GeniusCore {
                 _ownerCappedDistGenius(earlyBid);
 
             unchecked {
-                ownerAmount = distFinal.owner - distEarly.owner;
+                ownerAmount = 0;
                 treasuryAmount = distFinal.treasury - distEarly.treasury;
                 revenueAmount = distFinal.revenue - distEarly.revenue;
+                exileAmount = distFinal.owner - distEarly.owner;
             }
             delete earlyCollectBid[auction.owner][auction.minerKey];
         } 
@@ -781,13 +783,14 @@ contract Auctions is GeniusCore {
         }
 
         // Distribute remaining amounts if any
-        if (ownerAmount > 0 || treasuryAmount > 0 || revenueAmount > 0) {
+        if (ownerAmount != 0 || treasuryAmount != 0 || revenueAmount != 0 || exileAmount != 0) {
             // Use distFromExile for the actual distribution
             _v2genius.handleAuctionDistribution(
                 auction.owner,
                 ownerAmount,
                 treasuryAmount,
-                revenueAmount
+                revenueAmount,
+                exileAmount
             );
         }
 // TODO: this is the net amount to be removed from the exiled supply
@@ -874,7 +877,8 @@ contract Auctions is GeniusCore {
             auction.owner,
             dist.owner,
             dist.treasury,
-            dist.revenue
+            dist.revenue,
+            0
         );
 
         emit EarlyCollect(
@@ -935,7 +939,7 @@ contract Auctions is GeniusCore {
      */
 // TODO: move to Lib Genius
     function _ownerCappedDistGenius(uint256 amount)
-        internal pure returns(OwnerCappedDistGenius memory dist)
+        public pure returns(OwnerCappedDistGenius memory dist)
     {
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
