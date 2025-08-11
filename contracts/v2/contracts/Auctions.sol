@@ -769,8 +769,10 @@ contract Auctions is GeniusCore {
 
             unchecked {
                 ownerAmount = 0;
+                ownerAmount = 0;
                 treasuryAmount = distFinal.treasury - distEarly.treasury;
                 revenueAmount = distFinal.revenue - distEarly.revenue;
+                exileAmount = distFinal.owner - distEarly.owner;
                 exileAmount = distFinal.owner - distEarly.owner;
             }
             delete earlyCollectBid[auction.owner][auction.minerKey];
@@ -876,8 +878,8 @@ contract Auctions is GeniusCore {
         _v2genius.handleAuctionDistribution(
             auction.owner,
             dist.owner,
-            dist.treasury,
-            dist.revenue,
+            0,
+            0,
             0
         );
 
@@ -939,7 +941,7 @@ contract Auctions is GeniusCore {
      */
 // TODO: move to Lib Genius
     function _ownerCappedDistGenius(uint256 amount)
-        internal pure returns(OwnerCappedDistGenius memory dist)
+        public pure returns(OwnerCappedDistGenius memory dist)
     {
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;

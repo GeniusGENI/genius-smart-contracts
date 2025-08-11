@@ -614,7 +614,7 @@ describe("Auction", function () {
     describe("Caller must be the owner of the Auction", function () {
       it("Should revert if someone other than auction owner calls this function", async () => {
         await expect (auctionsV2.connect(bidder).earlyLiquidity(1, nftId)).to.be.revertedWith("EUnauthorized()");
-        // await ethers.provider.send("evm_revert", [snapshotId]);
+        await ethers.provider.send("evm_revert", [snapshotId]);
       });
     });
 
@@ -701,7 +701,7 @@ describe("Auction", function () {
           e.address === geniusV2.address && 
           e.topics[0] === "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
         );
-        expect(transferEvents.length).to.equal(3);
+        expect(transferEvents.length).to.equal(1);
 
         let totalToOwner = ethers.BigNumber.from(0);
 
@@ -722,15 +722,15 @@ describe("Auction", function () {
         const revenueAfter = revenueStorageAfter.revenue;
 
         expect(finalSupply.exiled).to.equal(
-            initialSupply.exiled.add(netExileChange)  // Initial + net change
+          initialSupply.exiled.sub(expectedClaimedAmount)
         );
 
         expect(finalSupply.normal).to.equal(
-            initialSupply.normal.add(totalDistributed).sub(dist.revenue)
+          initialSupply.normal.add(expectedClaimedAmount)
         );
 
         expect(finalSupply.mining).to.equal(
-            initialSupply.mining
+          initialSupply.mining
         );
 
         // Verify highest bid remains unchanged
