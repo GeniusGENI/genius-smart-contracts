@@ -769,10 +769,8 @@ contract Auctions is GeniusCore {
 
             unchecked {
                 ownerAmount = 0;
-                ownerAmount = 0;
                 treasuryAmount = distFinal.treasury - distEarly.treasury;
                 revenueAmount = distFinal.revenue - distEarly.revenue;
-                exileAmount = distFinal.owner - distEarly.owner;
                 exileAmount = distFinal.owner - distEarly.owner;
             }
             delete earlyCollectBid[auction.owner][auction.minerKey];
