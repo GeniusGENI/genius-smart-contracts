@@ -732,8 +732,15 @@ contract Auctions is GeniusCore {
         // Since we are beyond the first day, anyone is allowed to transfer
 
         // STEP 3: calculate and distribute the auction's winnings
-        OwnerCappedDistGenius memory distFinal
-            = _ownerCappedDistGenius(auction.highestBid);
+
+        LibGenius.MinerStorage memory miner = _v2miners.minerStorage(
+            auction.owner,
+            auction.minerKey
+        );
+        OwnerCappedDistGenius memory distFinal = _ownerCappedDistGenius(
+                auction.highestBid, 
+                _v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT)
+            );
 
         uint256 ownerAmount;
         uint256 treasuryAmount;
@@ -744,8 +751,10 @@ contract Auctions is GeniusCore {
             uint256 earlyBid = earlyCollectBid[auction.owner][auction.minerKey];
             
             // Calculate early distribution
-            OwnerCappedDistGenius memory distEarly = 
-                _ownerCappedDistGenius(earlyBid);
+            OwnerCappedDistGenius memory distEarly = _ownerCappedDistGenius(
+                    earlyBid,
+                    _v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT)
+                );
 
             unchecked {
                 ownerAmount = 0;
@@ -848,8 +857,15 @@ contract Auctions is GeniusCore {
             revert Auctions__OwnerAlreadyClaimed();
         }
 
-        OwnerCappedDistGenius memory dist = 
-            _ownerCappedDistGenius(auction.highestBid);
+        LibGenius.MinerStorage memory miner = _v2miners.minerStorage(
+            auction.owner,
+            auction.minerKey
+        );
+
+        OwnerCappedDistGenius memory dist = _ownerCappedDistGenius(
+            auction.highestBid,
+            _v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT)
+        );
 
         earlyCollectBid[auction.owner][auction.minerKey] = auction.highestBid;
 
@@ -927,9 +943,12 @@ contract Auctions is GeniusCore {
      * Genius economy.
      */
 // TODO: move to Lib Genius
-    function _ownerCappedDistGenius(uint256 amount)
-        internal pure returns(OwnerCappedDistGenius memory dist)
+    function _ownerCappedDistGenius(uint256 amount, uint256 minerWeight)
+        public pure returns(OwnerCappedDistGenius memory dist)
     {
+        uint256 scaledMinerWeight = minerWeight / PHI_PRECISION;
+        uint256 penaltyFactor = (PHI_NPOW_3 * (scaledMinerWeight + PHI_NPOW_1)) / PHI_PRECISION;
+        uint256 distributedAmount = amount * (PHI_PRECISION - penaltyFactor) / PHI_PRECISION;
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
 //        uint256 excess = rtd - sellerLiquidity;
@@ -940,8 +959,8 @@ contract Auctions is GeniusCore {
         // Overflow not possible since amount is capped in the calling function
         // (maxvalue = 2^104-1 * 10^27 = ~193 bits
         unchecked {
-            uint256 ownerAmount = (amount * PHI_NPOW_1) / PHI_PRECISION;
-            uint256 treasuryAmount = (amount * PHI_NPOW_4) / PHI_PRECISION;
+            uint256 ownerAmount = (distributedAmount * PHI_NPOW_1) / PHI_PRECISION;
+            uint256 treasuryAmount = (distributedAmount * PHI_NPOW_4) / PHI_PRECISION;
 
 // TODO: gas optimization
 // Convert this to the the OWNER receiving the bias atomic unit (currently, Revenue
@@ -953,7 +972,7 @@ contract Auctions is GeniusCore {
                 // Prioritize `revenue` by giving it the remainder, which will
                 // be a number slightly larger than its proper share, due to
                 // non-floating numbers in solidity.
-                revenue: amount - ownerAmount - treasuryAmount
+                revenue: distributedAmount - ownerAmount - treasuryAmount
             });
         }
     }
