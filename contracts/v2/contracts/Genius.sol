@@ -1742,6 +1742,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         uint256 ownerAmount,
         uint256 treasuryAmount,
         uint256 revenueAmount,
+        uint256 exileAmount,
         address newBidder,
         uint256 newBidAmount,
         address priorBidder,
@@ -1752,53 +1753,37 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             revert EUnauthorized();
         }
 
-        SupplyAccounting memory s = supply();
+        if (exiledSupply() < ownerAmount + treasuryAmount) {
+            revert Genius__InsufficientExiledSupply();
+        }
 
-        unchecked {
-            uint256 totalDist = ownerAmount + treasuryAmount;
+        if (newBidAmount != 0) {
+            _transfer(newBidder, msg.sender, newBidAmount);
 
-            if (s.exiled < totalDist) {
-                revert Genius__InsufficientExiledSupply();
-            }
-
-            if (newBidAmount != 0) {
-                _transfer(newBidder, msg.sender, newBidAmount);
+            if (refundAmount > 0) {
                 _transfer(msg.sender, priorBidder, refundAmount);
-
-                if (feeAmount != 0) {
-                    _exile(msg.sender, feeAmount);
-                    s.normal -= feeAmount;
-                    s.exiled += feeAmount;
-                }
             }
 
-            s.exiled = s.exiled - totalDist + revenueAmount;
-            s.normal = s.normal + totalDist - revenueAmount;
-            // distributions from exiled supply can't call _transfer due to exiled supply restrictions
-            _balances[owner] += ownerAmount;
-            _balances[treasury] += treasuryAmount;
+            if (feeAmount != 0) {
+                _exile(msg.sender, feeAmount);
+            }
+        }
 
+        if (ownerAmount > 0) {
+            _admit(owner, ownerAmount);
+        }
+
+        if (treasuryAmount > 0) {
+            _admit(treasury, treasuryAmount);
+        }
+
+        if (revenueAmount > 0) {
             _exile(msg.sender, revenueAmount);
         }
 
-        _checkOverflow(s);
-        _saveSupply(s);
-
-        // do we need these emissions?
-        if (ownerAmount | treasuryAmount | revenueAmount != 0) {
-            if (ownerAmount != 0) {
-                emit Transfer(EXILED_ACCOUNT, owner, ownerAmount);
-            }
-            if (treasuryAmount != 0) {
-                emit Transfer(EXILED_ACCOUNT, treasury, treasuryAmount);
-            }
-            if (revenueAmount != 0) {
-                emit Transfer(msg.sender, EXILED_ACCOUNT, revenueAmount);
-            }
-        }
-
-        if (feeAmount != 0) {
-            emit Transfer(msg.sender, EXILED_ACCOUNT, feeAmount);
+        // Handle additional exile amount
+        if (exileAmount > 0) {
+            _exile(NULL_ACCOUNT, exileAmount);
         }
     }
     /***************************************************************************

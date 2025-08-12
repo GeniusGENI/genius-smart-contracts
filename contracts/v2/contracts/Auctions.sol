@@ -637,6 +637,7 @@ contract Auctions is GeniusCore {
             0,          // ownerAmount (unused)
             0,          // treasuryAmount (unused)
             0,          // revenueAmount (unused)
+            0,          // exile amount (unused)
             msg.sender, // newBidder
             _bid,       // newBidAmount
             priorBidder,// priorBidder
@@ -737,6 +738,7 @@ contract Auctions is GeniusCore {
         uint256 ownerAmount;
         uint256 treasuryAmount;
         uint256 revenueAmount;
+        uint256 exileAmount = 0;
         if (auction.earlyCollect == 1) {
             // Retrieve early claim details
             uint256 earlyBid = earlyCollectBid[auction.owner][auction.minerKey];
@@ -746,9 +748,10 @@ contract Auctions is GeniusCore {
                 _ownerCappedDistGenius(earlyBid);
 
             unchecked {
-                ownerAmount = distFinal.owner - distEarly.owner;
+                ownerAmount = 0;
                 treasuryAmount = distFinal.treasury - distEarly.treasury;
                 revenueAmount = distFinal.revenue - distEarly.revenue;
+                exileAmount = distFinal.owner - distEarly.owner;
             }
             delete earlyCollectBid[auction.owner][auction.minerKey];
         } 
@@ -760,13 +763,14 @@ contract Auctions is GeniusCore {
         }
 
         // Distribute remaining amounts if any
-        if (ownerAmount > 0 || treasuryAmount > 0 || revenueAmount > 0) {
+        if (ownerAmount > 0 || treasuryAmount > 0 || revenueAmount > 0 || exileAmount != 0) {
             // Use distFromExile for the actual distribution
             _v2genius.handleAuctionDistribution(
                 auction.owner,
                 ownerAmount,
                 treasuryAmount,
                 revenueAmount,
+                exileAmount,
                 address(0),
                 0,
                 address(0),
@@ -856,8 +860,9 @@ contract Auctions is GeniusCore {
         _v2genius.handleAuctionDistribution(
             auction.owner,
             dist.owner,
-            dist.treasury,
-            dist.revenue,
+            0,
+            0,
+            0,
             address(0),
             0,
             address(0),

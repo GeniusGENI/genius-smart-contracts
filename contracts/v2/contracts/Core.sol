@@ -227,6 +227,7 @@ interface IGeniusAccess is IGeniusPublic {
         uint256 ownerAmount,
         uint256 treasuryAmount,
         uint256 revenueAmount,
+        uint256 exileAmount,
         address newBidder,
         uint256 newBidAmount,
         address priorBidder,
