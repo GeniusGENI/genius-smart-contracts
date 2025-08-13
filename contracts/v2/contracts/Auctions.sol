@@ -718,7 +718,7 @@ contract Auctions is GeniusCore {
         // only the original owner of the Miner may transfer -- this allows them
         // to set any transfer variables now instead of later :D
         if (block.timestamp < auction.endingOn + 1 days) {
-            if (msg.sender != auction.owner) {
+            if (msg.sender != auction.highestBidder) {
                 revert EUnauthorized();
             }
 
@@ -946,8 +946,7 @@ contract Auctions is GeniusCore {
     function _ownerCappedDistGenius(uint256 amount, uint256 minerWeight)
         public pure returns(OwnerCappedDistGenius memory dist)
     {
-        uint256 scaledMinerWeight = minerWeight / PHI_PRECISION;
-        uint256 penaltyFactor = (PHI_NPOW_3 * (scaledMinerWeight + PHI_NPOW_1)) / PHI_PRECISION;
+        uint256 penaltyFactor = (PHI_NPOW_3 * (minerWeight + PHI_NPOW_1)) / PHI_PRECISION;
         uint256 distributedAmount = amount * (PHI_PRECISION - penaltyFactor) / PHI_PRECISION;
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;

@@ -1142,4 +1142,181 @@ describe("Auction", function () {
       });
     });
   });
+
+  describe("transfer function new specs", function () {
+    const auctionIndex = 1;
+    let auction;
+    beforeEach(async () => {
+      try {
+        const tx = await editionContractV2.connect(minerOwner).freeMint(minerOwner.address, nftId, 3);
+        await tx.wait();
+        console.log(`freeMint successful: ${minerOwner.address} minted 3 NFTs of ID ${nftId}`);
+      } 
+      catch (err) {
+        console.error('freeMint failed:', err);
+      }
+  
+      await geniusV2.connect(minerOwner).mintFree();
+      await geniusV2.connect(bidder).mintFree();
+      await geniusV2.connect(newBidder).mintFree();
+      await geniusV2.connect(latestBidder).mintFree();
+  
+      // Create the miners
+      console.log("Creating 100 miners...");
+  
+      //creating 100 miners
+      for (let i = 0; i < 100; i++) {
+        const params = {
+          token: geniusV2.address, // Using GENI token
+          amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
+          beneficiary: ethers.constants.AddressZero,
+          flags: 0,
+          promiseDays: 100,
+          unused1: 0,
+          coAccess: ethers.constants.AddressZero,
+        };
+  
+        const meta = {
+          owner: minerOwner.address,
+          credit: 0,
+        };
+  
+        try {
+          const tx = await minersV2
+            .connect(minerOwner)
+            .newGeniusMiner(params, meta, ethers.constants.HashZero);
+          await tx.wait();
+        } 
+        catch (err) {
+          console.error(`Failed to create miner ${i + 1}:`, err);
+          break;
+        }
+      }
+  
+      console.log("Miners created successfuly!!");
+  
+      await addDays(10);
+
+      const tx = await auctionsV2.connect(minerOwner).offerMiner(
+        1,  // minerKey at first index.
+        0,  //fetch permit
+        1   // GenftId
+      );
+      await tx.wait();
+
+      const bidAmount = (await auctionsV2.auctionStorage(auctionIndex)).highestBid;
+
+      const firstBidApproveTx = await geniusV2.connect(bidder).approve(auctionsV2.address, bidAmount);
+      await firstBidApproveTx.wait();
+      const bidTx = await auctionsV2.connect(bidder).firstBid(auctionIndex, bidAmount);
+      await bidTx.wait();
+
+      auction = await auctionsV2.auctionStorage(auctionIndex);
+      
+      const newBid = auction.highestBid.mul(2);
+      const newBidApproveTx = await geniusV2.connect(newBidder).approve(auctionsV2.address, newBid);
+      await newBidApproveTx.wait();
+      const newBidTx = await auctionsV2.connect(newBidder).newBid(auctionIndex, newBid);
+      await newBidTx.wait();
+    });
+
+    describe("access control", function () {
+      it("Should only allow the highestBidder to call the transfer function", async () => {
+        const currentBlock = await ethers.provider.getBlock("latest");
+        const timeToEnd = auction.endingOn - currentBlock.timestamp + 1;
+        
+        await ethers.provider.send("evm_increaseTime", [timeToEnd]);
+        await ethers.provider.send("evm_mine", []);
+        
+        const newBlock = await ethers.provider.getBlock("latest");
+        console.log(`Auction ended at: ${auction.endingOn}`);
+        console.log(`Current time: ${newBlock.timestamp}`);
+        console.log(`Time difference: ${newBlock.timestamp - auction.endingOn} seconds`);
+        
+        await expect(
+          auctionsV2.connect(minerOwner).transfer(
+            auctionIndex,
+            false, 
+            ethers.constants.AddressZero, 
+            ethers.constants.AddressZero,
+            ethers.constants.AddressZero,
+            false
+          )
+        ).to.be.revertedWith("EUnauthorized");
+      });
+    });
+
+    describe("transfer function with weight changes", function () {
+      it("Should apply correct penalty based on current weight", async () => {
+
+        const miner = await minersV2.minerStorage(auction.owner, auction.minerKey);
+        const MINER_SHARE_MASK_AMOUNT = ethers.BigNumber.from("0x7ffffffffffffffffffff");
+
+        const maskedShare = miner.share.and(MINER_SHARE_MASK_AMOUNT);
+
+        const initialWeight = await calendarV2.callStatic.shareWeight(maskedShare);
+
+        for (let i = 0; i < 80; i++) {
+          const params = {
+            token: geniusV2.address, // Using GENI token
+            amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
+            beneficiary: ethers.constants.AddressZero,
+            flags: 0,
+            promiseDays: 100,
+            unused1: 0,
+            coAccess: ethers.constants.AddressZero,
+          };
+    
+          const meta = {
+            owner: minerOwner.address,
+            credit: 0,
+          };
+    
+          try {
+            const tx = await minersV2
+              .connect(minerOwner)
+              .newGeniusMiner(params, meta, ethers.constants.HashZero);
+            await tx.wait();
+          } 
+          catch (err) {
+            console.error(`Failed to create miner ${i + 1}:`, err);
+            break;
+          }
+        }
+
+        const minerAfter = await minersV2.minerStorage(auction.owner, auction.minerKey);
+        const maskedShareAfter = minerAfter.share.and(MINER_SHARE_MASK_AMOUNT);
+        const weightAfter = await calendarV2.callStatic.shareWeight(maskedShareAfter);
+
+        await ethers.provider.send("evm_increaseTime", [auction.endingOn + 1]);
+        await ethers.provider.send("evm_mine", []);
+        
+        const transferTx = await auctionsV2.connect(minerOwner).transfer(
+          auctionIndex,
+          false, 
+          ethers.constants.AddressZero, 
+          ethers.constants.AddressZero,
+          ethers.constants.AddressZero,
+          false
+        );
+        const receipt = await transferTx.wait();
+
+        const expectedDist = await auctionsV2._ownerCappedDistGenius(
+          auction.highestBid,
+          weightAfter
+        );
+        
+        const event = receipt.events.find(
+          (e) => e.event === "MiningAuctionTransfer"
+        );
+        const [owner, , , , highestBid, ownerAmount, revenueAmount] = event.args;
+        
+        expect(ownerAmount).to.be.closeTo(
+          expectedDist.owner,
+          1,
+          "Owner amount mismatch"
+        );
+      });
+    });
+  });
 });
