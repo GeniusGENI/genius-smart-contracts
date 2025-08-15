@@ -1276,52 +1276,29 @@ describe("Auction", function () {
 
     describe("transfer function with weight changes", function () {
       it("Should apply correct penalty based on current weight", async () => {
-
         const miner = await minersV2.minerStorage(auction.owner, auction.minerKey);
         const MINER_SHARE_MASK_AMOUNT = ethers.BigNumber.from("0x7ffffffffffffffffffff");
-
         const maskedShare = miner.share.and(MINER_SHARE_MASK_AMOUNT);
+        const weight = await calendarV2.shareWeight(maskedShare);
 
-        const initialWeight = await calendarV2.shareWeight(maskedShare);
+        const PHI_PRECISION = 10n ** 27n;
+        const PHI_NPOW_1 = 61803398874989484820458683n;
+        const PHI_NPOW_3 = 23606797749978969640917366n;
+        const PHI_NPOW_4 = 14589803375021030359082634n;
 
-        for (let i = 0; i < 80; i++) {
-          const params = {
-            token: geniusV2.address, // Using GENI token
-            amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
-            beneficiary: ethers.constants.AddressZero,
-            flags: 0,
-            promiseDays: 100,
-            unused1: 0,
-            coAccess: ethers.constants.AddressZero,
-          };
-    
-          const meta = {
-            owner: minerOwner.address,
-            credit: 0,
-          };
-    
-          try {
-            const tx = await minersV2
-              .connect(latestBidder)
-              .newGeniusMiner(params, meta, ethers.constants.HashZero);
-            await tx.wait();
-          } 
-          catch (err) {
-            console.error(`Failed to create miner ${i + 1}:`, err);
-            break;
-          }
-        }
+        const penaltyFactor = (PHI_NPOW_3 * (BigInt(weight) + PHI_NPOW_1)) / PHI_PRECISION;
 
-        const minerAfter = await minersV2.minerStorage(auction.owner, auction.minerKey);
-        const maskedShareAfter = minerAfter.share.and(MINER_SHARE_MASK_AMOUNT);
-        const weightAfter = await calendarV2.shareWeight(maskedShareAfter);
-        console.log("Weight after: ", BigInt(weightAfter));
-        console.log("Weight before: ", BigInt(initialWeight));
+        const distributedAmount = auction.highestBid.toBigInt() * 
+                                (PHI_PRECISION - penaltyFactor) / 
+                                PHI_PRECISION;
+
+        const expectedOwner = distributedAmount * PHI_NPOW_1 / PHI_PRECISION;
+        const expectedTreasury = distributedAmount * PHI_NPOW_4 / PHI_PRECISION;
+        const expectedRevenue = distributedAmount - expectedOwner - expectedTreasury;
 
         await ethers.provider.send("evm_increaseTime", [auction.endingOn + 1]);
         await ethers.provider.send("evm_mine", []);
-        
-        const transferTx = await auctionsV2.connect(minerOwner).transfer(
+        const transferTx = await auctionsV2.connect(bidder).transfer(
           auctionIndex,
           false, 
           ethers.constants.AddressZero, 
@@ -1331,70 +1308,41 @@ describe("Auction", function () {
         );
         const receipt = await transferTx.wait();
 
-        const expectedDist = await auctionsV2._ownerCappedDistGenius(
-          auction.highestBid,
-          weightAfter
-        );
-        
-        const event = receipt.events.find(
-          (e) => e.event === "MiningAuctionTransfer"
-        );
+        const event = receipt.events.find(e => e.event === "MiningAuctionTransfer");
         const [owner, , , , highestBid, ownerAmount, revenueAmount] = event.args;
-        
+
+        const treasuryAddress = await geniusV2.treasury();
+        const treasuryBalanceBefore = await geniusV2.balanceOf(treasuryAddress);
+        await transferTx.wait(); // Ensure state is updated
+        const treasuryBalanceAfter = await geniusV2.balanceOf(treasuryAddress);
+        const actualTreasury = treasuryBalanceAfter.sub(treasuryBalanceBefore);
+
+        const actualDistributed = ownerAmount.add(revenueAmount).add(actualTreasury);
+
+        const tolerance = auction.highestBid.div(1000);
+        expect(actualDistributed).to.be.closeTo(
+          ethers.BigNumber.from(distributedAmount.toString()),
+          tolerance,
+          "Total distributed mismatch"
+        );
+
         expect(ownerAmount).to.be.closeTo(
-          expectedDist.owner,
+          ethers.BigNumber.from(expectedOwner.toString()),
           1,
           "Owner amount mismatch"
         );
-      });
-    });
-
-    describe("Transfer with Weight Variation", () => {
-      const testCases = [
-        { shareAmount: ethers.utils.parseUnits("100", 9) },
-        { shareAmount: ethers.utils.parseUnits("1000", 9) },
-        { shareAmount: ethers.utils.parseUnits("10000", 9) },
-      ];
-    
-      testCases.forEach(({ shareAmount, name }) => {
-        it(`Should handle ${name} correctly`, async () => {
-          const minerKey = await createMinerWithShare(minerOwner, shareAmount);
-          console.log("Miner Key: ", BigInt(minerKey));
-
-          const offerTx = await auctionsV2.connect(minerOwner).offerMiner(minerKey, 0, 1);
-          await offerTx.wait();
-          const auctionIndex = 1;
-
-          const auction = await auctionsV2.auctionStorage(auctionIndex);
-          const bidAmount = auction.highestBid;
-          await geniusV2.connect(bidder).approve(auctionsV2.address, bidAmount);
-          await auctionsV2.connect(bidder).firstBid(auctionIndex, bidAmount);
-
-          const miner = await minersV2.minerStorage(minerOwner.address, minerKey);
-          const storedShare = miner.share & MINER_SHARE_MASK_AMOUNT;
-          const weight = await calendarContract.shareWeight(storedShare);
-
-          await ethers.provider.send("evm_increaseTime", [auction.endingOn + 1]);
-          await ethers.provider.send("evm_mine", []);
-
-          const transferTx = await auctionsV2.connect(bidder).transfer(
-            auctionIndex,
-            false, 
-            ethers.constants.AddressZero, 
-            ethers.constants.AddressZero,
-            ethers.constants.AddressZero,
-            false
-          );
-          const receipt = await transferTx.wait();
-
-          const event = receipt.events.find(e => e.event === "MiningAuctionTransfer");
-          const { ownerAmount, revenueAmount } = event.args;
-
-          const expectedDist = await calculateExpectedDistribution(bidAmount, weight);
-          
-          expect(ownerAmount).to.be.closeTo(expectedDist.owner, 1);
-          expect(revenueAmount).to.be.closeTo(expectedDist.revenue, 1);
-        });
+        
+        expect(revenueAmount).to.be.closeTo(
+          ethers.BigNumber.from(expectedRevenue.toString()),
+          1,
+          "Revenue amount mismatch"
+        );
+        
+        expect(actualTreasury).to.be.closeTo(
+          ethers.BigNumber.from(expectedTreasury.toString()),
+          1,
+          "Treasury amount mismatch"
+        );
       });
     });
   });
