@@ -1146,6 +1146,7 @@ describe("Auction", function () {
   describe("transfer function new specs", function () {
     const auctionIndex = 1;
     let auction;
+    const MINER_SHARE_MASK_AMOUNT = ethers.BigNumber.from("0x7ffffffffffffffffffff");
 
     async function createMinerWithShare(owner, shareAmount) {
       const params = {
@@ -1274,30 +1275,169 @@ describe("Auction", function () {
       });
     });
 
-    describe("transfer function with weight changes", function () {
+    describe("transfer function with weight calculations", function () {
       it("Should apply correct penalty based on current weight", async () => {
-        const miner = await minersV2.minerStorage(auction.owner, auction.minerKey);
-        const MINER_SHARE_MASK_AMOUNT = ethers.BigNumber.from("0x7ffffffffffffffffffff");
+        await ethers.provider.send("evm_increaseTime", [auction.endingOn + 1]);
+        await ethers.provider.send("evm_mine", []);
+
+        const updatedAuction = await auctionsV2.auctionStorage(auctionIndex);
+        const miner = await minersV2.minerStorage(updatedAuction.owner, updatedAuction.minerKey);
         const maskedShare = miner.share.and(MINER_SHARE_MASK_AMOUNT);
         const weight = await calendarV2.shareWeight(maskedShare);
-
+        const treasuryAddress = await geniusV2.treasury();
+        const treasuryBalanceBefore = await geniusV2.balanceOf(treasuryAddress);
+      
+        // PHI constants straight outta LibGenius
         const PHI_PRECISION = 10n ** 27n;
-        const PHI_NPOW_1 = 61803398874989484820458683n;
-        const PHI_NPOW_3 = 23606797749978969640917366n;
-        const PHI_NPOW_4 = 14589803375021030359082634n;
+        const PHI_NPOW_1 = 618033988749894848204586834n;
+        const PHI_NPOW_3 = 236067977499789696409173668n;
+        const PHI_NPOW_4 = 145898033750315455386239496n;
+
+        console.log("highestBid:", updatedAuction.highestBid.toString());
+        console.log("weight:", weight.toString());
 
         const penaltyFactor = (PHI_NPOW_3 * (BigInt(weight) + PHI_NPOW_1)) / PHI_PRECISION;
 
-        const distributedAmount = auction.highestBid.toBigInt() * 
-                                (PHI_PRECISION - penaltyFactor) / 
-                                PHI_PRECISION;
+        const highestBidBigInt = updatedAuction.highestBid.toBigInt();
+        const distributedAmount = highestBidBigInt * (PHI_PRECISION - penaltyFactor) / PHI_PRECISION;
 
         const expectedOwner = distributedAmount * PHI_NPOW_1 / PHI_PRECISION;
         const expectedTreasury = distributedAmount * PHI_NPOW_4 / PHI_PRECISION;
         const expectedRevenue = distributedAmount - expectedOwner - expectedTreasury;
 
-        await ethers.provider.send("evm_increaseTime", [auction.endingOn + 1]);
+        const transferTx = await auctionsV2.connect(bidder).transfer(
+            auctionIndex,
+            false, 
+            ethers.constants.AddressZero, 
+            ethers.constants.AddressZero,
+            ethers.constants.AddressZero,
+            false
+        );
+        const receipt = await transferTx.wait();
+
+        const event = receipt.events.find(e => e.event === "MiningAuctionTransfer");
+        const [owner, , , , highestBid, ownerAmount, revenueAmount] = event.args;
+
+        const treasuryBalanceAfter = await geniusV2.balanceOf(treasuryAddress);
+        const actualTreasury = treasuryBalanceAfter.sub(treasuryBalanceBefore);
+
+        const actualDistributed = ownerAmount.add(revenueAmount).add(actualTreasury);
+
+        console.log("Calculated Distribution:", distributedAmount.toString());
+        console.log("Actual Distribution:", actualDistributed.toString());
+        console.log("Expected Owner Dist:", expectedOwner.toString());
+        console.log("Actual Owner Dist:", ownerAmount.toString());
+        console.log("Expected Treasury Dist:", expectedTreasury.toString());
+        console.log("Actual Treasury Dist:", actualTreasury.toString());
+        console.log("Expected Revenue Dist:", expectedRevenue.toString());
+        console.log("Actual Revenue Dist:", revenueAmount.toString());
+
+        expect(actualDistributed.toString()).to.equal(
+            distributedAmount.toString(),
+            "Total distributed mismatch"
+        );
+
+        expect(ownerAmount.toString()).to.be.oneOf([
+            expectedOwner.toString(),
+            (expectedOwner + 1n).toString()
+        ], "Owner amount mismatch");
+        
+        expect(revenueAmount.toString()).to.be.oneOf([
+            expectedRevenue.toString(),
+            (expectedRevenue + 1n).toString(),
+            (expectedRevenue - 1n).toString()
+        ], "Revenue amount mismatch");
+        
+        expect(actualTreasury.toString()).to.be.oneOf([
+            expectedTreasury.toString(),
+            (expectedTreasury + 1n).toString()
+        ], "Treasury amount mismatch");
+      });
+    });
+
+    describe("weight changes test", function () {
+      it("Should apply correct penalty when network weight changes", async () => {
+        const initialAuction = await auctionsV2.auctionStorage(auctionIndex);
+        const initialMiner = await minersV2.minerStorage(initialAuction.owner, initialAuction.minerKey);
+        const initialMaskedShare = initialMiner.share.and(MINER_SHARE_MASK_AMOUNT);
+        const initialWeight = await calendarV2.shareWeight(initialMaskedShare);
+        
+        console.log("Initial Miner Weight:", initialWeight.toString());
+      
+        // --- WEIGHT CHANGE SIMULATION ---
+        const accounts = await ethers.getSigners();
+        const accountsToUse = [];
+        
+        for (let i = 5; i < 15; i++) {
+          const account = accounts[i];
+          await geniusV2.connect(account).mintFree();
+          accountsToUse.push(account);
+        }
+
+        const shareAmounts = [
+          ethers.utils.parseUnits("500", 9),
+          ethers.utils.parseUnits("1500", 9),
+          ethers.utils.parseUnits("3000", 9),
+          ethers.utils.parseUnits("10000", 9)
+        ];
+        
+        const promiseDaysOptions = [30, 100, 365, 4444];
+        
+        for (let i = 0; i < 40; i++) {
+          const randomAccount = accountsToUse[i % 10];
+          const randomShare = shareAmounts[Math.floor(Math.random() * shareAmounts.length)];
+          const randomPromiseDays = promiseDaysOptions[Math.floor(Math.random() * promiseDaysOptions.length)];
+          
+          const params = {
+            token: geniusV2.address,
+            amount: randomShare,
+            beneficiary: ethers.constants.AddressZero,
+            flags: 0,
+            promiseDays: randomPromiseDays,
+            unused1: 0,
+            coAccess: ethers.constants.AddressZero,
+          };
+      
+          const meta = {
+            owner: randomAccount.address,
+            credit: 0,
+          };
+          
+          await minersV2.connect(randomAccount).newGeniusMiner(
+            params, 
+            meta, 
+            ethers.constants.HashZero
+          );
+        }
+      
+        // --- VERIFY WEIGHT CHANGE ---
+        const updatedMiner = await minersV2.minerStorage(initialAuction.owner, initialAuction.minerKey);
+        const updatedMaskedShare = updatedMiner.share.and(MINER_SHARE_MASK_AMOUNT);
+        const updatedWeight = await calendarV2.shareWeight(updatedMaskedShare);
+        
+        console.log("Updated Miner Weight:", updatedWeight.toString());
+        expect(updatedWeight).to.not.equal(initialWeight, "Miner weight should change");
+      
+        await ethers.provider.send("evm_increaseTime", [initialAuction.endingOn.toNumber() + 1]);
         await ethers.provider.send("evm_mine", []);
+
+        const currentAuction = await auctionsV2.auctionStorage(auctionIndex);
+        const treasuryAddress = await geniusV2.treasury();
+        const treasuryBalanceBefore = await geniusV2.balanceOf(treasuryAddress);
+
+        const PHI_PRECISION = 10n ** 27n;
+        const PHI_NPOW_1 = 618033988749894848204586834n;
+        const PHI_NPOW_3 = 236067977499789696409173668n;
+        const PHI_NPOW_4 = 145898033750315455386239496n;
+
+        const penaltyFactor = (PHI_NPOW_3 * (BigInt(updatedWeight) + PHI_NPOW_1)) / PHI_PRECISION;
+        const highestBidBigInt = currentAuction.highestBid.toBigInt();
+        const distributedAmount = highestBidBigInt * (PHI_PRECISION - penaltyFactor) / PHI_PRECISION;
+        
+        const expectedOwner = distributedAmount * PHI_NPOW_1 / PHI_PRECISION;
+        const expectedTreasury = distributedAmount * PHI_NPOW_4 / PHI_PRECISION;
+        const expectedRevenue = distributedAmount - expectedOwner - expectedTreasury;
+
         const transferTx = await auctionsV2.connect(bidder).transfer(
           auctionIndex,
           false, 
@@ -1310,39 +1450,31 @@ describe("Auction", function () {
 
         const event = receipt.events.find(e => e.event === "MiningAuctionTransfer");
         const [owner, , , , highestBid, ownerAmount, revenueAmount] = event.args;
-
-        const treasuryAddress = await geniusV2.treasury();
-        const treasuryBalanceBefore = await geniusV2.balanceOf(treasuryAddress);
-        await transferTx.wait(); // Ensure state is updated
+        
         const treasuryBalanceAfter = await geniusV2.balanceOf(treasuryAddress);
         const actualTreasury = treasuryBalanceAfter.sub(treasuryBalanceBefore);
 
+        console.log("Calculated Distributed:", distributedAmount.toString());
+        console.log("Actual Distributed:", ownerAmount.add(revenueAmount).add(actualTreasury).toString());
+        console.log("Expected Owner:", expectedOwner.toString());
+        console.log("Actual Owner:", ownerAmount.toString());
+        console.log("Expected Treasury:", expectedTreasury.toString());
+        console.log("Actual Treasury:", actualTreasury.toString());
+        console.log("Expected Revenue:", expectedRevenue.toString());
+        console.log("Actual Revenue:", revenueAmount.toString());
+
+        const tolerance = currentAuction.highestBid.div(1000); // 0.1% tolerance
         const actualDistributed = ownerAmount.add(revenueAmount).add(actualTreasury);
-
-        const tolerance = auction.highestBid.div(1000);
-        expect(actualDistributed).to.be.closeTo(
-          ethers.BigNumber.from(distributedAmount.toString()),
-          tolerance,
-          "Total distributed mismatch"
-        );
-
-        expect(ownerAmount).to.be.closeTo(
-          ethers.BigNumber.from(expectedOwner.toString()),
-          1,
-          "Owner amount mismatch"
+        
+        expect(actualDistributed.toString()).to.equal(
+          distributedAmount.toString(),
+          "Total distributed mismatch after weight change"
         );
         
-        expect(revenueAmount).to.be.closeTo(
-          ethers.BigNumber.from(expectedRevenue.toString()),
-          1,
-          "Revenue amount mismatch"
-        );
-        
-        expect(actualTreasury).to.be.closeTo(
-          ethers.BigNumber.from(expectedTreasury.toString()),
-          1,
-          "Treasury amount mismatch"
-        );
+        expect(ownerAmount.toString()).to.be.oneOf([
+          expectedOwner.toString(),
+          (expectedOwner + 1n).toString()
+        ], "Owner amount mismatch after weight change");
       });
     });
   });
