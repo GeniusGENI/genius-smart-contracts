@@ -772,7 +772,12 @@ contract Auctions is GeniusCore {
         }
 
         // Distribute remaining amounts if any
-        if (ownerAmount > 0 || treasuryAmount > 0 || revenueAmount > 0 || exileAmount != 0) {
+        if (
+            ownerAmount > 0 ||
+            treasuryAmount > 0 ||
+            revenueAmount > 0 ||
+            exileAmount != 0
+        ) {
             // Use distFromExile for the actual distribution
             _v2genius.handleAuctionDistribution(
                 auction.owner,
@@ -946,8 +951,10 @@ contract Auctions is GeniusCore {
     function _ownerCappedDistGenius(uint256 amount, uint256 minerWeight)
         public pure returns(OwnerCappedDistGenius memory dist)
     {
-        uint256 penaltyFactor = (PHI_NPOW_3 * (minerWeight + PHI_NPOW_1)) / PHI_PRECISION;
-        uint256 distributedAmount = amount * (PHI_PRECISION - penaltyFactor) / PHI_PRECISION;
+        uint256 penaltyFactor = (PHI_NPOW_3 * (minerWeight + PHI_NPOW_1)) / 
+            PHI_PRECISION;
+        uint256 distributedAmount = amount * (PHI_PRECISION - penaltyFactor) / 
+            PHI_PRECISION;
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
 //        uint256 excess = rtd - sellerLiquidity;
@@ -958,8 +965,10 @@ contract Auctions is GeniusCore {
         // Overflow not possible since amount is capped in the calling function
         // (maxvalue = 2^104-1 * 10^27 = ~193 bits
         unchecked {
-            uint256 ownerAmount = (distributedAmount * PHI_NPOW_1) / PHI_PRECISION;
-            uint256 treasuryAmount = (distributedAmount * PHI_NPOW_4) / PHI_PRECISION;
+            uint256 ownerAmount = (distributedAmount * PHI_NPOW_1) / 
+                PHI_PRECISION;
+            uint256 treasuryAmount = (distributedAmount * PHI_NPOW_4) / 
+                PHI_PRECISION;
 
 // TODO: gas optimization
 // Convert this to the the OWNER receiving the bias atomic unit (currently, Revenue

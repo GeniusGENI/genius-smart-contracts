@@ -19,6 +19,7 @@ describe("Auction", function () {
     newBidder,
     latestBidder,
     lowestMinerId;
+  const MINER_SHARE_MASK_AMOUNT = ethers.BigNumber.from("0x7ffffffffffffffffffff");
 
   before(async function () {
     // deploy all contracts
@@ -696,8 +697,11 @@ describe("Auction", function () {
 
         // Verify auction state
         const auction = await auctionsV2.auctionStorage(1);
+        const miner = await minersV2.minerStorage(minerOwner.address, auction.minerKey);
+        const minerShare = miner.share.and(MINER_SHARE_MASK_AMOUNT);
+        const weight = await calendarV2.callStatic.shareWeight(minerShare);
         const highestBid = auction.highestBid;
-        const dist = await auctionsV2._ownerCappedDistGenius(highestBid); // Make this public in the contract
+        const dist = await auctionsV2._ownerCappedDistGenius(highestBid, weight); // Make this public in the contract
         const expectedClaimedAmount = dist.owner;
 
         // Verify earlyCollect slot was updated
@@ -787,8 +791,12 @@ describe("Auction", function () {
           const earlyBid = await auctionsV2.earlyCollectBid(minerOwner.address, minerKey);
           console.log("Stored early bid:", earlyBid.toString());
 
+          const initialMiner = await minersV2.minerStorage(minerOwner.address, minerKey);
+          const initialMaskedShare = initialMiner.share.and(MINER_SHARE_MASK_AMOUNT);
+          const initialWeight = await calendarV2.callStatic.shareWeight(initialMaskedShare);
+
           // Calculate early distribution from bid
-          const earlyDist = await auctionsV2._ownerCappedDistGenius(earlyBid);
+          const earlyDist = await auctionsV2._ownerCappedDistGenius(earlyBid, initialWeight);
           console.log("Early distribution:");
           console.log("  owner:", earlyDist.owner.toString());
           console.log("  treasury:", earlyDist.treasury.toString());
@@ -869,9 +877,13 @@ describe("Auction", function () {
           console.log("Post-transfer supply - exiled:", postTransferSupply.exiled.toString());
           console.log("Post-transfer supply - normal:", postTransferSupply.normal.toString());
 
+          const miner = await minersV2.minerStorage(minerOwner.address, minerKey);
+          const maskedShare = miner.share.and(MINER_SHARE_MASK_AMOUNT);
+          const weight = await calendarV2.callStatic.shareWeight(maskedShare);
+
           // Get final distribution
           console.log("\n--- Distribution Calculations ---");
-          const finalDist = await auctionsV2._ownerCappedDistGenius(newBid);
+          const finalDist = await auctionsV2._ownerCappedDistGenius(newBid, weight);
           console.log("Final distribution:");
           console.log("  owner:", finalDist.owner.toString());
           console.log("  treasury:", finalDist.treasury.toString());
@@ -1146,7 +1158,6 @@ describe("Auction", function () {
   describe("transfer function new specs", function () {
     const auctionIndex = 1;
     let auction;
-    const MINER_SHARE_MASK_AMOUNT = ethers.BigNumber.from("0x7ffffffffffffffffffff");
 
     async function createMinerWithShare(owner, shareAmount) {
       const params = {
@@ -1360,7 +1371,7 @@ describe("Auction", function () {
         const initialAuction = await auctionsV2.auctionStorage(auctionIndex);
         const initialMiner = await minersV2.minerStorage(initialAuction.owner, initialAuction.minerKey);
         const initialMaskedShare = initialMiner.share.and(MINER_SHARE_MASK_AMOUNT);
-        const initialWeight = await calendarV2.shareWeight(initialMaskedShare);
+        const initialWeight = await calendarV2.callStatic.shareWeight(initialMaskedShare);
         
         console.log("Initial Miner Weight:", initialWeight.toString());
       
@@ -1413,12 +1424,12 @@ describe("Auction", function () {
         // --- VERIFY WEIGHT CHANGE ---
         const updatedMiner = await minersV2.minerStorage(initialAuction.owner, initialAuction.minerKey);
         const updatedMaskedShare = updatedMiner.share.and(MINER_SHARE_MASK_AMOUNT);
-        const updatedWeight = await calendarV2.shareWeight(updatedMaskedShare);
+        const updatedWeight = await calendarV2.callStatic.shareWeight(updatedMaskedShare);
         
         console.log("Updated Miner Weight:", updatedWeight.toString());
         expect(updatedWeight).to.not.equal(initialWeight, "Miner weight should change");
       
-        await ethers.provider.send("evm_increaseTime", [initialAuction.endingOn.toNumber() + 1]);
+        await ethers.provider.send("evm_increaseTime", [initialAuction.endingOn + 1]);
         await ethers.provider.send("evm_mine", []);
 
         const currentAuction = await auctionsV2.auctionStorage(auctionIndex);
