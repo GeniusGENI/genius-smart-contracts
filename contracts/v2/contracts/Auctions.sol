@@ -733,14 +733,11 @@ contract Auctions is GeniusCore {
 
         // STEP 3: calculate and distribute the auction's winnings
 
-        LibGenius.MinerStorage memory miner = _v2miners.minerStorage(
+        OwnerCappedDistGenius memory distFinal = _v2miners._ownerCappedDistGenius(
+            auction.highestBid, 
             auction.owner,
             auction.minerKey
         );
-        OwnerCappedDistGenius memory distFinal = _ownerCappedDistGenius(
-                auction.highestBid, 
-                _v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT)
-            );
 
         uint256 ownerAmount;
         uint256 treasuryAmount;
@@ -751,10 +748,11 @@ contract Auctions is GeniusCore {
             uint256 earlyBid = earlyCollectBid[auction.owner][auction.minerKey];
             
             // Calculate early distribution
-            OwnerCappedDistGenius memory distEarly = _ownerCappedDistGenius(
-                    earlyBid,
-                    _v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT)
-                );
+            OwnerCappedDistGenius memory distEarly = _v2miners._ownerCappedDistGenius(
+                earlyBid,
+                auction.owner,
+                auction.minerKey
+            );
 
             unchecked {
                 ownerAmount = 0;

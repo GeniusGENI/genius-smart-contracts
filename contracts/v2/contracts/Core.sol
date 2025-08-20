@@ -416,6 +416,12 @@ interface IMinersAccess is IMinersPublic {
         uint256 rewards
     );
 
+    function _ownerCappedDistGenius(
+        uint256 amount, 
+        address owner, 
+        uint256 minerKey
+    ) external returns (OwnerCappedDistGenius memory dist);
+
 //    function getMiners(address owner, uint256 offset, uint256 length)
 //        external view returns(LibGenius.MinerStorage[] memory);
 

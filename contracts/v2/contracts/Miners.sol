@@ -614,6 +614,46 @@ contract Miners is GeniusCore {
 // TODO: finish implementing the whole Auctions# transfer() function :)
     }
 
+    function _ownerCappedDistGenius(uint256 amount, address owner, uint256 key)
+        external returns(OwnerCappedDistGenius memory dist)
+    {
+        LibGenius.MinerStorage memory miner
+            = minerStorage[owner][key];
+
+        uint256 penaltyFactor = (PHI_NPOW_3 * (_v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT) + PHI_NPOW_1)) / 
+            PHI_PRECISION;
+        uint256 distributedAmount = amount * (PHI_PRECISION - penaltyFactor) / 
+            PHI_PRECISION;
+//        uint256 rtd = auction.highestBid - auction.firstBid;
+//        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
+//        uint256 excess = rtd - sellerLiquidity;
+//        uint256 toAdvancedMiners = excess * PHI_NPOW_3 / PHI_PRECISION;
+//        uint256 toOa = excess - (excess * PHI_NPOW_1 / PHI_PRECISION) - toAdvancedMiners;
+        // ^-- distribution calculations have changed
+
+        // Overflow not possible since amount is capped in the calling function
+        // (maxvalue = 2^104-1 * 10^27 = ~193 bits
+        unchecked {
+            uint256 ownerAmount = (distributedAmount * PHI_NPOW_1) / 
+                PHI_PRECISION;
+            uint256 treasuryAmount = (distributedAmount * PHI_NPOW_4) / 
+                PHI_PRECISION;
+
+// TODO: gas optimization
+// Convert this to the the OWNER receiving the bias atomic unit (currently, Revenue
+// receives any extra unit).
+            dist = OwnerCappedDistGenius({
+                owner: ownerAmount,
+                exile: ownerAmount,
+                treasury: treasuryAmount,
+                // Prioritize `revenue` by giving it the remainder, which will
+                // be a number slightly larger than its proper share, due to
+                // non-floating numbers in solidity.
+                revenue: distributedAmount - ownerAmount - treasuryAmount
+            });
+        }
+    }
+
 //    /**
 //     * @dev Migrates Genius v1 Miners to v2.
 //     *
