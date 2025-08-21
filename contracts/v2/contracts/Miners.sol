@@ -614,14 +614,20 @@ contract Miners is GeniusCore {
 // TODO: finish implementing the whole Auctions# transfer() function :)
     }
 
-    function _ownerCappedDistGenius(uint256 amount, address owner, uint256 key)
+
+    /**
+     * @dev Breaks the amount into smaller parts for distribution within the
+     * Genius economy.
+     */
+    function ownerCappedDistGenius(uint256 amount, address owner, uint256 key)
         external returns(OwnerCappedDistGenius memory dist)
     {
         LibGenius.MinerStorage memory miner
             = minerStorage[owner][key];
 
-        uint256 penaltyFactor = (PHI_NPOW_3 * (_v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT) + PHI_NPOW_1)) / 
-            PHI_PRECISION;
+        uint256 penaltyFactor = (PHI_NPOW_3 *
+            (_v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT) +
+                PHI_NPOW_1)) / PHI_PRECISION;
         uint256 distributedAmount = amount * (PHI_PRECISION - penaltyFactor) / 
             PHI_PRECISION;
 //        uint256 rtd = auction.highestBid - auction.firstBid;

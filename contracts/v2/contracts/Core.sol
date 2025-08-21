@@ -416,7 +416,7 @@ interface IMinersAccess is IMinersPublic {
         uint256 rewards
     );
 
-    function _ownerCappedDistGenius(
+    function ownerCappedDistGenius(
         uint256 amount, 
         address owner, 
         uint256 minerKey
