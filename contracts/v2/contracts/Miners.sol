@@ -625,10 +625,10 @@ contract Miners is GeniusCore {
         LibGenius.MinerStorage memory miner
             = minerStorage[owner][key];
 
-        uint256 penaltyFactor = (PHI_NPOW_3 *
-            (_v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT) +
-                PHI_NPOW_1)) / PHI_PRECISION;
-        uint256 distributedAmount = amount * (PHI_PRECISION - penaltyFactor) / 
+        uint256 distributedAmount = amount * 
+            (PHI_PRECISION - (PHI_NPOW_3 * 
+                (_v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT) + 
+                PHI_NPOW_1) / PHI_PRECISION)) / 
             PHI_PRECISION;
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
