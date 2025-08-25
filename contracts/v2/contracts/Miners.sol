@@ -625,11 +625,6 @@ contract Miners is GeniusCore {
         LibGenius.MinerStorage memory miner
             = minerStorage[owner][key];
 
-        uint256 distributedAmount = amount * 
-            (PHI_PRECISION - (PHI_NPOW_3 * 
-                (_v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT) + 
-                PHI_NPOW_1) / PHI_PRECISION)) / 
-            PHI_PRECISION;
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
 //        uint256 excess = rtd - sellerLiquidity;
@@ -637,9 +632,16 @@ contract Miners is GeniusCore {
 //        uint256 toOa = excess - (excess * PHI_NPOW_1 / PHI_PRECISION) - toAdvancedMiners;
         // ^-- distribution calculations have changed
 
-        // Overflow not possible since amount is capped in the calling function
-        // (maxvalue = 2^104-1 * 10^27 = ~193 bits
+        // Overflow not possible: amount is uint80 (max 2^80-1) and 
+        // intermediate multiplications are bounded by 2^170
         unchecked {
+            // Couldn't simplify distributed amount further
+            // We must maintain the exact order of operations to preserve precision
+            uint256 distributedAmount = amount * 
+                (PHI_PRECISION - (PHI_NPOW_3 * 
+                    (_v2calendar.shareWeight(miner.share & MINER_SHARE_MASK_AMOUNT) + 
+                    PHI_NPOW_1) / PHI_PRECISION)) / 
+                PHI_PRECISION;
             uint256 ownerAmount = (distributedAmount * PHI_NPOW_1) / 
                 PHI_PRECISION;
             uint256 treasuryAmount = (distributedAmount * PHI_NPOW_4) / 
