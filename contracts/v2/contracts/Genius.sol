@@ -1749,6 +1749,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         uint256 refundAmount,
         uint256 feeAmount
     ) external {
+// TODO: optimizations
         if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
             revert EUnauthorized();
         }
@@ -1772,7 +1773,6 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         if (ownerAmount > 0) {
             _admit(owner, ownerAmount);
         }
-
         if (treasuryAmount > 0) {
             _admit(treasury, treasuryAmount);
         }

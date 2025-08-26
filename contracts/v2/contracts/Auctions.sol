@@ -834,7 +834,7 @@ contract Auctions is GeniusCore {
         uint256 index, 
         uint256 genftId
     ) external {
-        MinerAuctionStorage storage auction = auctionStorage[index];
+        MinerAuctionStorage memory auction = auctionStorage[index];
 
         if (auction.endingOn == 0 || auction.owner == address(0)) {
             revert EInvalidAuction();
@@ -854,6 +854,7 @@ contract Auctions is GeniusCore {
         earlyCollectBid[auction.owner][auction.minerKey] = auction.highestBid;
 
         auction.earlyCollect = 1;
+        auctionStorage[index] = auction;
 
         _v2nftController.burnGenft(msg.sender, genftId);
         
@@ -928,7 +929,7 @@ contract Auctions is GeniusCore {
      */
 // TODO: move to Lib Genius
     function _ownerCappedDistGenius(uint256 amount)
-        internal pure returns(OwnerCappedDistGenius memory dist)
+        public pure returns(OwnerCappedDistGenius memory dist)
     {
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
