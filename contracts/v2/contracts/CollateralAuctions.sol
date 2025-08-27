@@ -586,7 +586,7 @@ contract CollateralAuctions is GeniusCore {
         // only the original owner of the Miner may transfer -- this allows them
         // to set any transfer variables now instead of later :D
         if (block.timestamp < auction.endingOn + 1 days) {
-            if (msg.sender != auction.owner) {
+            if (msg.sender != auction.highestBidder) {
                 revert EUnauthorized();
             }
 
@@ -628,7 +628,14 @@ contract CollateralAuctions is GeniusCore {
             else {
                 
                 dist = _ownerCappedDistCredit(auction.highestBid);
-
+                if (block.timestamp < auction.endingOn + 1 days) {
+                // First 24 hours: 2.618% premium
+                vaultShare = (auction.highestBid * PHI_POW_2 / 100) / PHI_PRECISION;
+                } 
+                else {
+                    // After 24 hours: 3.33% premium
+                    vaultShare = (auction.highestBid * 333 * (PHI_PRECISION / 10000)) / PHI_PRECISION;
+                }
                 // overflow not possible: 
                 // dist.vault (max 104 bits) + biddingFees (96 bits) = 105 bits < 256 bits
                 ownerShare = dist.owner;
