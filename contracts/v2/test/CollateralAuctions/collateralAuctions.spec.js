@@ -653,4 +653,177 @@ describe("CollateralAuctions", () => {
       });
     });
   });
+
+  describe("transfer function new specs", function () {
+    const auctionIndex = 1n;
+    beforeEach(async function () {
+      console.log("owner bal before: ", BigInt(await dai.balanceOf(minerOwner.address)));
+      // Push Genius ecosystem to phase 3
+      const daiApproveTx = await dai.connect(minerOwner).approve(
+          vaultV2.address, 
+          await dai.balanceOf(minerOwner.address)
+      );
+      await daiApproveTx.wait();
+
+      const minerParams = {
+          token: dai.address,
+          amount: await dai.balanceOf(minerOwner.address),
+          beneficiary: ethers.constants.AddressZero,
+          flags: 1 << 15,
+          promiseDays: 100,
+          unused1: 0,
+          coAccess: ethers.constants.AddressZero
+      };
+
+      await vaultV2.connect(minerOwner).issueGeniusCredit(
+          minerParams,
+          ethers.utils.formatBytes32String("massive credit")
+      );
+
+      const circulatingBefore = await geniusV2.balanceOf(minerOwner.address);
+      const DEAD_ADDRESS = "0x000000000000000000000000000000000000dEaD";
+
+      await geniusV2.connect(minerOwner).transfer(
+          DEAD_ADDRESS,
+          circulatingBefore
+      );
+
+      // Verify phase3 is active
+      expect(await geniusV2.phase3()).to.be.true;
+      console.log("\n--- PHASE 3 ACTIVATED ---");
+      
+      console.log("Creating 100 credit miners with Dai as a collateral...");
+      const daiRequest = await dai.connect(minerOwner).requestTokens();
+      await daiRequest.wait();
+
+      const promiseDays = 4444;
+      const amountForMiner = ethers.BigNumber.from("1000000000000");
+      const NULL_ADDRESS = ethers.constants.AddressZero;
+
+      for (let i = 0; i < 100; i++) {
+        const owner = minerOwner;
+    
+        await dai.connect(owner).approve(vaultV2.address, amountForMiner);
+
+        const packed = new PackedNewGeniusMiner(
+          dai.address,
+          amountForMiner,
+          owner.address,
+          49152,
+          promiseDays,
+          0,
+          NULL_ADDRESS,
+          0
+        );
+        await vaultV2.connect(owner).issueGeniusCredit(packed, ethers.constants.HashZero);
+      }
+      console.log("Credit miners created successfuly!!");
+
+      await addDays(10);
+
+      // Offering credit miner up for auction
+      const offerTx = await collateralAuctions.connect(minerOwner)
+      .offerMiner(1, dai.address, 1);
+      await offerTx.wait();
+      
+      const collateralAuction = await collateralAuctions.collateralAuction(auctionIndex);
+      const highestBid = await collateralAuction.highestBid;
+      console.log("HighestBid: ", BigInt(highestBid));
+
+      const requestTokensBidder = await dai.connect(bidder).requestTokens();
+      await requestTokensBidder.wait();
+      console.log("bidder bal: ", BigInt(await dai.balanceOf(bidder.address)));
+
+      const bidAmount = 100n * 10n ** 18n; // make sure that the mock DAI contract mints more than this
+
+      const bidderApproveTx = await dai.connect(bidder).approve(collateralAuctions.address, await dai.balanceOf(bidder.address));
+      await bidderApproveTx.wait();
+
+      console.log("Allowance: ", BigInt(await dai.allowance(bidder.address, collateralAuctions.address)));
+
+      const bidTx = await collateralAuctions.connect(bidder)
+        .firstBid(auctionIndex, bidAmount);
+      await bidTx.wait();
+
+      const higherBid = 500n * 10n ** 18n;
+      await dai.connect(newBidder).requestTokens();
+      await dai.connect(newBidder).approve(
+          collateralAuctions.address,
+          await dai.balanceOf(newBidder.address)
+      );
+      await collateralAuctions.connect(newBidder).newBid(auctionIndex, higherBid);
+
+      const auction = await collateralAuctions.collateralAuction(auctionIndex);
+      const currentTimestamp = (await ethers.provider.getBlock()).timestamp;
+      const timeToIncrease = Number(auction.endingOn) - currentTimestamp + 1;
+      await ethers.provider.send("evm_increaseTime", [timeToIncrease]);
+      await ethers.provider.send("evm_mine", []);
+    });
+
+    describe("within first 24 hours", function () {
+      it("should only allow highest bidder to transfer", async function () {
+        await expect(
+          collateralAuctions.connect(bidder).transfer(
+            auctionIndex, 
+            false, 
+            NULL_ADDRESS, 
+            NULL_ADDRESS, 
+            false
+          )
+        ).to.be.revertedWith("EUnauthorized");
+
+        await expect(
+          collateralAuctions.connect(newBidder).transfer(
+            auctionIndex, 
+            false, 
+            NULL_ADDRESS, 
+            NULL_ADDRESS, 
+            false
+          )
+        ).to.not.be.reverted;
+      });
+    });
+
+    describe("dist calculation with 2.618% of the premium", function () {
+      it("should calculate distribution with 2.618% premium", async function () {
+        const auction = await collateralAuctions.collateralAuction(auctionIndex);
+        const initialOwnerBalance = await dai.balanceOf(minerOwner.address);
+        const initialVaultBalance = await dai.balanceOf(vaultV2.address);
+        console.log("Working?");
+  
+        const transferTx = await collateralAuctions.connect(newBidder).transfer(
+          auctionIndex, 
+          false, 
+          NULL_ADDRESS, 
+          NULL_ADDRESS, 
+          false
+        );
+
+        console.log("miner key: ", auction.minerKey);
+
+        await expect(transferTx)
+          .to.emit(collateralAuctions, "MinerCollateralAuctionTransfer")
+          .withArgs(
+            dai.address,
+            minerOwner.address,
+            auction.minerKey,
+            newBidder.address,
+            0,
+            ethers.BigNumber.from("500000000000000000000"),
+            ethers.BigNumber.from("486909830056250525759"),
+            ethers.BigNumber.from("13690169943749474241")
+          );
+
+        const finalOwnerBalance = await dai.balanceOf(minerOwner.address);
+        const finalVaultBalance = await dai.balanceOf(vaultV2.address);
+  
+        expect(finalOwnerBalance.sub(initialOwnerBalance)).to.equal(
+          ethers.BigNumber.from("486909830056250525759")
+        );
+        expect(finalVaultBalance.sub(initialVaultBalance)).to.equal(
+          ethers.BigNumber.from("13690169943749474241")
+        );
+      });  
+    });
+  });
 });
