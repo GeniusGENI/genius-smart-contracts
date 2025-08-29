@@ -656,6 +656,27 @@ describe("CollateralAuctions", () => {
 
   describe("transfer function new specs", function () {
     const auctionIndex = 1n;
+
+    const calculateExpectedShares = (highestBid, biddingFees, isFirst24Hours) => {
+      const PHI_NPOW_2 = ethers.BigNumber.from("381966011250105151795413165");
+      const PHI_NPOW_25 = ethers.BigNumber.from("33300000000000000000000000");
+      const PHI_PRECISION = ethers.BigNumber.from("1000000000000000000000000000");
+      
+      let ownerShare, vaultShareWithoutFees;
+      
+      if (isFirst24Hours) {
+          ownerShare = highestBid.mul(PHI_NPOW_2).div(PHI_PRECISION);
+          vaultShareWithoutFees = highestBid.sub(ownerShare);
+      } else {
+          vaultShareWithoutFees = highestBid.mul(PHI_NPOW_25).div(PHI_PRECISION);
+          ownerShare = highestBid.sub(vaultShareWithoutFees);
+      }
+      
+      const vaultShare = vaultShareWithoutFees.add(biddingFees);
+      
+      return { ownerShare, vaultShare };
+    };
+    
     beforeEach(async function () {
       console.log("owner bal before: ", BigInt(await dai.balanceOf(minerOwner.address)));
       // Push Genius ecosystem to phase 3
@@ -784,24 +805,33 @@ describe("CollateralAuctions", () => {
       });
     });
 
-    describe("dist calculation with 2.618% of the premium", function () {
-      it("should calculate distribution with 2.618% premium", async function () {
-        const auction = await collateralAuctions.collateralAuction(auctionIndex);
-        const initialOwnerBalance = await dai.balanceOf(minerOwner.address);
-        const initialVaultBalance = await dai.balanceOf(vaultV2.address);
-        console.log("Working?");
-  
-        const transferTx = await collateralAuctions.connect(newBidder).transfer(
+    it("should calculate distribution with 2.618% premium", async function () {
+      const auction = await collateralAuctions.collateralAuction(auctionIndex);
+
+      const currentTime = (await ethers.provider.getBlock("latest")).timestamp;
+      if (currentTime > auction.endingOn + 86400) {
+          await ethers.provider.send("evm_setNextBlockTimestamp", [auction.endingOn + 3600]);
+          await ethers.provider.send("evm_mine");
+      }
+      
+      const initialOwnerBalance = await dai.balanceOf(minerOwner.address);
+      const initialVaultBalance = await dai.balanceOf(vaultV2.address);
+
+      const expectedShares = calculateExpectedShares(
+          auction.highestBid,
+          auction.biddingFees,
+          true
+      );
+
+      const transferTx = await collateralAuctions.connect(newBidder).transfer(
           auctionIndex, 
           false, 
           NULL_ADDRESS, 
           NULL_ADDRESS, 
           false
-        );
+      );
 
-        console.log("miner key: ", auction.minerKey);
-
-        await expect(transferTx)
+      await expect(transferTx)
           .to.emit(collateralAuctions, "MinerCollateralAuctionTransfer")
           .withArgs(
             dai.address,
@@ -809,21 +839,16 @@ describe("CollateralAuctions", () => {
             auction.minerKey,
             newBidder.address,
             0,
-            ethers.BigNumber.from("500000000000000000000"),
-            ethers.BigNumber.from("486909830056250525759"),
-            ethers.BigNumber.from("13690169943749474241")
+            auction.highestBid,
+            expectedShares.ownerShare,
+            expectedShares.vaultShare
           );
 
-        const finalOwnerBalance = await dai.balanceOf(minerOwner.address);
-        const finalVaultBalance = await dai.balanceOf(vaultV2.address);
-  
-        expect(finalOwnerBalance.sub(initialOwnerBalance)).to.equal(
-          ethers.BigNumber.from("486909830056250525759")
-        );
-        expect(finalVaultBalance.sub(initialVaultBalance)).to.equal(
-          ethers.BigNumber.from("13690169943749474241")
-        );
-      });  
+      const finalOwnerBalance = await dai.balanceOf(minerOwner.address);
+      const finalVaultBalance = await dai.balanceOf(vaultV2.address);
+      
+      expect(finalOwnerBalance.sub(initialOwnerBalance)).to.equal(expectedShares.ownerShare);
+      expect(finalVaultBalance.sub(initialVaultBalance)).to.equal(expectedShares.vaultShare);
     });
   });
 });
