@@ -589,7 +589,12 @@ contract CollateralAuctions is GeniusCore {
             if (msg.sender != auction.highestBidder) {
                 revert EUnauthorized();
             }
-
+            else {
+                // After 24 hours: anyone except the owner can transfer
+                if (msg.sender == auction.owner) {
+                    revert EUnauthorized();
+                }
+            }
             // TODO:
             // Add the Registered User in the first CCC!
 
@@ -637,7 +642,7 @@ contract CollateralAuctions is GeniusCore {
                 } 
                 else {
 
-                    uint256 premium = (auction.highestBid * PHI_NPOW_25) / PHI_PRECISION;
+                    uint256 premium = (auction.highestBid * PHI_NPOW_2_5) / PHI_PRECISION;
                     ownerShare = auction.highestBid - premium;
                     vaultShare = premium + auction.biddingFees;
                 }

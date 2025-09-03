@@ -665,7 +665,8 @@ uint256 constant PHI_NPOW_4 = 145898033750315455386239496;
 uint256 constant PHI_NPOW_5 = 90169943749474241022934171;
 uint256 constant PHI_NPOW_6 = 55728090000841214363305325;
 uint256 constant PHI_NPOW_7 = 34441853748633026659628846;
-uint256 constant PHI_NPOW_25 = 33300000000000000000000000;
+//(PHI^-5)^0.5 = PHI^-2.5
+uint256 constant PHI_NPOW_2_5 = 300283106000777607886694708;
 
 // Extra PHI calculations that go together -- these constants were made to
 // avoid calculation gas.

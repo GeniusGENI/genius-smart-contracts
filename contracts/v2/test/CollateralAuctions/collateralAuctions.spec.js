@@ -659,7 +659,7 @@ describe("CollateralAuctions", () => {
 
     const calculateExpectedShares = (highestBid, biddingFees, isFirst24Hours) => {
       const PHI_NPOW_2 = ethers.BigNumber.from("381966011250105151795413165");
-      const PHI_NPOW_25 = ethers.BigNumber.from("33300000000000000000000000");
+      const PHI_NPOW_2_5 = ethers.BigNumber.from("300283106000777607886694708");
       const PHI_PRECISION = ethers.BigNumber.from("1000000000000000000000000000");
       
       let ownerShare, vaultShareWithoutFees;
@@ -668,7 +668,7 @@ describe("CollateralAuctions", () => {
           ownerShare = highestBid.mul(PHI_NPOW_2).div(PHI_PRECISION);
           vaultShareWithoutFees = highestBid.sub(ownerShare);
       } else {
-          vaultShareWithoutFees = highestBid.mul(PHI_NPOW_25).div(PHI_PRECISION);
+          vaultShareWithoutFees = highestBid.mul(PHI_NPOW_2_5).div(PHI_PRECISION);
           ownerShare = highestBid.sub(vaultShareWithoutFees);
       }
       
@@ -805,13 +805,13 @@ describe("CollateralAuctions", () => {
       });
     });
 
-    it("should calculate distribution with 2.618% premium", async function () {
+    it("should calculate distribution with PHI_NPOW_2 premium", async function () {
       const auction = await collateralAuctions.collateralAuction(auctionIndex);
 
       const currentTime = (await ethers.provider.getBlock("latest")).timestamp;
       if (currentTime > auction.endingOn + 86400) {
-          await ethers.provider.send("evm_setNextBlockTimestamp", [auction.endingOn + 3600]);
-          await ethers.provider.send("evm_mine");
+        await ethers.provider.send("evm_setNextBlockTimestamp", [auction.endingOn + 3600]);
+        await ethers.provider.send("evm_mine");
       }
       
       const initialOwnerBalance = await dai.balanceOf(minerOwner.address);
@@ -849,6 +849,59 @@ describe("CollateralAuctions", () => {
       
       expect(finalOwnerBalance.sub(initialOwnerBalance)).to.equal(expectedShares.ownerShare);
       expect(finalVaultBalance.sub(initialVaultBalance)).to.equal(expectedShares.vaultShare);
+    });
+
+    describe("Miner owner cannot call this function after 24 hrs", function () {
+      it("Should revert if miner owner calls this function after 24 hrs", async () => {
+        await expect(
+            collateralAuctions.connect(minerOwner).transfer(
+                auctionIndex, 
+                false, 
+                NULL_ADDRESS, 
+                NULL_ADDRESS, 
+                false
+            )
+        ).to.be.revertedWith("EUnauthorized");
+      });
+    });
+
+    describe("Anyone but minerOwner can call transfer after 24 hrs", function () {
+      it("Should allow non-owner to call transfer after 24 hrs", async () => {
+        await expect(
+            collateralAuctions.connect(newBidder).transfer(
+              auctionIndex, 
+              false, 
+              NULL_ADDRESS, 
+              NULL_ADDRESS, 
+              false
+            )
+        ).to.not.be.reverted;
+      });
+    });
+
+    describe("Premium should be PHI_NPOW_2_5 after 24 hrs", function () {
+      it("Should calculate PHI_NPOW_2_5 premium after 24 hrs", async () => {
+        const auction = await collateralAuctions.collateralAuction(auctionIndex);
+        const initialOwnerBalance = await dai.balanceOf(minerOwner.address);
+        
+        // Call transfer as a non-owner
+        await collateralAuctions.connect(newBidder).transfer(
+            auctionIndex, 
+            false, 
+            NULL_ADDRESS, 
+            NULL_ADDRESS, 
+            false
+        );
+        
+        const expectedShares = calculateExpectedShares(
+          auction.highestBid,
+          auction.biddingFees,
+          false
+        );
+
+        const finalOwnerBalance = await dai.balanceOf(minerOwner.address);
+        expect(finalOwnerBalance.sub(initialOwnerBalance)).to.equal(expectedShares.ownerShare);
+      });
     });
   });
 });
