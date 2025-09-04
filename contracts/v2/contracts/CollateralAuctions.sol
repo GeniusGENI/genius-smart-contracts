@@ -586,14 +586,15 @@ contract CollateralAuctions is GeniusCore {
         // only the original owner of the Miner may transfer -- this allows them
         // to set any transfer variables now instead of later :D
         if (block.timestamp < auction.endingOn + 1 days) {
+            // Within first 24 hours: only highest bidder can transfer
             if (msg.sender != auction.highestBidder) {
                 revert EUnauthorized();
             }
-            else {
-                // After 24 hours: anyone except the owner can transfer
-                if (msg.sender == auction.owner) {
-                    revert EUnauthorized();
-                }
+        } 
+        else {
+            // After 24 hours: anyone except the owner can transfer
+            if (msg.sender == auction.owner) {
+                revert EUnauthorized();
             }
             // TODO:
             // Add the Registered User in the first CCC!
@@ -641,8 +642,7 @@ contract CollateralAuctions is GeniusCore {
                     vaultShare = dist.vault + auction.biddingFees;
                 } 
                 else {
-
-                    uint256 premium = (auction.highestBid * PHI_NPOW_2_5) / PHI_PRECISION;
+                    uint256 premium = (auction.highestBid * PHI_POW_2_5_DIV_100) / PHI_PRECISION;
                     ownerShare = auction.highestBid - premium;
                     vaultShare = premium + auction.biddingFees;
                 }
@@ -655,7 +655,7 @@ contract CollateralAuctions is GeniusCore {
         // STEP 3A: Release tokens to the prior owner
 // TODO: implement: if the collateral is the Native Token, handle that instead!
         if (ownerShare != 0) {
-            if (!IERC20(auction.collateral).transfer(auction.owner, dist.owner)) {
+            if (!IERC20(auction.collateral).transfer(auction.owner, ownerShare)) {
                 revert ETransfer(auction.owner, dist.owner);
             }
         }

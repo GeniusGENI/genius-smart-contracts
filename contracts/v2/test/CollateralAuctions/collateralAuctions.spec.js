@@ -659,8 +659,10 @@ describe("CollateralAuctions", () => {
 
     const calculateExpectedShares = (highestBid, biddingFees, isFirst24Hours) => {
       const PHI_NPOW_2 = ethers.BigNumber.from("381966011250105151795413165");
-      const PHI_NPOW_2_5 = ethers.BigNumber.from("300283106000777607886694708");
+      const PHI_POW_2_5 = ethers.BigNumber.from("3330190676785561214574403506");
+      const PHI_POW_2_5_DIV_100 = BigInt(PHI_POW_2_5) / BigInt(100);
       const PHI_PRECISION = ethers.BigNumber.from("1000000000000000000000000000");
+      console.log("PHI_POW_2_5_DIV_100 from test: ", PHI_POW_2_5_DIV_100);
       
       let ownerShare, vaultShareWithoutFees;
       
@@ -668,7 +670,8 @@ describe("CollateralAuctions", () => {
           ownerShare = highestBid.mul(PHI_NPOW_2).div(PHI_PRECISION);
           vaultShareWithoutFees = highestBid.sub(ownerShare);
       } else {
-          vaultShareWithoutFees = highestBid.mul(PHI_NPOW_2_5).div(PHI_PRECISION);
+          vaultShareWithoutFees = highestBid.mul(PHI_POW_2_5_DIV_100).div(PHI_PRECISION);
+          console.log("premim from test: ", BigInt(vaultShareWithoutFees));
           ownerShare = highestBid.sub(vaultShareWithoutFees);
       }
       
@@ -881,6 +884,7 @@ describe("CollateralAuctions", () => {
 
     describe("Premium should be PHI_NPOW_2_5 after 24 hrs", function () {
       it("Should calculate PHI_NPOW_2_5 premium after 24 hrs", async () => {
+        await addDays(2);
         const auction = await collateralAuctions.collateralAuction(auctionIndex);
         const initialOwnerBalance = await dai.balanceOf(minerOwner.address);
         

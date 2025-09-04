@@ -649,6 +649,8 @@ uint256 constant PHI_DIV_100 = PHI / 100;
 // PHI ^ PHI
 uint256 constant PHI_POW_PHI = 2178457567937599147372545702;
 uint256 constant PHI_POW_2 = 2618033988749894848204586834;
+uint256 constant PHI_POW_2_5 = 3330190676785561214574403506;
+uint256 constant PHI_POW_2_5_DIV_100 = PHI_POW_2_5 / 100;
 // PHI ^ 1.275 (when converted to a percent, this is ~1.84%)
 uint256 constant PHI_POW_1_275 = 1846967448267348537935309369;
 uint256 constant PHI_POW_1_275_DIV_100 = PHI_POW_1_275 / 100;
@@ -665,8 +667,6 @@ uint256 constant PHI_NPOW_4 = 145898033750315455386239496;
 uint256 constant PHI_NPOW_5 = 90169943749474241022934171;
 uint256 constant PHI_NPOW_6 = 55728090000841214363305325;
 uint256 constant PHI_NPOW_7 = 34441853748633026659628846;
-//(PHI^-5)^0.5 = PHI^-2.5
-uint256 constant PHI_NPOW_2_5 = 300283106000777607886694708;
 
 // Extra PHI calculations that go together -- these constants were made to
 // avoid calculation gas.
