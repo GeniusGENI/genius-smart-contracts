@@ -907,5 +907,28 @@ describe("CollateralAuctions", () => {
         expect(finalOwnerBalance.sub(initialOwnerBalance)).to.equal(expectedShares.ownerShare);
       });
     });
+
+    describe("Auction cleanup", function () {
+      it("should remove auction from storage after transfer", async function () {
+        const auctionBefore = await collateralAuctions.collateralAuction(auctionIndex);
+        expect(auctionBefore.owner).to.not.equal(ethers.constants.AddressZero);
+        
+        await collateralAuctions.connect(newBidder).transfer(
+          auctionIndex, 
+          false, 
+          NULL_ADDRESS, 
+          NULL_ADDRESS, 
+          false
+        );
+
+        try {
+          const auctionAfter = await collateralAuctions.collateralAuction(auctionIndex);
+          expect(auctionAfter.owner).to.equal(ethers.constants.AddressZero);
+        } 
+        catch (e) {
+          expect(e.message).to.include("revert");
+        }
+      });
+    });
   });
 });
