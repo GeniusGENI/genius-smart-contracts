@@ -821,17 +821,17 @@ describe("CollateralAuctions", () => {
       const initialVaultBalance = await dai.balanceOf(vaultV2.address);
 
       const expectedShares = calculateExpectedShares(
-          auction.highestBid,
-          auction.biddingFees,
-          true
+        auction.highestBid,
+        auction.biddingFees,
+        true
       );
 
       const transferTx = await collateralAuctions.connect(newBidder).transfer(
-          auctionIndex, 
-          false, 
-          NULL_ADDRESS, 
-          NULL_ADDRESS, 
-          false
+        auctionIndex, 
+        false, 
+        NULL_ADDRESS, 
+        NULL_ADDRESS, 
+        false
       );
 
       await expect(transferTx)
@@ -858,11 +858,11 @@ describe("CollateralAuctions", () => {
       it("Should revert if miner owner calls this function after 24 hrs", async () => {
         await expect(
             collateralAuctions.connect(minerOwner).transfer(
-                auctionIndex, 
-                false, 
-                NULL_ADDRESS, 
-                NULL_ADDRESS, 
-                false
+              auctionIndex, 
+              false, 
+              NULL_ADDRESS, 
+              NULL_ADDRESS, 
+              false
             )
         ).to.be.revertedWith("EUnauthorized");
       });
@@ -890,11 +890,11 @@ describe("CollateralAuctions", () => {
         
         // Call transfer as a non-owner
         await collateralAuctions.connect(newBidder).transfer(
-            auctionIndex, 
-            false, 
-            NULL_ADDRESS, 
-            NULL_ADDRESS, 
-            false
+          auctionIndex, 
+          false, 
+          NULL_ADDRESS, 
+          NULL_ADDRESS, 
+          false
         );
         
         const expectedShares = calculateExpectedShares(

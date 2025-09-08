@@ -636,14 +636,25 @@ contract CollateralAuctions is GeniusCore {
                 if (block.timestamp - auction.endingOn < 1 days) {
                     dist = _ownerCappedDistCredit(auction.highestBid);
                     ownerShare = dist.owner;
-                    
-                    // overflow not possible: 
-                    // dist.vault (max 104 bits) + biddingFees (96 bits) = 105 bits < 256 bits
+                                
+                    // underflow not possible:
+                    // premium = highestBid * (PHI_POW_2_5_DIV_100 / PHI_PRECISION)
+                    // PHI_POW_2_5_DIV_100 / PHI_PRECISION ≈ 0.0333 (3.33%) < 1
+                    // Therefore premium < highestBid → highestBid - premium > 0
                     vaultShare = dist.vault + auction.biddingFees;
                 } 
                 else {
-                    uint256 premium = (auction.highestBid * PHI_POW_2_5_DIV_100) / PHI_PRECISION;
+                    // overflow not possible:
+                    // highestBid (104 bits) * PHI_POW_2_5_DIV_100 (88 bits) = 192 bits < 256 bits
+                    uint256 premium = (auction.highestBid * 
+                        PHI_POW_2_5_DIV_100) / PHI_PRECISION;
+                    
+                    // overflow not possible:
+                    // highestBid (104 bits) - premium (88 bits) = 192 bits < 256 bits
                     ownerShare = auction.highestBid - premium;
+                    
+                    // overflow not possible:
+                    // premium (max 104 bits) + biddingFees (96 bits) = 105 bits < 256 bits
                     vaultShare = premium + auction.biddingFees;
                 }
             }
