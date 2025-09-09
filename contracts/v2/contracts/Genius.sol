@@ -11,6 +11,7 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./ERC1618/ERC1618.sol";
 import "./ERC1618/extensions/ERC1618Permit.sol";
+import "./helpers/Console.sol";
 
 /*******************************************************************************
  *
@@ -1749,7 +1750,10 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         uint256 refundAmount,
         uint256 feeAmount
     ) external {
-        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
+        if (
+            msg.sender != GENIUS_CONTRACT_MINERS && 
+            msg.sender != GENIUS_CONTRACT_AUCTIONS
+           ) {
             revert EUnauthorized();
         }
 
@@ -1758,14 +1762,14 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         }
 
         if (newBidAmount != 0) {
-            _transfer(newBidder, msg.sender, newBidAmount);
+            _transfer(newBidder, GENIUS_CONTRACT_AUCTIONS, newBidAmount);
 
             if (refundAmount > 0) {
-                _transfer(msg.sender, priorBidder, refundAmount);
+                _transfer(GENIUS_CONTRACT_AUCTIONS, priorBidder, refundAmount);
             }
 
             if (feeAmount != 0) {
-                _exile(msg.sender, feeAmount);
+                _exile(GENIUS_CONTRACT_AUCTIONS, feeAmount);
             }
         }
 
@@ -1778,7 +1782,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         }
 
         if (revenueAmount > 0) {
-            _exile(msg.sender, revenueAmount);
+            _exile(GENIUS_CONTRACT_AUCTIONS, revenueAmount);
         }
 
         // Handle additional exile amount

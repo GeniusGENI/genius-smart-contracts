@@ -360,7 +360,15 @@ interface IMinersAccess is IMinersPublic {
 //        external returns(uint256 firstBid);
 
     function auctionCancel(address owner, uint256 key) external;
-    function auctionMiningTransfer(address owner, uint256 key, address receiver)
+    function auctionMiningTransfer(
+                address owner, 
+                uint256 key, 
+                address receiver, 
+                uint256 ownerAmount,
+                uint256 treasuryAmount,
+                uint256 revenueAmount,
+                uint256 exileAmount
+            )
         external returns(uint24 nextMinerKey);
 
     // Required for NFT Controller contract

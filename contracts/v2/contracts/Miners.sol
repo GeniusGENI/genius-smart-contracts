@@ -543,7 +543,15 @@ contract Miners is GeniusCore {
 
 // TODO: we may have a pretty useful packed struct pair: _owner/_key
 // TODO: AHHHH yes, we can definitely 'internalize' a DRY _miningTransfer() :)
-    function auctionMiningTransfer(address owner, uint256 key, address receiver)
+    function auctionMiningTransfer(
+        address owner, 
+        uint256 key, 
+        address receiver,
+        uint256 ownerAmount,
+        uint256 treasuryAmount,
+        uint256 revenueAmount,
+        uint256 exileAmount
+        )
         external returns(uint24 nextMinerKey)
     {
 // TODO: non reentrant?
@@ -558,6 +566,21 @@ contract Miners is GeniusCore {
 // reset when transferring ownership by auction, co-owner, registered user, etc.
 
         LibGenius.MinerStorage memory miner = minerStorage[owner][key];
+
+        if (msg.sender == GENIUS_CONTRACT_AUCTIONS) {
+            _v2genius.handleAuctionDistribution(
+                    owner,
+                    ownerAmount,
+                    treasuryAmount,
+                    revenueAmount,
+                    exileAmount,
+                    address(0),
+                    0,
+                    address(0),
+                    0,
+                    0
+                );
+        }
         // clear the auction flag
         miner.state &= ~MINER_STATE_AUCTION;
 //        uint256 nextMinerKey = minerAccount[receiver].nextMinerKey;

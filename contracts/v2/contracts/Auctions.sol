@@ -770,6 +770,7 @@ contract Auctions is GeniusCore {
         }
 
         // Distribute remaining amounts if any
+        uint24 nextMinerKey;
         if (
             ownerAmount > 0 ||
             treasuryAmount > 0 ||
@@ -777,17 +778,26 @@ contract Auctions is GeniusCore {
             exileAmount != 0
         ) {
             // Use distFromExile for the actual distribution
-            _v2genius.handleAuctionDistribution(
+            // _v2genius.handleAuctionDistribution(
+            //     auction.owner,
+            //     ownerAmount,
+            //     treasuryAmount,
+            //     revenueAmount,
+            //     exileAmount,
+            //     address(0),
+            //     0,
+            //     address(0),
+            //     0,
+            //     0
+            // );
+            nextMinerKey = _v2miners.auctionMiningTransfer(
                 auction.owner,
+                auction.minerKey,
+                auction.highestBidder,
                 ownerAmount,
                 treasuryAmount,
                 revenueAmount,
-                exileAmount,
-                address(0),
-                0,
-                address(0),
-                0,
-                0
+                exileAmount
             );
         }
 // TODO: this is the net amount to be removed from the exiled supply
@@ -825,11 +835,12 @@ contract Auctions is GeniusCore {
             auction.highestBidder,
 
             // FINALLY: handle ownership transfer; returns the Next Miner Key
-            _v2miners.auctionMiningTransfer(
-                auction.owner,
-                auction.minerKey,
-                auction.highestBidder
-            ),
+            // _v2miners.auctionMiningTransfer(
+            //     auction.owner,
+            //     auction.minerKey,
+            //     auction.highestBidder
+            // ),
+            nextMinerKey,
 
             auction.highestBid,
             uint80(ownerAmount),
