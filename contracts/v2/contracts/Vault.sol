@@ -3755,7 +3755,7 @@ contract Vault is GeniusCore, WeightedByGenius {
                         msg.sender,
                         // Overflow not possible
                         // (2^88-1)*(2^80-1) = 159 bits
-                        (effectiveGenius * premium) / (2 * PHI_PRECISION)
+                        ((effectiveGenius * premium) >> 1) / PHI_PRECISION
                     );
                 }
                 _v2calendar.increaseRevenue(extraRevenueCollateral);
