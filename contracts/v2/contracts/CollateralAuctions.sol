@@ -614,7 +614,7 @@ contract CollateralAuctions is GeniusCore {
         OwnerCappedDistCredit memory dist;
 
         unchecked {
-            if (auction.earlyClaimFlags & FLAG_EARLY_CLAIM != 0) {
+            if (auction.earlyClaimFlags & FLAG_EARLY_CLAIM > 0) {
                 
                 totalPremium = earlyClaimedPremium[index];
                 delete earlyClaimedPremium[index]; // Clear storage
@@ -641,7 +641,7 @@ contract CollateralAuctions is GeniusCore {
 
         // STEP 3A: Release tokens to the prior owner
 // TODO: implement: if the collateral is the Native Token, handle that instead!
-        if (ownerShare != 0) {
+        if (ownerShare > 0) {
             if (!IERC20(auction.collateral).transfer(auction.owner, dist.owner)) {
                 revert ETransfer(auction.owner, dist.owner);
             }
@@ -727,7 +727,7 @@ contract CollateralAuctions is GeniusCore {
         if (auction.endingOn == 0) revert EInvalidAuction();
         if (block.timestamp >= auction.endingOn) revert EAuctionEnded();
         if (auction.highestBidder == address(0)) revert EMustTxFirstBid();
-        if (auction.earlyClaimFlags & FLAG_EARLY_CLAIM != 0)
+        if (auction.earlyClaimFlags & FLAG_EARLY_CLAIM > 0)
             revert EAlreadyClaimed();
 
         uint256 highestBid = auction.highestBid;
