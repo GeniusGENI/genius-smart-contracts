@@ -1758,14 +1758,14 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             revert Genius__InsufficientExiledSupply();
         }
 
-        if (newBidAmount != 0) {
+        if (newBidAmount > 0) {
             _transfer(newBidder, msg.sender, newBidAmount);
 
             if (refundAmount > 0) {
                 _transfer(msg.sender, priorBidder, refundAmount);
             }
 
-            if (feeAmount != 0) {
+            if (feeAmount > 0) {
                 _exile(msg.sender, feeAmount);
             }
         }

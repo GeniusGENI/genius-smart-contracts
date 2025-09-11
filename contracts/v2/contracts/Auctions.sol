@@ -763,8 +763,8 @@ contract Auctions is GeniusCore {
         }
 
         // Distribute remaining amounts if any
-        if (ownerAmount > 0 || treasuryAmount > 0 || revenueAmount > 0 || exileAmount != 0) {
-            // Use distFromExile for the actual distribution
+        if (ownerAmount > 0 || treasuryAmount > 0 || revenueAmount > 0 || exileAmount > 0) {
+            // Use handleAuctionDistribution for the actual distribution
             _v2genius.handleAuctionDistribution(
                 auction.owner,
                 ownerAmount,
