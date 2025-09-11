@@ -736,7 +736,7 @@ contract CollateralAuctions is GeniusCore {
             // overflow not possible: 104 bits * 88 bits = 192 bits < 256 bits
             uint256 premium = (highestBid * PHI_NPOW_3) / PHI_PRECISION;
 
-            // underflow not possible: (PHI_NPOW_3 < PHI_PRECISION) → (premium < highestBid)
+            // underflow not possible: (PHI_NPOW_3 < PHI_PRECISION) -> (premium < highestBid)
             uint256 amountToOwner = highestBid - premium;
 
             earlyClaimedPremium[index] = premium;
