@@ -204,6 +204,9 @@ interface IGeniusAccess is IGeniusPublic {
         IGeniusAccess.TransferEvent[] calldata txs
     ) external;
 
+    function exileIfPhase3(address account, uint256 value) 
+        external returns (bool isPhase3);
+
     // Privileged Access for Calendar
     function mintSummaryReward(address _to, uint256 _amount) external;
     function exiledAndReserveSupply()

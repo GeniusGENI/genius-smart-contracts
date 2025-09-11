@@ -3746,20 +3746,22 @@ contract Vault is GeniusCore, WeightedByGenius {
             //      * PHI_2_POW_2 * 4900 / 36000 --> <251.4 bits
             uint256 fullPremium = unlocked * premium / PHI_PRECISION;
 
-            if (_v2genius.phase3()) {
+            bool isPhase3;
+            if (msg.sender != GENIUS_CONTRACT_TOKEN) {
+                isPhase3 = _v2genius.exileIfPhase3(
+                    msg.sender,
+                    ((effectiveGenius * premium) >> 1) / PHI_PRECISION
+                );
+            } 
+            else {
+                isPhase3 = _v2genius.phase3();
+            }
+
+            if (isPhase3) {
                 uint256 extraRevenueCollateral = fullPremium / 2;
                 remainsInVault = fullPremium - extraRevenueCollateral;
-
-                if (msg.sender != GENIUS_CONTRACT_TOKEN) {
-                    _v2genius.exile(
-                        msg.sender,
-                        // Overflow not possible
-                        // (2^88-1)*(2^80-1) = 159 bits
-                        ((effectiveGenius * premium) >> 1) / PHI_PRECISION
-                    );
-                }
                 _v2calendar.increaseRevenue(extraRevenueCollateral);
-            }
+            } 
             else {
                 remainsInVault = fullPremium;
             }

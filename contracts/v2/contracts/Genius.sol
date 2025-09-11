@@ -1815,7 +1815,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     /**
      * @dev Let's the world know if Genius is in Phase 3
      */
-    function phase3() external view returns(bool) {
+    function phase3() public view returns(bool) {
         SupplyAccounting memory s = supply();
         return s.normal < _v2vault.outstandingCredit();
     }
@@ -2027,6 +2027,24 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         // Exile the tokens so miners can extract them
         _exile(msg.sender, amount);
         _v2calendar.increaseRevenue(amount);
+    }
+
+    /**
+     * @dev called from the vault contract to exile the half of the TOTAL PREMIUM
+     * if it is phase3
+     */
+    function exileIfPhase3(
+        address account,
+        uint256 value
+    ) external returns (bool isPhase3) {
+        isPhase3 = phase3();
+        if (msg.sender != GENIUS_CONTRACT_VAULT) {
+            revert EUnauthorized();
+        }
+
+        if (isPhase3) {
+            _exile(account, value);
+        }
     }
 
 // TODO: make an EXTERNAL batch function for merchant use
