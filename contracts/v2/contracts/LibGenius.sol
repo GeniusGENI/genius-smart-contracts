@@ -1531,6 +1531,14 @@ library LibGenius {
         uint256 reserved;
     }
 
+    struct PackedDistributionParams {
+        address owner;
+        uint256 ownerAmount;
+        uint256 treasuryAmount;
+        uint256 revenueAmount;
+        uint256 exileAmount;
+    }
+
     struct MinerCredit {
         // The collateral's token contract address
         address collateral;

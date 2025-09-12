@@ -783,14 +783,21 @@ contract Auctions is GeniusCore {
         }
 
         // Distribute remaining amounts if any
-        if (ownerAmount != 0 || treasuryAmount != 0 || revenueAmount != 0 || exileAmount != 0) {
+        if (
+            ownerAmount > 0 ||
+            treasuryAmount > 0 ||
+            revenueAmount > 0 ||
+            exileAmount > 0
+        ) {
             // Use distFromExile for the actual distribution
             _v2genius.handleAuctionDistribution(
-                auction.owner,
-                ownerAmount,
-                treasuryAmount,
-                revenueAmount,
-                exileAmount
+                LibGenius.PackedDistributionParams({
+                    owner: auction.owner,
+                    ownerAmount: ownerAmount,
+                    treasuryAmount: treasuryAmount,
+                    revenueAmount: revenueAmount,
+                    exileAmount: exileAmount
+                })
             );
         }
 // TODO: this is the net amount to be removed from the exiled supply
@@ -874,11 +881,13 @@ contract Auctions is GeniusCore {
         _v2nftController.burnGenft(msg.sender, genftId);
         
         _v2genius.handleAuctionDistribution(
-            auction.owner,
-            dist.owner,
-            0,
-            0,
-            0
+            LibGenius.PackedDistributionParams({
+                owner: auction.owner,
+                ownerAmount: dist.owner,
+                treasuryAmount: 0,
+                revenueAmount: 0,
+                exileAmount: 0
+            })
         );
 
         emit EarlyCollect(

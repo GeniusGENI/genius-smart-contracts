@@ -223,11 +223,7 @@ interface IGeniusAccess is IGeniusPublic {
     function eraPayout(address beneficiary, RewardsDist calldata dist) external;
 
     function handleAuctionDistribution(
-        address owner,
-        uint256 ownerAmount,
-        uint256 treasuryAmount,
-        uint256 revenueAmount,
-        uint256 exileAmount
+        LibGenius.PackedDistributionParams calldata params
     ) external;
 
     function eePayout(

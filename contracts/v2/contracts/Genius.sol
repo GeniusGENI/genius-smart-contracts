@@ -1737,22 +1737,24 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     }
 
     function handleAuctionDistribution(
-        address owner,
-        uint256 ownerAmount,
-        uint256 treasuryAmount,
-        uint256 revenueAmount,
-        uint256 exileAmount
+        LibGenius.PackedDistributionParams calldata params
     ) external {
         if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
             revert EUnauthorized();
         }
+
+        uint256 ownerAmount = params.ownerAmount;
+        uint256 treasuryAmount = params.treasuryAmount;
+        uint256 revenueAmount = params.revenueAmount;
+        uint256 exileAmount = params.exileAmount;
+
 
         if (exiledSupply() < ownerAmount + treasuryAmount) {
             revert Genius__InsufficientExiledSupply();
         }
 
         if (ownerAmount > 0) {
-            _admit(owner, ownerAmount);
+            _admit(params.owner, ownerAmount);
         }
 
         if (treasuryAmount > 0) {
