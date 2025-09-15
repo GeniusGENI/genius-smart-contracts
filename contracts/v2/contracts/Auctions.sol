@@ -632,19 +632,6 @@ contract Auctions is GeniusCore {
             fee = priorBid - refund;
         }
 
-        // _v2genius.handleAuctionDistribution(
-        //     address(0), // owner (unused)
-        //     0,          // ownerAmount (unused)
-        //     0,          // treasuryAmount (unused)
-        //     0,          // revenueAmount (unused)
-        //     0,          // exile amount (unused)
-        //     msg.sender, // newBidder
-        //     _bid,       // newBidAmount
-        //     priorBidder,// priorBidder
-        //     refund,      // refundAmount
-        //     fee
-        // );
-
         _v2genius.handleAuctionDistribution(
             LibGenius.PackedDistributionParams({
                 owner: address(0),
@@ -953,7 +940,7 @@ contract Auctions is GeniusCore {
      */
 // TODO: move to Lib Genius
     function _ownerCappedDistGenius(uint256 amount)
-        public pure returns(OwnerCappedDistGenius memory dist)
+        internal pure returns(OwnerCappedDistGenius memory dist)
     {
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
