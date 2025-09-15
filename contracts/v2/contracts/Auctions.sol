@@ -632,17 +632,32 @@ contract Auctions is GeniusCore {
             fee = priorBid - refund;
         }
 
+        // _v2genius.handleAuctionDistribution(
+        //     address(0), // owner (unused)
+        //     0,          // ownerAmount (unused)
+        //     0,          // treasuryAmount (unused)
+        //     0,          // revenueAmount (unused)
+        //     0,          // exile amount (unused)
+        //     msg.sender, // newBidder
+        //     _bid,       // newBidAmount
+        //     priorBidder,// priorBidder
+        //     refund,      // refundAmount
+        //     fee
+        // );
+
         _v2genius.handleAuctionDistribution(
-            address(0), // owner (unused)
-            0,          // ownerAmount (unused)
-            0,          // treasuryAmount (unused)
-            0,          // revenueAmount (unused)
-            0,          // exile amount (unused)
-            msg.sender, // newBidder
-            _bid,       // newBidAmount
-            priorBidder,// priorBidder
-            refund,      // refundAmount
-            fee
+            LibGenius.PackedDistributionParams({
+                owner: address(0),
+                priorBidder: priorBidder,
+                newBidder: msg.sender,
+                ownerAmount: 0,
+                treasuryAmount: 0,
+                revenueAmount: 0,
+                exileAmount: 0,
+                newBidAmount: _bid,
+                refund: refund,
+                fee: fee
+            })
         );
 
         // FINALLY: update the Auction data
@@ -763,19 +778,26 @@ contract Auctions is GeniusCore {
         }
 
         // Distribute remaining amounts if any
-        if (ownerAmount > 0 || treasuryAmount > 0 || revenueAmount > 0 || exileAmount > 0) {
-            // Use handleAuctionDistribution for the actual distribution
+        if (
+            ownerAmount > 0 ||
+            treasuryAmount > 0 ||
+            revenueAmount > 0 ||
+            exileAmount > 0
+        ) {
+            // Use distFromExile for the actual distribution
             _v2genius.handleAuctionDistribution(
-                auction.owner,
-                ownerAmount,
-                treasuryAmount,
-                revenueAmount,
-                exileAmount,
-                address(0),
-                0,
-                address(0),
-                0,
-                0
+                LibGenius.PackedDistributionParams({
+                    owner: auction.owner,
+                    priorBidder: address(0),
+                    newBidder: address(0),
+                    ownerAmount: ownerAmount,
+                    treasuryAmount: treasuryAmount,
+                    revenueAmount: revenueAmount,
+                    exileAmount: exileAmount,
+                    newBidAmount: 0,
+                    refund: 0,
+                    fee: 0
+                })
             );
         }
 // TODO: this is the net amount to be removed from the exiled supply
@@ -859,16 +881,18 @@ contract Auctions is GeniusCore {
         _v2nftController.burnGenft(msg.sender, genftId);
         
         _v2genius.handleAuctionDistribution(
-            auction.owner,
-            dist.owner,
-            0,
-            0,
-            0,
-            address(0),
-            0,
-            address(0),
-            0,
-            0
+            LibGenius.PackedDistributionParams({
+                owner: auction.owner,
+                priorBidder: address(0),
+                newBidder: address(0),
+                ownerAmount: dist.owner,
+                treasuryAmount: 0,
+                revenueAmount: 0,
+                exileAmount: 0,
+                newBidAmount: 0,
+                refund: 0,
+                fee: 0
+            })
         );
 
         emit EarlyCollect(
@@ -929,7 +953,7 @@ contract Auctions is GeniusCore {
      */
 // TODO: move to Lib Genius
     function _ownerCappedDistGenius(uint256 amount)
-        internal pure returns(OwnerCappedDistGenius memory dist)
+        public pure returns(OwnerCappedDistGenius memory dist)
     {
 //        uint256 rtd = auction.highestBid - auction.firstBid;
 //        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
