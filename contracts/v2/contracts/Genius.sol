@@ -11,7 +11,6 @@ import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";
 import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import "./ERC1618/ERC1618.sol";
 import "./ERC1618/extensions/ERC1618Permit.sol";
-import "./helpers/Console.sol";
 
 /*******************************************************************************
  *
