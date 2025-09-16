@@ -637,6 +637,8 @@ contract Auctions is GeniusCore {
                 owner: address(0),
                 priorBidder: priorBidder,
                 newBidder: msg.sender,
+                highestBidderForTransfer: address(0),
+                minerKeyForTransfer: 0,
                 ownerAmount: 0,
                 treasuryAmount: 0,
                 revenueAmount: 0,
@@ -774,22 +776,29 @@ contract Auctions is GeniusCore {
         }
 
         // Distribute remaining amounts if any
-        uint24 nextMinerKey;
+        uint24 newMinerKey;
         if (
             ownerAmount > 0 ||
             treasuryAmount > 0 ||
             revenueAmount > 0 ||
             exileAmount > 0
         ) {
-            nextMinerKey = _v2miners.auctionMiningTransfer(
-                auction.owner,
-                auction.minerKey,
-                auction.highestBidder,
-                ownerAmount,
-                treasuryAmount,
-                revenueAmount,
-                exileAmount
-            );
+           newMinerKey = _v2genius.handleAuctionDistribution(
+                LibGenius.PackedDistributionParams({
+                    owner: auction.owner,
+                    priorBidder: address(0),
+                    newBidder: address(0),
+                    highestBidderForTransfer: auction.highestBidder,
+                    minerKeyForTransfer: auction.minerKey,
+                    ownerAmount: ownerAmount,
+                    treasuryAmount: treasuryAmount,
+                    revenueAmount: revenueAmount,
+                    exileAmount: exileAmount,
+                    newBidAmount: 0,
+                    refund: 0,
+                    fee: 0
+                })
+           );
         }
 // TODO: this is the net amount to be removed from the exiled supply
 
@@ -826,12 +835,7 @@ contract Auctions is GeniusCore {
             auction.highestBidder,
 
             // FINALLY: handle ownership transfer; returns the Next Miner Key
-            // _v2miners.auctionMiningTransfer(
-            //     auction.owner,
-            //     auction.minerKey,
-            //     auction.highestBidder
-            // ),
-            nextMinerKey,
+            newMinerKey,
 
             auction.highestBid,
             uint80(ownerAmount),
@@ -880,6 +884,8 @@ contract Auctions is GeniusCore {
                 owner: auction.owner,
                 priorBidder: address(0),
                 newBidder: address(0),
+                highestBidderForTransfer: address(0),
+                minerKeyForTransfer: 0,
                 ownerAmount: dist.owner,
                 treasuryAmount: 0,
                 revenueAmount: 0,

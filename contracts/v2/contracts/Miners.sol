@@ -543,21 +543,14 @@ contract Miners is GeniusCore {
 
 // TODO: we may have a pretty useful packed struct pair: _owner/_key
 // TODO: AHHHH yes, we can definitely 'internalize' a DRY _miningTransfer() :)
-    function auctionMiningTransfer(
-        address owner, 
-        uint256 key, 
-        address receiver,
-        uint256 ownerAmount,
-        uint256 treasuryAmount,
-        uint256 revenueAmount,
-        uint256 exileAmount
-        )
+    function auctionMiningTransfer(address owner, uint256 key, address receiver)
         external returns(uint24 nextMinerKey)
     {
 // TODO: non reentrant?
         if (
-            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
-            msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS
+            // msg.sender != GENIUS_CONTRACT_AUCTIONS &&
+            msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS &&
+            msg.sender != GENIUS_CONTRACT_TOKEN
         ) {
             revert EUnauthorized();
         }
@@ -566,35 +559,6 @@ contract Miners is GeniusCore {
 // reset when transferring ownership by auction, co-owner, registered user, etc.
 
         LibGenius.MinerStorage memory miner = minerStorage[owner][key];
-
-        if (msg.sender == GENIUS_CONTRACT_AUCTIONS) {
-            // _v2genius.handleAuctionDistribution(
-            //         owner,
-            //         ownerAmount,
-            //         treasuryAmount,
-            //         revenueAmount,
-            //         exileAmount,
-            //         address(0),
-            //         0,
-            //         address(0),
-            //         0,
-            //         0
-            //     );
-            _v2genius.handleAuctionDistribution(
-                LibGenius.PackedDistributionParams({
-                    owner: owner,
-                    priorBidder: address(0),
-                    newBidder: address(0),
-                    ownerAmount: ownerAmount,
-                    treasuryAmount: treasuryAmount,
-                    revenueAmount: revenueAmount,
-                    exileAmount: exileAmount,
-                    newBidAmount: 0,
-                    refund: 0,
-                    fee: 0
-                })
-            );
-        }
         // clear the auction flag
         miner.state &= ~MINER_STATE_AUCTION;
 //        uint256 nextMinerKey = minerAccount[receiver].nextMinerKey;
@@ -659,6 +623,10 @@ contract Miners is GeniusCore {
     function ownerCappedDistGenius(uint256 amount, address owner, uint256 key)
         external returns(OwnerCappedDistGenius memory dist)
     {
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
+            revert EUnauthorized();
+        }
+
         LibGenius.MinerStorage memory miner
             = minerStorage[owner][key];
 

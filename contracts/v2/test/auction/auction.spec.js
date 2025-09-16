@@ -1367,7 +1367,7 @@ describe("Auction", function () {
     });
 
     describe("weight changes test", function () {
-      it("Should apply correct penalty when network weight changes", async () => {
+      it("Should apply correct penalty when genius weight changes", async () => {
         const initialAuction = await auctionsV2.auctionStorage(auctionIndex);
         const initialMiner = await minersV2.minerStorage(initialAuction.owner, initialAuction.minerKey);
         const initialMaskedShare = initialMiner.share.and(MINER_SHARE_MASK_AMOUNT);

@@ -667,11 +667,7 @@ contract CollateralAuctions is GeniusCore {
             _v2miners.auctionMiningTransfer(
                 auction.owner,
                 auction.minerKey,
-                auction.highestBidder,
-                0,
-                0,
-                0,
-                0
+                auction.highestBidder
             ),
 
             auction.highestBid,
