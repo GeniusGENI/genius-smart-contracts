@@ -568,18 +568,32 @@ contract Miners is GeniusCore {
         LibGenius.MinerStorage memory miner = minerStorage[owner][key];
 
         if (msg.sender == GENIUS_CONTRACT_AUCTIONS) {
+            // _v2genius.handleAuctionDistribution(
+            //         owner,
+            //         ownerAmount,
+            //         treasuryAmount,
+            //         revenueAmount,
+            //         exileAmount,
+            //         address(0),
+            //         0,
+            //         address(0),
+            //         0,
+            //         0
+            //     );
             _v2genius.handleAuctionDistribution(
-                    owner,
-                    ownerAmount,
-                    treasuryAmount,
-                    revenueAmount,
-                    exileAmount,
-                    address(0),
-                    0,
-                    address(0),
-                    0,
-                    0
-                );
+                LibGenius.PackedDistributionParams({
+                    owner: owner,
+                    priorBidder: address(0),
+                    newBidder: address(0),
+                    ownerAmount: ownerAmount,
+                    treasuryAmount: treasuryAmount,
+                    revenueAmount: revenueAmount,
+                    exileAmount: exileAmount,
+                    newBidAmount: 0,
+                    refund: 0,
+                    fee: 0
+                })
+            );
         }
         // clear the auction flag
         miner.state &= ~MINER_STATE_AUCTION;

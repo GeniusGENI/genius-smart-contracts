@@ -1738,17 +1738,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
     }
 
     function handleAuctionDistribution(
-// TODO: Packed structs here?
-        address owner,
-        uint256 ownerAmount,
-        uint256 treasuryAmount,
-        uint256 revenueAmount,
-        uint256 exileAmount,
-        address newBidder,
-        uint256 newBidAmount,
-        address priorBidder,
-        uint256 refundAmount,
-        uint256 feeAmount
+        LibGenius.PackedDistributionParams calldata params
     ) external {
         if (
             msg.sender != GENIUS_CONTRACT_MINERS && 
@@ -1757,26 +1747,33 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
             revert EUnauthorized();
         }
 
+        uint256 ownerAmount = params.ownerAmount;
+        uint256 treasuryAmount = params.treasuryAmount;
+        uint256 revenueAmount = params.revenueAmount;
+        uint256 exileAmount = params.exileAmount;
+        uint256 newBidAmount = params.newBidAmount;
+        uint256 refundAmount = params.refund;
+        uint256 feeAmount = params.fee;
+
         if (exiledSupply() < ownerAmount + treasuryAmount) {
             revert Genius__InsufficientExiledSupply();
         }
 
-        if (newBidAmount != 0) {
-            _transfer(newBidder, GENIUS_CONTRACT_AUCTIONS, newBidAmount);
+        if (newBidAmount > 0) {
+            _transfer(params.newBidder, msg.sender, newBidAmount);
 
             if (refundAmount > 0) {
-                _transfer(GENIUS_CONTRACT_AUCTIONS, priorBidder, refundAmount);
+                _transfer(msg.sender, params.priorBidder, refundAmount);
             }
 
-            if (feeAmount != 0) {
-                _exile(GENIUS_CONTRACT_AUCTIONS, feeAmount);
+            if (feeAmount > 0) {
+                _exile(msg.sender, feeAmount);
             }
         }
 
         if (ownerAmount > 0) {
-            _admit(owner, ownerAmount);
+            _admit(params.owner, ownerAmount);
         }
-
         if (treasuryAmount > 0) {
             _admit(treasury, treasuryAmount);
         }

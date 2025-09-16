@@ -633,16 +633,18 @@ contract Auctions is GeniusCore {
         }
 
         _v2genius.handleAuctionDistribution(
-            address(0), // owner (unused)
-            0,          // ownerAmount (unused)
-            0,          // treasuryAmount (unused)
-            0,          // revenueAmount (unused)
-            0,          // exile amount (unused)
-            msg.sender, // newBidder
-            _bid,       // newBidAmount
-            priorBidder,// priorBidder
-            refund,      // refundAmount
-            fee
+            LibGenius.PackedDistributionParams({
+                owner: address(0),
+                priorBidder: priorBidder,
+                newBidder: msg.sender,
+                ownerAmount: 0,
+                treasuryAmount: 0,
+                revenueAmount: 0,
+                exileAmount: 0,
+                newBidAmount: _bid,
+                refund: refund,
+                fee: fee
+            })
         );
 
         // FINALLY: update the Auction data
@@ -733,11 +735,12 @@ contract Auctions is GeniusCore {
 
         // STEP 3: calculate and distribute the auction's winnings
 
-        OwnerCappedDistGenius memory distFinal = _v2miners.ownerCappedDistGenius(
-            auction.highestBid, 
-            auction.owner,
-            auction.minerKey
-        );
+        OwnerCappedDistGenius memory distFinal = _v2miners
+            .ownerCappedDistGenius(
+                auction.highestBid,
+                auction.owner,
+                auction.minerKey
+            );
 
         uint256 ownerAmount;
         uint256 treasuryAmount;
@@ -748,11 +751,12 @@ contract Auctions is GeniusCore {
             uint256 earlyBid = earlyCollectBid[auction.owner][auction.minerKey];
             
             // Calculate early distribution
-            OwnerCappedDistGenius memory distEarly = _v2miners.ownerCappedDistGenius(
-                earlyBid,
-                auction.owner,
-                auction.minerKey
-            );
+            OwnerCappedDistGenius memory distEarly = _v2miners
+                .ownerCappedDistGenius(
+                    earlyBid,
+                    auction.owner,
+                    auction.minerKey
+                );
 
             unchecked {
                 ownerAmount = 0;
@@ -775,21 +779,8 @@ contract Auctions is GeniusCore {
             ownerAmount > 0 ||
             treasuryAmount > 0 ||
             revenueAmount > 0 ||
-            exileAmount != 0
+            exileAmount > 0
         ) {
-            // Use distFromExile for the actual distribution
-            // _v2genius.handleAuctionDistribution(
-            //     auction.owner,
-            //     ownerAmount,
-            //     treasuryAmount,
-            //     revenueAmount,
-            //     exileAmount,
-            //     address(0),
-            //     0,
-            //     address(0),
-            //     0,
-            //     0
-            // );
             nextMinerKey = _v2miners.auctionMiningTransfer(
                 auction.owner,
                 auction.minerKey,
@@ -857,7 +848,7 @@ contract Auctions is GeniusCore {
         uint256 index, 
         uint256 genftId
     ) external {
-        MinerAuctionStorage storage auction = auctionStorage[index];
+        MinerAuctionStorage memory auction = auctionStorage[index];
 
         if (auction.endingOn == 0 || auction.owner == address(0)) {
             revert EInvalidAuction();
@@ -880,20 +871,23 @@ contract Auctions is GeniusCore {
         earlyCollectBid[auction.owner][auction.minerKey] = auction.highestBid;
 
         auction.earlyCollect = 1;
+        auctionStorage[index] = auction;
 
         _v2nftController.burnGenft(msg.sender, genftId);
         
         _v2genius.handleAuctionDistribution(
-            auction.owner,
-            dist.owner,
-            0,
-            0,
-            0,
-            address(0),
-            0,
-            address(0),
-            0,
-            0
+            LibGenius.PackedDistributionParams({
+                owner: auction.owner,
+                priorBidder: address(0),
+                newBidder: address(0),
+                ownerAmount: dist.owner,
+                treasuryAmount: 0,
+                revenueAmount: 0,
+                exileAmount: 0,
+                newBidAmount: 0,
+                refund: 0,
+                fee: 0
+            })
         );
 
         emit EarlyCollect(
