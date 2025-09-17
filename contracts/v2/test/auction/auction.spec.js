@@ -616,6 +616,18 @@ describe("Auction", function () {
       const newBidTx = await auctionsV2.connect(newBidder).newBid(auctionIndex, newBid);
       await newBidTx.wait();
 
+      // Set balance for the auction contract
+      await network.provider.send("hardhat_setBalance", [
+        auctionsV2.address,
+        "0xDE0B6B3A7640000"
+      ]);
+
+      // Impersonate the auction contract
+      await hre.network.provider.request({
+        method: "hardhat_impersonateAccount",
+        params: [auctionsV2.address]
+      });
+
       // const auction = await auctionsV2.auctionStorage(auctionIndex);
       // console.log("Auction: ", auction);
     });
@@ -701,7 +713,25 @@ describe("Auction", function () {
         const minerShare = miner.share.and(MINER_SHARE_MASK_AMOUNT);
         const weight = await calendarV2.callStatic.shareWeight(minerShare);
         const highestBid = auction.highestBid;
-        const dist = await auctionsV2._ownerCappedDistGenius(highestBid, weight); // Make this public in the contract
+
+        const auctionSigner = await ethers.getSigner(auctionsV2.address);
+        // Connect to the MinersV2 contract with the impersonated signer
+        const minersContractWithImpersonatedSigner = minersV2.connect(auctionSigner);
+
+        // Call the function
+        const dist = await minersContractWithImpersonatedSigner.callStatic.ownerCappedDistGenius(
+          highestBid, 
+          auction.owner, 
+          auction.minerKey
+        );
+
+        // Stop impersonation
+        await hre.network.provider.request({
+          method: "hardhat_stopImpersonatingAccount",
+          params: [auctionsV2.address]
+        });
+
+        // Continue with the rest of your test...
         const expectedClaimedAmount = dist.owner;
 
         // Verify earlyCollect slot was updated
@@ -724,9 +754,9 @@ describe("Auction", function () {
           }
         });
 
-        // Calculate total distributed amount (owner + treasury)
-        const totalDistributed = dist.owner.add(dist.treasury);
-        const netExileChange = dist.revenue.sub(totalDistributed);
+        // // Calculate total distributed amount (owner + treasury)
+        // const totalDistributed = dist.owner.add(dist.treasury);
+        // const netExileChange = dist.revenue.sub(totalDistributed);
 
         // Verify supply changes
         const finalSupply = await geniusV2.supply();
@@ -796,7 +826,23 @@ describe("Auction", function () {
           const initialWeight = await calendarV2.callStatic.shareWeight(initialMaskedShare);
 
           // Calculate early distribution from bid
-          const earlyDist = await auctionsV2._ownerCappedDistGenius(earlyBid, initialWeight);
+          const auctionSigner = await ethers.getSigner(auctionsV2.address);
+          // Connect to the MinersV2 contract with the impersonated signer
+          const minersContractWithImpersonatedSigner = minersV2.connect(auctionSigner);
+  
+          // Call the function
+          const earlyDist = await minersContractWithImpersonatedSigner.callStatic.ownerCappedDistGenius(
+            earlyBid, 
+            minerOwner.address, 
+            minerKey
+          );
+  
+          // Stop impersonation
+          await hre.network.provider.request({
+            method: "hardhat_stopImpersonatingAccount",
+            params: [auctionsV2.address]
+          });
+
           console.log("Early distribution:");
           console.log("  owner:", earlyDist.owner.toString());
           console.log("  treasury:", earlyDist.treasury.toString());
@@ -883,7 +929,17 @@ describe("Auction", function () {
 
           // Get final distribution
           console.log("\n--- Distribution Calculations ---");
-          const finalDist = await auctionsV2._ownerCappedDistGenius(newBid, weight);
+          const finalDist = await minersContractWithImpersonatedSigner.callStatic.ownerCappedDistGenius(
+            newBid, 
+            minerOwner.address, 
+            minerKey
+          );
+  
+          // Stop impersonation
+          await hre.network.provider.request({
+            method: "hardhat_stopImpersonatingAccount",
+            params: [auctionsV2.address]
+          });
           console.log("Final distribution:");
           console.log("  owner:", finalDist.owner.toString());
           console.log("  treasury:", finalDist.treasury.toString());
