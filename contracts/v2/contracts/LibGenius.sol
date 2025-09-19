@@ -674,7 +674,7 @@ uint256 constant AUCTION_MIN_INC_MULTIPLE = PHI_PRECISION + PHI_NPOW_1 / 1000;
  * @dev Constants regarding Miners
  */
 
-// Maximum amount of Credit per token
+// Maximum amount of Credit per token per transaction
 uint256 constant VAULT_MAX_ISSUED_PER_TOKEN = type(uint80).max;
 uint256 constant VAULT_MAX_TOKEN_UNITS = type(uint96).max;
 uint256 constant VAULT_MAX_GENIUS_SETTLED = type(uint64).max;
