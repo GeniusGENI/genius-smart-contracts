@@ -683,6 +683,9 @@ uint256 constant VAULT_MAX_ISSUED_PER_TOKEN = type(uint80).max;
 uint256 constant VAULT_MAX_TOKEN_UNITS = type(uint96).max;
 uint256 constant VAULT_MAX_GENIUS_SETTLED = type(uint64).max;
 
+// Inflation adjustment constants
+uint256 constant INFLATION_ADJUSTMENT_PERIOD = 1444; // Every 1444 Genius days
+
 // 4.444 Billion Genius (in Genito units)
 uint64 constant MINER_MAX_GENIUS = 4444000000000000000;
 // 5.67 million Genius Shares per Genius Miner
@@ -2575,4 +2578,28 @@ function newShareRate(uint256 commitment, uint256 shares, uint256 payout)
  */
 function unpackShareFlags(uint256 s) pure returns(uint8 shareFlags) {
     shareFlags = uint8(s >> 80);
+}
+
+/**
+ * @dev Pack inflation data from uint192
+ */
+function packInflationData(uint32 lastInflationDay, uint32 nextInflationDay, uint128 inflationMultiplier) 
+    pure returns (uint192) 
+{
+    return uint192(
+        (uint256(inflationMultiplier) << 64) |
+        (uint256(nextInflationDay) << 32) |
+        uint256(lastInflationDay)
+    );
+}
+
+/**
+ * @dev Unpack inflation data from uint192
+ */
+function unpackInflationData(uint192 inflationData) 
+    pure returns (uint32 lastInflationDay, uint32 nextInflationDay, uint128 inflationMultiplier) 
+{
+    lastInflationDay = uint32(uint64(inflationData));
+    nextInflationDay = uint32(uint64(inflationData >> 32));
+    inflationMultiplier = uint128(uint64(inflationData >> 64));
 }

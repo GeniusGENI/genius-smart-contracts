@@ -242,6 +242,12 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint88 basicMining
     );
 
+    event InflationAdjusted(
+        uint256 indexed adjustmentDay,
+        uint256 newMultiplier,
+        uint256 nextAdjustmentDay
+    );
+
     event PremiumIncrease(uint32 newLevel);
     event PremiumDecrease(uint32 newLevel);
 
@@ -341,7 +347,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint32 daySummaries;
 // TODO: gas optimization
 // Ultimately, before security review, all 'unused' slots need to be removed
-        uint192 unused;
+        uint192 inflationData;
     }
 
     /**
@@ -462,6 +468,33 @@ contract Calendar is GeniusCore, WeightedByShares {
         tempo = devDayTempo;
     }
 
+    // TODO: Access controll
+    function initializeInflation() external {
+        uint256 adjustmentCount = currentGeniusDay() / INFLATION_ADJUSTMENT_PERIOD;
+
+        uint256 initialMultiplier = GENIUS_RATIO;
+        for (uint256 i = 0; i < adjustmentCount; i++) {
+            initialMultiplier = initialMultiplier * PHI_NPOW_1 / PHI_PRECISION;
+        }
+
+        if (initialMultiplier > type(uint128).max) {
+            initialMultiplier = type(uint128).max;
+        }
+
+        uint32 initialLastInflationDay = uint32(adjustmentCount * INFLATION_ADJUSTMENT_PERIOD);
+        uint32 initialNextInflationDay = uint32((adjustmentCount + 1) * INFLATION_ADJUSTMENT_PERIOD);
+
+        today.inflationData = packInflationData(
+            initialLastInflationDay,
+            initialNextInflationDay,
+            uint128(initialMultiplier)
+        );
+
+        today.revenue = 0;
+        today.premium = 0;
+        today.daySummaries = 0;
+    }
+
     /**
      * @dev The ending stages of Forced Shutdown (distributing revenue)
      */
@@ -527,7 +560,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             revenue: uint128((STAGING + today.daySummaries)),
             premium: uint32(0),
             daySummaries: uint32((STAGING + today.daySummaries)),
-            unused: 0
+            inflationData: 0
         });
 
     }
@@ -830,6 +863,25 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      *
      **************************************************************************/
+    /**
+     * @dev Get current inflation parameters for UI/display purposes
+     */
+    function getInflationParameters() external view returns (
+        uint256 currentMultiplier,
+        uint32 lastAdjustmentDay,
+        uint32 nextAdjustmentDay,
+        uint256 daysUntilNextAdjustment
+    ) {
+        (lastAdjustmentDay, nextAdjustmentDay, currentMultiplier) = unpackInflationData(today.inflationData);
+        
+        uint256 currentDay = currentGeniusDay();
+        if (currentDay < nextAdjustmentDay) {
+            daysUntilNextAdjustment = nextAdjustmentDay - currentDay;
+        } 
+        else {
+            daysUntilNextAdjustment = 0;
+        }
+    }
 
 // TODO: gas optimization / CCC policy
 // For any Genius contract functions that use this, is there a way to combine
@@ -949,6 +1001,58 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      *
      **************************************************************************/
+    /**
+     * @dev Set inflation data to storage
+     */
+    function _setInflationData(
+        uint32 lastInflationDay,
+        uint32 nextInflationDay,
+        uint128 inflationMultiplier
+    ) internal {
+        today.inflationData = packInflationData(
+            lastInflationDay,
+            nextInflationDay,
+            inflationMultiplier
+        );
+    }
+
+    /**
+     * @dev Internal function to check and apply inflation adjustment
+     */
+    function _adjustInflation(uint256 dayBeingSummarized) internal {
+        (
+            uint32 lastInflationDay,
+            uint32 nextInflationDay,
+            uint128 inflationMultiplier
+        ) = unpackInflationData(today.inflationData);
+
+        if (dayBeingSummarized >= nextInflationDay) {
+            uint256 newMultiplier = (uint256(inflationMultiplier) *
+                PHI_NPOW_1) / PHI_PRECISION;
+
+            // Ensure it fits in 128 bits
+            if (newMultiplier > type(uint128).max) {
+                newMultiplier = type(uint128).max;
+            }
+
+            // Update inflation tracking
+            uint32 newLastInflationDay = nextInflationDay;
+            uint32 newNextInflationDay = nextInflationDay +
+                uint32(INFLATION_ADJUSTMENT_PERIOD);
+
+            _setInflationData(
+                newLastInflationDay,
+                newNextInflationDay,
+                uint128(newMultiplier)
+            );
+
+            emit InflationAdjusted(
+                dayBeingSummarized,
+                newMultiplier,
+                newNextInflationDay
+            );
+        }
+    }
 
     /**
      * @dev This function exists only to prevent Stack Too Deep.
