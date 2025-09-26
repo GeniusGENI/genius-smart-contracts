@@ -88,25 +88,49 @@ describe("Calendar", () => {
         it("Should initialize inflation parameters correctly", async () => {
             const inflationParams = await getInflationParameters();
             const currentDay = await getCurrentGeniusDay();
-
+        
+            // Add detailed debugging
+            console.log("=== DEBUG INFORMATION ===");
             console.log("Current day:", currentDay.toString());
-            console.log("Inflation params:", inflationParams);
-
-            const expectedInitialMultiplier = calculateExpectedMultiplier(GENIUS_RATIO, expectedAdjustments);
+            console.log("INFLATION_PERIOD:", INFLATION_PERIOD.toString());
+            
+            // Calculate expected adjustments
+            const expectedAdjustments = Number(currentDay / INFLATION_PERIOD);
+            console.log("Expected adjustments:", expectedAdjustments);
+            
+            console.log("GENIUS_RATIO:", GENIUS_RATIO.toString());
+            console.log("Actual multiplier from contract:", inflationParams.currentMultiplier.toString());
+            
+            // Calculate expected multiplier step by step
+            let stepByStepMultiplier = BigInt(GENIUS_RATIO);
+            console.log("Step 0 multiplier:", stepByStepMultiplier.toString());
+            
+            for (let i = 0; i < expectedAdjustments; i++) {
+                stepByStepMultiplier = (stepByStepMultiplier * BigInt(PHI_NPOW_1)) / BigInt(PHI_PRECISION);
+                console.log(`Step ${i+1} multiplier:`, stepByStepMultiplier.toString());
+            }
+            
+            const expectedInitialMultiplier = stepByStepMultiplier;
+            console.log("Final expected multiplier:", expectedInitialMultiplier.toString());
+            
+            console.log("Last adjustment day:", inflationParams.lastAdjustmentDay.toString());
+            console.log("Next adjustment day:", inflationParams.nextAdjustmentDay.toString());
+            console.log("Days until next adjustment:", inflationParams.daysUntilNextAdjustment.toString());
+            console.log("=========================");
+        
+            // Now run the assertions
             expect(inflationParams.currentMultiplier).to.equal(expectedInitialMultiplier);
-
-            expect(inflationParams.lastAdjustmentDay % INFLATION_PERIOD).to.equal(0);
-
+            expect(inflationParams.lastAdjustmentDay % INFLATION_PERIOD).to.equal(0n);
             expect(inflationParams.nextAdjustmentDay).to.equal(
                 inflationParams.lastAdjustmentDay + INFLATION_PERIOD
             );
-
+        
             if (currentDay < inflationParams.nextAdjustmentDay) {
                 expect(inflationParams.daysUntilNextAdjustment).to.equal(
                     inflationParams.nextAdjustmentDay - currentDay
                 );
             } else {
-                expect(inflationParams.daysUntilNextAdjustment).to.equal(0);
+                expect(inflationParams.daysUntilNextAdjustment).to.equal(0n);
             }
         });
 
