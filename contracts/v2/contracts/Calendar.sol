@@ -560,7 +560,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             revenue: uint128((STAGING + today.daySummaries)),
             premium: uint32(0),
             daySummaries: uint32((STAGING + today.daySummaries)),
-            inflationData: 0
+            inflationData: today.inflationData
         });
 
     }
@@ -1188,13 +1188,10 @@ contract Calendar is GeniusCore, WeightedByShares {
             uint256 i;
 
             do {
-
-                _adjustInflation(localGeniusDay);
-                (, , uint128 currentMultiplier) = unpackInflationData(t.inflationData);
                 // Overflow not possible:
                 // max value = (2^88 - 1) * 10^27 --> 177.69 bits
                 unchecked {
-                    newInflation = packed.reserveSupply * currentMultiplier
+                    newInflation = packed.reserveSupply * GENIUS_RATIO
                         / PHI_PRECISION;
                 }
 
@@ -1322,7 +1319,6 @@ contract Calendar is GeniusCore, WeightedByShares {
                     // summarize is limited to the max amount of Genius Days.
                     // log2((phi*10^27 * ((2^24-1) / 360 + 1)) * (2^24-1)) ~ 129
                     shareRateInc += PHI * (localGeniusDay / 360 + 1);
-                    today.daySummaries++;
                     ++localGeniusDay;
                     ++i;
                 }
