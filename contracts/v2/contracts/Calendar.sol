@@ -1188,10 +1188,13 @@ contract Calendar is GeniusCore, WeightedByShares {
             uint256 i;
 
             do {
+                _adjustInflation(localGeniusDay);
+
+                (, , uint128 currentMultiplier) = unpackInflationData(today.inflationData);
                 // Overflow not possible:
                 // max value = (2^88 - 1) * 10^27 --> 177.69 bits
                 unchecked {
-                    newInflation = packed.reserveSupply * GENIUS_RATIO
+                    newInflation = packed.reserveSupply * currentMultiplier
                         / PHI_PRECISION;
                 }
 

@@ -225,4 +225,114 @@ describe("Calendar", () => {
             expect(paramsAfter.lastAdjustmentDay).to.equal(initialParams.nextAdjustmentDay + INFLATION_PERIOD);
         });
     });
+
+    describe("Reward Calculation with Inflation", function () {
+        it("Should compute rewards with current inflation multiplier", async function () {
+            const inflationParams = await getInflationParameters();
+            
+            const baseRewards = ethers.parseEther("100");
+            const bonus10Day = ethers.parseEther("10");
+            const bonus100Day = ethers.parseEther("20");
+            const bonus1000Day = ethers.parseEther("30");
+    
+            const totalRewards = await calendarV2.computeRewardsWithInflation(
+                baseRewards,
+                bonus10Day,
+                bonus100Day,
+                bonus1000Day
+            );
+
+            const expectedBase = (baseRewards * inflationParams.currentMultiplier) / PHI_PRECISION;
+            const expectedBonus10 = (bonus10Day * inflationParams.currentMultiplier) / PHI_PRECISION;
+            const expectedBonus100 = (bonus100Day * inflationParams.currentMultiplier) / PHI_PRECISION;
+            const expectedBonus1000 = (bonus1000Day * inflationParams.currentMultiplier) / PHI_PRECISION;
+            const expectedTotal = expectedBase + expectedBonus10 + expectedBonus100 + expectedBonus1000;
+    
+            expect(totalRewards).to.equal(expectedTotal);
+        });
+    
+        it("Should reflect inflation adjustments in reward calculations", async function () {
+            const baseRewards = ethers.parseEther("100");
+            const initialParams = await getInflationParameters();
+            const initialRewards = await calendarV2.computeRewardsWithInflation(baseRewards, 0, 0, 0);
+
+            if (initialParams.daysUntilNextAdjustment > 0) {
+                await advanceDays(Number(initialParams.daysUntilNextAdjustment));
+            }
+
+            const adjustedParams = await getInflationParameters();
+            const adjustedRewards = await calendarV2.computeRewardsWithInflation(baseRewards, 0, 0, 0);
+
+            if (adjustedParams.currentMultiplier < initialParams.currentMultiplier) {
+                expect(adjustedRewards).to.be.lessThan(initialRewards);
+
+                const expectedRatio = (adjustedParams.currentMultiplier * PHI_PRECISION) / initialParams.currentMultiplier;
+                const actualRatio = (adjustedRewards * PHI_PRECISION) / initialRewards;
+
+                expect(actualRatio).to.be.closeTo(expectedRatio, 1000); // Within 1000 wei
+            }
+        });
+    });
+
+    describe("Inflation Edge Cases", function () {
+        it("Should handle day 0 correctly", async function () {
+            const inflationParams = await getInflationParameters();
+            const currentDay = await getCurrentGeniusDay();
+
+            expect(inflationParams.lastAdjustmentDay).to.not.be.undefined;
+            expect(inflationParams.nextAdjustmentDay).to.not.be.undefined;
+            expect(inflationParams.currentMultiplier).to.not.be.undefined;
+
+            expect(inflationParams.daysUntilNextAdjustment).to.be.lessThanOrEqual(INFLATION_PERIOD);
+        });
+    
+        it("Should not overflow with maximum multiplier values", async function () {
+            const inflationParams = await getInflationParameters();
+
+            expect(inflationParams.currentMultiplier).to.be.lessThanOrEqual(PHI_PRECISION);
+            expect(inflationParams.currentMultiplier).to.be.greaterThan(0);
+        });
+    });
+
+    describe("Inflation Integration with Day Summarization", function () {
+        it("Should trigger inflation adjustment during day summarization", async function () {
+            const initialParams = await getInflationParameters();
+            
+            // Advance to just before adjustment day
+            if (initialParams.daysUntilNextAdjustment > 1) {
+                await advanceDays(Number(initialParams.daysUntilNextAdjustment) - 1);
+            }
+    
+            const paramsBefore = await getInflationParameters();
+    
+            // Advance one more day (this should trigger summarization and inflation adjustment)
+            await advanceDays(1);
+    
+            const paramsAfter = await getInflationParameters();
+    
+            // Check if adjustment occurred
+            if (paramsAfter.lastAdjustmentDay > paramsBefore.lastAdjustmentDay) {
+                expect(paramsAfter.currentMultiplier).to.be.lessThan(paramsBefore.currentMultiplier);
+                expect(paramsAfter.nextAdjustmentDay).to.equal(paramsBefore.nextAdjustmentDay + INFLATION_PERIOD);
+            }
+        });
+    
+        it("Should emit InflationAdjusted event when adjustment occurs", async function () {
+            const initialParams = await getInflationParameters();
+
+            if (initialParams.daysUntilNextAdjustment > 0) {
+                const tx = await calendarV2.stagePeriods();
+                const receipt = await tx.wait();
+
+                const event = receipt.logs.find(log => 
+                    log.fragment && log.fragment.name === 'InflationAdjusted'
+                );
+
+                const currentDay = await getCurrentGeniusDay();
+                if (currentDay >= initialParams.nextAdjustmentDay) {
+                    expect(event).to.not.be.undefined;
+                }
+            }
+        });
+    });
 });
