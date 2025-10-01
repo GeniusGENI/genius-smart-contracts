@@ -2603,3 +2603,11 @@ function unpackInflationData(uint192 inflationData)
     nextInflationDay = uint32(uint64(inflationData >> 32));
     inflationMultiplier = uint128(inflationData >> 64);
 }
+
+struct SummarizeDayState {
+    uint256 localGeniusDay;
+    uint256 cgd;
+    uint256 newInflation;
+    uint256 shareRateInc;
+    uint256 i;
+}

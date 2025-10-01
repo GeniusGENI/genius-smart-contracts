@@ -1151,13 +1151,15 @@ contract Calendar is GeniusCore, WeightedByShares {
         // The intention is for Miners to pay less in gas.
 
         if (currentGeniusDay() > t.daySummaries) {
+
+            SummarizeDayState memory state;
             // Gas: this becomes a "warm" read and is +100 gas instead of +2100
-            uint256 localGeniusDay = t.daySummaries;
-            uint256 cgd = currentGeniusDay();
+            state.localGeniusDay = t.daySummaries;
+            state.cgd = currentGeniusDay();
 
             unchecked {
-                if (packed.maxWork == 0 || packed.maxWork > cgd - localGeniusDay) {
-                    packed.maxWork = uint16(cgd - localGeniusDay);
+                if (packed.maxWork == 0 || packed.maxWork > state.cgd - state.localGeniusDay) {
+                    packed.maxWork = uint16(state.cgd - state.localGeniusDay);
                 }
             }
 
@@ -1188,7 +1190,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             uint256 i;
 
             do {
-                _adjustInflation(localGeniusDay);
+                _adjustInflation(state.localGeniusDay);
 
                 (, , uint128 currentMultiplier) = unpackInflationData(today.inflationData);
                 // Overflow not possible:
@@ -1218,14 +1220,14 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // First calculate the Performance Per Share data to memory, and
                 // then write to storage.
                 PerformanceStorage memory perf = PerformanceStorage({
-                    advanced: uint136(calculatePps(true, localGeniusDay, newInflation,
+                    advanced: uint136(calculatePps(true, state.localGeniusDay, newInflation,
 // TODO: update dailyPenalties to hold the revenue amount ;x where do we store that???
 // TODO: now definitely consider storing 'today' ... because we do keep accessing it...
 // but is it worth the 96 bytes per 1 extra slot of memory?  reading from storage again
 // will only be 100 bytes each time, because the storage is now considered "warn" after
 // it is first read within a transaction...
                         t.revenue, shares.advanced, shares.basic)),
-                    basic: uint120(calculatePps(false, localGeniusDay, newInflation,
+                    basic: uint120(calculatePps(false, state.localGeniusDay, newInflation,
                         t.revenue, shares.advanced, shares.basic))
                 });
 
@@ -1238,14 +1240,14 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: gas optimization
 // It may still cost less gas to calculate and store this accumulated version to
 // memory before saving it to storage.
-                    forDayAccumulator[localGeniusDay]
+                    forDayAccumulator[state.localGeniusDay]
                         = PerformanceStorage({
                             advanced:
-                                forDayAccumulator[zeroFloorSub(localGeniusDay, 1)]
+                                forDayAccumulator[zeroFloorSub(state.localGeniusDay, 1)]
                                     .advanced
                                 + perf.advanced,
                             basic:
-                                forDayAccumulator[zeroFloorSub(localGeniusDay, 1)]
+                                forDayAccumulator[zeroFloorSub(state.localGeniusDay, 1)]
                                     .basic
                                 + perf.basic
                         });
@@ -1278,12 +1280,12 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: gas optimization
 // Are these better off uint256?
 // gas?  if these are gunna be easier as 256-bit, then do that
-                    uint24(localGeniusDay),
+                    uint24(state.localGeniusDay),
                     uint64(newInflation)
                 );
 
                 unchecked {
-                    if (localGeniusDay % 90 == 0) {
+                    if (state.localGeniusDay % 90 == 0) {
 // TODO: feature
 // Tiered Premium Level Decay
                         _decreasePremium(t);
@@ -1321,8 +1323,8 @@ contract Calendar is GeniusCore, WeightedByShares {
                     // Overflow not possible since the `maxWork` that we can
                     // summarize is limited to the max amount of Genius Days.
                     // log2((phi*10^27 * ((2^24-1) / 360 + 1)) * (2^24-1)) ~ 129
-                    shareRateInc += PHI * (localGeniusDay / 360 + 1);
-                    ++localGeniusDay;
+                    shareRateInc += PHI * (state.localGeniusDay / 360 + 1);
+                    ++state.localGeniusDay;
                     ++i;
                 }
             } while(i < packed.maxWork);
