@@ -545,7 +545,24 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 i = today.daySummaries + 1;
         PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
 
+        uint192 currentInflationData = today.inflationData;
+
         do {
+            (
+                uint32 lastInflationDay,
+                uint32 nextInflationDay,
+                uint128 currentMultiplier
+            ) = unpackInflationData(currentInflationData);
+
+            if (i >= nextInflationDay) {
+                uint256 newMultiplier = uint256(currentMultiplier) * PHI_NPOW_1 / PHI_PRECISION;
+                uint32 newLastInflationDay = nextInflationDay;
+                uint32 newNextInflationDay = nextInflationDay + uint32(INFLATION_ADJUSTMENT_PERIOD);
+                
+                currentInflationData = packInflationData(newLastInflationDay, newNextInflationDay, uint128(newMultiplier));
+                
+                emit InflationAdjusted(i, newMultiplier, newNextInflationDay);
+            }
             // ACCUMULATOR
             forDayAccumulator[i] = PerformanceStorage({
                 advanced: forDayAccumulator[i - 1].advanced + myDay.advanced,
@@ -560,7 +577,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             revenue: uint128((STAGING + today.daySummaries)),
             premium: uint32(0),
             daySummaries: uint32((STAGING + today.daySummaries)),
-            inflationData: today.inflationData
+            inflationData: currentInflationData
         });
 
     }
