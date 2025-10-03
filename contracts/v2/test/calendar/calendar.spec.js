@@ -22,8 +22,10 @@ describe("Calendar", () => {
       minersV2 = contracts.MinersV2.contract;
       calendarV2 = contracts.CalendarV2.contract;
       trustManager = contracts.TrustManager.contract;
+    });
 
-      await calendarV2.connect(minerOwner).initializeInflation();
+    beforeEach(async () => {
+        await calendarV2.connect(minerOwner).initializeInflation();
     });
   
     afterEach(async () => {
@@ -83,6 +85,23 @@ describe("Calendar", () => {
         }
         return multiplier;
     }
+
+    describe("Inflation Initialization", function () {
+        it("Should verify initializeInflation ran correctly", async function () {
+            const inflationParams = await getInflationParameters();
+            console.log("Inflation params after initializeInflation:", inflationParams);
+
+            const todayData = await calendarV2.today();
+            console.log("Raw today data:", {
+                revenue: todayData.revenue.toString(),
+                premium: todayData.premium.toString(),
+                daySummaries: todayData.daySummaries.toString(),
+                inflationData: todayData.inflationData.toString()
+            });
+
+            expect(todayData.inflationData.toString()).to.not.equal("0");
+        });
+    });
 
     describe("Inflation Initialization", function () {
         it("Should adjust inflation exactly at the adjustment period", async function () {
