@@ -242,12 +242,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint88 basicMining
     );
 
-    event InflationAdjusted(
-        uint256 indexed adjustmentDay,
-        uint256 newMultiplier,
-        uint256 nextAdjustmentDay
-    );
-
     event PremiumIncrease(uint32 newLevel);
     event PremiumDecrease(uint32 newLevel);
 
@@ -347,7 +341,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint32 daySummaries;
 // TODO: gas optimization
 // Ultimately, before security review, all 'unused' slots need to be removed
-        uint192 inflationData;
+        uint192 inflationAdjustments;
     }
 
     /**
@@ -468,33 +462,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         tempo = devDayTempo;
     }
 
-    // TODO: Access controll
-    function initializeInflation() external {
-        uint256 adjustmentCount = currentGeniusDay() / INFLATION_ADJUSTMENT_PERIOD;
-
-        uint256 initialMultiplier = GENIUS_RATIO;
-        for (uint256 i = 0; i < adjustmentCount; i++) {
-            initialMultiplier = initialMultiplier * PHI_NPOW_1 / PHI_PRECISION;
-        }
-
-        if (initialMultiplier > type(uint128).max) {
-            initialMultiplier = type(uint128).max;
-        }
-
-        uint32 initialLastInflationDay = uint32(adjustmentCount * INFLATION_ADJUSTMENT_PERIOD);
-        uint32 initialNextInflationDay = uint32((adjustmentCount + 1) * INFLATION_ADJUSTMENT_PERIOD);
-
-        today.inflationData = packInflationData(
-            initialLastInflationDay,
-            initialNextInflationDay,
-            uint128(initialMultiplier)
-        );
-
-        today.revenue = 0;
-        today.premium = 0;
-        today.daySummaries = 0;
-    }
-
     /**
      * @dev The ending stages of Forced Shutdown (distributing revenue)
      */
@@ -545,24 +512,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint256 i = today.daySummaries + 1;
         PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
 
-        uint192 currentInflationData = today.inflationData;
-
         do {
-            (
-                uint32 lastInflationDay,
-                uint32 nextInflationDay,
-                uint128 currentMultiplier
-            ) = unpackInflationData(currentInflationData);
-
-            if (i >= nextInflationDay) {
-                uint256 newMultiplier = uint256(currentMultiplier) * PHI_NPOW_1 / PHI_PRECISION;
-                uint32 newLastInflationDay = nextInflationDay;
-                uint32 newNextInflationDay = nextInflationDay + uint32(INFLATION_ADJUSTMENT_PERIOD);
-                
-                currentInflationData = packInflationData(newLastInflationDay, newNextInflationDay, uint128(newMultiplier));
-                
-                emit InflationAdjusted(i, newMultiplier, newNextInflationDay);
-            }
             // ACCUMULATOR
             forDayAccumulator[i] = PerformanceStorage({
                 advanced: forDayAccumulator[i - 1].advanced + myDay.advanced,
@@ -577,7 +527,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             revenue: uint128((STAGING + today.daySummaries)),
             premium: uint32(0),
             daySummaries: uint32((STAGING + today.daySummaries)),
-            inflationData: currentInflationData
+            inflationAdjustments: 0
         });
 
     }
@@ -880,25 +830,6 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      *
      **************************************************************************/
-    /**
-     * @dev Get current inflation parameters for UI/display purposes
-     */
-    function getInflationParameters() external view returns (
-        uint256 currentMultiplier,
-        uint32 lastAdjustmentDay,
-        uint32 nextAdjustmentDay,
-        uint256 daysUntilNextAdjustment
-    ) {
-        (lastAdjustmentDay, nextAdjustmentDay, currentMultiplier) = unpackInflationData(today.inflationData);
-        
-        uint256 currentDay = currentGeniusDay();
-        if (currentDay < nextAdjustmentDay) {
-            daysUntilNextAdjustment = nextAdjustmentDay - currentDay;
-        } 
-        else {
-            daysUntilNextAdjustment = 0;
-        }
-    }
 
 // TODO: gas optimization / CCC policy
 // For any Genius contract functions that use this, is there a way to combine
@@ -1018,58 +949,6 @@ contract Calendar is GeniusCore, WeightedByShares {
      *
      *
      **************************************************************************/
-    /**
-     * @dev Set inflation data to storage
-     */
-    function _setInflationData(
-        uint32 lastInflationDay,
-        uint32 nextInflationDay,
-        uint128 inflationMultiplier
-    ) internal {
-        today.inflationData = packInflationData(
-            lastInflationDay,
-            nextInflationDay,
-            inflationMultiplier
-        );
-    }
-
-    /**
-     * @dev Internal function to check and apply inflation adjustment
-     */
-    function _adjustInflation(uint256 dayBeingSummarized) internal {
-        (
-            uint32 lastInflationDay,
-            uint32 nextInflationDay,
-            uint128 inflationMultiplier
-        ) = unpackInflationData(today.inflationData);
-
-        if (dayBeingSummarized >= nextInflationDay) {
-            uint256 newMultiplier = (uint256(inflationMultiplier) *
-                PHI_NPOW_1) / PHI_PRECISION;
-
-            // Ensure it fits in 128 bits
-            if (newMultiplier > type(uint128).max) {
-                newMultiplier = type(uint128).max;
-            }
-
-            // Update inflation tracking
-            uint32 newLastInflationDay = nextInflationDay;
-            uint32 newNextInflationDay = nextInflationDay +
-                uint32(INFLATION_ADJUSTMENT_PERIOD);
-
-            _setInflationData(
-                newLastInflationDay,
-                newNextInflationDay,
-                uint128(newMultiplier)
-            );
-
-            emit InflationAdjusted(
-                dayBeingSummarized,
-                newMultiplier,
-                newNextInflationDay
-            );
-        }
-    }
 
     /**
      * @dev This function exists only to prevent Stack Too Deep.
@@ -1168,15 +1047,13 @@ contract Calendar is GeniusCore, WeightedByShares {
         // The intention is for Miners to pay less in gas.
 
         if (currentGeniusDay() > t.daySummaries) {
-
-            SummarizeDayState memory state;
             // Gas: this becomes a "warm" read and is +100 gas instead of +2100
-            state.localGeniusDay = t.daySummaries;
-            state.cgd = currentGeniusDay();
+            uint256 localGeniusDay = t.daySummaries;
+            uint256 cgd = currentGeniusDay();
 
             unchecked {
-                if (packed.maxWork == 0 || packed.maxWork > state.cgd - state.localGeniusDay) {
-                    packed.maxWork = uint16(state.cgd - state.localGeniusDay);
+                if (packed.maxWork == 0 || packed.maxWork > cgd - localGeniusDay) {
+                    packed.maxWork = uint16(cgd - localGeniusDay);
                 }
             }
 
@@ -1207,19 +1084,18 @@ contract Calendar is GeniusCore, WeightedByShares {
             uint256 i;
 
             do {
-                _adjustInflation(state.localGeniusDay);
-
-                (, , uint128 currentMultiplier) = unpackInflationData(today.inflationData);
+                /*
                 // Overflow not possible:
                 // max value = (2^88 - 1) * 10^27 --> 177.69 bits
                 unchecked {
-                    newInflation = packed.reserveSupply * currentMultiplier
+                    newInflation = packed.reserveSupply * GENIUS_RATIO
                         / PHI_PRECISION;
                 }
 
                 if (newInflation > MAX_DAILY_INFLATION) {
                     newInflation = MAX_DAILY_INFLATION;
-                }
+                }*/
+               newInflation = _calculateAdjustedInflation(packed.reserveSupply, localGeniusDay);
 
                 if (packed.mintNft != 0) {
                     unchecked {
@@ -1237,14 +1113,14 @@ contract Calendar is GeniusCore, WeightedByShares {
                 // First calculate the Performance Per Share data to memory, and
                 // then write to storage.
                 PerformanceStorage memory perf = PerformanceStorage({
-                    advanced: uint136(calculatePps(true, state.localGeniusDay, newInflation,
+                    advanced: uint136(calculatePps(true, localGeniusDay, newInflation,
 // TODO: update dailyPenalties to hold the revenue amount ;x where do we store that???
 // TODO: now definitely consider storing 'today' ... because we do keep accessing it...
 // but is it worth the 96 bytes per 1 extra slot of memory?  reading from storage again
 // will only be 100 bytes each time, because the storage is now considered "warn" after
 // it is first read within a transaction...
                         t.revenue, shares.advanced, shares.basic)),
-                    basic: uint120(calculatePps(false, state.localGeniusDay, newInflation,
+                    basic: uint120(calculatePps(false, localGeniusDay, newInflation,
                         t.revenue, shares.advanced, shares.basic))
                 });
 
@@ -1257,14 +1133,14 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: gas optimization
 // It may still cost less gas to calculate and store this accumulated version to
 // memory before saving it to storage.
-                    forDayAccumulator[state.localGeniusDay]
+                    forDayAccumulator[localGeniusDay]
                         = PerformanceStorage({
                             advanced:
-                                forDayAccumulator[zeroFloorSub(state.localGeniusDay, 1)]
+                                forDayAccumulator[zeroFloorSub(localGeniusDay, 1)]
                                     .advanced
                                 + perf.advanced,
                             basic:
-                                forDayAccumulator[zeroFloorSub(state.localGeniusDay, 1)]
+                                forDayAccumulator[zeroFloorSub(localGeniusDay, 1)]
                                     .basic
                                 + perf.basic
                         });
@@ -1297,12 +1173,12 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: gas optimization
 // Are these better off uint256?
 // gas?  if these are gunna be easier as 256-bit, then do that
-                    uint24(state.localGeniusDay),
+                    uint24(localGeniusDay),
                     uint64(newInflation)
                 );
 
                 unchecked {
-                    if (state.localGeniusDay % 90 == 0) {
+                    if (localGeniusDay % 90 == 0) {
 // TODO: feature
 // Tiered Premium Level Decay
                         _decreasePremium(t);
@@ -1340,8 +1216,8 @@ contract Calendar is GeniusCore, WeightedByShares {
                     // Overflow not possible since the `maxWork` that we can
                     // summarize is limited to the max amount of Genius Days.
                     // log2((phi*10^27 * ((2^24-1) / 360 + 1)) * (2^24-1)) ~ 129
-                    shareRateInc += PHI * (state.localGeniusDay / 360 + 1);
-                    ++state.localGeniusDay;
+                    shareRateInc += PHI * (localGeniusDay / 360 + 1);
+                    ++localGeniusDay;
                     ++i;
                 }
             } while(i < packed.maxWork);
@@ -1402,6 +1278,41 @@ contract Calendar is GeniusCore, WeightedByShares {
             } // end unchecked
         } // end if (currentGeniusDay() > t.daySummaries)
 // TODO: ^-- for solidity's sake, do we still need to set shareRateInc = 0 ?
+    }
+
+    /**
+     * @dev Calculates adjusted inflation based on the current Genius day
+     * @param reserveSupply The current reserve supply
+     * @param geniusDay The current Genius day being summarized
+     * @return The adjusted inflation amount
+     */
+    function _calculateAdjustedInflation(
+        uint256 reserveSupply,
+        uint256 geniusDay
+    ) internal pure returns (uint256) {
+        uint256 newInflation;
+        
+        unchecked {
+            newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
+        }
+        
+        // Apply PHI^-1 adjustment for each completed 1444-day period
+        uint256 adjustmentPeriod = geniusDay / INFLATION_ADJUSTMENT_PERIOD;
+        if (adjustmentPeriod > 0) {
+            uint256 adjustmentFactor = PHI_PRECISION;
+            for (uint256 j = 0; j < adjustmentPeriod; j++) {
+                adjustmentFactor = adjustmentFactor * PHI_NPOW_1 / PHI_PRECISION;
+            }
+            unchecked {
+                newInflation = newInflation * adjustmentFactor / PHI_PRECISION;
+            }
+        }
+        
+        if (newInflation > MAX_DAILY_INFLATION) {
+            newInflation = MAX_DAILY_INFLATION;
+        }
+        
+        return newInflation;
     }
 
     /**
