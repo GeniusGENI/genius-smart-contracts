@@ -1284,13 +1284,12 @@ contract Calendar is GeniusCore, WeightedByShares {
      * @dev Calculates adjusted inflation based on the current Genius day
      * @param reserveSupply The current reserve supply
      * @param geniusDay The current Genius day being summarized
-     * @return The adjusted inflation amount
+     * @return newInflation The adjusted inflation amount
      */
     function _calculateAdjustedInflation(
         uint256 reserveSupply,
         uint256 geniusDay
-    ) internal pure returns (uint256) {
-        uint256 newInflation;
+    ) internal pure returns (uint256 newInflation) {
         
         unchecked {
             newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
