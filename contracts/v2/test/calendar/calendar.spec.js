@@ -8,7 +8,7 @@ describe("Calendar", () => {
     let contracts = {};
     let snapshotId;
     let dai;
-    let minersV2, calendarV2, trustManager, minerOwner, flags;
+    let minersV2, calendarV2, geniusV2, trustManager, minerOwner, flags;
     const INFLATION_PERIOD = 1444n;
 
     before(async () => {
@@ -21,69 +21,48 @@ describe("Calendar", () => {
     
       minersV2 = contracts.MinersV2.contract;
       calendarV2 = contracts.CalendarV2.contract;
+      geniusV2 = contracts.GeniusV2.contract;
       trustManager = contracts.TrustManager.contract;
     });
 
-    // beforeEach(async () => {
-    //     await calendarV2.connect(minerOwner).initializeInflation();
-    // });
-  
     afterEach(async () => {
       await ethers.provider.send("evm_revert", [snapshotId]);
       snapshotId = await ethers.provider.send("evm_snapshot", []);
     });
 
-    // Helper function to get inflation state
-    async function getInflationState() {
-        const state = await calendarV2.getInflationState();
-        return {
-            lastInflationDay: state.lastInflationDay,
-            currentMultiplier: state.currentMultiplier,
-            nextInflationDay: state.nextInflationDay,
-            currentDay: state.currentDay
-        };
+    // Helper function to create a new genius miner
+    async function createNewGeniusMiner() {
+        await geniusV2.connect(minerOwner).mintFree();
+        const params = {
+            token: geniusV2.address,
+            amount: ethers.utils.parseUnits("1", 9), // 1 GENI
+            beneficiary: ethers.constants.AddressZero,
+            flags: 0,
+            promiseDays: 1, // 1 day
+            unused1: 0,
+            coAccess: ethers.constants.AddressZero,
+          };
+        const meta = { owner: minerOwner.address, credit: 0 };
+
+        const tx0 = await minersV2.connect(minerOwner)
+            .newGeniusMiner(params, meta, ethers.constants.HashZero);
+        await tx0.wait();
+
+        console.log("Miner Created!!");
     }
 
-    // Helper to get current genius day
-    async function getCurrentGeniusDay() {
-        const tempo = await calendarV2.getTempo();
-        const currentBlock = await ethers.provider.getBlock("latest");
-        const currentTimestamp = currentBlock.timestamp;
 
-        if (tempo > 0) {
-            return (currentTimestamp - GENIUS_LAUNCH_TIME) / tempo;
-        }
-        else {
-            return (BigInt(currentTimestamp) - BigInt(GENIUS_LAUNCH_TIME)) / BigInt(24n * 60n * 60n);
-        }
-    }
-
-    async function advanceToDay(calendar, targetDay) {
-        const today = await calendar.today();
-        const currentDay = Number(today.daySummaries);
+    async function advanceTimeByDays(days) {
+        const secondsToAdvance = days * 24 * 60 * 60;
+        await ethers.provider.send("evm_increaseTime", [secondsToAdvance]);
+        await ethers.provider.send("evm_mine", []);
         
-        if (currentDay >= targetDay) {
-            return;
-        }
-
-        const daysNeeded = targetDay - currentDay;
-        const batchSize = 300;
-        const batches = Math.ceil(daysNeeded / batchSize);
-
-        for (let i = 0; i < batches; i++) {
-            await calendar.stagePeriods();
-        }
-    }
-
-    // Helper function to get inflation parameters
-    async function getInflationParameters() {
-        const params = await calendarV2.getInflationParameters();
-        return {
-            currentMultiplier: params.currentMultiplier,
-            lastAdjustmentDay: params.lastAdjustmentDay,
-            nextAdjustmentDay: params.nextAdjustmentDay,
-            daysUntilNextAdjustment: params.daysUntilNextAdjustment
-        };
+        const launchTime = Number(GENIUS_LAUNCH_TIME);
+        const block = await ethers.provider.getBlock('latest');
+        const currentDay = Math.floor((block.timestamp - launchTime) / (24 * 60 * 60));
+        
+        console.log(`Advanced ${days} days. Current genius day: ${currentDay}`);
+        return currentDay;
     }
 
     function expectCloseTo(actual, expected, tolerancePercent = 1n) {
@@ -126,36 +105,103 @@ describe("Calendar", () => {
 
     describe("Period 1 (Days 1444-2887)", () => {
         it("should apply PHI^-1 adjustment starting at day 1444", async () => {
-            await advanceToDay(calendarV2, 1000);
-            const perf1000 = await calendarV2.forDayAccumulator(1000);
-            const perf999 = await calendarV2.forDayAccumulator(999);
-            const period0Daily = BigInt(perf1000.advanced.sub(perf999.advanced).toString());
-        
-            await advanceToDay(calendarV2, 1444);
-            const perf1444 = await calendarV2.forDayAccumulator(1444);
-            const perf1443 = await calendarV2.forDayAccumulator(1443);
-            const period1Daily = BigInt(perf1444.advanced.sub(perf1443.advanced).toString());
-        
-            const expectedReduction = (BigInt(period0Daily) * BigInt(PHI_NPOW_1)) / BigInt(PHI_PRECISION);
+            console.log("\n=== TEST START ===");
+            
+            // Step 1: Advance time to day 1000 and create miner
+            console.log("\n=== ADVANCING TO ~DAY 1000 ===");
+            await advanceTimeByDays(1000);
+            
+            console.log("Creating first miner to trigger summarization...");
+            await createNewGeniusMiner();
+            
+            const today1 = await calendarV2.today();
+            const summarizedDay1 = Number(today1.daySummaries);
+            console.log(`Summarized up to day: ${summarizedDay1}`);
+            
+            // Wait for summarization to complete and check a day that's definitely been summarized
+            // Use a day that's less than or equal to the summarized day
+            const testDay0 = Math.min(10, summarizedDay1 - 1); // Use a small day that's definitely summarized
+            console.log(`\n=== CHECKING DAY ${testDay0} (Period 0) ===`);
+            
+            const perf0 = await calendarV2.forDayAccumulator(testDay0);
+            const perf0minus1 = await calendarV2.forDayAccumulator(testDay0 - 1);
+            
+            console.log(`Day ${testDay0} accumulated:`, perf0.advanced.toString());
+            console.log(`Day ${testDay0-1} accumulated:`, perf0minus1.advanced.toString());
+            
+            const period0Daily = toBigInt(perf0.advanced.sub(perf0minus1.advanced));
+            console.log("Period 0 daily inflation:", period0Daily.toString());
+            
+            if (period0Daily === 0n) {
+                // If it's still 0, there might be an issue with the summarization logic
+                console.log("WARNING: Period 0 daily is 0. Checking if summarization worked...");
+                
+                // Check if any days have non-zero accumulation
+                for (let i = 1; i <= Math.min(5, summarizedDay1); i++) {
+                    const perf = await calendarV2.forDayAccumulator(i);
+                    const perfPrev = await calendarV2.forDayAccumulator(i - 1);
+                    const daily = toBigInt(perf.advanced.sub(perfPrev.advanced));
+                    console.log(`Day ${i} daily: ${daily.toString()}`);
+                }
+                
+                throw new Error(`No daily inflation found in summarized days (0-${summarizedDay1})`);
+            }
+            
+            // Step 2: Advance to day 1444+ and create another miner
+            console.log("\n=== ADVANCING TO ~DAY 1500 (into period 1) ===");
+            const additionalDays = 500; // Go to ~day 1500
+            await advanceTimeByDays(additionalDays);
+            
+            console.log("Creating second miner to trigger summarization...");
+            await createNewGeniusMiner();
+            
+            const today2 = await calendarV2.today();
+            const summarizedDay2 = Number(today2.daySummaries);
+            console.log(`Summarized up to day: ${summarizedDay2}`);
+            
+            // Get a day in period 1 that's been summarized  
+            // Use a day that's definitely been summarized (close to the current summarized day)
+            const testDay1 = Math.min(1445, summarizedDay2 - 1);
+            console.log(`\n=== CHECKING DAY ${testDay1} (Period 1) ===`);
+            
+            const perf1 = await calendarV2.forDayAccumulator(testDay1);
+            const perf1minus1 = await calendarV2.forDayAccumulator(testDay1 - 1);
+            
+            console.log(`Day ${testDay1} accumulated:`, perf1.advanced.toString());
+            console.log(`Day ${testDay1-1} accumulated:`, perf1minus1.advanced.toString());
+            
+            const period1Daily = toBigInt(perf1.advanced.sub(perf1minus1.advanced));
+            console.log("Period 1 daily inflation:", period1Daily.toString());
+            
+            if (period1Daily === 0n) {
+                throw new Error(`Period 1 daily is 0 at day ${testDay1} - summarization didn't work!`);
+            }
+            
+            // Calculate and verify the ratio
+            console.log("\n=== COMPARING PERIODS ===");
+            const actualRatio = (period1Daily * PHI_PRECISION) / period0Daily;
             
             console.log("Period 0 daily:", period0Daily.toString());
             console.log("Period 1 daily:", period1Daily.toString());
-            console.log("Expected reduction:", expectedReduction.toString());
-            console.log("PHI_NPOW_1:", PHI_NPOW_1.toString());
-            console.log("Ratio:", ((BigInt(period1Daily) * BigInt(PHI_PRECISION)) / BigInt(period0Daily)).toString());
-
-            const tolerance = expectedReduction / 50n;
-            const diff = period1Daily > expectedReduction 
-                ? period1Daily - expectedReduction 
-                : expectedReduction - period1Daily;
+            console.log("Expected ratio (PHI^-1):", PHI_NPOW_1.toString());
+            console.log("Actual ratio:", actualRatio.toString());
             
-            console.log("Tolerance:", tolerance.toString());
-            console.log("Actual diff:", diff.toString());
-            
-            expect(diff <= tolerance).to.be.true(
-                `Difference ${diff} exceeds tolerance ${tolerance}`
+            // Period 1 should be less than period 0
+            expect(period1Daily < period0Daily).to.be.true(
+                `Period 1 (${period1Daily}) should be < period 0 (${period0Daily})`
             );
-            expect(period1Daily).to.be.lt(period0Daily);
+            
+            // Ratio should be close to PHI^-1 (within 2%)
+            const ratioTolerance = PHI_NPOW_1 / 50n;
+            const ratioDiff = actualRatio > PHI_NPOW_1 ? actualRatio - PHI_NPOW_1 : PHI_NPOW_1 - actualRatio;
+            
+            console.log("Ratio tolerance (2%):", ratioTolerance.toString());
+            console.log("Ratio difference:", ratioDiff.toString());
+            console.log("Percentage off:", Number(ratioDiff * 100n / PHI_NPOW_1), "%");
+            
+            expect(ratioDiff <= ratioTolerance).to.be.true(
+                `Ratio difference ${ratioDiff} exceeds tolerance ${ratioTolerance}`
+            );
         });
     
         it("should maintain consistent reduction throughout period 1", async () => {

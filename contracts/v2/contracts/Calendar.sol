@@ -507,30 +507,23 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO -- REMOVE AFTER DEVELOPMENT vv
 // TODO -- make another function or test where this is more complicated,
 /// that each day we add one additional amount than the previous day
-    function stagePeriods() external DEVELOPMENT_ONLY {
-        uint256 STAGING = 300;
-        uint256 i = today.daySummaries + 1;
-        PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
-
-        do {
-            // ACCUMULATOR
-            forDayAccumulator[i] = PerformanceStorage({
-                advanced: forDayAccumulator[i - 1].advanced + myDay.advanced,
-                basic: forDayAccumulator[i - 1].basic + myDay.basic
-            });
-
-            unchecked{ ++i; }
-        } while(i <= STAGING + today.daySummaries);
-
-        // TODO -- review this
-        today = TodayStorage({
-            revenue: uint128((STAGING + today.daySummaries)),
-            premium: uint32(0),
-            daySummaries: uint32((STAGING + today.daySummaries)),
-            inflationAdjustments: 0
-        });
-
-    }
+function stagePeriods() external DEVELOPMENT_ONLY {
+    uint256 STAGING = 300;
+    
+    TodayStorage memory t = today;
+    LibGenius.PackedCalendarSummarize memory packed = LibGenius.PackedCalendarSummarize({
+        mintNft: 0,
+        summarizer: msg.sender,
+        miningSupply: 0,
+        maxWork: uint16(STAGING),
+        period: 1,
+        reserveSupply: 0  // This will trigger loading from Genius contract
+    });
+    
+    LibGenius.ShareSummary memory shares = _v2miners.shareSummary();
+    
+    _summarizeGeniusDay(t, packed, shares);
+}
 
 
     /**
@@ -1045,11 +1038,14 @@ contract Calendar is GeniusCore, WeightedByShares {
         // are starting / ending mining.  Do this because the ones who merely
         // call the Calendar contract functions are doing it for the incentive.
         // The intention is for Miners to pay less in gas.
-
+        console.log("Current day",currentGeniusDay(), "t.summaries", t.daySummaries);
         if (currentGeniusDay() > t.daySummaries) {
             // Gas: this becomes a "warm" read and is +100 gas instead of +2100
             uint256 localGeniusDay = t.daySummaries;
             uint256 cgd = currentGeniusDay();
+
+            console.log("_summarizeGeniusDay: Will summarize from", localGeniusDay, "to", cgd);
+            console.log("_summarizeGeniusDay: packed.maxWork =", packed.maxWork);
 
             unchecked {
                 if (packed.maxWork == 0 || packed.maxWork > cgd - localGeniusDay) {
@@ -1084,6 +1080,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             uint256 i;
 
             do {
+                console.log("_summarizeGeniusDay: Processing day", localGeniusDay);
                 /*
                 // Overflow not possible:
                 // max value = (2^88 - 1) * 10^27 --> 177.69 bits
@@ -1096,6 +1093,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                     newInflation = MAX_DAILY_INFLATION;
                 }*/
                newInflation = _calculateAdjustedInflation(packed.reserveSupply, localGeniusDay);
+               console.log("_summarizeGeniusDay: newInflation for day", localGeniusDay, "=", newInflation);
 
                 if (packed.mintNft != 0) {
                     unchecked {
@@ -1221,6 +1219,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                     ++i;
                 }
             } while(i < packed.maxWork);
+            console.log("_summarizeGeniusDay: Completed", packed.maxWork, "days");
             // ^-- for (uint256 i = 0; i < packed.maxWork; i++)
 
             // We divide by 10**18 at the end because PHI is at 27 precision,
@@ -1277,6 +1276,9 @@ contract Calendar is GeniusCore, WeightedByShares {
                 }
             } // end unchecked
         } // end if (currentGeniusDay() > t.daySummaries)
+        else {
+            console.log("_summarizeGeniusDay: No days to summarize");
+        }
 // TODO: ^-- for solidity's sake, do we still need to set shareRateInc = 0 ?
     }
 
