@@ -2581,27 +2581,28 @@ function unpackShareFlags(uint256 s) pure returns(uint8 shareFlags) {
 }
 
 /**
- * @dev Pack inflation data from uint192
+ * @dev Efficiently calculates PHI^-n using PHI_NPOW_1 with proper precision
+ * @param exponent The exponent to raise PHI^-1 to
+ * @return result PHI^-n with PHI_PRECISION
  */
-function packInflationData(uint32 lastInflationDay, uint32 nextInflationDay, uint128 inflationMultiplier) 
-    pure returns (uint192) 
-{
-    return uint192(
-        (uint256(inflationMultiplier) << 64) |
-        (uint256(nextInflationDay) << 32) |
-        uint256(lastInflationDay)
-    );
-}
-
-/**
- * @dev Unpack inflation data from uint192
- */
-function unpackInflationData(uint192 inflationData) 
-    pure returns (uint32 lastInflationDay, uint32 nextInflationDay, uint128 inflationMultiplier) 
-{
-    lastInflationDay = uint32(uint64(inflationData));
-    nextInflationDay = uint32(uint64(inflationData >> 32));
-    inflationMultiplier = uint128(inflationData >> 64);
+function phiInversePow(uint256 exponent) pure returns (uint256 result) {
+    if (exponent == 0) {
+        return PHI_PRECISION;
+    }
+    
+    result = PHI_PRECISION;
+    uint256 base = PHI_NPOW_1; // This is already PHI^-1 with proper precision
+    
+    // Use exponentiation by squaring
+    while (exponent > 0) {
+        if (exponent & 1 == 1) {
+            result = result * base / PHI_PRECISION;
+        }
+        base = base * base / PHI_PRECISION;
+        exponent = exponent >> 1;
+    }
+    
+    return result;
 }
 
 struct SummarizeDayState {

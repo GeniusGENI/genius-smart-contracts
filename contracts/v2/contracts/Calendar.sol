@@ -341,7 +341,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint32 daySummaries;
 // TODO: gas optimization
 // Ultimately, before security review, all 'unused' slots need to be removed
-        uint192 inflationAdjustments;
+        uint192 unused;
     }
 
     /**
@@ -507,23 +507,38 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO -- REMOVE AFTER DEVELOPMENT vv
 // TODO -- make another function or test where this is more complicated,
 /// that each day we add one additional amount than the previous day
-function stagePeriods() external DEVELOPMENT_ONLY {
-    uint256 STAGING = 300;
-    
-    TodayStorage memory t = today;
-    LibGenius.PackedCalendarSummarize memory packed = LibGenius.PackedCalendarSummarize({
-        mintNft: 0,
-        summarizer: msg.sender,
-        miningSupply: 0,
-        maxWork: uint16(STAGING),
-        period: 1,
-        reserveSupply: 0  // This will trigger loading from Genius contract
-    });
-    
-    LibGenius.ShareSummary memory shares = _v2miners.shareSummary();
-    
-    _summarizeGeniusDay(t, packed, shares);
-}
+    function stagePeriods() external DEVELOPMENT_ONLY {
+        uint256 STAGING = 300;
+        uint256 i = today.daySummaries + 1;
+        PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
+
+        do {
+            // ACCUMULATOR
+            forDayAccumulator[i] = PerformanceStorage({
+                advanced: forDayAccumulator[i - 1].advanced + myDay.advanced,
+                basic: forDayAccumulator[i - 1].basic + myDay.basic
+            });
+
+            unchecked{ ++i; }
+        } while(i <= STAGING + today.daySummaries);
+
+        // TODO -- review this
+        today = TodayStorage({
+            revenue: uint128((STAGING + today.daySummaries)),
+            premium: uint32(0),
+            daySummaries: uint32((STAGING + today.daySummaries)),
+            unused: 0
+        });
+
+    }
+
+//  helper: remove before deployment
+    function calculateAdjustedInflationTest(
+        uint256 reserveSupply, 
+        uint256 geniusDay
+    ) public pure returns (uint256) {
+        return _calculateAdjustedInflation(reserveSupply, geniusDay);
+    }
 
 
     /**
@@ -1300,12 +1315,9 @@ function stagePeriods() external DEVELOPMENT_ONLY {
         // Apply PHI^-1 adjustment for each completed 1444-day period
         uint256 adjustmentPeriod = geniusDay / INFLATION_ADJUSTMENT_PERIOD;
         if (adjustmentPeriod > 0) {
-            uint256 adjustmentFactor = PHI_PRECISION;
-            for (uint256 j = 0; j < adjustmentPeriod; j++) {
-                adjustmentFactor = adjustmentFactor * PHI_NPOW_1 / PHI_PRECISION;
-            }
+            uint256 phiInversePower = phiInversePow(adjustmentPeriod);
             unchecked {
-                newInflation = newInflation * adjustmentFactor / PHI_PRECISION;
+                newInflation = newInflation * phiInversePower / PHI_PRECISION;
             }
         }
         
