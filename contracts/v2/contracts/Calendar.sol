@@ -341,7 +341,8 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint32 daySummaries;
 // TODO: gas optimization
 // Ultimately, before security review, all 'unused' slots need to be removed
-        uint192 unused;
+        uint64 lastAdjustedInflation;  // Cached inflation value
+        uint128 unused;
     }
 
     /**
@@ -527,17 +528,49 @@ contract Calendar is GeniusCore, WeightedByShares {
             revenue: uint128((STAGING + today.daySummaries)),
             premium: uint32(0),
             daySummaries: uint32((STAGING + today.daySummaries)),
+            lastAdjustedInflation: 0,
             unused: 0
         });
 
     }
 
-//  helper: remove before deployment
-    function calculateAdjustedInflationTest(
-        uint256 reserveSupply, 
-        uint256 geniusDay
-    ) public pure returns (uint256) {
-        return _calculateAdjustedInflation(reserveSupply, geniusDay);
+// TODO -- REMOVE AFTER DEVELOPMENT vv
+// TODO -- make another function or test where this is more complicated,
+    // DEVELOPMENT-ONLY function to stage a specific number of days for testing purposes.
+    //  This function advances the calendar by simulating the accumulation of performance data
+    //  for the specified number of days, without triggering the full summarization logic.
+    function stageDays(uint256 daysToStage) external DEVELOPMENT_ONLY {
+        require(daysToStage > 0, "Must stage at least 1 day");
+        
+        uint256 currentGenDay = currentGeniusDay();
+        uint256 availableDays = currentGenDay > today.daySummaries 
+            ? currentGenDay - today.daySummaries 
+            : 0;
+        
+        if (availableDays == 0) {
+            return; // No days to stage
+        }
+        
+        uint256 STAGING = daysToStage > availableDays ? availableDays : daysToStage;
+        uint256 i = today.daySummaries + 1;
+        PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
+
+        do {
+            forDayAccumulator[i] = PerformanceStorage({
+                advanced: forDayAccumulator[i - 1].advanced + myDay.advanced,
+                basic: forDayAccumulator[i - 1].basic + myDay.basic
+            });
+
+            unchecked{ ++i; }
+        } while(i <= STAGING + today.daySummaries);
+
+        today = TodayStorage({
+            revenue: uint128((STAGING + today.daySummaries)),
+            premium: today.premium,
+            daySummaries: uint32((STAGING + today.daySummaries)),
+            lastAdjustedInflation: today.lastAdjustedInflation,
+            unused: 0
+        });
     }
 
 
@@ -1053,18 +1086,14 @@ contract Calendar is GeniusCore, WeightedByShares {
         // are starting / ending mining.  Do this because the ones who merely
         // call the Calendar contract functions are doing it for the incentive.
         // The intention is for Miners to pay less in gas.
-        console.log("Current day",currentGeniusDay(), "t.summaries", t.daySummaries);
         if (currentGeniusDay() > t.daySummaries) {
             // Gas: this becomes a "warm" read and is +100 gas instead of +2100
-            uint256 localGeniusDay = t.daySummaries;
+            uint256 startDay = t.daySummaries;
             uint256 cgd = currentGeniusDay();
 
-            console.log("_summarizeGeniusDay: Will summarize from", localGeniusDay, "to", cgd);
-            console.log("_summarizeGeniusDay: packed.maxWork =", packed.maxWork);
-
             unchecked {
-                if (packed.maxWork == 0 || packed.maxWork > cgd - localGeniusDay) {
-                    packed.maxWork = uint16(cgd - localGeniusDay);
+                if (packed.maxWork == 0 || packed.maxWork > cgd - startDay) {
+                    packed.maxWork = uint16(cgd - startDay);
                 }
             }
 
@@ -1088,154 +1117,15 @@ contract Calendar is GeniusCore, WeightedByShares {
                 shares = _v2miners.shareSummary();
             }
 
-            uint256 newInflation;
-            uint256 shareRateInc;
-            // although it's tempting to remove `i`, we'll need it with this do/
-            // while loop.
-            uint256 i;
-
-            do {
-                console.log("_summarizeGeniusDay: Processing day", localGeniusDay);
-                /*
-                // Overflow not possible:
-                // max value = (2^88 - 1) * 10^27 --> 177.69 bits
-                unchecked {
-                    newInflation = packed.reserveSupply * GENIUS_RATIO
-                        / PHI_PRECISION;
-                }
-
-                if (newInflation > MAX_DAILY_INFLATION) {
-                    newInflation = MAX_DAILY_INFLATION;
-                }*/
-               newInflation = _calculateAdjustedInflation(packed.reserveSupply, localGeniusDay);
-               console.log("_summarizeGeniusDay: newInflation for day", localGeniusDay, "=", newInflation);
-
-                if (packed.mintNft != 0) {
-                    unchecked {
-// TODO: why not pack the summarizer in with the PackedMintNft data?
-                        _v2nftController.mintNft(PackedMintNft({
-                            recipient: packed.summarizer,
-                            chances: uint96(PHI_PRECISION),
-                            mode: 0,
-                            weight: 0,
-                            salt: uint40(10000 + i)
-                        }));
-                    }
-                }
-
-                // First calculate the Performance Per Share data to memory, and
-                // then write to storage.
-                PerformanceStorage memory perf = PerformanceStorage({
-                    advanced: uint136(calculatePps(true, localGeniusDay, newInflation,
-// TODO: update dailyPenalties to hold the revenue amount ;x where do we store that???
-// TODO: now definitely consider storing 'today' ... because we do keep accessing it...
-// but is it worth the 96 bytes per 1 extra slot of memory?  reading from storage again
-// will only be 100 bytes each time, because the storage is now considered "warn" after
-// it is first read within a transaction...
-                        t.revenue, shares.advanced, shares.basic)),
-                    basic: uint120(calculatePps(false, localGeniusDay, newInflation,
-                        t.revenue, shares.advanced, shares.basic))
-                });
-
-// TODO -- in this version, it is fine to assume that the previous day exists
-// however, in future versions, when it might not, we may best be served by a binary search
-
-                // The actual storage will include an accumulation of the
-                // performance information for all prior days.
-                unchecked {
-// TODO: gas optimization
-// It may still cost less gas to calculate and store this accumulated version to
-// memory before saving it to storage.
-                    forDayAccumulator[localGeniusDay]
-                        = PerformanceStorage({
-                            advanced:
-                                forDayAccumulator[zeroFloorSub(localGeniusDay, 1)]
-                                    .advanced
-                                + perf.advanced,
-                            basic:
-                                forDayAccumulator[zeroFloorSub(localGeniusDay, 1)]
-                                    .basic
-                                + perf.basic
-                        });
-                }
-
-// TODO: since we are already calculating the basic/adv PPS, will it make sense to save
-// those values to storage?  Alternatively, we can re-calculate them again; however, if
-// the gas costs for the math operations will cost more than 2100 gas, then it will be
-// worth storing the values and reading them from disk later.
-
-                // If msg.sender comes from a contract, it will be either miner or genius contract
-                // contract calls forward msg.sender to _summarizer
-                // If it comes from EOA, then msg.sender is a _summarizer as beneficiary
-// TODO: re-strategize the logs -- talk w/ Johnathan
-//                emit NewDaySummary(_summarizer, localGeniusDay,
-//                    newInflation, geniusDaySummary.redistribution,
-//                    basicPps, advPps,
-//                    basicShares, advShares,
-//                    _v2genius.basicLockedSupply(), _v2genius.advLockedSupply());
-
-// TODO: JOHNATHAN: should we even log the advPps and basicPps?  We can save more gas
-// for the end user by not logging that data (and the UI can grab the data from the
-// contract state...)
-
-                _emitPerformance(
-                    packed,
-                    perf,
-                    t,
-                    shares,
-// TODO: gas optimization
-// Are these better off uint256?
-// gas?  if these are gunna be easier as 256-bit, then do that
-                    uint24(localGeniusDay),
-                    uint64(newInflation)
-                );
-
-                unchecked {
-                    if (localGeniusDay % 90 == 0) {
-// TODO: feature
-// Tiered Premium Level Decay
-                        _decreasePremium(t);
-                    }
-                }
-
-// TODO: grab the "next" values from the Miners contract
-// (or the packed variable?
-
-                // Reset daily count variables
-                if (shares.advancedPending != 0 || shares.basicPending != 0) {
-                    if (shares.advancedPending != 0) {
-                        unchecked {
-                            shares.advanced += shares.advancedPending;
-                        }
-                        shares.advancedPending = 0;
-                    }
-
-                    if (shares.basicPending != 0) {
-                        unchecked {
-                            shares.basic += shares.basicPending;
-                        }
-                        shares.basicPending = 0;
-                    }
-                }
-
-                // Avoid an unnecessary update (write) operation
-                if (t.revenue != 0) {
-                    today.revenue = 0;
-                }
-
-                // For now, the amount that the Share Rate increases will be a
-                // PHI_PRECISION'd number.  Later, we'll adjust the precision :)
-                unchecked {
-                    // Overflow not possible since the `maxWork` that we can
-                    // summarize is limited to the max amount of Genius Days.
-                    // log2((phi*10^27 * ((2^24-1) / 360 + 1)) * (2^24-1)) ~ 129
-                    shareRateInc += PHI * (localGeniusDay / 360 + 1);
-                    ++localGeniusDay;
-                    ++i;
-                }
-            } while(i < packed.maxWork);
-            console.log("_summarizeGeniusDay: Completed", packed.maxWork, "days");
-            // ^-- for (uint256 i = 0; i < packed.maxWork; i++)
+            uint256 currentReserveSupply = packed.reserveSupply;
+            (uint256 newInflation, uint256 shareRateInc) = _processDaysLoop(
+                startDay,
+                packed.maxWork,
+                currentReserveSupply,
+                packed,
+                t,
+                shares
+            );
 
             // We divide by 10**18 at the end because PHI is at 27 precision,
             // and we need to scale down to GENIUS_PRECISION :) 27 - 18 = 9
@@ -1292,11 +1182,157 @@ contract Calendar is GeniusCore, WeightedByShares {
             } // end unchecked
         } // end if (currentGeniusDay() > t.daySummaries)
         else {
-            console.log("_summarizeGeniusDay: No days to summarize");
+
         }
 // TODO: ^-- for solidity's sake, do we still need to set shareRateInc = 0 ?
     }
 
+    /**
+     * @dev processes the do-while loop for summarizing days. After adding inflation adjustment.
+     * to prevent stack-too-deep error
+     */
+    function _processDaysLoop(
+        uint256 startDay,
+        uint256 maxWork,
+        uint256 currentReserveSupply,
+        LibGenius.PackedCalendarSummarize memory packed,
+        TodayStorage memory t,
+        LibGenius.ShareSummary memory shares
+    ) internal returns(uint256 newInflation, uint256 shareRateInc) {
+        uint256 i = 0;
+        // although it's tempting to remove `i`, we'll need it with this do/
+        // while loop.
+        do {
+            uint256 localGeniusDay = startDay + i;
+            
+            // inflation calculation
+            newInflation = _calculateAdjustedInflation(
+                currentReserveSupply, 
+                localGeniusDay
+            );
+            
+            // Update reserve supply for next iteration
+            currentReserveSupply += newInflation;
+
+// TODO: why not pack the summarizer in with the PackedMintNft data?
+            if (packed.mintNft != 0) {
+                unchecked {
+                    _v2nftController.mintNft(PackedMintNft({
+                        recipient: packed.summarizer,
+                        chances: uint96(PHI_PRECISION),
+                        mode: 0,
+                        weight: 0,
+                        salt: uint40(10000 + i)
+                    }));
+                }
+            }
+
+            // First calculate the Performance Per Share data to memory, and
+            // then write to storage.
+            PerformanceStorage memory perf = PerformanceStorage({
+                advanced: uint136(calculatePps(true, localGeniusDay, newInflation,
+ // TODO: update dailyPenalties to hold the revenue amount ;x where do we store that???
+ // TODO: now definitely consider storing 'today' ... because we do keep accessing it...
+ // but is it worth the 96 bytes per 1 extra slot of memory?  reading from storage again
+ // will only be 100 bytes each time, because the storage is now considered "warn" after
+ // it is first read within a transaction...
+                    t.revenue, shares.advanced, shares.basic)),
+                basic: uint120(calculatePps(false, localGeniusDay, newInflation,
+                    t.revenue, shares.advanced, shares.basic))
+            });
+
+            // TODO -- in this version, it is fine to assume that the previous day exists
+            // however, in future versions, when it might not, we may best be served by a binary search
+
+            // The actual storage will include an accumulation of the
+            // performance information for all prior days.
+            unchecked {
+                // TODO: gas optimization
+                // It may still cost less gas to calculate and store this accumulated version to
+                // memory before saving it to storage.
+                forDayAccumulator[localGeniusDay]
+                    = PerformanceStorage({
+                        advanced:
+                            forDayAccumulator[zeroFloorSub(localGeniusDay, 1)]
+                                .advanced
+                            + perf.advanced,
+                        basic:
+                            forDayAccumulator[zeroFloorSub(localGeniusDay, 1)]
+                                .basic
+                            + perf.basic
+                    });
+            }
+// TODO: since we are already calculating the basic/adv PPS, will it make sense to save
+// those values to storage?  Alternatively, we can re-calculate them again; however, if
+// the gas costs for the math operations will cost more than 2100 gas, then it will be
+// worth storing the values and reading them from disk later.
+
+            // If msg.sender comes from a contract, it will be either miner or genius contract
+            // contract calls forward msg.sender to _summarizer
+            // If it comes from EOA, then msg.sender is a _summarizer as beneficiary
+        // TODO: re-strategize the logs -- talk w/ Johnathan
+// TODO: JOHNATHAN: should we even log the advPps and basicPps?  We can save more gas
+// for the end user by not logging that data (and the UI can grab the data from the
+// contract state...)
+            _emitPerformance(
+                packed,
+                perf,
+                t,
+                shares,
+// TODO: gas optimization
+// Are these better off uint256?
+// gas?  if these are gunna be easier as 256-bit, then do that
+                uint24(localGeniusDay),
+                uint64(newInflation)
+            );
+
+            unchecked {
+                if (localGeniusDay % 90 == 0) {
+// TODO: feature
+// Tiered Premium Level Decay
+                    _decreasePremium(t);
+                }
+            }
+// TODO: grab the "next" values from the Miners contract
+// (or the packed variable?
+
+            // Reset daily count variables
+            if (shares.advancedPending != 0 || shares.basicPending != 0) {
+                if (shares.advancedPending != 0) {
+                    unchecked {
+                        shares.advanced += shares.advancedPending;
+                    }
+                    shares.advancedPending = 0;
+                }
+
+                if (shares.basicPending != 0) {
+                    unchecked {
+                        shares.basic += shares.basicPending;
+                    }
+                    shares.basicPending = 0;
+                }
+            }
+
+            // Avoid an unnecessary update (write) operation
+            if (t.revenue != 0) {
+                today.revenue = 0;
+            }
+
+            // For now, the amount that the Share Rate increases will be a
+            // PHI_PRECISION'd number.  Later, we'll adjust the precision :)
+            unchecked {
+                // Overflow not possible since the `maxWork` that we can
+                // summarize is limited to the max amount of Genius Days.
+                // log2((phi*10^27 * ((2^24-1) / 360 + 1)) * (2^24-1)) ~ 129
+                shareRateInc += PHI * (localGeniusDay / 360 + 1);
+                ++i;
+            }
+        } while(i < maxWork);
+        // ^-- for (uint256 i = 0; i < packed.maxWork; i++)
+        
+        return (newInflation, shareRateInc);
+    }
+    
     /**
      * @dev Calculates adjusted inflation based on the current Genius day
      * @param reserveSupply The current reserve supply
@@ -1306,26 +1342,62 @@ contract Calendar is GeniusCore, WeightedByShares {
     function _calculateAdjustedInflation(
         uint256 reserveSupply,
         uint256 geniusDay
-    ) internal pure returns (uint256 newInflation) {
-        
+    ) internal returns (uint256 newInflation) {
+        TodayStorage memory t = today;
+
+        // Always calculate base inflation first
         unchecked {
-            newInflation = reserveSupply * GENIUS_RATIO / PHI_PRECISION;
+            newInflation = (reserveSupply * GENIUS_RATIO) / PHI_PRECISION;
         }
-        
-        // Apply PHI^-1 adjustment for each completed 1444-day period
-        uint256 adjustmentPeriod = geniusDay / INFLATION_ADJUSTMENT_PERIOD;
-        if (adjustmentPeriod > 0) {
-            uint256 phiInversePower = phiInversePow(adjustmentPeriod);
-            unchecked {
-                newInflation = newInflation * phiInversePower / PHI_PRECISION;
+
+        // Check if we're at a 1444-day boundary (and not day 0)
+        bool isAdjustmentDay = (geniusDay % INFLATION_ADJUSTMENT_PERIOD == 0) &&
+            (geniusDay != 0);
+        if (isAdjustmentDay) {
+            // If we have a previously adjusted inflation, apply PHI to it
+            // Otherwise, apply PHI to the base inflation
+            if (t.lastAdjustedInflation != 0) {
+                // Apply PHI to the previously adjusted inflation (compounding)
+                newInflation =
+                    (t.lastAdjustedInflation * PHI_NPOW_1) /
+                    PHI_PRECISION;
+                console.log(
+                    "Compounding PHI adjustment applied on day",
+                    geniusDay
+                );
+            } 
+            else {
+                // First adjustment - apply PHI to base inflation
+                newInflation = (newInflation * PHI_NPOW_1) / PHI_PRECISION;
+                console.log("First PHI adjustment applied on day", geniusDay);
             }
+
+            console.log("New inflation:", newInflation);
+
+            // Update cache with the adjusted inflation for this period
+            today.lastAdjustedInflation = uint64(newInflation);
+        } 
+        else if (t.lastAdjustedInflation != 0) {
+            // we Use cached adjusted inflation for non-adjustment days
+            newInflation = t.lastAdjustedInflation;
         }
-        
+        // else: we use the base inflation calculated above (for days before first adjustment)
+
+        // Apply cap
         if (newInflation > MAX_DAILY_INFLATION) {
             newInflation = MAX_DAILY_INFLATION;
+            // Update cache if we're capping
+            // DISCUSS: Will we ever reach the cap?
+            if (isAdjustmentDay) {
+                today.lastAdjustedInflation = uint64(newInflation);
+            }
         }
-        
+
         return newInflation;
+    }
+
+    function getCurrentGeniusDay() external view returns (uint256) {
+        return currentGeniusDay();
     }
 
     /**

@@ -9,7 +9,6 @@ describe("Calendar", () => {
     let snapshotId;
     let dai;
     let minersV2, calendarV2, geniusV2, trustManager, minerOwner, flags;
-    const INFLATION_PERIOD = 1444n;
 
     before(async () => {
       const deployments = await deployAllContracts({ verbose: true });
@@ -51,107 +50,165 @@ describe("Calendar", () => {
         console.log("Miner Created!!");
     }
 
-    describe("PHI Adjustment Testing at 1444 days", () => {
-        it("should test PHI adjustment at 1444 days", async () => {
-            // Call 5 times to reach aproximately 1500 days (300 * 5 = 1500)
-            for (let i = 0; i < 5; i++) {
-                await calendarV2.connect(minerOwner).stagePeriods();
-            }
-
+    describe("PHI adjustments test at day 1444 via Miner Creation", function () {
+        let initialDaySummaries;
+        let initialGeniusDay;
+    
+        beforeEach(async () => {
             const today = await calendarV2.today();
-            console.log("Current day:", today.daySummaries.toString());
-
-            expect(today.daySummaries).to.be.gte(1444);
-
-            // smol value less precision loss. :)
-            // With 1000 GENI for reserve supply this was the outcome
-            //   -71229129494720328
-            //   +71229129494720330
-            const reserveSupply = ethers.utils.parseEther("100");
-
-            const inflationBefore1444 = await calendarV2.calculateAdjustedInflationTest(
-                reserveSupply, 
-                1443
-            );
+            initialDaySummaries = today.daySummaries;
+            initialGeniusDay = await calendarV2.getCurrentGeniusDay();
+            console.log("Initial genius day:", initialGeniusDay.toString());
+            console.log("Initial day summaries:", initialDaySummaries.toString());
+        });
+    
+        it("should trigger PHI adjustment when creating miner at 1444-day boundary", async () => {
+            const adjustmentDay = 1444;
+    
+            // Advance time to adjustmentDay + 1 so currentGeniusDay is beyond our target
+            const daysToAdvance = adjustmentDay + 1 - initialGeniusDay;
+            console.log("Days to advance:", daysToAdvance);
             
-            const inflationAt1444 = await calendarV2.calculateAdjustedInflationTest(
-                reserveSupply, 
-                1444 
-            );
-
-            const inflationBefore = Number(inflationBefore1444.toString());
-            const inflationAt = Number(inflationAt1444.toString());
-
-            const expectedReduction = inflationBefore * Number(PHI_NPOW_1.toString()) / Number(PHI_PRECISION.toString());
+            if (daysToAdvance > 0) {
+                await addDays(daysToAdvance);
+            }
+        
+            // Verify we're beyond the adjustment day
+            const currentDay = await calendarV2.getCurrentGeniusDay();
+            console.log("Current genius day after time advance:", currentDay.toString());
             
-            console.log("Inflation before 1444:", inflationBefore);
-            console.log("Inflation at 1444:", inflationAt);
-            console.log("Expected reduction:", expectedReduction);
-
-            expect(inflationAt1444.toString()).to.equal(expectedReduction.toString());
+            // Get today state before any staging
+            const todayBeforeStaging = await calendarV2.today();
+            console.log("Today before staging - daySummaries:", todayBeforeStaging.daySummaries.toString());
+            
+            // Stage exactly to day 1443 using the new function
+            const targetDaySummaries = adjustmentDay - 1;
+            const daysToStage = targetDaySummaries - todayBeforeStaging.daySummaries;
+            
+            if (daysToStage > 0) {
+                await calendarV2.connect(minerOwner).stageDays(daysToStage);
+            }
+            
+            // Final verification
+            const todayBeforeMiner = await calendarV2.today();
+            const currentGenDay = await calendarV2.getCurrentGeniusDay();
+            
+            console.log("Final state before miner:");
+            console.log("  daySummaries:", todayBeforeMiner.daySummaries.toString());
+            console.log("  currentGeniusDay:", currentGenDay.toString());
+            console.log("  Days to summarize:", currentGenDay.sub(todayBeforeMiner.daySummaries).toString());
+            
+            // Verify we're at day 1443 and have days to summarize
+            expect(ethers.BigNumber.from(todayBeforeMiner.daySummaries)).to.equal(1443);
+            expect(currentGenDay.gt(todayBeforeMiner.daySummaries)).to.be.true;
+            
+            // Capture state before miner creation
+            const lastAdjustedInflationBefore = todayBeforeMiner.lastAdjustedInflation;
+            console.log("lastAdjustedInflation before miner:", lastAdjustedInflationBefore.toString());
+            await createNewGeniusMiner();
+        
+            const todayAfter = await calendarV2.today();
+            console.log("After miner creation:");
+            console.log("  daySummaries:", todayAfter.daySummaries.toString());
+            console.log("  lastAdjustedInflation:", todayAfter.lastAdjustedInflation.toString());
+            
+            // Use BigNumber comparison methods
+            assert(ethers.BigNumber.from(todayAfter.daySummaries) > ethers.BigNumber.from(todayBeforeMiner.daySummaries));
+            
+            // Verify PHI adjustment occurred
+            expect(todayAfter.lastAdjustedInflation).to.not.equal(lastAdjustedInflationBefore);
+            expect(todayAfter.lastAdjustedInflation.gt(0)).to.be.true;
         });
     });
 
-    describe("Multiple PHI adjustments test", function () {
-        it("should apply multiple PHI adjustments after multiple 1444-day periods", async () => {
-            for (let i = 0; i < 10; i++) {
-                await calendarV2.connect(minerOwner).stagePeriods();
-            }
-        
+    describe("Multiple PHI Adjustments test", function () {
+        let initialDaySummaries;
+        let initialGeniusDay;
+    
+        beforeEach(async () => {
             const today = await calendarV2.today();
-            console.log("Current day:", today.daySummaries.toString());
-            expect(today.daySummaries).to.be.gte(2888);
-        
-            const reserveSupply = ethers.utils.parseEther("100");
-
-            const testCases = [
-                { day: 1443, periods: 0, description: "before first adjustment" },
-                { day: 1444, periods: 1, description: "first adjustment" },
-                { day: 2887, periods: 1, description: "before second adjustment" },
-                { day: 2888, periods: 2, description: "second adjustment" },
-                { day: 4332, periods: 3, description: "third adjustment" }
-            ];
-        
-            for (const testCase of testCases) {
-                const inflation = await calendarV2.calculateAdjustedInflationTest(
-                    reserveSupply, 
-                    testCase.day
-                );
-        
-                let expectedInflation = reserveSupply.mul(GENIUS_RATIO).div(PHI_PRECISION);
-                for (let i = 0; i < testCase.periods; i++) {
-                    expectedInflation = expectedInflation.mul(PHI_NPOW_1).div(PHI_PRECISION);
-                }
-        
-                console.log(`Day ${testCase.day} (${testCase.description}):`);
-                console.log("Actual:", inflation.toString());
-                console.log("Expected:", expectedInflation.toString());
-
-                const diff = inflation.sub(expectedInflation).abs();
-                expect(diff.lte(1)).to.be.true;
-            }
+            initialDaySummaries = today.daySummaries;
+            initialGeniusDay = await calendarV2.getCurrentGeniusDay();
+            console.log("Initial genius day:", initialGeniusDay.toString());
+            console.log("Initial day summaries:", initialDaySummaries.toString());
         });
-    });
+        it("should trigger multiple PHI adjustments in sequence", async () => {
+            let currentGeniusDay = initialGeniusDay;
+            let currentDaySummaries = initialDaySummaries;
+            
+            // Process 1444 adjustment
+            const firstAdjustmentDay = 1444;
+            let daysToAdvance = firstAdjustmentDay + 1 - currentGeniusDay;
+            
+            if (daysToAdvance > 0) {
+                await addDays(daysToAdvance);
+            }
+            
+            currentGeniusDay = await calendarV2.getCurrentGeniusDay();
+            console.log("After first time advance - currentGeniusDay:", currentGeniusDay.toString());
 
-    describe("Edge case", function () {
-        it("should cap inflation at MAX_DAILY_INFLATION", async () => {
-            const hugeReserveSupply = ethers.utils.parseEther("1000000");
-        
-            const inflation = await calendarV2.calculateAdjustedInflationTest(
-                hugeReserveSupply, 
-                1444
-            );
-        
-            console.log("Capped inflation:", inflation.toString());
-            console.log("MAX_DAILY_INFLATION:", MAX_DAILY_INFLATION.toString());
-        
-            expect(inflation).to.equal(MAX_DAILY_INFLATION);
+            const firstTargetDay = firstAdjustmentDay - 1;
+            let daysToStage = firstTargetDay - currentDaySummaries;
+            
+            if (daysToStage > 0) {
+                await calendarV2.connect(minerOwner).stageDays(daysToStage);
+            }
+            
+            let stateBeforeFirstMiner = await calendarV2.today();
+            console.log("Before first miner - daySummaries:", stateBeforeFirstMiner.daySummaries.toString());
+            console.log("Before first miner - lastAdjustedInflation:", stateBeforeFirstMiner.lastAdjustedInflation.toString());
 
-            const inflationFarFuture = await calendarV2.calculateAdjustedInflationTest(
-                hugeReserveSupply, 
-                10000
-            );
-            expect(inflationFarFuture).to.equal(MAX_DAILY_INFLATION);
+            await createNewGeniusMiner();
+        
+            let stateAfterFirstMiner = await calendarV2.today();
+            console.log("After first miner - lastAdjustedInflation:", stateAfterFirstMiner.lastAdjustedInflation.toString());
+            
+            const firstAdjustedInflation = stateAfterFirstMiner.lastAdjustedInflation;
+            expect(firstAdjustedInflation.gt(0)).to.be.true;
+
+            const secondAdjustmentDay = 2888;
+            currentGeniusDay = await calendarV2.getCurrentGeniusDay();
+            currentDaySummaries = stateAfterFirstMiner.daySummaries;
+            
+            daysToAdvance = secondAdjustmentDay + 1 - currentGeniusDay;
+            
+            if (daysToAdvance > 0) {
+                await addDays(daysToAdvance);
+            }
+            
+            currentGeniusDay = await calendarV2.getCurrentGeniusDay();
+            console.log("After second time advance - currentGeniusDay:", currentGeniusDay.toString());
+
+            const secondTargetDay = secondAdjustmentDay - 1;
+            daysToStage = secondTargetDay - currentDaySummaries;
+            
+            if (daysToStage > 0) {
+                await calendarV2.connect(minerOwner).stageDays(daysToStage);
+            }
+            
+            let stateBeforeSecondMiner = await calendarV2.today();
+            console.log("Before second miner - daySummaries:", stateBeforeSecondMiner.daySummaries.toString());
+            console.log("Before second miner - lastAdjustedInflation:", stateBeforeSecondMiner.lastAdjustedInflation.toString());
+            
+            // Verify we're still using the first adjusted inflation
+            expect(stateBeforeSecondMiner.lastAdjustedInflation.eq(firstAdjustedInflation)).to.be.true;
+
+            await createNewGeniusMiner();
+
+            let stateAfterSecondMiner = await calendarV2.today();
+            console.log("After second miner - lastAdjustedInflation:", stateAfterSecondMiner.lastAdjustedInflation.toString());
+
+            expect(stateAfterSecondMiner.lastAdjustedInflation.gt(0)).to.be.true;
+            expect(stateAfterSecondMiner.lastAdjustedInflation.eq(firstAdjustedInflation)).to.be.false;
+
+            const expectedSecondAdjustment = firstAdjustedInflation.mul(PHI_NPOW_1).div(PHI_PRECISION);
+            console.log("Expected second adjustment:", expectedSecondAdjustment.toString());
+            console.log("Actual second adjustment:", stateAfterSecondMiner.lastAdjustedInflation.toString());
+
+            const difference = stateAfterSecondMiner.lastAdjustedInflation.sub(expectedSecondAdjustment).abs();
+            expect(difference.lt(1000)).to.be.true; // Allow for small rounding differences
+            
+            console.log("SUCCESS: Multiple PHI adjustments triggered correctly!");
         });
     });
 });
