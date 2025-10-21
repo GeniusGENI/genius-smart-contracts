@@ -1088,12 +1088,12 @@ contract Calendar is GeniusCore, WeightedByShares {
         // The intention is for Miners to pay less in gas.
         if (currentGeniusDay() > t.daySummaries) {
             // Gas: this becomes a "warm" read and is +100 gas instead of +2100
-            uint256 startDay = t.daySummaries;
+            uint256 localGeniusDay = t.daySummaries;
             uint256 cgd = currentGeniusDay();
 
             unchecked {
-                if (packed.maxWork == 0 || packed.maxWork > cgd - startDay) {
-                    packed.maxWork = uint16(cgd - startDay);
+                if (packed.maxWork == 0 || packed.maxWork > cgd - localGeniusDay) {
+                    packed.maxWork = uint16(cgd - localGeniusDay);
                 }
             }
 
@@ -1119,7 +1119,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
             uint256 currentReserveSupply = packed.reserveSupply;
             (uint256 newInflation, uint256 shareRateInc) = _processDaysLoop(
-                startDay,
+                localGeniusDay,
                 packed.maxWork,
                 currentReserveSupply,
                 packed,
@@ -1181,9 +1181,6 @@ contract Calendar is GeniusCore, WeightedByShares {
                 }
             } // end unchecked
         } // end if (currentGeniusDay() > t.daySummaries)
-        else {
-
-        }
 // TODO: ^-- for solidity's sake, do we still need to set shareRateInc = 0 ?
     }
 
@@ -1345,51 +1342,30 @@ contract Calendar is GeniusCore, WeightedByShares {
     ) internal returns (uint256 newInflation) {
         TodayStorage memory t = today;
 
-        // Always calculate base inflation first
         unchecked {
             newInflation = (reserveSupply * GENIUS_RATIO) / PHI_PRECISION;
-        }
 
-        // Check if we're at a 1444-day boundary (and not day 0)
-        bool isAdjustmentDay = (geniusDay % INFLATION_ADJUSTMENT_PERIOD == 0) &&
-            (geniusDay != 0);
-        if (isAdjustmentDay) {
-            // If we have a previously adjusted inflation, apply PHI to it
-            // Otherwise, apply PHI to the base inflation
-            if (t.lastAdjustedInflation != 0) {
-                // Apply PHI to the previously adjusted inflation (compounding)
-                newInflation =
-                    (t.lastAdjustedInflation * PHI_NPOW_1) /
-                    PHI_PRECISION;
-                console.log(
-                    "Compounding PHI adjustment applied on day",
-                    geniusDay
-                );
-            } 
-            else {
-                // First adjustment - apply PHI to base inflation
-                newInflation = (newInflation * PHI_NPOW_1) / PHI_PRECISION;
-                console.log("First PHI adjustment applied on day", geniusDay);
-            }
-
-            console.log("New inflation:", newInflation);
-
-            // Update cache with the adjusted inflation for this period
-            today.lastAdjustedInflation = uint64(newInflation);
-        } 
-        else if (t.lastAdjustedInflation != 0) {
-            // we Use cached adjusted inflation for non-adjustment days
-            newInflation = t.lastAdjustedInflation;
-        }
-        // else: we use the base inflation calculated above (for days before first adjustment)
-
-        // Apply cap
-        if (newInflation > MAX_DAILY_INFLATION) {
-            newInflation = MAX_DAILY_INFLATION;
-            // Update cache if we're capping
-            // DISCUSS: Will we ever reach the cap?
+            bool isAdjustmentDay = (geniusDay % INFLATION_ADJUSTMENT_PERIOD ==
+                0) && (geniusDay > 0);
+            bool hasCachedInflation = t.lastAdjustedInflation > 0;
+            
             if (isAdjustmentDay) {
+                newInflation = hasCachedInflation
+                    ? (t.lastAdjustedInflation * PHI_NPOW_1) / PHI_PRECISION
+                    : (newInflation * PHI_NPOW_1) / PHI_PRECISION;
+
+                if (newInflation > MAX_DAILY_INFLATION) {
+                    newInflation = MAX_DAILY_INFLATION;
+                }
                 today.lastAdjustedInflation = uint64(newInflation);
+            } 
+            else if (hasCachedInflation) {
+                newInflation = t.lastAdjustedInflation > MAX_DAILY_INFLATION 
+                    ? MAX_DAILY_INFLATION 
+                    : t.lastAdjustedInflation;
+            }
+            else if (newInflation > MAX_DAILY_INFLATION) {
+                newInflation = MAX_DAILY_INFLATION;
             }
         }
 

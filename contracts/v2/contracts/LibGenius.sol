@@ -2579,36 +2579,3 @@ function newShareRate(uint256 commitment, uint256 shares, uint256 payout)
 function unpackShareFlags(uint256 s) pure returns(uint8 shareFlags) {
     shareFlags = uint8(s >> 80);
 }
-
-/**
- * @dev Efficiently calculates PHI^-n using PHI_NPOW_1 with proper precision
- * @param exponent The exponent to raise PHI^-1 to
- * @return result PHI^-n with PHI_PRECISION
- */
-function phiInversePow(uint256 exponent) pure returns (uint256 result) {
-    if (exponent == 0) {
-        return PHI_PRECISION;
-    }
-    
-    result = PHI_PRECISION;
-    uint256 base = PHI_NPOW_1; // This is already PHI^-1 with proper precision
-    
-    // Use exponentiation by squaring
-    while (exponent > 0) {
-        if (exponent & 1 == 1) {
-            result = result * base / PHI_PRECISION;
-        }
-        base = base * base / PHI_PRECISION;
-        exponent = exponent >> 1;
-    }
-    
-    return result;
-}
-
-struct SummarizeDayState {
-    uint256 localGeniusDay;
-    uint256 cgd;
-    uint256 newInflation;
-    uint256 shareRateInc;
-    uint256 i;
-}
