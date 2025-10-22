@@ -342,7 +342,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO: gas optimization
 // Ultimately, before security review, all 'unused' slots need to be removed
         uint64 lastAdjustedInflation;  // Cached inflation value
-        uint128 unused;
+        // uint128 unused; //use exactly 1 slot with no wasted space.
     }
 
     /**
@@ -528,8 +528,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             revenue: uint128((STAGING + today.daySummaries)),
             premium: uint32(0),
             daySummaries: uint32((STAGING + today.daySummaries)),
-            lastAdjustedInflation: 0,
-            unused: 0
+            lastAdjustedInflation: 0
         });
 
     }
@@ -568,8 +567,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             revenue: uint128((STAGING + today.daySummaries)),
             premium: today.premium,
             daySummaries: uint32((STAGING + today.daySummaries)),
-            lastAdjustedInflation: today.lastAdjustedInflation,
-            unused: 0
+            lastAdjustedInflation: today.lastAdjustedInflation
         });
     }
 
@@ -1086,6 +1084,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         // are starting / ending mining.  Do this because the ones who merely
         // call the Calendar contract functions are doing it for the incentive.
         // The intention is for Miners to pay less in gas.
+        
         if (currentGeniusDay() > t.daySummaries) {
             // Gas: this becomes a "warm" read and is +100 gas instead of +2100
             uint256 localGeniusDay = t.daySummaries;
@@ -1203,10 +1202,28 @@ contract Calendar is GeniusCore, WeightedByShares {
             uint256 localGeniusDay = startDay + i;
             
             // inflation calculation
-            newInflation = _calculateAdjustedInflation(
-                currentReserveSupply, 
-                localGeniusDay
-            );
+            unchecked {
+                // Overflow not possible:
+                // max value = (2^88 - 1) * 10^27 --> 177.69 bits
+                newInflation = currentReserveSupply * GENIUS_RATIO / PHI_PRECISION;
+            
+                if (
+                    localGeniusDay % INFLATION_DECAY_PERIOD == 0 && 
+                    localGeniusDay > 0
+                ) {
+                    // Overflow not possible:
+                    // max value = (2^64 - 1) * 1.618e27 --> 93.32 bits
+                    newInflation = t.lastAdjustedInflation > 0
+                        ? (t.lastAdjustedInflation * PHI_NPOW_1) / PHI_PRECISION
+                        : (newInflation * PHI_NPOW_1) / PHI_PRECISION;
+
+                    today.lastAdjustedInflation = uint64(newInflation);
+                }
+
+                if (newInflation < INFLATION_DECAY_CAP) {
+                    newInflation = INFLATION_DECAY_CAP; //4444
+                }
+            }
             
             // Update reserve supply for next iteration
             currentReserveSupply += newInflation;
@@ -1328,48 +1345,6 @@ contract Calendar is GeniusCore, WeightedByShares {
         // ^-- for (uint256 i = 0; i < packed.maxWork; i++)
         
         return (newInflation, shareRateInc);
-    }
-    
-    /**
-     * @dev Calculates adjusted inflation based on the current Genius day
-     * @param reserveSupply The current reserve supply
-     * @param geniusDay The current Genius day being summarized
-     * @return newInflation The adjusted inflation amount
-     */
-    function _calculateAdjustedInflation(
-        uint256 reserveSupply,
-        uint256 geniusDay
-    ) internal returns (uint256 newInflation) {
-        TodayStorage memory t = today;
-
-        unchecked {
-            newInflation = (reserveSupply * GENIUS_RATIO) / PHI_PRECISION;
-
-            bool isAdjustmentDay = (geniusDay % INFLATION_ADJUSTMENT_PERIOD ==
-                0) && (geniusDay > 0);
-            bool hasCachedInflation = t.lastAdjustedInflation > 0;
-            
-            if (isAdjustmentDay) {
-                newInflation = hasCachedInflation
-                    ? (t.lastAdjustedInflation * PHI_NPOW_1) / PHI_PRECISION
-                    : (newInflation * PHI_NPOW_1) / PHI_PRECISION;
-
-                if (newInflation > MAX_DAILY_INFLATION) {
-                    newInflation = MAX_DAILY_INFLATION;
-                }
-                today.lastAdjustedInflation = uint64(newInflation);
-            } 
-            else if (hasCachedInflation) {
-                newInflation = t.lastAdjustedInflation > MAX_DAILY_INFLATION 
-                    ? MAX_DAILY_INFLATION 
-                    : t.lastAdjustedInflation;
-            }
-            else if (newInflation > MAX_DAILY_INFLATION) {
-                newInflation = MAX_DAILY_INFLATION;
-            }
-        }
-
-        return newInflation;
     }
 
     function getCurrentGeniusDay() external view returns (uint256) {

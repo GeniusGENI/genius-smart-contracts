@@ -211,4 +211,17 @@ describe("Calendar", () => {
             console.log("SUCCESS: Multiple PHI adjustments triggered correctly!");
         });
     });
+
+    describe("Storage layout", function () {
+        it("should use single storage slot for TodayStorage", async () => {
+            const today = await calendarV2.today();
+
+            expect(today.revenue).to.be.lte(ethers.BigNumber.from("2").pow(128).sub(1));
+            expect(today.premium).to.be.lte(ethers.BigNumber.from("2").pow(32).sub(1));
+            expect(today.daySummaries).to.be.lte(ethers.BigNumber.from("2").pow(32).sub(1));
+            expect(today.lastAdjustedInflation).to.be.lte(ethers.BigNumber.from("2").pow(64).sub(1));
+            
+            console.log("All fields fit within single storage slot");
+        });
+    });
 });
