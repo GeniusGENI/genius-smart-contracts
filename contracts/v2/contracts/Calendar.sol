@@ -323,7 +323,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     struct TodayStorage {
 // NOTE: this was uint256 public dailyPenalties;
 // must be at least uint88
-        uint128 revenue;
+        uint80 revenue;
 // NOTE: this *was* the 'penalty counter'
         uint32 premium;
 
@@ -338,10 +338,10 @@ contract Calendar is GeniusCore, WeightedByShares {
         // that the last day to be summarized was Genius Day 9.  All Genius Days
         // start on day 0.  Only the UI will add 1 to this number simply because
         // people get weird-ed out when they see a 0th day :)
-        uint32 daySummaries;
+        uint24 daySummaries;
 // TODO: gas optimization
 // Ultimately, before security review, all 'unused' slots need to be removed
-        uint64 lastAdjustedInflation;  // Cached inflation value
+        uint96 lastAdjustedInflation;  // Cached inflation value
         // uint128 unused; //use exactly 1 slot with no wasted space.
     }
 
@@ -475,7 +475,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         }
 
         if (revenue != 0) {
-            today.revenue += uint128(revenue);
+            today.revenue += uint80(revenue);
         }
         _decPopulation(miner.share & MINER_SHARE_MASK_AMOUNT);
     }
@@ -501,7 +501,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             revert EUnauthorized();
         }
 
-        today.revenue += uint128(rev);
+        today.revenue += uint80(rev);
     }
 
 
@@ -525,9 +525,9 @@ contract Calendar is GeniusCore, WeightedByShares {
 
         // TODO -- review this
         today = TodayStorage({
-            revenue: uint128((STAGING + today.daySummaries)),
+            revenue: uint80((STAGING + today.daySummaries)),
             premium: uint32(0),
-            daySummaries: uint32((STAGING + today.daySummaries)),
+            daySummaries: uint24((STAGING + today.daySummaries)),
             lastAdjustedInflation: 0
         });
 
@@ -564,9 +564,9 @@ contract Calendar is GeniusCore, WeightedByShares {
         } while(i <= STAGING + today.daySummaries);
 
         today = TodayStorage({
-            revenue: uint128((STAGING + today.daySummaries)),
+            revenue: uint80((STAGING + today.daySummaries)),
             premium: today.premium,
-            daySummaries: uint32((STAGING + today.daySummaries)),
+            daySummaries: uint24((STAGING + today.daySummaries)),
             lastAdjustedInflation: today.lastAdjustedInflation
         });
     }
@@ -632,7 +632,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         // the Genius economy.
 // TODO: gas optimization -- is there any way to write this value without the warm
 // update?  I don't think there is, but good for another dev to review :|
-        today.revenue += uint128(dist.revenue);
+        today.revenue += uint80(dist.revenue);
     }
 
     /**
@@ -1173,7 +1173,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 
             unchecked {
                 if (packed.maxWork > 1) {
-                    today.daySummaries += uint32(packed.maxWork);
+                    today.daySummaries += uint24(packed.maxWork);
                 }
                 else {
                     ++today.daySummaries;
@@ -1186,6 +1186,7 @@ contract Calendar is GeniusCore, WeightedByShares {
     /**
      * @dev processes the do-while loop for summarizing days. After adding inflation adjustment.
      * to prevent stack-too-deep error
+     * *not the best name for a function :)*
      */
     function _processDaysLoop(
         uint256 startDay,
@@ -1419,7 +1420,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             unchecked {
                 sumPacked.maxWork = uint16(
                     packed.lastDayServed - t.daySummaries + 1);
-                t.daySummaries += uint32(
+                t.daySummaries += uint24(
                     _summarizeGeniusDay(t, sumPacked, shares).numPeriods);
             }
         }
@@ -1486,7 +1487,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         if (t.daySummaries < currentGeniusDay()) {
             unchecked {
                 t.daySummaries +=
-                    uint32(_summarizeGeniusDay(t, params, shares).numPeriods);
+                    uint24(_summarizeGeniusDay(t, params, shares).numPeriods);
             }
         }
     }
