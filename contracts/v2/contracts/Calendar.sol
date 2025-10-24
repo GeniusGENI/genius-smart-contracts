@@ -509,7 +509,7 @@ contract Calendar is GeniusCore, WeightedByShares {
 // TODO -- make another function or test where this is more complicated,
 /// that each day we add one additional amount than the previous day
     function stagePeriods() external DEVELOPMENT_ONLY {
-        uint256 STAGING = 300;
+        uint256 staging = 300;
         uint256 i = today.daySummaries + 1;
         PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
 
@@ -521,13 +521,13 @@ contract Calendar is GeniusCore, WeightedByShares {
             });
 
             unchecked{ ++i; }
-        } while(i <= STAGING + today.daySummaries);
+        } while(i <= staging + today.daySummaries);
 
         // TODO -- review this
         today = TodayStorage({
-            revenue: uint80((STAGING + today.daySummaries)),
+            revenue: uint80((staging + today.daySummaries)),
             premium: uint32(0),
-            daySummaries: uint24((STAGING + today.daySummaries)),
+            daySummaries: uint24((staging + today.daySummaries)),
             lastAdjustedInflation: 0
         });
 
@@ -550,7 +550,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             return; // No days to stage
         }
         
-        uint256 STAGING = daysToStage > availableDays ? availableDays : daysToStage;
+        uint256 staging = daysToStage > availableDays ? availableDays : daysToStage;
         uint256 i = today.daySummaries + 1;
         PerformanceStorage memory myDay = PerformanceStorage({basic: 1, advanced:1});
 
@@ -561,12 +561,12 @@ contract Calendar is GeniusCore, WeightedByShares {
             });
 
             unchecked{ ++i; }
-        } while(i <= STAGING + today.daySummaries);
+        } while(i <= staging + today.daySummaries);
 
         today = TodayStorage({
-            revenue: uint80((STAGING + today.daySummaries)),
+            revenue: uint80((staging + today.daySummaries)),
             premium: today.premium,
-            daySummaries: uint24((STAGING + today.daySummaries)),
+            daySummaries: uint24((staging + today.daySummaries)),
             lastAdjustedInflation: today.lastAdjustedInflation
         });
     }
