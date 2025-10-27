@@ -103,21 +103,21 @@ describe("Calendar", () => {
             expect(currentGenDay.gt(todayBeforeMiner.daySummaries)).to.be.true;
             
             // Capture state before miner creation
-            const lastAdjustedInflationBefore = todayBeforeMiner.lastAdjustedInflation;
-            console.log("lastAdjustedInflation before miner:", lastAdjustedInflationBefore.toString());
+            const lastDecayValueBefore = todayBeforeMiner.lastInflationDecay;
+            console.log("lastDecayValue before miner:", lastDecayValueBefore.toString());
             await createNewGeniusMiner();
         
             const todayAfter = await calendarV2.today();
             console.log("After miner creation:");
             console.log("  daySummaries:", todayAfter.daySummaries.toString());
-            console.log("  lastAdjustedInflation:", todayAfter.lastAdjustedInflation.toString());
+            console.log("  lastDecayValue:", todayAfter.lastInflationDecay.toString());
             
             // Use BigNumber comparison methods
             assert(ethers.BigNumber.from(todayAfter.daySummaries) > ethers.BigNumber.from(todayBeforeMiner.daySummaries));
             
             // Verify PHI adjustment occurred
-            expect(todayAfter.lastAdjustedInflation).to.not.equal(lastAdjustedInflationBefore);
-            expect(todayAfter.lastAdjustedInflation.gt(0)).to.be.true;
+            expect(todayAfter.lastInflationDecay).to.not.equal(lastDecayValueBefore);
+            expect(todayAfter.lastInflationDecay.gt(0)).to.be.true;
         });
     });
 
@@ -156,14 +156,14 @@ describe("Calendar", () => {
             
             let stateBeforeFirstMiner = await calendarV2.today();
             console.log("Before first miner - daySummaries:", stateBeforeFirstMiner.daySummaries.toString());
-            console.log("Before first miner - lastAdjustedInflation:", stateBeforeFirstMiner.lastAdjustedInflation.toString());
+            console.log("Before first miner - lastDecayValue:", stateBeforeFirstMiner.lastInflationDecay.toString());
 
             await createNewGeniusMiner();
         
             let stateAfterFirstMiner = await calendarV2.today();
-            console.log("After first miner - lastAdjustedInflation:", stateAfterFirstMiner.lastAdjustedInflation.toString());
+            console.log("After first miner - lastDecayValue:", stateAfterFirstMiner.lastInflationDecay.toString());
             
-            const firstAdjustedInflation = stateAfterFirstMiner.lastAdjustedInflation;
+            const firstAdjustedInflation = stateAfterFirstMiner.lastInflationDecay;
             expect(firstAdjustedInflation.gt(0)).to.be.true;
 
             const secondAdjustmentDay = 2888;
@@ -188,24 +188,24 @@ describe("Calendar", () => {
             
             let stateBeforeSecondMiner = await calendarV2.today();
             console.log("Before second miner - daySummaries:", stateBeforeSecondMiner.daySummaries.toString());
-            console.log("Before second miner - lastAdjustedInflation:", stateBeforeSecondMiner.lastAdjustedInflation.toString());
+            console.log("Before second miner - lastDecayValue:", stateBeforeSecondMiner.lastInflationDecay.toString());
             
             // Verify we're still using the first adjusted inflation
-            expect(stateBeforeSecondMiner.lastAdjustedInflation.eq(firstAdjustedInflation)).to.be.true;
+            expect(stateBeforeSecondMiner.lastInflationDecay.eq(firstAdjustedInflation)).to.be.true;
 
             await createNewGeniusMiner();
 
             let stateAfterSecondMiner = await calendarV2.today();
-            console.log("After second miner - lastAdjustedInflation:", stateAfterSecondMiner.lastAdjustedInflation.toString());
+            console.log("After second miner - lastDecayValue:", stateAfterSecondMiner.lastInflationDecay.toString());
 
-            expect(stateAfterSecondMiner.lastAdjustedInflation.gt(0)).to.be.true;
-            expect(stateAfterSecondMiner.lastAdjustedInflation.eq(firstAdjustedInflation)).to.be.false;
+            expect(stateAfterSecondMiner.lastInflationDecay.gt(0)).to.be.true;
+            expect(stateAfterSecondMiner.lastInflationDecay.eq(firstAdjustedInflation)).to.be.false;
 
             const expectedSecondAdjustment = firstAdjustedInflation.mul(PHI_NPOW_1).div(PHI_PRECISION);
             console.log("Expected second adjustment:", expectedSecondAdjustment.toString());
-            console.log("Actual second adjustment:", stateAfterSecondMiner.lastAdjustedInflation.toString());
+            console.log("Actual second adjustment:", stateAfterSecondMiner.lastInflationDecay.toString());
 
-            const difference = stateAfterSecondMiner.lastAdjustedInflation.sub(expectedSecondAdjustment).abs();
+            const difference = stateAfterSecondMiner.lastInflationDecay.sub(expectedSecondAdjustment).abs();
             expect(difference.lt(1000)).to.be.true; // Allow for small rounding differences
             
             console.log("SUCCESS: Multiple PHI adjustments triggered correctly!");
@@ -219,7 +219,7 @@ describe("Calendar", () => {
             expect(today.revenue).to.be.lte(ethers.BigNumber.from("2").pow(128).sub(1));
             expect(today.premium).to.be.lte(ethers.BigNumber.from("2").pow(32).sub(1));
             expect(today.daySummaries).to.be.lte(ethers.BigNumber.from("2").pow(32).sub(1));
-            expect(today.lastAdjustedInflation).to.be.lte(ethers.BigNumber.from("2").pow(64).sub(1));
+            expect(today.lastInflationDecay).to.be.lte(ethers.BigNumber.from("2").pow(64).sub(1));
             
             console.log("All fields fit within single storage slot");
         });

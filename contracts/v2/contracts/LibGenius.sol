@@ -685,7 +685,7 @@ uint256 constant VAULT_MAX_GENIUS_SETTLED = type(uint64).max;
 
 // Inflation adjustment constants
 uint256 constant INFLATION_DECAY_PERIOD = 1444; // Every 1444 Genius days
-uint16 constant INFLATION_DECAY_CAP = 4444;
+uint16 constant MIN_DAILY_INFLATION = 4444;
 
 // 4.444 Billion Genius (in Genito units)
 uint64 constant MINER_MAX_GENIUS = 4444000000000000000;

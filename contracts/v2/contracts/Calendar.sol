@@ -341,7 +341,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         uint24 daySummaries;
 // TODO: gas optimization
 // Ultimately, before security review, all 'unused' slots need to be removed
-        uint96 lastAdjustedInflation;  // Cached inflation value
+        uint96 lastInflationDecay;  // Cached inflation value
         // uint128 unused; //use exactly 1 slot with no wasted space.
     }
 
@@ -528,7 +528,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             revenue: uint80((staging + today.daySummaries)),
             premium: uint32(0),
             daySummaries: uint24((staging + today.daySummaries)),
-            lastAdjustedInflation: 0
+            lastInflationDecay: 0
         });
 
     }
@@ -567,7 +567,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             revenue: uint80((staging + today.daySummaries)),
             premium: today.premium,
             daySummaries: uint24((staging + today.daySummaries)),
-            lastAdjustedInflation: today.lastAdjustedInflation
+            lastInflationDecay: today.lastInflationDecay
         });
     }
 
@@ -1210,19 +1210,19 @@ contract Calendar is GeniusCore, WeightedByShares {
             
                 if (
                     localGeniusDay % INFLATION_DECAY_PERIOD == 0 && 
-                    localGeniusDay > 0
+                    localGeniusDay != 0
                 ) {
                     // Overflow not possible:
                     // max value = (2^64 - 1) * 1.618e27 --> 93.32 bits
-                    newInflation = t.lastAdjustedInflation > 0
-                        ? (t.lastAdjustedInflation * PHI_NPOW_1) / PHI_PRECISION
-                        : (newInflation * PHI_NPOW_1) / PHI_PRECISION;
+                    newInflation = t.lastInflationDecay != 0
+                        ? t.lastInflationDecay * PHI_NPOW_1 / PHI_PRECISION
+                        : newInflation * PHI_NPOW_1 / PHI_PRECISION;
 
-                    today.lastAdjustedInflation = uint64(newInflation);
+                    today.lastInflationDecay = uint64(newInflation);
                 }
 
-                if (newInflation < INFLATION_DECAY_CAP) {
-                    newInflation = INFLATION_DECAY_CAP; //4444
+                if (newInflation < MIN_DAILY_INFLATION) {
+                    newInflation = MIN_DAILY_INFLATION; //4444
                 }
             }
             
