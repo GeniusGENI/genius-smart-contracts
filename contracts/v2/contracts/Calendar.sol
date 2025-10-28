@@ -1218,11 +1218,12 @@ contract Calendar is GeniusCore, WeightedByShares {
                         ? t.lastInflationDecay * PHI_NPOW_1 / PHI_PRECISION
                         : newInflation * PHI_NPOW_1 / PHI_PRECISION;
 
-                    today.lastInflationDecay = uint64(newInflation);
-                }
+                    if (newInflation < MIN_DAILY_INFLATION) {
+                        console.log("Applying MIN_DAILY_INFLATION cap");
+                        newInflation = MIN_DAILY_INFLATION; //4444
+                    }
 
-                if (newInflation < MIN_DAILY_INFLATION) {
-                    newInflation = MIN_DAILY_INFLATION; //4444
+                    today.lastInflationDecay = uint64(newInflation);
                 }
             }
             

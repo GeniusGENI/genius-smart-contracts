@@ -224,4 +224,122 @@ describe("Calendar", () => {
             console.log("All fields fit within single storage slot");
         });
     });
+
+    describe("PHI Adjustment with MIN_DAILY_INFLATION cap test", function () {
+        let initialDaySummaries;
+        let initialGeniusDay;
+        const MIN_DAILY_INFLATION = 4444;
+        
+        beforeEach(async () => {
+            const today = await calendarV2.today();
+            initialDaySummaries = today.daySummaries;
+            initialGeniusDay = await calendarV2.getCurrentGeniusDay();
+            console.log("Initial genius day:", initialGeniusDay.toString());
+            console.log("Initial day summaries:", initialDaySummaries.toString());
+        });
+    
+        it("should cap inflation at MIN_DAILY_INFLATION when decayed value falls below threshold", async function () {
+            let currentGeniusDay = initialGeniusDay;
+            let currentDaySummaries = initialDaySummaries;
+
+            let currentInflation;
+            let adjustmentCount = 0;
+            const MAX_ADJUSTMENTS = 50;
+            
+            console.log("Starting PHI adjustment iterations to reach MIN_DAILY_INFLATION...");
+            
+            while (adjustmentCount < MAX_ADJUSTMENTS) {
+                adjustmentCount++;
+                const adjustmentDay = 1444 * adjustmentCount;
+                
+                console.log(`\n=== Adjustment ${adjustmentCount} at day ${adjustmentDay} ===`);
+
+                let daysToAdvance = adjustmentDay + 1 - currentGeniusDay;
+                
+                if (daysToAdvance > 0) {
+                    await addDays(daysToAdvance);
+                }
+                
+                currentGeniusDay = await calendarV2.getCurrentGeniusDay();
+                console.log("After time advance - currentGeniusDay:", currentGeniusDay.toString());
+
+                const targetDay = adjustmentDay - 1;
+                let daysToStage = targetDay - currentDaySummaries;
+                
+                if (daysToStage > 0) {
+                    await calendarV2.connect(minerOwner).stageDays(daysToStage);
+                }
+                
+                let stateBeforeMiner = await calendarV2.today();
+                console.log("Before miner - daySummaries:", stateBeforeMiner.daySummaries.toString());
+                console.log("Before miner - lastDecayValue:", stateBeforeMiner.lastInflationDecay.toString());
+    
+                await createNewGeniusMiner();
+            
+                let stateAfterMiner = await calendarV2.today();
+                const newInflation = stateAfterMiner.lastInflationDecay;
+                console.log("After miner - lastDecayValue:", newInflation.toString());
+
+                if (adjustmentCount === 1) {
+                    currentInflation = newInflation;
+                    expect(newInflation.gt(0)).to.be.true;
+                } else {
+                    // For subsequent adjustments, verify the decay pattern
+                    const expectedInflation = currentInflation.mul(PHI_NPOW_1).div(PHI_PRECISION);
+                    console.log("Expected inflation:", expectedInflation.toString());
+                    console.log("Actual inflation:", newInflation.toString());
+    
+                    const difference = newInflation.sub(expectedInflation).abs();
+                    expect(difference.lt(1000)).to.be.true; // Allow for small rounding differences
+                    
+                    currentInflation = newInflation;
+                }
+                
+                // Check if we've reached the MIN_DAILY_INFLATION cap
+                if (newInflation.lte(MIN_DAILY_INFLATION)) {
+                    console.log(`REACHED MIN_DAILY_INFLATION CAP at adjustment ${adjustmentCount}`);
+                    console.log("Capped inflation:", newInflation.toString());
+                    console.log("MIN_DAILY_INFLATION:", MIN_DAILY_INFLATION.toString());
+                    
+                    // Verify the inflation is exactly at the cap
+                    expect(newInflation.eq(MIN_DAILY_INFLATION)).to.be.true;
+                    
+                    // Test that one more adjustment maintains the cap
+                    console.log("\n=== Testing cap persistence ===");
+                    
+                    const nextAdjustmentDay = 1444 * (adjustmentCount + 1);
+                    currentGeniusDay = await calendarV2.getCurrentGeniusDay();
+                    currentDaySummaries = stateAfterMiner.daySummaries;
+                    
+                    daysToAdvance = nextAdjustmentDay + 1 - currentGeniusDay;
+                    if (daysToAdvance > 0) {
+                        await addDays(daysToAdvance);
+                    }
+                    
+                    const nextTargetDay = nextAdjustmentDay - 1;
+                    daysToStage = nextTargetDay - currentDaySummaries;
+                    if (daysToStage > 0) {
+                        await calendarV2.connect(minerOwner).stageDays(daysToStage);
+                    }
+                    
+                    await createNewGeniusMiner();
+                    
+                    let stateAfterNextAdjustment = await calendarV2.today();
+                    console.log("After next adjustment - inflation:", stateAfterNextAdjustment.lastInflationDecay.toString());
+                    
+                    // Should still be at the cap
+                    expect(stateAfterNextAdjustment.lastInflationDecay.eq(MIN_DAILY_INFLATION)).to.be.true;
+                    
+                    console.log("SUCCESS: MIN_DAILY_INFLATION cap works correctly!");
+                    return;
+                }
+                
+                // Update for next iteration
+                currentDaySummaries = stateAfterMiner.daySummaries;
+            }
+    
+            // If we never hit the cap
+            throw new Error(`Did not reach MIN_DAILY_INFLATION cap within ${MAX_ADJUSTMENTS} adjustments. Current inflation: ${currentInflation.toString()}, MIN_DAILY_INFLATION: ${MIN_DAILY_INFLATION.toString()}`);
+        });
+    });
 });
