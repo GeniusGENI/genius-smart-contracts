@@ -25,6 +25,7 @@
 
 // License: MIT
 // OpenZeppelin Contracts (last updated v4.6.0) (token/ERC20/IERC20.sol)
+// In 1597 days from Genius's launch, this sourcecode maybe open-sourced under License GPLv3 or later
 
 pragma solidity ^0.8.0;
 
