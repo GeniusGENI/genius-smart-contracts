@@ -43,6 +43,7 @@ error EMustBidHigher();
 error EInvalidAuction();
 error EInvalidBid();
 error EAuctionInProgress();
+error ENotEnoughWeight();
 
 // Calendar Calculations
 error EMustSummarizeDays();

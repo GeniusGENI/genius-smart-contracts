@@ -45,8 +45,6 @@ import "./Core.sol";
  *
  ******************************************************************************/
 
-error NotEnoughWeight();
-
 contract Auctions is GeniusCore {
 
     constructor() {
@@ -360,8 +358,8 @@ contract Auctions is GeniusCore {
 
         uint80 shares = uint80(m.share & 0xFFFFFFFFFFFFFFFFFFFF);
         uint256 weight = _v2calendar.shareWeight(uint256(shares));
-        if(weight < 500) {
-            revert NotEnoughWeight();
+        if (weight < 500) {
+            revert ENotEnoughWeight();
         }
         
         MinerAuctionStorage memory auction;

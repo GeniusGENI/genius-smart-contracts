@@ -471,13 +471,13 @@ contract CollateralAuctions is GeniusCore {
             }
         }
 
-        uint256 step = PHI_PRECISION / (PHI * 1000);
-        uint256 minBid = (auction.highestBid * (PHI_PRECISION + step) + (PHI_PRECISION - 1)) / PHI_PRECISION;
+        uint256 minBid = auction.highestBid
+            * (PHI_PRECISION + PHI_NPOW_1 / 1000)
+            / PHI_PRECISION;
 
         if (_bid < minBid) {
-        revert EMustBidHigher();
+            revert EMustBidHigher();
         }
-
 
         // STEP 3: update the auction's highest bid(der)
         // if (_bid > auction.highestBid) {

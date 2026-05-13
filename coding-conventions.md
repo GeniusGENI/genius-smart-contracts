@@ -1,0 +1,98 @@
+# Genius Coding Conventions
+
+This file accumulates **Solidity language / coding conventions** for the GSFC project — how to write the Solidity code itself. Analogous to Python's PEP 8: language idioms, gas patterns, style rules at the code-line level. For *system-level* organization rules, see `architectural-conventions.md`.
+
+Entries are added only as Robert raises them during code review.
+
+Format:
+- `#` = category
+- `##` = rule
+- Body: explanation, then **Bad** / **Good** code examples where applicable.
+
+---
+
+# Formatting
+
+## Space between a control-flow keyword and its opening parenthesis
+
+Always put a single space between a control-flow keyword (`if`, `for`, `while`, `do`, `return`, `revert`, etc.) and the `(` that follows it.
+
+**Bad:**
+```solidity
+if(weight < 500) {
+    revert ENotEnoughWeight();
+}
+```
+
+**Good:**
+```solidity
+if (weight < 500) {
+    revert ENotEnoughWeight();
+}
+```
+
+## Indent body of a brace-block one level (4 spaces) deeper than its opening line
+
+Statements inside `{ ... }` are indented exactly one level (4 spaces) past the indentation of the line that opens the block. Off-by-one indentation is a defect — it looks like the statement sits at the same scope as the opener.
+
+**Bad:**
+```solidity
+        if (_bid < minBid) {
+        revert EMustBidHigher();
+        }
+```
+
+**Good:**
+```solidity
+        if (_bid < minBid) {
+            revert EMustBidHigher();
+        }
+```
+
+## No consecutive blank lines
+
+Use a single blank line to separate logical blocks. Two or more consecutive blank lines is noise.
+
+**Bad:**
+```solidity
+        if (_bid < minBid) {
+            revert EMustBidHigher();
+        }
+
+
+        // STEP 3: update the auction's highest bid(der)
+```
+
+**Good:**
+```solidity
+        if (_bid < minBid) {
+            revert EMustBidHigher();
+        }
+
+        // STEP 3: update the auction's highest bid(der)
+```
+
+## Lines must be 80 characters or less
+
+Hard limit: every line of Solidity should fit within 80 characters. When an expression doesn't fit, break it across multiple lines for readability. The continuation lines use **normal indentation** — one additional level (4 spaces) past the start of the statement. Do not over-indent (e.g., aligning with a `(` deep in the line). Keep continuation indentation consistent.
+
+When breaking a math expression, put the binary operator (`*`, `/`, `+`, `-`) at the **start** of each continuation line so the operation being applied is visible at a glance.
+
+**Bad** — 98 chars, runs off the screen:
+```solidity
+        uint256 minBid = auction.highestBid * (PHI_PRECISION + PHI_NPOW_1 / 1000) / PHI_PRECISION;
+```
+
+**Bad** — broken but over-indented to align with `=`, which is inconsistent and hard to maintain:
+```solidity
+        uint256 minBid = auction.highestBid
+                       * (PHI_PRECISION + PHI_NPOW_1 / 1000)
+                       / PHI_PRECISION;
+```
+
+**Good** — broken with one level of continuation indent, leading operators:
+```solidity
+        uint256 minBid = auction.highestBid
+            * (PHI_PRECISION + PHI_NPOW_1 / 1000)
+            / PHI_PRECISION;
+```
