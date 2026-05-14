@@ -2,7 +2,7 @@
 
 This file accumulates **architectural conventions** for the GSFC system — how the framework is organized, where things live, where things should be located, and where they should be programmed. These conventions describe the *system as a whole*, not how individual lines of Solidity are written (that's `coding-conventions.md`).
 
-This file is independent of `/Users/testing/Downloads/genius-solidity-conventions.md` (the milestone #24 snapshot). Nothing from that file is imported here; entries below are added only as Robert raises them during code review.
+Entries below are added only as they're raised during code review.
 
 Format:
 - `#` = category
