@@ -14,17 +14,17 @@ pragma solidity 0.8.26;
  *
  ******************************************************************************/
 
-address constant V1_GENIUS_CONTRACT_AUCTIONS = 0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9;
-address constant V1_GENIUS_CONTRACT_CALENDAR = 0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9;
+address constant V1_GENIUS_CONTRACT_AUCTIONS = 0x4444445594EE5DeF125A9a30C9962dB911f24444;
+address constant V1_GENIUS_CONTRACT_CALENDAR = 0x44444489FA9588870d4e06003B516d54A2af4444;
 // Previously named "StabilityPool.sol"
-address constant V1_GENIUS_CONTRACT_MINERS = 0x0165878A594ca255338adfa4d48449f69242Eb8F;
-address constant V1_GENIUS_CONTRACT_NFT_CONTROLLER = 0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6;
+address constant V1_GENIUS_CONTRACT_MINERS = 0x4444444ffA9bD8AF854Ea4E353756b06472F4444;
+address constant V1_GENIUS_CONTRACT_NFT_CONTROLLER = 0x4444444444329C1eC1E8e5aC8903d183F91f3A3f;
 address constant V1_GENIUS_CONTRACT_NFT_001_EDITION = 0x0001196f33963B1e3A93836887a8080dF3888888;
 // TODO: remove this if it is still unused
 address constant V1_GENIUS_CONTRACT_NFT_001_PACKS = address(0);
 // Previously named "Penalty.sol"
 address constant V1_GENIUS_CONTRACT_PREMIUM = 0x44444444444FBb03DDee0cce1B8191d0A64BC5Ee;
-address constant V1_GENIUS_CONTRACT_TOKEN = 0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512;
+address constant V1_GENIUS_CONTRACT_TOKEN = 0x444444444444C1a66F394025Ac839A535246FCc8;
 address constant V1_GENIUS_CONTRACT_VAULT = 0xDCA692d433Fe291ef72c84652Af2fe04DA4B4444;
 // TODO: Going to need this...
 address constant V1_GENIUS_CONTRACT_NFT_ROYALTIES = address(0);
@@ -35,22 +35,22 @@ address constant V1_GENIUS_CONTRACT_NFT_ROYALTIES = address(0);
  *
  ******************************************************************************/
 
-address constant GENIUS_CONTRACT_AUCTIONS = 0x59b670e9fA9D0A427751Af201D676719a970857b;
-address constant GENIUS_CONTRACT_CALENDAR = 0x8464135c8F25Da09e49BC8782676a84730C318bC;
-address constant GENIUS_CONTRACT_COLLATERAL_AUCTIONS = 0x0165878A594ca255338adfa4d48449f69242Eb8F;
-address constant GENIUS_CONTRACT_GIFT_TOKEN = 0x057ef64E23666F000b34aE31332854aCBd1c8544;
+address constant GENIUS_CONTRACT_AUCTIONS = address(0);
+address constant GENIUS_CONTRACT_CALENDAR = address(0);
+address constant GENIUS_CONTRACT_COLLATERAL_AUCTIONS = address(0);
+address constant GENIUS_CONTRACT_GIFT_TOKEN = address(0);
 //address constant GENIUS_CONTRACT_COLLATERAL_AUCTION = address(0);
-address constant GENIUS_CONTRACT_LEGACY = 0x5FbDB2315678afecb367f032d93F642f64180aa3;
-address constant GENIUS_CONTRACT_MINERS = 0x0116686E2291dbd5e317F47faDBFb43B599786Ef;
-address constant GENIUS_CONTRACT_NFT_CONTROLLER = 0x7ef8E99980Da5bcEDcF7C10f41E55f759F6A174B;
+address constant GENIUS_CONTRACT_LEGACY = 0xAAC1abdb4fB7a91a0e2E036dFacC45F708ed6a39;
+address constant GENIUS_CONTRACT_MINERS = address(0);
+address constant GENIUS_CONTRACT_NFT_CONTROLLER = address(0);
 // This *only* refers to the Genius NFT First Edition (v2)
-address constant GENIUS_CONTRACT_NFT_EDITION = 0xef11D1c2aA48826D4c41e54ab82D1Ff5Ad8A64Ca;
+address constant GENIUS_CONTRACT_NFT_EDITION = address(0);
 // This is the Royalty Receiver Contract
-address constant GENIUS_CONTRACT_NFT_ROYALTIES = 0x95bD8D42f30351685e96C62EDdc0d0613bf9a87A;
-address constant GENIUS_CONTRACT_REWARDS = 0xfbfbfDdd6e35dA57b7B0F9a2C10E34Be70B3A4E9;
-address constant GENIUS_CONTRACT_TOKEN = 0x72bb9c7ffbE2Ed234e53bc64862DdA6d9fFF333b;
-address constant GENIUS_CONTRACT_TRUST = 0x6BdBb69660E6849b98e8C524d266a0005D3655F7;
-address constant GENIUS_CONTRACT_VAULT = 0xbdEd0D2bf404bdcBa897a74E6657f1f12e5C6fb6;
+address constant GENIUS_CONTRACT_NFT_ROYALTIES = address(0);
+address constant GENIUS_CONTRACT_REWARDS = address(0);
+address constant GENIUS_CONTRACT_TOKEN = address(0);
+address constant GENIUS_CONTRACT_TRUST = address(0);
+address constant GENIUS_CONTRACT_VAULT = address(0);
 
 // TODO: this will be set to the Migration contract -- remove this TODO before
 // publicizing this Genius Library source code.

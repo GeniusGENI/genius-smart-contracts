@@ -11,6 +11,8 @@ typechain
 #Hardhat files
 cache
 artifacts
+wallet.json
+old-wallet.json
 
 package-lock.json
 

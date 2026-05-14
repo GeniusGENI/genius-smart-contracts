@@ -492,8 +492,8 @@ contract CollateralAuctions is GeniusCore {
         unchecked {
             // We add 1 so that the amount received is at least 1.  Without
             // this addition, it's possible that the user receives 0 tokens.
-            // ~0.1% will go to the Collateral Vault
-            receiving = auction.highestBid * 999 / 1000 + 1;
+            // ~0.01% will go to the Collateral Vault
+            receiving = auction.highestBid * 9999 / 10000 + 1;
 
             // Keep track of the total amount of collateral that is not
             // returned to the prior bidder.  This will be transferred to
@@ -513,7 +513,7 @@ contract CollateralAuctions is GeniusCore {
             revert ETransfer(address(this), _bid);
         }
 
-        // PART B: return 99.9% of the prior bid back to the prior bidder
+        // PART B: return 99.99% of the prior bid back to the prior bidder
 // TODO: implement: if the collateral is the Native Token, handle that instead!
         if (!IERC20(auction.collateral).transfer(priorBidder, receiving)) {
             revert ETransfer(priorBidder, receiving);
@@ -718,7 +718,6 @@ contract CollateralAuctions is GeniusCore {
             collateralAuction.pop();
         }
     }
-
     /***************************************************************************
      *
      * PRIVATE FUNCTIONALITY -- Abstract Contracts ONLY!!!

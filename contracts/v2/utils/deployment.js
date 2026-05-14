@@ -101,75 +101,63 @@ const deployAllContracts = async ({verbose = false}) => {
 
   const V2_CONFIG = [
     {
-      id: 0,
       name: 'GeniusV2',
       signer: GENIUS_CONTRACT_TOKEN,
       path: 'contracts/v2/contracts/Genius.sol:Genius',
       params: [GENIUS_OA, GENIUS_OA]
     },
     {
-      id: 1,
       name: 'CalendarV2',
       signer: GENIUS_CONTRACT_CALENDAR,
       path: 'contracts/v2/contracts/Calendar.sol:Calendar'
     },
     {
-      id: 2,
       name: 'AuctionHouseV2',
       signer: GENIUS_CONTRACT_AUCTIONS,
       path: 'contracts/v2/contracts/Auctions.sol:Auctions'
     },
     {
-      id: 3,
       name: 'VaultV2',
       signer: GENIUS_CONTRACT_VAULT,
       path: 'contracts/v2/contracts/Vault.sol:Vault',
       params: [4577119893]
     },
     {
-      id: 4,
       name: 'Gift',
       signer: GENIUS_CONTRACT_GIFT_TOKEN,
       path: 'contracts/v2/contracts/Gift.sol:Gift'
     },
     {
-      id: 5,
       name: 'MinersV2',
       signer: GENIUS_CONTRACT_MINERS,
       path: 'contracts/v2/contracts/Miners.sol:Miners'
     },
     {
-      id: 6,
       name: 'GenftV2',
       signer: GENIUS_CONTRACT_NFT_CONTROLLER,
       path: 'contracts/v2/contracts/nft/Controller.sol:NftController',
     },
     {
-      id: 7,
       name: 'TrustManager',
       signer: GENIUS_TRUST_MANAGER,
       path: 'contracts/v2/contracts/TrustManager.sol:TrustManager',
     },
     {
-      id: 8,
       name: 'Rewards',
       signer: GENIUS_CONTRACT_REWARDS,
       path: 'contracts/v2/contracts/Rewards.sol:Rewards',
     },
     {
-      id: 9,
       name: 'RoyaltyReceiver',
       signer: GENIUS_CONTRACT_NFT_ROYALTIES,
       path: 'contracts/v2/contracts/nft/RoyaltyReceiver.sol:RoyaltyReceiver',
     },
     {
-      id: 11,
       name: 'CollateralAuctions',
       signer: GENIUS_CONTRACT_COLLATERAL_AUCTIONS,
       path: 'contracts/v2/contracts/CollateralAuctions.sol:CollateralAuctions',
     },
     {
-      id: 10,
       name: 'Editions',
       signer: GENIUS_CONTRACT_NFT_EDITION,
       path: 'contracts/v2/contracts/nft/Edition001-2023q3.sol:Edition001V2',
@@ -192,7 +180,6 @@ const deployAllContracts = async ({verbose = false}) => {
         GeniusV2, GenftV2, GenftV2, MinersV2, RoyaltyReceiver, 'replace me'];
     }
 
-    console.log(params);
     contract = await contract.deploy(...params);
     await contract.deployed();
     contracts[config.name] = {
