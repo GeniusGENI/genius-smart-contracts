@@ -343,6 +343,7 @@ contract Auctions is GeniusCore {
      * @param _minerKey the Miner's Key
      * @param _fetchPermit set to True if the Miner has a Trustee, otherwise the
      * call will fail.
+     * @param _genftId  GENI-for-GENI auctions require a GENI-NFT.
      */
     function offerMiner(
         uint256 _minerKey,
@@ -354,14 +355,14 @@ contract Auctions is GeniusCore {
 // Non-Reentrant probably not necessary
 
         //Discussion in comments of PR: 1069
-        LibGenius.MinerStorage memory m = _v2miners.minerStorage(msg.sender,_minerKey);
+        LibGenius.MinerStorage memory m = _v2miners.minerStorage(msg.sender, _minerKey);
+        uint256 weight = _v2calendar.shareWeight(uint256(uint80(
+            m.share & 0xFFFFFFFFFFFFFFFFFFFF)));
 
-        uint80 shares = uint80(m.share & 0xFFFFFFFFFFFFFFFFFFFF);
-        uint256 weight = _v2calendar.shareWeight(uint256(shares));
         if (weight < 500) {
             revert ENotEnoughWeight();
         }
-        
+
         MinerAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(_minerKey);
@@ -560,6 +561,7 @@ contract Auctions is GeniusCore {
     }
 
 // TODO: do we save gas by using a Packed struct for the parameters??
+// TODO: consistency - rename function to {newBid}
     function bid(uint256 index, uint256 _bid)
         external nonReentrant prohibitFirstIndex(index)
     {
