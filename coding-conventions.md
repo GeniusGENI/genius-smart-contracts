@@ -2,7 +2,7 @@
 
 This file accumulates **Solidity language / coding conventions** for the GSFC project — how to write the Solidity code itself. Analogous to Python's PEP 8: language idioms, gas patterns, style rules at the code-line level. For *system-level* organization rules, see `architectural-conventions.md`.
 
-Entries are added only as Robert raises them during code review.
+Entries are added only as they're raised during code review.
 
 Format:
 - `#` = category
