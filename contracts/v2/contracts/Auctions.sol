@@ -394,8 +394,6 @@ contract Auctions is GeniusCore {
         
         _v2nftController.burnGenft(msg.sender, _genftId);
 
-        _v2nftController.burnGenft(msg.sender, _genftId);
-
         emit MinerAuctionOffered(msg.sender, auction.minerKey);
     }
     /**
