@@ -475,14 +475,15 @@ contract CollateralAuctions is GeniusCore {
         // (2^104-1) * (2^90-1) + (2^90-1) = 194 bits
         uint256 minBid;
         unchecked {
-            minBid = auction.highestBid * AUCTION_MIN_INC_MULTIPLE / PHI_PRECISION;
+            minBid = auction.highestBid
+                * AUCTION_MIN_INC_MULTIPLE___PHI_PRECISION
+                / PHI_PRECISION;
         }
 
         if (_bid < minBid) {
-            unchecked {
-                _bid = minBid;
-            }
+            revert EMustBidHigher();
         }
+
         // STEP 3: update the auction's highest bid(der)
 // TODO: with all of these variables that we are reading... caching is probably
 // a good idea versus reading packed variables :(

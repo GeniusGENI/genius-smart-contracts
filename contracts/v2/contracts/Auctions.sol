@@ -343,6 +343,7 @@ contract Auctions is GeniusCore {
      * @param _minerKey the Miner's Key
      * @param _fetchPermit set to True if the Miner has a Trustee, otherwise the
      * call will fail.
+     * @param _genftId  GENI-for-GENI auctions require a GENI-NFT.
      */
     function offerMiner(
         uint256 _minerKey,
@@ -352,6 +353,16 @@ contract Auctions is GeniusCore {
 // TODO: pack parameters?
 // TODO: gas optimization
 // Non-Reentrant probably not necessary
+
+        //Discussion in comments of PR: 1069
+        LibGenius.MinerStorage memory m = _v2miners.minerStorage(msg.sender, _minerKey);
+        uint256 weight = _v2calendar.shareWeight(uint256(uint80(
+            m.share & 0xFFFFFFFFFFFFFFFFFFFF)));
+
+        if (weight < 500) {
+            revert ENotEnoughWeight();
+        }
+
         MinerAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(_minerKey);
@@ -581,7 +592,9 @@ contract Auctions is GeniusCore {
         // (2^80-1) * (2^90-1) + (2^90-1) = 170 bits  
         uint256 minBid;
         unchecked {
-            minBid = auction.highestBid * AUCTION_MIN_INC_MULTIPLE / PHI_PRECISION;
+            minBid = auction.highestBid
+                * AUCTION_MIN_INC_MULTIPLE___PHI_PRECISION
+                / PHI_PRECISION;
         }
 
         // STEP 2A: if someone placed the maximum possible bid, then allow them

@@ -1,0 +1,4 @@
+# Map historical email addresses to Robert's current noreply identity.
+# Format: <preferred-name> <preferred-email> <commit-email-to-replace>
+# Anything matching the right-hand email gets displayed as the left-hand identity.
+Robert Genito <robertgenito@users.noreply.github.com> <r@geni.to>

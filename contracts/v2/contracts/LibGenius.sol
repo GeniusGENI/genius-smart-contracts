@@ -43,6 +43,7 @@ error EMustBidHigher();
 error EInvalidAuction();
 error EInvalidBid();
 error EAuctionInProgress();
+error ENotEnoughWeight();
 
 // Calendar Calculations
 error EMustSummarizeDays();
@@ -179,7 +180,6 @@ error EClaimDoesNotExist();
 error EAlreadyClaimed();
 error EClaimNotReady();
 error EClaimExpired();
-error ENotEnoughWeight();
 
 //error ESaltIsZero();
 //error EEditionAddress();
@@ -672,7 +672,8 @@ uint256 constant PHI_PRECISION_4444 = PHI_PRECISION * 4444;
 uint256 constant PHI_PRECISION_PLUS_PHI_NPOW_3 = PHI_PRECISION + PHI_NPOW_3;
 uint256 constant PHI_17_EXTRA_DECIMALS = PHI * 10**17;
 
-uint256 constant AUCTION_MIN_INC_MULTIPLE = PHI_PRECISION + PHI_NPOW_1 / 1000;
+uint256 constant AUCTION_MIN_INC_MULTIPLE___PHI_PRECISION
+    = PHI_PRECISION + PHI_NPOW_1 / 1000;
 
 /**
  * @dev Constants regarding Miners
