@@ -102,3 +102,27 @@ uint256 result = _ceiling(
     PHI_PRECISION
 );
 ```
+
+## All math must declare its overflow stance
+
+Every arithmetic statement (`+`, `-`, `*`, `/`, `%`, `**`) that produces or assigns a value must be preceded by a comment declaring one of two stances:
+
+1. **`// overflow not possible`** followed by a bit-budget proof showing the result fits in the destination type.
+2. **`// overflow allowed by design: <reason>`** when wrap-around or truncation is intentional.
+
+The stance applies whether or not the math is wrapped in `unchecked { ... }`. Inside `unchecked`, the stance is the justification for dropping the compiler's safety net; outside, it's documentation for reviewers.
+
+**Example** (`CollateralAuctions.sol :: newBid`):
+
+```solidity
+// overflow not possible
+// (2^104-1) * (2^90-1) + (2^90-1) = 194 bits
+uint256 minBid;
+unchecked {
+    minBid = auction.highestBid
+        * AUCTION_MIN_INC_MULTIPLE___PHI_PRECISION
+        / PHI_PRECISION;
+}
+```
+
+**Why:** Math is the most failure-prone code in a financial contract — the easiest to misread and the most expensive to get wrong. Forcing the author to write the proof or the design intent inline answers the question before the bug ships. A reviewer who can't audit the stance from the diff can't audit the math.

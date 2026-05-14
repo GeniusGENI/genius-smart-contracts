@@ -96,3 +96,26 @@ When breaking a math expression, put the binary operator (`*`, `/`, `+`, `-`) at
             * (PHI_PRECISION + PHI_NPOW_1 / 1000)
             / PHI_PRECISION;
 ```
+
+---
+
+# Naming
+
+## Constants scaled by a precision factor name that factor with three underscores
+
+When a Solidity constant is stored pre-scaled by a precision factor (so its on-chain value is `value * SOMETHING_PRECISION`), the name must end with three underscores followed by the precision constant's name. The triple underscore makes the precision marker visually distinct from the rest of the identifier, so readers know at a glance that the constant is upscaled.
+
+**Bad:**
+```solidity
+uint256 constant AUCTION_MIN_INC_MULTIPLE = PHI_PRECISION + PHI_NPOW_1 / 1000;
+```
+
+The reader can't tell from the name that this number is stored in `PHI_PRECISION` units.
+
+**Good:**
+```solidity
+uint256 constant AUCTION_MIN_INC_MULTIPLE___PHI_PRECISION
+    = PHI_PRECISION + PHI_NPOW_1 / 1000;
+```
+
+The `___PHI_PRECISION` suffix tells the reader: this constant is scaled by `PHI_PRECISION`; divide by `PHI_PRECISION` to get the human-readable value.
