@@ -97,6 +97,29 @@ When breaking a math expression, put the binary operator (`*`, `/`, `+`, `-`) at
             / PHI_PRECISION;
 ```
 
+## Every file must end with a newline character
+
+Source files must terminate with a `\n` byte. Many tools (POSIX text utilities, diff viewers, lint rules) treat the absence of a final newline as a defect; GitHub's diff view explicitly flags it with a `⊖` marker on the last line. A file without a trailing newline also breaks `cat`-concatenation and corrupts line counts reported by tools like `wc -l`.
+
+This applies to **every** text file in the repo — Solidity, JavaScript, JSON, Markdown, shell scripts, configs.
+
+**Bad** — file ends with the last line of code and no newline byte:
+```
+        )).to.emit(editionContractV2, "TransferSingle");
+      });
+  });
+});⏎  ← no trailing \n
+```
+
+**Good** — final line is followed by a single `\n`:
+```
+        )).to.emit(editionContractV2, "TransferSingle");
+      });
+  });
+});
+⏎  ← trailing \n present
+```
+
 ---
 
 # Naming
