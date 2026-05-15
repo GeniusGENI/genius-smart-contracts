@@ -408,8 +408,8 @@ interface IMinersAccess is IMinersPublic {
     );
 
     function ownerCappedDistGenius(
-        uint256 amount, 
-        address owner, 
+        uint256 amount,
+        address owner,
         uint256 minerKey
     ) external returns (OwnerCappedDistGenius memory dist);
 

@@ -677,6 +677,58 @@ contract Auctions is GeniusCore {
      *        treasury account to this function.  If
      * @param mintNft will attempt to mint a Genius NFT if this is true.
      */
+    /**
+     * @notice Settles an ended auction.  Distributes the highest bid
+     * into owner / treasury / revenue / exile portions per the
+     * weight-scaled rule, removes the auction from storage, and (if
+     * the caller is not the original owner) optionally mints a GENFT
+     * to the caller as an incentive.  Triggers the actual ownership
+     * transfer of the underlying miner via
+     * `_v2genius.handleAuctionDistribution`.
+     *
+     * @dev Authorization is time-windowed:
+     *   - During the first 24 hours after `auction.endingOn`, ONLY
+     *     `auction.highestBidder` may call.  Reason (per spec): the
+     *     winner gets exclusive access in this window so they can
+     *     specify Trustees on the new miner atomically with the
+     *     transfer (see TODO comments in body and reminders.md --
+     *     trustee setup is not yet wired through this function).
+     *   - After 24 hours, anyone may call.  The public's incentive:
+     *     if `mintNft == true` AND msg.sender is not the original
+     *     owner, the contract mints them a GENFT (chances =
+     *     PHI_NPOW_5, weight = auction.highestBid).
+     *
+     * earlyCollect branch:
+     *   If `auction.earlyCollect == 1` (the owner already called
+     *   `earlyLiquidity()`), the owner's portion was paid out
+     *   already.  In that case only the *difference* between the
+     *   final distribution and the snapshot is routed to treasury /
+     *   revenue / exile, and `earlyCollectBid[owner][key]` is cleared.
+     *
+     * Distribution math is delegated to
+     * `_v2miners.ownerCappedDistGenius()`, which scales by economy
+     * weight (spec's NEW RULE: longer commitments = harsher penalty;
+     * shorter commitments = less penalty).
+     *
+     * Reverts:
+     *   - `EInvalidAuction` if the auction does not exist or was
+     *     removed.
+     *   - `EAuctionInProgress` if the auction has not ended yet.
+     *   - `EUnauthorized` if caller is not the highest bidder during
+     *     the first 24 hours after the auction end.
+     *
+     * @param index the auction's storage index.
+     * @param ruAccess  Transfer Option 1 -- set the Registered User
+     * for the new miner (not yet wired -- see reminders.md).
+     * @param acct      Transfer Option 1 helper -- account address.
+     * @param beneficiary  Transfer Option 2 -- Rewards Beneficiary
+     * (not yet wired -- see reminders.md).
+     * @param treasury  Treasury address (slated for removal -- see
+     * inline TODO).
+     * @param mintNft if true and caller is not the original owner,
+     * mint a GENFT to msg.sender (public-caller incentive after the
+     * 24-hour window).
+     */
 // TODO: change parameters to be Packed if the gas is better.  Must submit a report
 // on gas usage and A/B testing.
 //
@@ -844,9 +896,56 @@ contract Auctions is GeniusCore {
     }
 
     /**
-     * @dev allows miner owner to claim their liquidity early on by bearing the extra gas
-     * for changes in earlyCollectBid mapping and additional dist calculations in transfer
-     * function.
+     * @notice (Spec's "claimNow")  Lets the miner's owner collect
+     * their GENI share of the current highest bid immediately, ahead
+     * of the actual `transfer` call.  Cost: burns one GENFT from the
+     * caller.  Only the miner's owner may call.
+     *
+     * @dev Snapshots `auction.highestBid` into
+     * `earlyCollectBid[owner][key]` and flips `auction.earlyCollect`
+     * to 1 so `transfer()` can later compute the *difference* in
+     * distribution and route treasury / revenue / exile portions
+     * accordingly.  Spec rule: "the remaining tokens will be exiled
+     * once `transfer` is called".
+     *
+     * Sequence:
+     *   1. Compute `dist = ownerCappedDistGenius(highestBid, owner,
+     *      key)`.
+     *   2. Record `earlyCollectBid[owner][key] = highestBid`.
+     *   3. Set `auction.earlyCollect = 1`.
+     *   4. Burn 1 GENFT from msg.sender (cost of feature).
+     *   5. Call `handleAuctionDistribution` with
+     *      `ownerAmount = dist.owner` and all other amounts at 0
+     *      (only the owner is paid now).
+     *
+     * Accounting (per call, GENI side):
+     *
+     *   Debits:
+     *     auction.owner (normal)         = dist.owner
+     *         early payment to miner owner
+     *
+     *   Credits:
+     *     Auctions contract (normal)     = dist.owner
+     *         paid out from contract balance
+     *
+     *   Debits = credits = dist.owner; call balances.
+     *
+     *   Treasury / revenue / exile movements do NOT happen now --
+     *   they are deferred to `transfer()`, which on seeing
+     *   `auction.earlyCollect == 1` will distribute the *difference*
+     *   between the final dist and the snapshot dist into the
+     *   appropriate buckets.
+     *
+     * Reverts:
+     *   - `EInvalidAuction` if the auction at `index` is not
+     *     initialized or was removed.
+     *   - `EUnauthorized` if msg.sender is not the miner's owner.
+     *   - `Auctions__OwnerAlreadyClaimed` if the owner already
+     *     called `earlyLiquidity` for this auction.
+     *
+     * @param index the auction's storage index.
+     * @param genftId the GENFT id to burn as the cost of using this
+     * feature.
      */
     function earlyLiquidity(
         uint256 index, 
@@ -867,7 +966,7 @@ contract Auctions is GeniusCore {
         }
 
         OwnerCappedDistGenius memory dist = _v2miners.ownerCappedDistGenius(
-            auction.highestBid, 
+            auction.highestBid,
             auction.owner,
             auction.minerKey
         );

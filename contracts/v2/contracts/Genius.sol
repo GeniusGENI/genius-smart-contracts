@@ -1740,9 +1740,9 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         LibGenius.PackedDistributionParams calldata params
     ) external returns (uint24 nextMinerKey){
         if (
-            msg.sender != GENIUS_CONTRACT_MINERS && 
+            msg.sender != GENIUS_CONTRACT_MINERS &&
             msg.sender != GENIUS_CONTRACT_AUCTIONS
-           ) {
+        ) {
             revert EUnauthorized();
         }
 
