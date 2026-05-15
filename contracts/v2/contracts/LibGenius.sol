@@ -300,6 +300,18 @@ interface IGeniusPublic is IERC1618 {
 // need the oaBeneficiary function; however, that will need to be researched, first.
 
     function phase3() external view returns(bool);
+
+    function auctionFirstBid(
+        address bidder,
+        uint256 _bid
+    ) external;
+
+    function auctionNewBid(
+        address previousBidder,
+        uint256 previousBid,
+        address bidder,
+        uint256 newBid
+    ) external;
 }
 
 // TODO: for all Public interfaces, define them in separate files!  Also document the ones that are

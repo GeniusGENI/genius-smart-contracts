@@ -2031,6 +2031,107 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
 // TODO: make an EXTERNAL batch function for merchant use
 
+    /**
+     * @notice Auctions-contract helper.  Records the first bid on a
+     * Miner auction by transferring the full bid amount from the
+     * bidder into the calling auction contract (where it is custodied
+     * until settlement) and exiling the per-bid premium.  Only
+     * callable by the Auctions or CollateralAuctions contract.
+     *
+     * @dev Replaces two cross-contract calls (transfer + exile) with
+     * one privileged call.  Same per-function-gated pattern that
+     * supersedes the generic {batch} helper.
+     *
+     * Accounting (per call):
+     *
+     *   Debits:
+     *     msg.sender (normal)  = _bid * 9999 / 10000 + 1
+     *         bid receipt
+     *     exiled supply        = _bid - _bid * 9999 / 10000 - 1
+     *         premium
+     *
+     *   Credits:
+     *     bidder (normal)      = _bid
+     *         bid placement
+     *
+     *   Debits = credits = _bid; call balances.
+     *
+     * @param bidder the address placing the first bid; funds debited
+     * from this address.
+     * @param _bid the gross bid amount in atomic units of GENI.
+     */
+    function auctionFirstBid(
+        address bidder,
+        uint256 _bid
+    ) external nonReentrant {
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS &&
+            msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS) {
+            revert EUnauthorized();
+        }
+        uint256 receiving;
+        unchecked {
+            receiving = _bid * 9999 / 10000;
+        }
+        // we are now transferring instead of exiling for easy bookeeping
+        _transfer(bidder, msg.sender, _bid);
+        _exile(msg.sender, _bid - receiving - 1);
+    }
+
+    /**
+     * @notice Auctions-contract helper.  Handles a non-first bid:
+     * refunds 99.99% + 1 of the previous bidder's stake, transfers
+     * the new bid in from the new bidder, and exiles the per-bid
+     * premium on the new bid.  Only callable by the Auctions or
+     * CollateralAuctions contract.
+     *
+     * @dev Three logical movements (refund, deposit, premium) collapse
+     * into one privileged call here.  Same rationale as
+     * {auctionFirstBid}.
+     *
+     * Accounting (per call):
+     *
+     *   Debits:
+     *     previousBidder (normal)  = previousBid * 9999 / 10000 + 1
+     *         refund
+     *     msg.sender (normal)      = newBid
+     *         bid receipt
+     *     exiled supply            = newBid - newBid * 9999 / 10000 - 1
+     *         premium
+     *
+     *   Credits:
+     *     msg.sender (normal)      = previousBid * 9999 / 10000 + 1
+     *         refund out
+     *     msg.sender (normal)      = newBid - newBid * 9999 / 10000 - 1
+     *         premium out
+     *     bidder (normal)          = newBid
+     *         bid placement
+     *
+     *   Debits = credits; call balances.
+     *
+     * @param previousBidder address that held the prior highest bid.
+     * @param previousBid the prior highest bid amount, atomic units.
+     * @param bidder the new highest bidder; funds debited from here.
+     * @param newBid the new bid amount, atomic units.
+     */
+    function auctionNewBid(
+        address previousBidder,
+        uint256 previousBid,
+        address bidder,
+        uint256 newBid
+    ) external nonReentrant {
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS &&
+            msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS) {
+            revert EUnauthorized();
+        }
+        uint256 receiving;
+        unchecked {
+            receiving = newBid * 9999 / 10000;
+        }
+        _transfer(msg.sender, previousBidder, previousBid * 9999 / 10000 + 1);
+        _transfer(bidder, msg.sender, newBid);
+        _exile(msg.sender, newBid - receiving - 1);
+    }
+
 // TODO: gas optimization: make a separate function that does not update the
 // exiled supply.  Only the SINGLE DAY SUMMARY functions need to do this, and
 // the other functions can simply {_admin}.
