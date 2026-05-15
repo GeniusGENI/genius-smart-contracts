@@ -19,6 +19,7 @@ describe("Auction", function () {
     newBidder,
     latestBidder,
     lowestMinerId;
+  const MINER_SHARE_MASK_AMOUNT = ethers.BigNumber.from("0x7ffffffffffffffffffff");
 
   before(async function () {
     // deploy all contracts
@@ -615,6 +616,18 @@ describe("Auction", function () {
       const newBidTx = await auctionsV2.connect(newBidder).newBid(auctionIndex, newBid);
       await newBidTx.wait();
 
+      // Set balance for the auction contract
+      await network.provider.send("hardhat_setBalance", [
+        auctionsV2.address,
+        "0xDE0B6B3A7640000"
+      ]);
+
+      // Impersonate the auction contract
+      await hre.network.provider.request({
+        method: "hardhat_impersonateAccount",
+        params: [auctionsV2.address]
+      });
+
       // const auction = await auctionsV2.auctionStorage(auctionIndex);
       // console.log("Auction: ", auction);
     });
@@ -696,8 +709,29 @@ describe("Auction", function () {
 
         // Verify auction state
         const auction = await auctionsV2.auctionStorage(1);
+        const miner = await minersV2.minerStorage(minerOwner.address, auction.minerKey);
+        const minerShare = miner.share.and(MINER_SHARE_MASK_AMOUNT);
+        const weight = await calendarV2.callStatic.shareWeight(minerShare);
         const highestBid = auction.highestBid;
-        const dist = await auctionsV2._ownerCappedDistGenius(highestBid); // Make this public in the contract
+
+        const auctionSigner = await ethers.getSigner(auctionsV2.address);
+        // Connect to the MinersV2 contract with the impersonated signer
+        const minersContractWithImpersonatedSigner = minersV2.connect(auctionSigner);
+
+        // Call the function
+        const dist = await minersContractWithImpersonatedSigner.callStatic.ownerCappedDistGenius(
+          highestBid, 
+          auction.owner, 
+          auction.minerKey
+        );
+
+        // Stop impersonation
+        await hre.network.provider.request({
+          method: "hardhat_stopImpersonatingAccount",
+          params: [auctionsV2.address]
+        });
+
+        // Continue with the rest of your test...
         const expectedClaimedAmount = dist.owner;
 
         // Verify earlyCollect slot was updated
@@ -720,9 +754,9 @@ describe("Auction", function () {
           }
         });
 
-        // Calculate total distributed amount (owner + treasury)
-        const totalDistributed = dist.owner.add(dist.treasury);
-        const netExileChange = dist.revenue.sub(totalDistributed);
+        // // Calculate total distributed amount (owner + treasury)
+        // const totalDistributed = dist.owner.add(dist.treasury);
+        // const netExileChange = dist.revenue.sub(totalDistributed);
 
         // Verify supply changes
         const finalSupply = await geniusV2.supply();
@@ -787,8 +821,28 @@ describe("Auction", function () {
           const earlyBid = await auctionsV2.earlyCollectBid(minerOwner.address, minerKey);
           console.log("Stored early bid:", earlyBid.toString());
 
+          const initialMiner = await minersV2.minerStorage(minerOwner.address, minerKey);
+          const initialMaskedShare = initialMiner.share.and(MINER_SHARE_MASK_AMOUNT);
+          const initialWeight = await calendarV2.callStatic.shareWeight(initialMaskedShare);
+
           // Calculate early distribution from bid
-          const earlyDist = await auctionsV2._ownerCappedDistGenius(earlyBid);
+          const auctionSigner = await ethers.getSigner(auctionsV2.address);
+          // Connect to the MinersV2 contract with the impersonated signer
+          const minersContractWithImpersonatedSigner = minersV2.connect(auctionSigner);
+  
+          // Call the function
+          const earlyDist = await minersContractWithImpersonatedSigner.callStatic.ownerCappedDistGenius(
+            earlyBid, 
+            minerOwner.address, 
+            minerKey
+          );
+  
+          // Stop impersonation
+          await hre.network.provider.request({
+            method: "hardhat_stopImpersonatingAccount",
+            params: [auctionsV2.address]
+          });
+
           console.log("Early distribution:");
           console.log("  owner:", earlyDist.owner.toString());
           console.log("  treasury:", earlyDist.treasury.toString());
@@ -869,9 +923,23 @@ describe("Auction", function () {
           console.log("Post-transfer supply - exiled:", postTransferSupply.exiled.toString());
           console.log("Post-transfer supply - normal:", postTransferSupply.normal.toString());
 
+          const miner = await minersV2.minerStorage(minerOwner.address, minerKey);
+          const maskedShare = miner.share.and(MINER_SHARE_MASK_AMOUNT);
+          const weight = await calendarV2.callStatic.shareWeight(maskedShare);
+
           // Get final distribution
           console.log("\n--- Distribution Calculations ---");
-          const finalDist = await auctionsV2._ownerCappedDistGenius(newBid);
+          const finalDist = await minersContractWithImpersonatedSigner.callStatic.ownerCappedDistGenius(
+            newBid, 
+            minerOwner.address, 
+            minerKey
+          );
+  
+          // Stop impersonation
+          await hre.network.provider.request({
+            method: "hardhat_stopImpersonatingAccount",
+            params: [auctionsV2.address]
+          });
           console.log("Final distribution:");
           console.log("  owner:", finalDist.owner.toString());
           console.log("  treasury:", finalDist.treasury.toString());
@@ -1139,6 +1207,341 @@ describe("Auction", function () {
         expect(auctionAfter.highestBidder).to.equal(newBidder.address);
         expect(auctionAfter.highestBid).to.equal(newBid);
         expect(auctionAfter.totalBids).to.equal(2);
+      });
+    });
+  });
+
+  describe("transfer function new specs", function () {
+    const auctionIndex = 1;
+    let auction;
+
+    async function createMinerWithShare(owner, shareAmount) {
+      const params = {
+        token: geniusV2.address,
+        amount: shareAmount,
+        beneficiary: ethers.constants.AddressZero,
+        flags: 0,
+        promiseDays: 100,
+        unused1: 0,
+        coAccess: ethers.constants.AddressZero,
+      };
+    
+      const meta = {
+        owner: await owner.getAddress(),
+        credit: 0,
+      };
+
+      const tx = await minersV2.connect(owner).newGeniusMiner(
+        params,
+        meta,
+        ethers.constants.HashZero
+      );
+      const receipt = await tx.wait();
+
+      const event = receipt.events.find(e => e.event === "MinerNew");
+      return event.args.key;
+    }
+
+    beforeEach(async () => {
+      try {
+        const tx = await editionContractV2.connect(minerOwner).freeMint(minerOwner.address, nftId, 3);
+        await tx.wait();
+        console.log(`freeMint successful: ${minerOwner.address} minted 3 NFTs of ID ${nftId}`);
+      } 
+      catch (err) {
+        console.error('freeMint failed:', err);
+      }
+  
+      await geniusV2.connect(minerOwner).mintFree();
+      await geniusV2.connect(bidder).mintFree();
+      await geniusV2.connect(newBidder).mintFree();
+      await geniusV2.connect(latestBidder).mintFree();
+  
+      // Create the miners
+      console.log("Creating 100 miners...");
+  
+      //creating 100 miners
+      for (let i = 0; i < 100; i++) {
+        const params = {
+          token: geniusV2.address, // Using GENI token
+          amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
+          beneficiary: ethers.constants.AddressZero,
+          flags: 0,
+          promiseDays: 100,
+          unused1: 0,
+          coAccess: ethers.constants.AddressZero,
+        };
+  
+        const meta = {
+          owner: minerOwner.address,
+          credit: 0,
+        };
+  
+        try {
+          const tx = await minersV2
+            .connect(minerOwner)
+            .newGeniusMiner(params, meta, ethers.constants.HashZero);
+          await tx.wait();
+        } 
+        catch (err) {
+          console.error(`Failed to create miner ${i + 1}:`, err);
+          break;
+        }
+      }
+  
+      console.log("Miners created successfuly!!");
+  
+      await addDays(10);
+
+      const tx = await auctionsV2.connect(minerOwner).offerMiner(
+        1,  // minerKey at first index.
+        0,  //fetch permit
+        1   // GenftId
+      );
+      await tx.wait();
+
+      const bidAmount = (await auctionsV2.auctionStorage(auctionIndex)).highestBid;
+
+      const firstBidApproveTx = await geniusV2.connect(bidder).approve(auctionsV2.address, bidAmount);
+      await firstBidApproveTx.wait();
+      const bidTx = await auctionsV2.connect(bidder).firstBid(auctionIndex, bidAmount);
+      await bidTx.wait();
+
+      auction = await auctionsV2.auctionStorage(auctionIndex);
+      
+      const newBid = auction.highestBid.mul(2);
+      const newBidApproveTx = await geniusV2.connect(newBidder).approve(auctionsV2.address, newBid);
+      await newBidApproveTx.wait();
+      const newBidTx = await auctionsV2.connect(newBidder).newBid(auctionIndex, newBid);
+      await newBidTx.wait();
+    });
+
+    describe("access control", function () {
+      it("Should only allow the highestBidder to call the transfer function", async () => {
+        const currentBlock = await ethers.provider.getBlock("latest");
+        const timeToEnd = auction.endingOn - currentBlock.timestamp + 1;
+        
+        await ethers.provider.send("evm_increaseTime", [timeToEnd]);
+        await ethers.provider.send("evm_mine", []);
+        
+        const newBlock = await ethers.provider.getBlock("latest");
+        console.log(`Auction ended at: ${auction.endingOn}`);
+        console.log(`Current time: ${newBlock.timestamp}`);
+        console.log(`Time difference: ${newBlock.timestamp - auction.endingOn} seconds`);
+        
+        await expect(
+          auctionsV2.connect(minerOwner).transfer(
+            auctionIndex,
+            false, 
+            ethers.constants.AddressZero, 
+            ethers.constants.AddressZero,
+            ethers.constants.AddressZero,
+            false
+          )
+        ).to.be.revertedWith("EUnauthorized");
+      });
+    });
+
+    describe("transfer function with weight calculations", function () {
+      it("Should apply correct penalty based on current weight", async () => {
+        await ethers.provider.send("evm_increaseTime", [auction.endingOn + 1]);
+        await ethers.provider.send("evm_mine", []);
+
+        const updatedAuction = await auctionsV2.auctionStorage(auctionIndex);
+        const miner = await minersV2.minerStorage(updatedAuction.owner, updatedAuction.minerKey);
+        const maskedShare = miner.share.and(MINER_SHARE_MASK_AMOUNT);
+        const weight = await calendarV2.shareWeight(maskedShare);
+        const treasuryAddress = await geniusV2.treasury();
+        const treasuryBalanceBefore = await geniusV2.balanceOf(treasuryAddress);
+      
+        // PHI constants straight outta LibGenius
+        const PHI_PRECISION = 10n ** 27n;
+        const PHI_NPOW_1 = 618033988749894848204586834n;
+        const PHI_NPOW_3 = 236067977499789696409173668n;
+        const PHI_NPOW_4 = 145898033750315455386239496n;
+
+        console.log("highestBid:", updatedAuction.highestBid.toString());
+        console.log("weight:", weight.toString());
+
+        const penaltyFactor = (PHI_NPOW_3 * (BigInt(weight) + PHI_NPOW_1)) / PHI_PRECISION;
+
+        const highestBidBigInt = updatedAuction.highestBid.toBigInt();
+        const distributedAmount = highestBidBigInt * (PHI_PRECISION - penaltyFactor) / PHI_PRECISION;
+
+        const expectedOwner = distributedAmount * PHI_NPOW_1 / PHI_PRECISION;
+        const expectedTreasury = distributedAmount * PHI_NPOW_4 / PHI_PRECISION;
+        const expectedRevenue = distributedAmount - expectedOwner - expectedTreasury;
+
+        const transferTx = await auctionsV2.connect(bidder).transfer(
+            auctionIndex,
+            false, 
+            ethers.constants.AddressZero, 
+            ethers.constants.AddressZero,
+            ethers.constants.AddressZero,
+            false
+        );
+        const receipt = await transferTx.wait();
+
+        const event = receipt.events.find(e => e.event === "MiningAuctionTransfer");
+        const [owner, , , , highestBid, ownerAmount, revenueAmount] = event.args;
+
+        const treasuryBalanceAfter = await geniusV2.balanceOf(treasuryAddress);
+        const actualTreasury = treasuryBalanceAfter.sub(treasuryBalanceBefore);
+
+        const actualDistributed = ownerAmount.add(revenueAmount).add(actualTreasury);
+
+        console.log("Calculated Distribution:", distributedAmount.toString());
+        console.log("Actual Distribution:", actualDistributed.toString());
+        console.log("Expected Owner Dist:", expectedOwner.toString());
+        console.log("Actual Owner Dist:", ownerAmount.toString());
+        console.log("Expected Treasury Dist:", expectedTreasury.toString());
+        console.log("Actual Treasury Dist:", actualTreasury.toString());
+        console.log("Expected Revenue Dist:", expectedRevenue.toString());
+        console.log("Actual Revenue Dist:", revenueAmount.toString());
+
+        expect(actualDistributed.toString()).to.equal(
+            distributedAmount.toString(),
+            "Total distributed mismatch"
+        );
+
+        expect(ownerAmount.toString()).to.be.oneOf([
+            expectedOwner.toString(),
+            (expectedOwner + 1n).toString()
+        ], "Owner amount mismatch");
+        
+        expect(revenueAmount.toString()).to.be.oneOf([
+            expectedRevenue.toString(),
+            (expectedRevenue + 1n).toString(),
+            (expectedRevenue - 1n).toString()
+        ], "Revenue amount mismatch");
+        
+        expect(actualTreasury.toString()).to.be.oneOf([
+            expectedTreasury.toString(),
+            (expectedTreasury + 1n).toString()
+        ], "Treasury amount mismatch");
+      });
+    });
+
+    describe("weight changes test", function () {
+      it("Should apply correct penalty when genius weight changes", async () => {
+        const initialAuction = await auctionsV2.auctionStorage(auctionIndex);
+        const initialMiner = await minersV2.minerStorage(initialAuction.owner, initialAuction.minerKey);
+        const initialMaskedShare = initialMiner.share.and(MINER_SHARE_MASK_AMOUNT);
+        const initialWeight = await calendarV2.callStatic.shareWeight(initialMaskedShare);
+        
+        console.log("Initial Miner Weight:", initialWeight.toString());
+      
+        // --- WEIGHT CHANGE SIMULATION ---
+        const accounts = await ethers.getSigners();
+        const accountsToUse = [];
+        
+        for (let i = 5; i < 15; i++) {
+          const account = accounts[i];
+          await geniusV2.connect(account).mintFree();
+          accountsToUse.push(account);
+        }
+
+        const shareAmounts = [
+          ethers.utils.parseUnits("500", 9),
+          ethers.utils.parseUnits("1500", 9),
+          ethers.utils.parseUnits("3000", 9),
+          ethers.utils.parseUnits("10000", 9)
+        ];
+        
+        const promiseDaysOptions = [30, 100, 365, 4444];
+        
+        for (let i = 0; i < 40; i++) {
+          const randomAccount = accountsToUse[i % 10];
+          const randomShare = shareAmounts[Math.floor(Math.random() * shareAmounts.length)];
+          const randomPromiseDays = promiseDaysOptions[Math.floor(Math.random() * promiseDaysOptions.length)];
+          
+          const params = {
+            token: geniusV2.address,
+            amount: randomShare,
+            beneficiary: ethers.constants.AddressZero,
+            flags: 0,
+            promiseDays: randomPromiseDays,
+            unused1: 0,
+            coAccess: ethers.constants.AddressZero,
+          };
+      
+          const meta = {
+            owner: randomAccount.address,
+            credit: 0,
+          };
+          
+          await minersV2.connect(randomAccount).newGeniusMiner(
+            params, 
+            meta, 
+            ethers.constants.HashZero
+          );
+        }
+      
+        // --- VERIFY WEIGHT CHANGE ---
+        const updatedMiner = await minersV2.minerStorage(initialAuction.owner, initialAuction.minerKey);
+        const updatedMaskedShare = updatedMiner.share.and(MINER_SHARE_MASK_AMOUNT);
+        const updatedWeight = await calendarV2.callStatic.shareWeight(updatedMaskedShare);
+        
+        console.log("Updated Miner Weight:", updatedWeight.toString());
+        expect(updatedWeight).to.not.equal(initialWeight, "Miner weight should change");
+      
+        await ethers.provider.send("evm_increaseTime", [initialAuction.endingOn + 1]);
+        await ethers.provider.send("evm_mine", []);
+
+        const currentAuction = await auctionsV2.auctionStorage(auctionIndex);
+        const treasuryAddress = await geniusV2.treasury();
+        const treasuryBalanceBefore = await geniusV2.balanceOf(treasuryAddress);
+
+        const PHI_PRECISION = 10n ** 27n;
+        const PHI_NPOW_1 = 618033988749894848204586834n;
+        const PHI_NPOW_3 = 236067977499789696409173668n;
+        const PHI_NPOW_4 = 145898033750315455386239496n;
+
+        const penaltyFactor = (PHI_NPOW_3 * (BigInt(updatedWeight) + PHI_NPOW_1)) / PHI_PRECISION;
+        const highestBidBigInt = currentAuction.highestBid.toBigInt();
+        const distributedAmount = highestBidBigInt * (PHI_PRECISION - penaltyFactor) / PHI_PRECISION;
+        
+        const expectedOwner = distributedAmount * PHI_NPOW_1 / PHI_PRECISION;
+        const expectedTreasury = distributedAmount * PHI_NPOW_4 / PHI_PRECISION;
+        const expectedRevenue = distributedAmount - expectedOwner - expectedTreasury;
+
+        const transferTx = await auctionsV2.connect(bidder).transfer(
+          auctionIndex,
+          false, 
+          ethers.constants.AddressZero, 
+          ethers.constants.AddressZero,
+          ethers.constants.AddressZero,
+          false
+        );
+        const receipt = await transferTx.wait();
+
+        const event = receipt.events.find(e => e.event === "MiningAuctionTransfer");
+        const [owner, , , , highestBid, ownerAmount, revenueAmount] = event.args;
+        
+        const treasuryBalanceAfter = await geniusV2.balanceOf(treasuryAddress);
+        const actualTreasury = treasuryBalanceAfter.sub(treasuryBalanceBefore);
+
+        console.log("Calculated Distributed:", distributedAmount.toString());
+        console.log("Actual Distributed:", ownerAmount.add(revenueAmount).add(actualTreasury).toString());
+        console.log("Expected Owner:", expectedOwner.toString());
+        console.log("Actual Owner:", ownerAmount.toString());
+        console.log("Expected Treasury:", expectedTreasury.toString());
+        console.log("Actual Treasury:", actualTreasury.toString());
+        console.log("Expected Revenue:", expectedRevenue.toString());
+        console.log("Actual Revenue:", revenueAmount.toString());
+
+        const tolerance = currentAuction.highestBid.div(1000); // 0.1% tolerance
+        const actualDistributed = ownerAmount.add(revenueAmount).add(actualTreasury);
+        
+        expect(actualDistributed.toString()).to.equal(
+          distributedAmount.toString(),
+          "Total distributed mismatch after weight change"
+        );
+        
+        expect(ownerAmount.toString()).to.be.oneOf([
+          expectedOwner.toString(),
+          (expectedOwner + 1n).toString()
+        ], "Owner amount mismatch after weight change");
       });
     });
   });

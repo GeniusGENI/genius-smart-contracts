@@ -1738,9 +1738,11 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
     function handleAuctionDistribution(
         LibGenius.PackedDistributionParams calldata params
-    ) external {
-// TODO: optimizations
-        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
+    ) external returns (uint24 nextMinerKey){
+        if (
+            msg.sender != GENIUS_CONTRACT_MINERS &&
+            msg.sender != GENIUS_CONTRACT_AUCTIONS
+        ) {
             revert EUnauthorized();
         }
 
@@ -1751,6 +1753,14 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         uint256 newBidAmount = params.newBidAmount;
         uint256 refundAmount = params.refund;
         uint256 feeAmount = params.fee;
+
+        if (params.minerKeyForTransfer > 0) {
+            nextMinerKey = _v2miners.auctionMiningTransfer(
+                params.owner,
+                params.minerKeyForTransfer,
+                params.highestBidderForTransfer
+            );
+        }
 
         if (exiledSupply() < ownerAmount + treasuryAmount) {
             revert Genius__InsufficientExiledSupply();
@@ -1776,7 +1786,7 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         }
 
         if (revenueAmount > 0) {
-            _exile(msg.sender, revenueAmount);
+            _exile(GENIUS_CONTRACT_AUCTIONS, revenueAmount);
         }
 
         // Handle additional exile amount

@@ -1535,6 +1535,8 @@ library LibGenius {
         address owner;
         address priorBidder;
         address newBidder;
+        address highestBidderForTransfer;
+        uint256 minerKeyForTransfer;
         uint256 ownerAmount;
         uint256 treasuryAmount;
         uint256 revenueAmount;

@@ -548,8 +548,9 @@ contract Miners is GeniusCore {
     {
 // TODO: non reentrant?
         if (
-            msg.sender != GENIUS_CONTRACT_AUCTIONS &&
-            msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS
+            // msg.sender != GENIUS_CONTRACT_AUCTIONS &&
+            msg.sender != GENIUS_CONTRACT_COLLATERAL_AUCTIONS &&
+            msg.sender != GENIUS_CONTRACT_TOKEN
         ) {
             revert EUnauthorized();
         }
@@ -612,6 +613,110 @@ contract Miners is GeniusCore {
         // Return to the Auction contract, which will emit the log :)
 // TODO: finish implementing handle miner ownership transfer...
 // TODO: finish implementing the whole Auctions# transfer() function :)
+    }
+
+
+    /**
+     * @notice Auctions-contract helper.  Pure calculation -- given a
+     * gross GENI amount and a miner reference, returns the breakdown
+     * of how that amount is split among the miner's owner, exile,
+     * treasury, and Genius-revenue buckets.  The caller (Auctions)
+     * drives the actual token movements via
+     * `_v2genius.handleAuctionDistribution`; this function never
+     * touches any token state.
+     *
+     * Only callable by the Auctions contract.
+     *
+     * @dev Implements the spec rule (from "Auctions" page of the
+     * specifications PDF): "GENI holders are not penalized as much
+     * for shorter commitments; harsher penalty for longer
+     * commitments."  The penalty scales with the miner's *economy
+     * weight* (calendar-driven from share count, which itself blends
+     * GENI committed and commitment-related factors).  Higher weight
+     * -> larger penalty -> smaller payout.
+     *
+     * Formula:
+     *
+     *   distributedAmount = amount
+     *       * (PHI_PRECISION
+     *           - PHI_NPOW_3 * (shareWeight + PHI_NPOW_1)
+     *               / PHI_PRECISION)
+     *       / PHI_PRECISION;
+     *   = amount * (1 - PHI^-3 * (shareWeight + PHI_NPOW_1))
+     *
+     * Return-field breakdown:
+     *
+     *   dist.owner    = distributedAmount * PHI_NPOW_1 / PHI_PRECISION
+     *   dist.exile    = dist.owner   (same value)
+     *   dist.treasury = distributedAmount * PHI_NPOW_4 / PHI_PRECISION
+     *   dist.revenue  = distributedAmount - dist.owner - dist.treasury
+     *                   (slightly larger than its proper share due
+     *                    to floor-division remainder; see the inline
+     *                    comment in the function body).
+     *
+     * Reverts:
+     *   - `EUnauthorized` if msg.sender is not
+     *     `GENIUS_CONTRACT_AUCTIONS`.
+     *
+     * @param amount the gross GENI amount to be distributed (typically
+     * the auction's highest bid, in atomic units of GENI).
+     * @param owner the miner's current owner; used to look up the
+     * miner's share data for the weight calculation.
+     * @param key the miner's key under `owner`'s `minerStorage`.
+     * @return dist the breakdown.  The caller threads these values
+     * into `handleAuctionDistribution` to perform the actual token
+     * movements.
+     */
+    function ownerCappedDistGenius(uint256 amount, address owner, uint256 key)
+        external returns(OwnerCappedDistGenius memory dist)
+    {
+        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
+            revert EUnauthorized();
+        }
+
+        LibGenius.MinerStorage memory miner
+            = minerStorage[owner][key];
+
+//        uint256 rtd = auction.highestBid - auction.firstBid;
+//        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
+//        uint256 excess = rtd - sellerLiquidity;
+//        uint256 toAdvancedMiners = excess * PHI_NPOW_3 / PHI_PRECISION;
+//        uint256 toOa = excess
+//            - (excess * PHI_NPOW_1 / PHI_PRECISION)
+//            - toAdvancedMiners;
+        // ^-- distribution calculations have changed
+
+        // Overflow not possible: amount is uint80 (max 2^80-1) and
+        // intermediate multiplications are bounded by 2^170
+        unchecked {
+            // Couldn't simplify distributed amount further
+            // We must maintain the exact order of operations to preserve
+            // precision
+            uint256 distributedAmount = amount
+                * (PHI_PRECISION - PHI_NPOW_3 * (
+                    _v2calendar.shareWeight(
+                        miner.share & MINER_SHARE_MASK_AMOUNT
+                    ) + PHI_NPOW_1
+                ) / PHI_PRECISION)
+                / PHI_PRECISION;
+            uint256 ownerAmount
+                = (distributedAmount * PHI_NPOW_1) / PHI_PRECISION;
+            uint256 treasuryAmount
+                = (distributedAmount * PHI_NPOW_4) / PHI_PRECISION;
+
+// TODO: gas optimization
+// Convert this to the OWNER receiving the bias atomic unit
+// (currently, Revenue receives any extra unit).
+            dist = OwnerCappedDistGenius({
+                owner: ownerAmount,
+                exile: ownerAmount,
+                treasury: treasuryAmount,
+                // Prioritize `revenue` by giving it the remainder, which will
+                // be a number slightly larger than its proper share, due to
+                // non-floating numbers in solidity.
+                revenue: distributedAmount - ownerAmount - treasuryAmount
+            });
+        }
     }
 
 //    /**

@@ -637,6 +637,8 @@ contract Auctions is GeniusCore {
                 owner: address(0),
                 priorBidder: priorBidder,
                 newBidder: msg.sender,
+                highestBidderForTransfer: address(0),
+                minerKeyForTransfer: 0,
                 ownerAmount: 0,
                 treasuryAmount: 0,
                 revenueAmount: 0,
@@ -674,6 +676,58 @@ contract Auctions is GeniusCore {
      * @param treasury we give the UI the opportunity to pass the Genius
      *        treasury account to this function.  If
      * @param mintNft will attempt to mint a Genius NFT if this is true.
+     */
+    /**
+     * @notice Settles an ended auction.  Distributes the highest bid
+     * into owner / treasury / revenue / exile portions per the
+     * weight-scaled rule, removes the auction from storage, and (if
+     * the caller is not the original owner) optionally mints a GENFT
+     * to the caller as an incentive.  Triggers the actual ownership
+     * transfer of the underlying miner via
+     * `_v2genius.handleAuctionDistribution`.
+     *
+     * @dev Authorization is time-windowed:
+     *   - During the first 24 hours after `auction.endingOn`, ONLY
+     *     `auction.highestBidder` may call.  Reason (per spec): the
+     *     winner gets exclusive access in this window so they can
+     *     specify Trustees on the new miner atomically with the
+     *     transfer (see TODO comments in body and reminders.md --
+     *     trustee setup is not yet wired through this function).
+     *   - After 24 hours, anyone may call.  The public's incentive:
+     *     if `mintNft == true` AND msg.sender is not the original
+     *     owner, the contract mints them a GENFT (chances =
+     *     PHI_NPOW_5, weight = auction.highestBid).
+     *
+     * earlyCollect branch:
+     *   If `auction.earlyCollect == 1` (the owner already called
+     *   `earlyLiquidity()`), the owner's portion was paid out
+     *   already.  In that case only the *difference* between the
+     *   final distribution and the snapshot is routed to treasury /
+     *   revenue / exile, and `earlyCollectBid[owner][key]` is cleared.
+     *
+     * Distribution math is delegated to
+     * `_v2miners.ownerCappedDistGenius()`, which scales by economy
+     * weight (spec's NEW RULE: longer commitments = harsher penalty;
+     * shorter commitments = less penalty).
+     *
+     * Reverts:
+     *   - `EInvalidAuction` if the auction does not exist or was
+     *     removed.
+     *   - `EAuctionInProgress` if the auction has not ended yet.
+     *   - `EUnauthorized` if caller is not the highest bidder during
+     *     the first 24 hours after the auction end.
+     *
+     * @param index the auction's storage index.
+     * @param ruAccess  Transfer Option 1 -- set the Registered User
+     * for the new miner (not yet wired -- see reminders.md).
+     * @param acct      Transfer Option 1 helper -- account address.
+     * @param beneficiary  Transfer Option 2 -- Rewards Beneficiary
+     * (not yet wired -- see reminders.md).
+     * @param treasury  Treasury address (slated for removal -- see
+     * inline TODO).
+     * @param mintNft if true and caller is not the original owner,
+     * mint a GENFT to msg.sender (public-caller incentive after the
+     * 24-hour window).
      */
 // TODO: change parameters to be Packed if the gas is better.  Must submit a report
 // on gas usage and A/B testing.
@@ -720,7 +774,7 @@ contract Auctions is GeniusCore {
         // only the original owner of the Miner may transfer -- this allows them
         // to set any transfer variables now instead of later :D
         if (block.timestamp < auction.endingOn + 1 days) {
-            if (msg.sender != auction.owner) {
+            if (msg.sender != auction.highestBidder) {
                 revert EUnauthorized();
             }
 
@@ -734,8 +788,13 @@ contract Auctions is GeniusCore {
         // Since we are beyond the first day, anyone is allowed to transfer
 
         // STEP 3: calculate and distribute the auction's winnings
-        OwnerCappedDistGenius memory distFinal
-            = _ownerCappedDistGenius(auction.highestBid);
+
+        OwnerCappedDistGenius memory distFinal = _v2miners
+            .ownerCappedDistGenius(
+                auction.highestBid,
+                auction.owner,
+                auction.minerKey
+            );
 
         uint256 ownerAmount;
         uint256 treasuryAmount;
@@ -746,8 +805,12 @@ contract Auctions is GeniusCore {
             uint256 earlyBid = earlyCollectBid[auction.owner][auction.minerKey];
             
             // Calculate early distribution
-            OwnerCappedDistGenius memory distEarly = 
-                _ownerCappedDistGenius(earlyBid);
+            OwnerCappedDistGenius memory distEarly = _v2miners
+                .ownerCappedDistGenius(
+                    earlyBid,
+                    auction.owner,
+                    auction.minerKey
+                );
 
             unchecked {
                 ownerAmount = 0;
@@ -765,18 +828,20 @@ contract Auctions is GeniusCore {
         }
 
         // Distribute remaining amounts if any
+        uint24 newMinerKey;
         if (
             ownerAmount > 0 ||
             treasuryAmount > 0 ||
             revenueAmount > 0 ||
             exileAmount > 0
         ) {
-            // Use distFromExile for the actual distribution
-            _v2genius.handleAuctionDistribution(
+           newMinerKey = _v2genius.handleAuctionDistribution(
                 LibGenius.PackedDistributionParams({
                     owner: auction.owner,
                     priorBidder: address(0),
                     newBidder: address(0),
+                    highestBidderForTransfer: auction.highestBidder,
+                    minerKeyForTransfer: auction.minerKey,
                     ownerAmount: ownerAmount,
                     treasuryAmount: treasuryAmount,
                     revenueAmount: revenueAmount,
@@ -785,7 +850,7 @@ contract Auctions is GeniusCore {
                     refund: 0,
                     fee: 0
                 })
-            );
+           );
         }
 // TODO: this is the net amount to be removed from the exiled supply
 
@@ -822,11 +887,7 @@ contract Auctions is GeniusCore {
             auction.highestBidder,
 
             // FINALLY: handle ownership transfer; returns the Next Miner Key
-            _v2miners.auctionMiningTransfer(
-                auction.owner,
-                auction.minerKey,
-                auction.highestBidder
-            ),
+            newMinerKey,
 
             auction.highestBid,
             uint80(ownerAmount),
@@ -835,9 +896,56 @@ contract Auctions is GeniusCore {
     }
 
     /**
-     * @dev allows miner owner to claim their liquidity early on by bearing the extra gas
-     * for changes in earlyCollectBid mapping and additional dist calculations in transfer
-     * function.
+     * @notice (Spec's "claimNow")  Lets the miner's owner collect
+     * their GENI share of the current highest bid immediately, ahead
+     * of the actual `transfer` call.  Cost: burns one GENFT from the
+     * caller.  Only the miner's owner may call.
+     *
+     * @dev Snapshots `auction.highestBid` into
+     * `earlyCollectBid[owner][key]` and flips `auction.earlyCollect`
+     * to 1 so `transfer()` can later compute the *difference* in
+     * distribution and route treasury / revenue / exile portions
+     * accordingly.  Spec rule: "the remaining tokens will be exiled
+     * once `transfer` is called".
+     *
+     * Sequence:
+     *   1. Compute `dist = ownerCappedDistGenius(highestBid, owner,
+     *      key)`.
+     *   2. Record `earlyCollectBid[owner][key] = highestBid`.
+     *   3. Set `auction.earlyCollect = 1`.
+     *   4. Burn 1 GENFT from msg.sender (cost of feature).
+     *   5. Call `handleAuctionDistribution` with
+     *      `ownerAmount = dist.owner` and all other amounts at 0
+     *      (only the owner is paid now).
+     *
+     * Accounting (per call, GENI side):
+     *
+     *   Debits:
+     *     auction.owner (normal)         = dist.owner
+     *         early payment to miner owner
+     *
+     *   Credits:
+     *     Auctions contract (normal)     = dist.owner
+     *         paid out from contract balance
+     *
+     *   Debits = credits = dist.owner; call balances.
+     *
+     *   Treasury / revenue / exile movements do NOT happen now --
+     *   they are deferred to `transfer()`, which on seeing
+     *   `auction.earlyCollect == 1` will distribute the *difference*
+     *   between the final dist and the snapshot dist into the
+     *   appropriate buckets.
+     *
+     * Reverts:
+     *   - `EInvalidAuction` if the auction at `index` is not
+     *     initialized or was removed.
+     *   - `EUnauthorized` if msg.sender is not the miner's owner.
+     *   - `Auctions__OwnerAlreadyClaimed` if the owner already
+     *     called `earlyLiquidity` for this auction.
+     *
+     * @param index the auction's storage index.
+     * @param genftId the GENFT id to burn as the cost of using this
+     * feature.
      */
     function earlyLiquidity(
         uint256 index, 
@@ -857,8 +965,11 @@ contract Auctions is GeniusCore {
             revert Auctions__OwnerAlreadyClaimed();
         }
 
-        OwnerCappedDistGenius memory dist = 
-            _ownerCappedDistGenius(auction.highestBid);
+        OwnerCappedDistGenius memory dist = _v2miners.ownerCappedDistGenius(
+            auction.highestBid,
+            auction.owner,
+            auction.minerKey
+        );
 
         earlyCollectBid[auction.owner][auction.minerKey] = auction.highestBid;
 
@@ -872,6 +983,8 @@ contract Auctions is GeniusCore {
                 owner: auction.owner,
                 priorBidder: address(0),
                 newBidder: address(0),
+                highestBidderForTransfer: address(0),
+                minerKeyForTransfer: 0,
                 ownerAmount: dist.owner,
                 treasuryAmount: 0,
                 revenueAmount: 0,
@@ -933,42 +1046,6 @@ contract Auctions is GeniusCore {
      *
      *
      **************************************************************************/
-
-    /**
-     * @dev Breaks the amount into smaller parts for distribution within the
-     * Genius economy.
-     */
-// TODO: move to Lib Genius
-    function _ownerCappedDistGenius(uint256 amount)
-        internal pure returns(OwnerCappedDistGenius memory dist)
-    {
-//        uint256 rtd = auction.highestBid - auction.firstBid;
-//        uint256 sellerLiquidity = rtd * PHI_NPOW_2 / PHI_PRECISION;
-//        uint256 excess = rtd - sellerLiquidity;
-//        uint256 toAdvancedMiners = excess * PHI_NPOW_3 / PHI_PRECISION;
-//        uint256 toOa = excess - (excess * PHI_NPOW_1 / PHI_PRECISION) - toAdvancedMiners;
-        // ^-- distribution calculations have changed
-
-        // Overflow not possible since amount is capped in the calling function
-        // (maxvalue = 2^104-1 * 10^27 = ~193 bits
-        unchecked {
-            uint256 ownerAmount = (amount * PHI_NPOW_1) / PHI_PRECISION;
-            uint256 treasuryAmount = (amount * PHI_NPOW_4) / PHI_PRECISION;
-
-// TODO: gas optimization
-// Convert this to the the OWNER receiving the bias atomic unit (currently, Revenue
-// receives any extra unit).
-            dist = OwnerCappedDistGenius({
-                owner: ownerAmount,
-                exile: ownerAmount,
-                treasury: treasuryAmount,
-                // Prioritize `revenue` by giving it the remainder, which will
-                // be a number slightly larger than its proper share, due to
-                // non-floating numbers in solidity.
-                revenue: amount - ownerAmount - treasuryAmount
-            });
-        }
-    }
 
     /**
      * @dev remove Miner from auction.  Cleanup and get the gas rebate!
