@@ -224,7 +224,7 @@ interface IGeniusAccess is IGeniusPublic {
 
     function handleAuctionDistribution(
         LibGenius.PackedDistributionParams calldata params
-    ) external;
+    ) external returns (uint24 nextMinerKey);
 
     function eePayout(
         address minerOwner,
@@ -406,6 +406,12 @@ interface IMinersAccess is IMinersPublic {
         uint256 rsFee,
         uint256 rewards
     );
+
+    function ownerCappedDistGenius(
+        uint256 amount,
+        address owner,
+        uint256 minerKey
+    ) external returns (OwnerCappedDistGenius memory dist);
 
 //    function getMiners(address owner, uint256 offset, uint256 length)
 //        external view returns(LibGenius.MinerStorage[] memory);

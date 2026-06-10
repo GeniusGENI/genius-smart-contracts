@@ -1533,10 +1533,17 @@ library LibGenius {
 
     struct PackedDistributionParams {
         address owner;
+        address priorBidder;
+        address newBidder;
+        address highestBidderForTransfer;
+        uint256 minerKeyForTransfer;
         uint256 ownerAmount;
         uint256 treasuryAmount;
         uint256 revenueAmount;
         uint256 exileAmount;
+        uint256 newBidAmount;
+        uint256 refund;
+        uint256 fee;
     }
 
     struct MinerCredit {

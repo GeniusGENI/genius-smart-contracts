@@ -1738,8 +1738,11 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
 
     function handleAuctionDistribution(
         LibGenius.PackedDistributionParams calldata params
-    ) external {
-        if (msg.sender != GENIUS_CONTRACT_AUCTIONS) {
+    ) external returns (uint24 nextMinerKey) {
+        if (
+            msg.sender != GENIUS_CONTRACT_MINERS &&
+            msg.sender != GENIUS_CONTRACT_AUCTIONS
+        ) {
             revert EUnauthorized();
         }
 
@@ -1747,30 +1750,50 @@ contract Genius is GeniusCore, ERC1618, ERC1618Permit {
         uint256 treasuryAmount = params.treasuryAmount;
         uint256 revenueAmount = params.revenueAmount;
         uint256 exileAmount = params.exileAmount;
+        uint256 newBidAmount = params.newBidAmount;
+        uint256 refundAmount = params.refund;
+        uint256 feeAmount = params.fee;
 
+        if (params.minerKeyForTransfer > 0) {
+            nextMinerKey = _v2miners.auctionMiningTransfer(
+                params.owner,
+                params.minerKeyForTransfer,
+                params.highestBidderForTransfer
+            );
+        }
 
         if (exiledSupply() < ownerAmount + treasuryAmount) {
             revert Genius__InsufficientExiledSupply();
         }
 
+        if (newBidAmount > 0) {
+            _transfer(params.newBidder, msg.sender, newBidAmount);
+
+            if (refundAmount > 0) {
+                _transfer(msg.sender, params.priorBidder, refundAmount);
+            }
+
+            if (feeAmount > 0) {
+                _exile(msg.sender, feeAmount);
+            }
+        }
+
         if (ownerAmount > 0) {
             _admit(params.owner, ownerAmount);
         }
-
         if (treasuryAmount > 0) {
             _admit(treasury, treasuryAmount);
         }
 
         if (revenueAmount > 0) {
-            _exile(msg.sender, revenueAmount);
+            _exile(GENIUS_CONTRACT_AUCTIONS, revenueAmount);
         }
-        
+
         // Handle additional exile amount
         if (exileAmount > 0) {
             _exile(NULL_ACCOUNT, exileAmount);
         }
     }
-
     /***************************************************************************
      *
      *
