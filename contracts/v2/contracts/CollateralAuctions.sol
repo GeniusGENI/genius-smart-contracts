@@ -586,10 +586,16 @@ contract CollateralAuctions is GeniusCore {
         // only the original owner of the Miner may transfer -- this allows them
         // to set any transfer variables now instead of later :D
         if (block.timestamp < auction.endingOn + 1 days) {
-            if (msg.sender != auction.owner) {
+            // Within first 24 hours: only highest bidder can transfer
+            if (msg.sender != auction.highestBidder) {
                 revert EUnauthorized();
             }
-
+        } 
+        else {
+            // After 24 hours: anyone except the owner can transfer
+            if (msg.sender == auction.owner) {
+                revert EUnauthorized();
+            }
             // TODO:
             // Add the Registered User in the first CCC!
 
@@ -627,12 +633,30 @@ contract CollateralAuctions is GeniusCore {
             } 
             else {
                 
-                dist = _ownerCappedDistCredit(auction.highestBid);
-
-                // overflow not possible: 
-                // dist.vault (max 104 bits) + biddingFees (96 bits) = 105 bits < 256 bits
-                ownerShare = dist.owner;
-                vaultShare = dist.vault + auction.biddingFees;
+                if (block.timestamp - auction.endingOn < 1 days) {
+                    dist = _ownerCappedDistCredit(auction.highestBid);
+                    ownerShare = dist.owner;
+                                
+                    // underflow not possible:
+                    // premium = highestBid * (PHI_POW_2_5_DIV_100 / PHI_PRECISION)
+                    // PHI_POW_2_5_DIV_100 / PHI_PRECISION ≈ 0.0333 (3.33%) < 1
+                    // Therefore premium < highestBid → highestBid - premium > 0
+                    vaultShare = dist.vault + auction.biddingFees;
+                } 
+                else {
+                    // overflow not possible:
+                    // highestBid (104 bits) * PHI_POW_2_5_DIV_100 (88 bits) = 192 bits < 256 bits
+                    uint256 premium = (auction.highestBid * 
+                        PHI_POW_2_5_DIV_100) / PHI_PRECISION;
+                    
+                    // overflow not possible:
+                    // highestBid (104 bits) - premium (88 bits) = 192 bits < 256 bits
+                    ownerShare = auction.highestBid - premium;
+                    
+                    // overflow not possible:
+                    // premium (max 104 bits) + biddingFees (96 bits) = 105 bits < 256 bits
+                    vaultShare = premium + auction.biddingFees;
+                }
             }
         }
 
@@ -642,7 +666,7 @@ contract CollateralAuctions is GeniusCore {
         // STEP 3A: Release tokens to the prior owner
 // TODO: implement: if the collateral is the Native Token, handle that instead!
         if (ownerShare > 0) {
-            if (!IERC20(auction.collateral).transfer(auction.owner, dist.owner)) {
+            if (!IERC20(auction.collateral).transfer(auction.owner, ownerShare)) {
                 revert ETransfer(auction.owner, dist.owner);
             }
         }
