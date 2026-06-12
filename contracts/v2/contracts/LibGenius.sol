@@ -683,6 +683,13 @@ uint256 constant VAULT_MAX_ISSUED_PER_TOKEN = type(uint80).max;
 uint256 constant VAULT_MAX_TOKEN_UNITS = type(uint96).max;
 uint256 constant VAULT_MAX_GENIUS_SETTLED = type(uint64).max;
 
+// Inflation adjustment constants
+uint256 constant INFLATION_DECAY_PERIOD = 1444; // Every 1444 Genius days
+// The daily emission floor: 4,444 whole GENI, expressed in atomic units
+// (GENIUS_PRECISION = 10^9).  Worst case this adds ~1.6 Million GENI per
+// year once the PHI decay has fully bottomed out (~year 75).
+uint256 constant MIN_DAILY_INFLATION = 4444 * GENIUS_PRECISION;
+
 // 4.444 Billion Genius (in Genito units)
 uint64 constant MINER_MAX_GENIUS = 4444000000000000000;
 // 5.67 million Genius Shares per Genius Miner
