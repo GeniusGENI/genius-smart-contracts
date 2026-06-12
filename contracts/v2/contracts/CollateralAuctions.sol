@@ -341,10 +341,9 @@ contract CollateralAuctions is GeniusCore {
         auction.owner = msg.sender;
         auction.minerKey = uint24(minerKey);
 
-        // Checking for trustee for ruAccess and coAccess flags would involve CCC
-        // Instead we are checking if the permit exists and then continue the logic
-        // from there "fetchPermit" is now removed
-        // Does literally the exact same thing and I guess it is better to do it this way
+        // Read (and consume) the trustee permit unconditionally: checking the
+        // ruAccess / coAccess flags first would cost an extra CCC, and the
+        // permit lookup alone is equivalent.
         uint256 permitExpiration = trusteePermit[msg.sender][minerKey];
         if (permitExpiration > 0) {
             delete trusteePermit[msg.sender][minerKey];
@@ -354,8 +353,6 @@ contract CollateralAuctions is GeniusCore {
         auction.highestBid = uint104(_v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
             owner: msg.sender,
             key: uint24(minerKey),
-// Set to 0 for now to have the code compile -- will need to update this contract to mimick
-// Auctions.sol ! //uint72(permitExpiration),
             permitExpiration: uint72(permitExpiration),
             token: token
         })));
@@ -778,7 +775,7 @@ contract CollateralAuctions is GeniusCore {
         if (miner.state & MINER_STATE_RUACCESS == 0 &&
             miner.share & MINER_SHARE_COACCESS == 0)
         {
-            revert EUnauthorized();   
+            revert EUnauthorized();
         }
 
         // STEP 3: verify that this user is the authorized trustee
@@ -789,7 +786,7 @@ contract CollateralAuctions is GeniusCore {
             if (ownership.trust.status != MINER_TRUSTEE_ACCEPTED ||
                 msg.sender != ownership.trust.trustee)
             {
-                revert EUnauthorized();   
+                revert EUnauthorized();
             }
         }
         else {

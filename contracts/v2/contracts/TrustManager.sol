@@ -386,7 +386,9 @@ contract TrustManager {
                 ownership.trust = LibGenius.TrustStorage({
                     trustee: _param.trustee,
                     status: MINER_TRUSTEE_ASSIGNED,
-                    // Robert Is this okay? Makes sense if the trustee was assigned at block.timestamp?
+                    // Stamped at assignment time; verify against the trust
+                    // specs whether this should remain 0 until an actual
+                    // replacement occurs (see reminders).
                     replacedOn: uint40(block.timestamp)
                 });
             }
