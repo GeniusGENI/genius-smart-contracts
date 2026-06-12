@@ -49,6 +49,7 @@ contract Auctions is GeniusCore {
 
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
+        _v2trust = ITrustManagerAccess(GENIUS_CONTRACT_TRUST);
 
         // NOTE: the first auction is prohibited for use!  It is only added to
         // save end users gas when offering a miner to auction.
@@ -74,6 +75,7 @@ contract Auctions is GeniusCore {
 // TODO: Only during development will these contracts remain as public.  After
 // the QA phrase is complete, these contracts will become internal again.
     ICalendarAccess internal immutable _v2calendar;
+    ITrustManagerAccess internal immutable _v2trust;
 //    IVaultAccess internal immutable _v2vault;
 
     /***************************************************************************
@@ -252,7 +254,6 @@ contract Auctions is GeniusCore {
 //                })
 //            );
 //        }
-
 //        emit AuctionPermitRequested(msg.sender, param.key);
         emit AuctionPermitRequested(msg.sender, uint24(_key));
     }
@@ -264,9 +265,6 @@ contract Auctions is GeniusCore {
      * Trustee as the Co Access user instead of the Registered User.
      */
     function createPermit(LibGenius.MinerOwnerKey calldata param) external {
-// TODO: CCC Policy
-// Only call the Miners contract ONCE if we have enough space in the Miners
-// contract to do this!
         // STEP 1: verify that Miner even has a trust
         LibGenius.MinerStorage memory miner
             = _v2miners.minerStorage(param.owner, param.key);
@@ -284,9 +282,6 @@ contract Auctions is GeniusCore {
      * Trustee as the Co Access user instead of the Registered User.
      */
     function rescindPermit(LibGenius.MinerOwnerKey calldata param) external {
-// TODO: CCC Policy
-// Only call the Miners contract ONCE if we have enough space in the Miners
-// contract to do this!
         // STEP 1: verify that Miner even has a trust
         LibGenius.MinerStorage memory miner
             = _v2miners.minerStorage(param.owner, param.key);
@@ -319,7 +314,7 @@ contract Auctions is GeniusCore {
         if (param.reserved == 0) {
             // Check that this is the Registered Trustee
             LibGenius.MinerOwnershipStorage memory ownership
-                = _v2miners.minerOwnership(param.owner);
+                = _v2trust.minerOwnership(param.owner);
             if (ownership.trust.status != MINER_TRUSTEE_ACCEPTED ||
                 msg.sender != ownership.trust.trustee)
             {
@@ -329,7 +324,7 @@ contract Auctions is GeniusCore {
         else {
             // Check that this is the Co-Access user
             LibGenius.TrustStorage memory trust
-                = _v2miners.minerTrust(param.owner, param.key);
+                = _v2trust.minerTrust(param.owner, param.key);
             if (trust.status != MINER_TRUSTEE_ACCEPTED ||
                 msg.sender != trust.trustee)
             {
@@ -339,16 +334,14 @@ contract Auctions is GeniusCore {
     }
 
     /**
-     * @dev offers the msg.sender's miner for auction to the public
+     * @dev offers the msg.sender's miner for auction to the public.  If the
+     * Miner has a Trustee, a valid (unexpired) permit must exist in
+     * `trusteePermit[msg.sender][_minerKey]`; the permit is consumed by this
+     * call.  Without one, the Miners contract reverts the offer.
      * @param _minerKey the Miner's Key
-     * @param _fetchPermit set to True if the Miner has a Trustee, otherwise the
-     * call will fail.
+     * @param _genftId the GENFT id to burn as the cost of offering.
      */
-    function offerMiner(
-        uint256 _minerKey,
-        uint256 _fetchPermit,
-        uint256 _genftId
-    ) external nonReentrant {
+    function offerMiner(uint256 _minerKey, uint256 _genftId) external {
 // TODO: pack parameters?
 // TODO: gas optimization
 // Non-Reentrant probably not necessary
@@ -359,10 +352,8 @@ contract Auctions is GeniusCore {
         // If the Miner's owner will need the Trustee's permission to auction
         // their Miner, then load that information because it will be necessary
         // to prevent the Miners contract from reverting!
-        uint256 permitExpiration;
-        if (_fetchPermit > 0) {
-            permitExpiration = trusteePermit[msg.sender][_minerKey];
-            // Get that gas refund!
+        uint256 permitExpiration = trusteePermit[msg.sender][_minerKey];
+        if (permitExpiration > 0) {
             delete trusteePermit[msg.sender][_minerKey];
         }
 
