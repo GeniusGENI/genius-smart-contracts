@@ -5,7 +5,6 @@ pragma solidity 0.8.26;
 import {IERC1618} from "./ERC1618/IERC1618.sol";
 import "./Core.sol";
 import "./WeightedByShares.sol";
-import "hardhat/console.sol";
 /*******************************************************************************
  *
  * Genius Calendar
@@ -322,7 +321,10 @@ contract Calendar is GeniusCore, WeightedByShares {
 
     struct TodayStorage {
 // NOTE: this was uint256 public dailyPenalties;
-// must be at least uint88
+        // uint80 is sufficient: one day's revenue cannot exceed the entire
+        // supply, which is emission-bounded near 2^69 atomic units (~555
+        // Billion GENI over 1,000 years).  uint80 holds ~1.2 Quadrillion
+        // GENI -- over 2,000x that bound.
         uint80 revenue;
 // NOTE: this *was* the 'penalty counter'
         uint32 premium;
@@ -339,10 +341,11 @@ contract Calendar is GeniusCore, WeightedByShares {
         // start on day 0.  Only the UI will add 1 to this number simply because
         // people get weird-ed out when they see a 0th day :)
         uint24 daySummaries;
-// TODO: gas optimization
-// Ultimately, before security review, all 'unused' slots need to be removed
-        uint96 lastInflationDecay;  // Cached inflation value
-        // uint128 unused; //use exactly 1 slot with no wasted space.
+        // Standing PHI emission discount, PHI_PRECISION-scaled.  0 means
+        // "never decayed yet" (treated as PHI_PRECISION); divided by PHI
+        // at every 1444-day boundary, permanently.
+        uint96 lastInflationDecay;
+        uint24 unused;  // 80+32+24+96+24 = 256: exactly 1 slot
     }
 
     /**
@@ -528,7 +531,8 @@ contract Calendar is GeniusCore, WeightedByShares {
             revenue: uint80((staging + today.daySummaries)),
             premium: uint32(0),
             daySummaries: uint24((staging + today.daySummaries)),
-            lastInflationDecay: 0
+            lastInflationDecay: 0,
+            unused: 0
         });
 
     }
@@ -567,7 +571,8 @@ contract Calendar is GeniusCore, WeightedByShares {
             revenue: uint80((staging + today.daySummaries)),
             premium: today.premium,
             daySummaries: uint24((staging + today.daySummaries)),
-            lastInflationDecay: today.lastInflationDecay
+            lastInflationDecay: today.lastInflationDecay,
+            unused: 0
         });
     }
 
@@ -1204,26 +1209,40 @@ contract Calendar is GeniusCore, WeightedByShares {
             
             // inflation calculation
             unchecked {
-                // Overflow not possible:
-                // max value = (2^88 - 1) * 10^27 --> 177.69 bits
-                newInflation = currentReserveSupply * GENIUS_RATIO / PHI_PRECISION;
-            
+                // The standing emission discount.  PHI_PRECISION (= no
+                // decay) until the first 1444-day boundary; divided by PHI
+                // at every boundary, permanently.  A stored value of 0
+                // means "never decayed yet."
+                uint256 decayFactor = t.lastInflationDecay != 0
+                    ? t.lastInflationDecay
+                    : PHI_PRECISION;
+
                 if (
-                    localGeniusDay % INFLATION_DECAY_PERIOD == 0 && 
+                    localGeniusDay % INFLATION_DECAY_PERIOD == 0 &&
                     localGeniusDay != 0
                 ) {
+                    // Deepen the standing discount by another factor of
+                    // PHI.
                     // Overflow not possible:
-                    // max value = (2^64 - 1) * 1.618e27 --> 93.32 bits
-                    newInflation = t.lastInflationDecay != 0
-                        ? t.lastInflationDecay * PHI_NPOW_1 / PHI_PRECISION
-                        : newInflation * PHI_NPOW_1 / PHI_PRECISION;
+                    // decayFactor (max 10^27, ~2^90) * PHI_NPOW_1 (~2^89)
+                    // --> ~2^179 < 2^256
+                    decayFactor = decayFactor * PHI_NPOW_1 / PHI_PRECISION;
+                    t.lastInflationDecay = uint96(decayFactor);
+                    today.lastInflationDecay = uint96(decayFactor);
+                }
 
-                    if (newInflation < MIN_DAILY_INFLATION) {
-                        console.log("Applying MIN_DAILY_INFLATION cap");
-                        newInflation = MIN_DAILY_INFLATION; //4444
-                    }
+                // Overflow not possible:
+                // reserve (< 2^86) * GENIUS_RATIO (~2^77) --> ~2^163;
+                // after / PHI_PRECISION (~2^73), * decayFactor (~2^90)
+                // --> ~2^163 < 2^256
+                newInflation = currentReserveSupply * GENIUS_RATIO
+                    / PHI_PRECISION
+                    * decayFactor / PHI_PRECISION;
 
-                    today.lastInflationDecay = uint64(newInflation);
+                // Economic floor: never emit below MIN_DAILY_INFLATION
+                // (4,444 whole GENI) per day, to prevent stagnation.
+                if (newInflation < MIN_DAILY_INFLATION) {
+                    newInflation = MIN_DAILY_INFLATION;
                 }
             }
             
