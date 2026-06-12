@@ -157,7 +157,8 @@ describe("Calendar Contract", function () {
         });
     }); // end "Weight Gas cost comparison"
 
-    describe("stagePeriods", function () {
+    // SKIPPED: Calendar.stagePeriods() was removed (dev-only scaffolding).
+    describe.skip("stagePeriods", function () {
         it("stagePeriods", async function () {
             // this function calls many things, sometimes multiple times
             await calendar.connect(addr1).stagePeriods();
