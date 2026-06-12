@@ -334,9 +334,12 @@ contract Auctions is GeniusCore {
     }
 
     /**
-     * @dev offers the msg.sender's miner for auction to the public
+     * @dev offers the msg.sender's miner for auction to the public.  If the
+     * Miner has a Trustee, a valid (unexpired) permit must exist in
+     * `trusteePermit[msg.sender][_minerKey]`; the permit is consumed by this
+     * call.  Without one, the Miners contract reverts the offer.
      * @param _minerKey the Miner's Key
-     * call will fail.
+     * @param _genftId the GENFT id to burn as the cost of offering.
      */
     function offerMiner(uint256 _minerKey, uint256 _genftId) external {
 // TODO: pack parameters?
