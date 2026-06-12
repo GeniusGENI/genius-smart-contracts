@@ -144,13 +144,11 @@ uint256 constant GENIUS_RATIO = 115251152511525115251152;
 uint256 constant BRILLIANT_RATIO = 225022502250225022502250;
 
 //uint256 constant MAX_SHARE_RATE = type(uint64).max;
-uint256 constant MAX_DAILY_INFLATION = type(uint64).max;
-// ^-- TODO: instead of calling this "INFLATION", let's call it "mintable".
-//           ...even BETTER to call it "Mine-able", since this is the maximum
-//           amount that can granted to miners per day.
-//
-// New objective is to get rid of the word "inflation" and call it something like
-// "new resources that can be mined".
+// NOTE: MAX_DAILY_INFLATION was removed.  It existed because emission grew
+// with the supply forever and the old code stored the value as uint64.  The
+// PHI decay now shrinks emission over time (the economic concern), and the
+// v2 path stores the value as uint128 (the storage concern).  The economic
+// minimum is what matters now: see MIN_DAILY_INFLATION in LibGenius.sol.
 
 uint256 constant CALENDAR_MAX_DAYS = 2**24 - 1;
 // These are the DAILY maximums
@@ -1021,7 +1019,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         // are starting / ending mining.  Do this because the ones who merely
         // call the Calendar contract functions are doing it for the incentive.
         // The intention is for Miners to pay less in gas.
-        
+
         if (currentGeniusDay() > t.daySummaries) {
             // Gas: this becomes a "warm" read and is +100 gas instead of +2100
             uint256 localGeniusDay = t.daySummaries;
@@ -1138,7 +1136,7 @@ contract Calendar is GeniusCore, WeightedByShares {
         // while loop.
         do {
             uint256 localGeniusDay = startDay + i;
-            
+
             // inflation calculation
             unchecked {
                 // The standing emission discount.  PHI_PRECISION (= no
@@ -1177,7 +1175,7 @@ contract Calendar is GeniusCore, WeightedByShares {
                     newInflation = MIN_DAILY_INFLATION;
                 }
             }
-            
+
             // Update reserve supply for next iteration
             currentReserveSupply += newInflation;
 
@@ -1296,7 +1294,7 @@ contract Calendar is GeniusCore, WeightedByShares {
             }
         } while(i < maxWork);
         // ^-- for (uint256 i = 0; i < packed.maxWork; i++)
-        
+
         return (newInflation, shareRateInc);
     }
 
