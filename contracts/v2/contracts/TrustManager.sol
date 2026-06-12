@@ -383,6 +383,14 @@ contract TrustManager {
             if (_param.ruAccess > 0) {
                 // Nothing to do
                 _miner.state |= MINER_STATE_RUACCESS;
+                ownership.trust = LibGenius.TrustStorage({
+                    trustee: _param.trustee,
+                    status: MINER_TRUSTEE_ASSIGNED,
+                    // Stamped at assignment time; verify against the trust
+                    // specs whether this should remain 0 until an actual
+                    // replacement occurs (see reminders).
+                    replacedOn: uint40(block.timestamp)
+                });
             }
 
             // STEP 2: Modify Miner information and setup trust accounts

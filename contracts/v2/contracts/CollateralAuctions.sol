@@ -65,6 +65,7 @@ contract CollateralAuctions is GeniusCore {
     constructor() {
         _v2calendar = ICalendarAccess(GENIUS_CONTRACT_CALENDAR);
         _v2vault = IVaultAccess(GENIUS_CONTRACT_VAULT);
+        _v2trust = ITrustManagerAccess(GENIUS_CONTRACT_TRUST);
 
         // Just like with Auctions, the first auction is prohibited for use, and
         // it is only added to save end users gas when offering a miner to be
@@ -92,6 +93,7 @@ contract CollateralAuctions is GeniusCore {
 // the QA phrase is complete, these contracts will become internal again.
     ICalendarAccess internal immutable _v2calendar;
     IVaultAccess internal immutable _v2vault;
+    ITrustManagerAccess internal immutable _v2trust;
 
     /***************************************************************************
      *
@@ -172,6 +174,23 @@ contract CollateralAuctions is GeniusCore {
         uint88 shares
     );
 
+    event CollateralAuctionPermitRequested(
+        address indexed powner, 
+        uint24 key
+    );
+
+    event CollateralAuctionPermitGranted(
+        address indexed powner, 
+        address trustee, 
+        uint24 key
+    );
+
+    event CollateralAuctionPermitRescinded(
+        address indexed powner,
+        address trustee,
+        uint24 key
+    );
+
     /***************************************************************************
      *
      *
@@ -227,6 +246,7 @@ contract CollateralAuctions is GeniusCore {
      **************************************************************************/
 
     MinerCollateralAuctionStorage[] public collateralAuction;
+    mapping(address => mapping(uint256 => uint256)) public trusteePermit;
 
     /***************************************************************************
      *
@@ -263,16 +283,34 @@ contract CollateralAuctions is GeniusCore {
      *
      *
      **************************************************************************/
+    function requestPermit(uint256 _key) external {
+        emit CollateralAuctionPermitRequested(msg.sender, uint24(_key));
+    }
 
+    function createPermit(LibGenius.MinerOwnerKey calldata param) external {
+        LibGenius.MinerStorage memory miner
+            = _v2miners.minerStorage(param.owner, param.key);
+        _verifyTrustee(param, miner);
+
+        trusteePermit[param.owner][param.key] = block.timestamp + 24 hours;
+        emit CollateralAuctionPermitGranted(param.owner, msg.sender, param.key);
+    }
+
+    function rescindPermit(LibGenius.MinerOwnerKey calldata param) external {
+        // STEP 1: verify that Miner even has a trust
+        LibGenius.MinerStorage memory miner
+            = _v2miners.minerStorage(param.owner, param.key);
+        _verifyTrustee(param, miner);
+
+        // STEP 2: rescind the Permit
+        delete trusteePermit[param.owner][param.key];
+        emit CollateralAuctionPermitRescinded(param.owner, msg.sender, param.key);
+    }
     /**
      * @dev Offers the msg.sender's miner for auction bidding for any token
      * currently allowed in the Genius Vault.
      */
-// TODO: this needs to be updated to support everything that Auctions now supports :(
-// For example, the Trustee stuff!
-    function offerMiner(uint256 minerKey, address token, uint256 genftId)
-        external nonReentrant
-    {
+    function offerMiner(uint256 minerKey, address token) external {
         // STEP 1: do not allow the Genius token to be used for Collateral.
         // The end user will have to use the normal Auctions contract to
         // auction for Genius.
@@ -302,14 +340,20 @@ contract CollateralAuctions is GeniusCore {
         MinerCollateralAuctionStorage memory auction;
         auction.owner = msg.sender;
         auction.minerKey = uint24(minerKey);
+
+        // Read (and consume) the trustee permit unconditionally: checking the
+        // ruAccess / coAccess flags first would cost an extra CCC, and the
+        // permit lookup alone is equivalent.
+        uint256 permitExpiration = trusteePermit[msg.sender][minerKey];
+        if (permitExpiration > 0) {
+            delete trusteePermit[msg.sender][minerKey];
+        }
         // Remember: {auctionOfferMiner} will revert if the collateral vault is
         // not actively issuing credit for the collateral token.
         auction.highestBid = uint104(_v2miners.auctionOfferMiner(PackedAuctionOfferMiner({
             owner: msg.sender,
             key: uint24(minerKey),
-// Set to 0 for now to have the code compile -- will need to update this contract to mimick
-// Auctions.sol ! //uint72(permitExpiration),
-            permitExpiration: 0,
+            permitExpiration: uint72(permitExpiration),
             token: token
         })));
 
@@ -720,6 +764,40 @@ contract CollateralAuctions is GeniusCore {
                 collateralAuction[index] = collateralAuction[length - 1];
             }
             collateralAuction.pop();
+        }
+    }
+
+    function _verifyTrustee(
+        LibGenius.MinerOwnerKey calldata param,
+        LibGenius.MinerStorage memory miner
+    ) internal {
+        // STEP 2: verify that this user is an authorized trustee
+        if (miner.state & MINER_STATE_RUACCESS == 0 &&
+            miner.share & MINER_SHARE_COACCESS == 0)
+        {
+            revert EUnauthorized();
+        }
+
+        // STEP 3: verify that this user is the authorized trustee
+        if (param.reserved == 0) {
+            // Check that this is the Registered Trustee
+            LibGenius.MinerOwnershipStorage memory ownership
+                = _v2trust.minerOwnership(param.owner);
+            if (ownership.trust.status != MINER_TRUSTEE_ACCEPTED ||
+                msg.sender != ownership.trust.trustee)
+            {
+                revert EUnauthorized();
+            }
+        }
+        else {
+            // Check that this is the Co-Access user
+            LibGenius.TrustStorage memory trust
+                = _v2trust.minerTrust(param.owner, param.key);
+            if (trust.status != MINER_TRUSTEE_ACCEPTED ||
+                msg.sender != trust.trustee)
+            {
+                revert EUnauthorized();
+            }
         }
     }
     /***************************************************************************

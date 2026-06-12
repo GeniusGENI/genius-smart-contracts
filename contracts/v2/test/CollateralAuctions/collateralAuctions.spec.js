@@ -2,6 +2,7 @@ const { expect, assert } = require("chai");
 const { ethers } = require("hardhat");
 const { deployAllContracts } = require("../../utils/deployment");
 const { addDays } = require("../../../v1/scripts/helpers/misc-utils");
+const { MinerFlags } = require ("../../utils/structures");
 
 describe("CollateralAuctions", () => {
   let contracts = {};
@@ -333,6 +334,352 @@ describe("CollateralAuctions", () => {
           expectedFee.toString(),
           "Should accumulate 0.01% fee"
         );
+      });
+    });
+  });
+
+  describe("Collateral Auction Trustee Permit functionality", function () {
+    let minerOwnerKeyParams;
+
+    describe("Scenario 1: when miner's owner calls requestPermit function it must emit an event", function () {
+
+      beforeEach(async () => {
+        await geniusV2.connect(minerOwner).mintFree();
+        await geniusV2.connect(bidder).mintFree();
+  
+        const flags = new MinerFlags();
+        flags.ruAccess   = true;   // turn on RU-access (bit 5)
+        // flags.coAccess   = false;  // leave the co-access **share** flag off
+        // flags.autoTrust  = false;  // (EOAs can’t auto-accept)
+        const encodedFlag = flags.encodeFlags();
+    
+        console.log("Creating 100 miners...");
+    
+        //creating 100 miners
+        for (let i = 0; i < 100; i++) {
+          const params = {
+            token: geniusV2.address, // Using GENI token
+            amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
+            beneficiary: ethers.constants.AddressZero,
+            flags: encodedFlag, // ruAccess 
+            promiseDays: 100,
+            unused1: 0,
+            coAccess: bidder.address, // EOA trustee
+          };
+    
+          const meta = {
+            owner: minerOwner.address,
+            credit: 0,
+          };
+    
+          try {
+            const tx = await minersV2
+              .connect(minerOwner)
+              .newGeniusMiner(params, meta, ethers.constants.HashZero);
+            await tx.wait();
+          } 
+          catch (err) {
+            console.error(`Failed to create miner ${i + 1}:`, err);
+            break;
+          }
+        }
+    
+        console.log("Miners created successfuly!!");
+    
+        await addDays(10);
+
+        minerOwnerKeyParams = {
+          owner: minerOwner.address,
+          key: 0,
+          reserved: 0
+        }
+      });
+
+      it("Should emit CollateralAuctionPermitRequested on requestPermit function call", async () => {
+        const trusteeAcceptanceTx = await trustManager.connect(bidder).acceptAssignment(minerOwnerKeyParams);
+        await trusteeAcceptanceTx.wait();
+
+        await expect(
+          await collateralAuctions.connect(minerOwner).requestPermit(0)
+        ).to.emit(collateralAuctions, "CollateralAuctionPermitRequested");
+      });
+    });
+
+    describe("Scenario 2: The call to offerMiner should revert if a permit is not created and trustee exists", function () {
+
+      beforeEach(async () => {
+        await geniusV2.connect(minerOwner).mintFree();
+        await geniusV2.connect(bidder).mintFree();
+  
+        const flags = new MinerFlags();
+        flags.ruAccess   = true;   // turn on RU-access (bit 5)
+        // flags.coAccess   = false;  // leave the co-access **share** flag off
+        // flags.autoTrust  = false;  // (EOAs can’t auto-accept)
+        const encodedFlag = flags.encodeFlags();
+    
+        console.log("Creating 100 miners...");
+    
+        //creating 100 miners
+        for (let i = 0; i < 100; i++) {
+          const params = {
+            token: geniusV2.address, // Using GENI token
+            amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
+            beneficiary: ethers.constants.AddressZero,
+            flags: encodedFlag, // ruAccess 
+            promiseDays: 100,
+            unused1: 0,
+            coAccess: bidder.address, // EOA trustee
+          };
+    
+          const meta = {
+            owner: minerOwner.address,
+            credit: 0,
+          };
+    
+          try {
+            const tx = await minersV2
+              .connect(minerOwner)
+              .newGeniusMiner(params, meta, ethers.constants.HashZero);
+            await tx.wait();
+          } 
+          catch (err) {
+            console.error(`Failed to create miner ${i + 1}:`, err);
+            break;
+          }
+        }
+    
+        console.log("Miners created successfuly!!");
+    
+        await addDays(10);
+
+        minerOwnerKeyParams = {
+          owner: minerOwner.address,
+          key: 0,
+          reserved: 0
+        }
+      });
+
+      it("Should revert if minerOwner calls offerMiner before permit is created", async () => {
+        const trusteeAcceptanceTx = await trustManager.connect(bidder).acceptAssignment(minerOwnerKeyParams);
+        await trusteeAcceptanceTx.wait();
+
+        await expect(
+          collateralAuctions.connect(minerOwner).offerMiner(0, dai.address)
+        ).to.be.revertedWith("EMinerNotPermitted()");
+      });
+    });
+
+    describe("Scenario 3: call to offerMiner must revert of the minerOwner calls it after permit expiration", function () {
+
+      beforeEach(async () => {
+        await geniusV2.connect(minerOwner).mintFree();
+        await geniusV2.connect(bidder).mintFree();
+  
+        const flags = new MinerFlags();
+        flags.ruAccess   = true;   // turn on RU-access (bit 5)
+        // flags.coAccess   = false;  // leave the co-access **share** flag off
+        // flags.autoTrust  = false;  // (EOAs can’t auto-accept)
+        const encodedFlag = flags.encodeFlags();
+    
+        console.log("Creating 100 miners...");
+    
+        //creating 100 miners
+        for (let i = 0; i < 100; i++) {
+          const params = {
+            token: geniusV2.address, // Using GENI token
+            amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
+            beneficiary: ethers.constants.AddressZero,
+            flags: encodedFlag, // ruAccess 
+            promiseDays: 100,
+            unused1: 0,
+            coAccess: bidder.address, // EOA trustee
+          };
+    
+          const meta = {
+            owner: minerOwner.address,
+            credit: 0,
+          };
+    
+          try {
+            const tx = await minersV2
+              .connect(minerOwner)
+              .newGeniusMiner(params, meta, ethers.constants.HashZero);
+            await tx.wait();
+          } 
+          catch (err) {
+            console.error(`Failed to create miner ${i + 1}:`, err);
+            break;
+          }
+        }
+    
+        console.log("Miners created successfuly!!");
+    
+        await addDays(10);
+
+        minerOwnerKeyParams = {
+          owner: minerOwner.address,
+          key: 0,
+          reserved: 0
+        }
+      });
+
+      it("Should revert if minerOwner calls offerMiner after the permit has expired", async () => {
+        const trusteeAcceptanceTx = await trustManager.connect(bidder).acceptAssignment(minerOwnerKeyParams);
+        await trusteeAcceptanceTx.wait();
+
+        const requestPermitTx = await collateralAuctions.connect(minerOwner).requestPermit(0);
+        await requestPermitTx.wait();
+
+        const createPermitTx = await collateralAuctions.connect(bidder).createPermit(minerOwnerKeyParams);
+        await createPermitTx.wait();
+
+        await addDays(2);
+
+        await expect(
+          collateralAuctions.connect(minerOwner).offerMiner(0, dai.address)
+        ).to.be.revertedWith("EMinerNotPermitted()");
+      });
+    });
+
+    describe("Scenario 4: Call to offerMiner must be successful if all the truatee permit requirements are met ", function () {
+      
+      beforeEach(async () => {
+        await geniusV2.connect(minerOwner).mintFree();
+        await geniusV2.connect(bidder).mintFree();
+  
+        const flags = new MinerFlags();
+        flags.ruAccess   = true;   // turn on RU-access (bit 5)
+        // flags.coAccess   = false;  // leave the co-access **share** flag off
+        // flags.autoTrust  = false;  // (EOAs can’t auto-accept)
+        const encodedFlag = flags.encodeFlags();
+    
+        console.log("Creating 100 miners...");
+    
+        //creating 100 miners
+        for (let i = 0; i < 100; i++) {
+          const params = {
+            token: geniusV2.address, // Using GENI token
+            amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
+            beneficiary: ethers.constants.AddressZero,
+            flags: encodedFlag, // ruAccess 
+            promiseDays: 100,
+            unused1: 0,
+            coAccess: bidder.address, // EOA trustee
+          };
+    
+          const meta = {
+            owner: minerOwner.address,
+            credit: 0,
+          };
+    
+          try {
+            const tx = await minersV2
+              .connect(minerOwner)
+              .newGeniusMiner(params, meta, ethers.constants.HashZero);
+            await tx.wait();
+          } 
+          catch (err) {
+            console.error(`Failed to create miner ${i + 1}:`, err);
+            break;
+          }
+        }
+    
+        console.log("Miners created successfuly!!");
+    
+        await addDays(10);
+
+        minerOwnerKeyParams = {
+          owner: minerOwner.address,
+          key: 0,
+          reserved: 0
+        }
+      });
+
+      it("Should Auction the miner if a permit is created and offerMiner is called within 24h of permit creation", async () => {
+        const trusteeAcceptanceTx = await trustManager.connect(bidder).acceptAssignment(minerOwnerKeyParams);
+        await trusteeAcceptanceTx.wait();
+
+        const requestPermitTx = await collateralAuctions.connect(minerOwner).requestPermit(0);
+        await requestPermitTx.wait();
+
+        const createPermitTx = await collateralAuctions.connect(bidder).createPermit(minerOwnerKeyParams);
+        await createPermitTx.wait();
+
+        await expect(
+          collateralAuctions.connect(minerOwner).offerMiner(0, dai.address)
+        ).to.emit(collateralAuctions, "MinerCollateralAuctionOffered");
+      });
+    });
+
+    describe("Scenario 5: trustee can rescind the permit anytime they want before miner owner can auction", function () {
+      beforeEach(async () => {
+        await geniusV2.connect(minerOwner).mintFree();
+        await geniusV2.connect(bidder).mintFree();
+  
+        const flags = new MinerFlags();
+        flags.ruAccess   = true;   // turn on RU-access (bit 5)
+        // flags.coAccess   = false;  // leave the co-access **share** flag off
+        // flags.autoTrust  = false;  // (EOAs can’t auto-accept)
+        const encodedFlag = flags.encodeFlags();
+    
+        console.log("Creating 100 miners...");
+    
+        //creating 100 miners
+        for (let i = 0; i < 100; i++) {
+          const params = {
+            token: geniusV2.address, // Using GENI token
+            amount: ethers.utils.parseUnits("1000", 9), // 1000 GENI (9 decimals)
+            beneficiary: ethers.constants.AddressZero,
+            flags: encodedFlag, // ruAccess 
+            promiseDays: 100,
+            unused1: 0,
+            coAccess: bidder.address, // EOA trustee
+          };
+    
+          const meta = {
+            owner: minerOwner.address,
+            credit: 0,
+          };
+    
+          try {
+            const tx = await minersV2
+              .connect(minerOwner)
+              .newGeniusMiner(params, meta, ethers.constants.HashZero);
+            await tx.wait();
+          } 
+          catch (err) {
+            console.error(`Failed to create miner ${i + 1}:`, err);
+            break;
+          }
+        }
+    
+        console.log("Miners created successfuly!!");
+    
+        await addDays(10);
+
+        minerOwnerKeyParams = {
+          owner: minerOwner.address,
+          key: 0,
+          reserved: 0
+        }
+      });
+
+      it("Should revert the call to offerMiner after the trustee rescinds the permit", async () => {
+        const trusteeAcceptanceTx = await trustManager.connect(bidder).acceptAssignment(minerOwnerKeyParams);
+        await trusteeAcceptanceTx.wait();
+
+        const requestPermitTx = await collateralAuctions.connect(minerOwner).requestPermit(0);
+        await requestPermitTx.wait();
+
+        const createPermitTx = await collateralAuctions.connect(bidder).createPermit(minerOwnerKeyParams);
+        await createPermitTx.wait();
+
+        const rescindTx = await collateralAuctions.connect(bidder).rescindPermit(minerOwnerKeyParams);
+        await rescindTx.wait();
+
+        await expect(
+          collateralAuctions.connect(minerOwner).offerMiner(0, dai.address)
+        ).to.be.revertedWith("EMinerNotPermitted()");
       });
     });
   });
