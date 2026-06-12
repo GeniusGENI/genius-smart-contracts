@@ -222,11 +222,14 @@ describe("Calendar", () => {
         it("should use single storage slot for TodayStorage", async () => {
             const today = await calendarV2.today();
 
-            expect(today.revenue).to.be.lte(ethers.BigNumber.from("2").pow(128).sub(1));
+            // Field widths per TodayStorage: uint80 revenue, uint32 premium,
+            // uint24 daySummaries, uint96 lastInflationDecay, uint24 unused
+            // (80+32+24+96+24 = 256: exactly 1 slot)
+            expect(today.revenue).to.be.lte(ethers.BigNumber.from("2").pow(80).sub(1));
             expect(today.premium).to.be.lte(ethers.BigNumber.from("2").pow(32).sub(1));
-            expect(today.daySummaries).to.be.lte(ethers.BigNumber.from("2").pow(32).sub(1));
-            expect(today.lastInflationDecay).to.be.lte(ethers.BigNumber.from("2").pow(64).sub(1));
-            
+            expect(today.daySummaries).to.be.lte(ethers.BigNumber.from("2").pow(24).sub(1));
+            expect(today.lastInflationDecay).to.be.lte(ethers.BigNumber.from("2").pow(96).sub(1));
+
             console.log("All fields fit within single storage slot");
         });
     });
@@ -237,7 +240,9 @@ describe("Calendar", () => {
     describe.skip("PHI Adjustment with MIN_DAILY_INFLATION cap test", function () {
         let initialDaySummaries;
         let initialGeniusDay;
-        const MIN_DAILY_INFLATION = 4444;
+        // 4,444 whole GENI in atomic units, matching LibGenius.sol's
+        // MIN_DAILY_INFLATION = 4444 * GENIUS_PRECISION (10^9)
+        const MIN_DAILY_INFLATION = ethers.BigNumber.from("4444").mul(ethers.BigNumber.from("10").pow(9));
         
         beforeEach(async () => {
             const today = await calendarV2.today();
