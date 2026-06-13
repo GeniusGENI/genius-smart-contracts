@@ -649,6 +649,8 @@ uint256 constant PHI_DIV_100 = PHI / 100;
 // PHI ^ PHI
 uint256 constant PHI_POW_PHI = 2178457567937599147372545702;
 uint256 constant PHI_POW_2 = 2618033988749894848204586834;
+uint256 constant PHI_POW_2_5 = 3330190676785561214574403506;
+uint256 constant PHI_POW_2_5_DIV_100 = PHI_POW_2_5 / 100;
 // PHI ^ 1.275 (when converted to a percent, this is ~1.84%)
 uint256 constant PHI_POW_1_275 = 1846967448267348537935309369;
 uint256 constant PHI_POW_1_275_DIV_100 = PHI_POW_1_275 / 100;
@@ -808,6 +810,12 @@ uint8 constant COMBO_STATE_WAIT_TRUST_AUCTION_GUARANTEED
  */
 uint88 constant MINER_SHARE_MASK_AMOUNT = 0x7ffffffffffffffffffff;
 uint88 constant MINER_SHARE_MASK_FLAGS = 0xf8 << 80;
+
+/**
+ * @dev Flags for recording early claim and transfer
+ */
+uint8 constant FLAG_EARLY_CLAIM = 0x1;
+uint8 constant FLAG_TRANSFERRED = 0x2;
 
 /**
  * @dev Miner Storage - Share Flags.  Bits 0-82 store the share amount value,
