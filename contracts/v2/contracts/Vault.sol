@@ -2638,8 +2638,8 @@ contract Vault is GeniusCore, WeightedByGenius {
         public pure returns(uint256 max)
     {
         unchecked {
-            // 1/phi of the {_maxSupply}
-            max = _maxSupply * PHI_NPOW_1 / PHI_PRECISION + _totalSettled;
+            // phi of the {_maxSupply}
+            max = _maxSupply * PHI / PHI_PRECISION + _totalSettled;
 
             // NOTE: in 1,000 years, the maximum system credit that can be
             // issued will be less than 82 bits worth.  And therefore, we will
