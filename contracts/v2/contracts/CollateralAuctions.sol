@@ -1,6 +1,5 @@
-// SPDX-License-Identifier: UNLICENSED
-// Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2023-2024. All Rights Reserved.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2023-2026 The Genius Developers
 pragma solidity 0.8.26;
 // TODO: do we really want to use their interface? :(
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";

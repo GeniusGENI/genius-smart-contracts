@@ -1,6 +1,5 @@
-// SPDX-License-Identifier: UNLICENSED
-// Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022. All Rights Reserved.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 The Genius Developers
 //
 // Telegram: https://t.me/genicrypto
 // Twitter: https://twitter.com/genicrypto
@@ -1307,8 +1306,7 @@ library MerkleProof {
 // File contracts/Utilities.sol
 
 // License: UNLICENSED
-// Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022. All Rights Reserved.
+// Copyright (c) 2022-2026 The Genius Developers
 pragma solidity 0.8.4;
 
 interface IPenalty {
@@ -1642,8 +1640,7 @@ contract Utilities {
 // File contracts/Genius.sol
 
 // License: UNLICENSED
-// Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022. All Rights Reserved.
+// Copyright (c) 2022-2026 The Genius Developers
 pragma solidity 0.8.4;
 
 

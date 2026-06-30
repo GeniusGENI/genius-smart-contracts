@@ -1,6 +1,5 @@
-// SPDX-License-Identifier: UNLICENSED
-// Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2022. All Rights Reserved.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2022-2026 The Genius Developers
 pragma solidity 0.8.4;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/draft-ERC20Permit.sol";

@@ -1,6 +1,5 @@
-// SPDX-License-Identifier: UNLICENSED
-// Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2023. All Rights Reserved.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2023-2026 The Genius Developers
 pragma solidity 0.8.26;
 
 interface ICalendar {

@@ -1,6 +1,5 @@
-// SPDX-License-Identifier: UNLICENSED
-// Genius is NOT LICENSED FOR COPYING.
-// Genius (C) 2021-2022. All Rights Reserved.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2021-2026 The Genius Developers
 pragma solidity 0.8.4;
 
 /**
