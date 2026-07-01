@@ -1,0 +1,29 @@
+ATTRIBUTION AND ORIGINATION NOTICE
+==================================
+
+The Genius protocol was originated by its original authors. This repository is a
+published copy of the Genius smart contract source code, distributed under the
+MIT License (see the LICENSE file).
+
+The Git commit history in this repository reflects CODE AUTHORSHIP ONLY. It does
+not denote ownership, control, sponsorship, endorsement, or origination of the
+Genius protocol, and it must not be used to identify the originator, the owner,
+or any specific present-day individual associated with the project.
+
+Please note:
+
+  * Some commits were made using placeholder, incomplete, or unverified
+    version-control identities. Such identities do not necessarily correspond to
+    any real person of that name and must not be attributed to any specific
+    individual.
+
+  * Prominence in Git or GitHub contributor statistics reflects commit volume
+    only. It does not indicate authorship of the original design, nor ownership
+    or origination of the protocol.
+
+  * No contributor, committer, or account appearing in this repository is the
+    originator of the Genius protocol unless expressly and separately confirmed
+    in writing by the original authors.
+
+For questions regarding licensing or origination, please contact the original
+authors through the project's official channels.
